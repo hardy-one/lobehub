@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package lobehub.v1.model;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1";
+
+// UsageService exposes the baseline usageRouter record queries derived from
+// assistant messages in the caller's personal or workspace scope.
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+//
+// Deferred (agent analytics over agent_operations): getAgentUsageStats and
+// getAgentProfileStats require the agent domain's heterogeneous billing model
+// and profile rollups; they are tracked in the model delivery report.
+service UsageService {
+  // Returns assistant usage records in [start_at, end_at], newest first
+  // (baseline UsageRecordService.findByDateRange).
+  rpc FindUsageRecordsByDateRange(FindUsageRecordsByDateRangeRequest)
+      returns (FindUsageRecordsByDateRangeResponse);
+
+  // Returns assistant usage records for one month (baseline usage.findByMonth).
+  rpc FindByMonth(FindByMonthRequest) returns (FindByMonthResponse);
+
+  // Returns usage records grouped by day without padding missing days
+  // (baseline usage.findAndGroupByDateRange).
+  rpc FindAndGroupByDateRange(FindAndGroupByDateRangeRequest)
+      returns (FindAndGroupByDateRangeResponse);
+
+  // Returns usage records grouped by day, padded to the month
+  // (baseline usage.findAndGroupByDay).
+  rpc FindAndGroupByDay(FindAndGroupByDayRequest) returns (FindAndGroupByDayResponse);
+}
+
+// UsageRecordItem mirrors the baseline UsageRecordItem shape.
+message UsageRecordItem {
+  string id = 1;
+  string user_id = 2;
+  optional string provider = 3;
+  optional string model = 4;
+  string type = 5;
+  double spend = 6;
+  optional double credits = 7;
+  optional int64 total_input_tokens = 8;
+  optional int64 total_output_tokens = 9;
+  optional int64 total_tokens = 10;
+  optional double tps = 11;
+  optional double ttft = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+// UsageLog mirrors the baseline UsageLog day bucket.
+message UsageLog {
+  // Bucket start timestamp in milliseconds (baseline `date: number`).
+  int64 date = 1;
+  string day = 2;
+  repeated UsageRecordItem records = 3;
+  int32 total_requests = 4;
+  double total_spend = 5;
+  int64 total_tokens = 6;
+}
+
+message FindUsageRecordsByDateRangeRequest {
+  string start_at = 1;
+  string end_at = 2;
+  optional string agent_id = 3;
+}
+
+message FindUsageRecordsByDateRangeResponse {
+  repeated UsageRecordItem records = 1;
+}
+
+message FindByMonthRequest {
+  optional string month = 1;
+  optional string agent_id = 2;
+}
+
+message FindByMonthResponse {
+  repeated UsageRecordItem records = 1;
+}
+
+message FindAndGroupByDateRangeRequest {
+  string start_at = 1;
+  string end_at = 2;
+  optional string agent_id = 3;
+}
+
+message FindAndGroupByDateRangeResponse {
+  repeated UsageLog logs = 1;
+}
+
+message FindAndGroupByDayRequest {
+  optional string month = 1;
+  optional string agent_id = 2;
+}
+
+message FindAndGroupByDayResponse {
+  repeated UsageLog logs = 1;
+}

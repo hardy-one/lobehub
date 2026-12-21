@@ -1,0 +1,215 @@
+syntax = "proto3";
+
+package lobehub.v1.model;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1";
+
+// GenerationService exposes the baseline generation / generationBatch /
+// generationTopic / asyncTask read paths that operate purely on the frozen
+// PostgreSQL schema. Destructive deletes and cover uploads are intentionally
+// omitted because they own object-storage cleanup (deferred to the storage /
+// Layer 4 integration).
+//
+// Every RPC derives its actor and workspace exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id.
+service GenerationService {
+  // Returns the async task status and, once successful, the transformed
+  // generation (baseline generation.getGenerationStatus).
+  rpc GetGenerationStatus(GetGenerationStatusRequest) returns (GetGenerationStatusResponse);
+
+  // Returns the generation batches of one topic with their generations
+  // (baseline generationBatch.getGenerationBatches).
+  rpc ListGenerationBatches(ListGenerationBatchesRequest)
+      returns (ListGenerationBatchesResponse);
+
+  // Returns one newest-first page of batches across every topic of the caller
+  // scope (baseline generationBatch.listRecentBatches).
+  rpc ListRecentGenerationBatches(ListRecentGenerationBatchesRequest)
+      returns (ListRecentGenerationBatchesResponse);
+
+  // Returns caller-scoped generation topics (baseline
+  // generationTopic.getAllGenerationTopics).
+  rpc ListGenerationTopics(ListGenerationTopicsRequest) returns (ListGenerationTopicsResponse);
+
+  // Creates a generation topic (baseline generationTopic.createTopic).
+  rpc CreateGenerationTopic(CreateGenerationTopicRequest) returns (CreateGenerationTopicResponse);
+
+  // Updates a generation topic's title (baseline generationTopic.updateTopic).
+  rpc UpdateGenerationTopic(UpdateGenerationTopicRequest) returns (UpdateGenerationTopicResponse);
+
+  // Toggles a generation topic's workspace visibility (creator-only; baseline
+  // generationTopic.setTopicVisibility).
+  rpc SetGenerationTopicVisibility(SetGenerationTopicVisibilityRequest)
+      returns (SetGenerationTopicVisibilityResponse);
+
+  // Returns one caller-scoped async task row.
+  rpc GetAsyncTask(GetAsyncTaskRequest) returns (GetAsyncTaskResponse);
+
+  // Returns caller-scoped async tasks of one type, newest first (baseline
+  // AsyncTaskModel.findAllByType).
+  rpc ListAsyncTasksByType(ListAsyncTasksByTypeRequest) returns (ListAsyncTasksByTypeResponse);
+}
+
+// GenerationTopicCreator mirrors the baseline topic/batch creator projection.
+message GenerationTopicCreator {
+  string id = 1;
+  optional string avatar = 2;
+  optional string full_name = 3;
+  optional string username = 4;
+}
+
+// GenerationTopic mirrors one public.generation_topics row. `cover_url` is
+// resolved through the configured file URL resolver when available.
+message GenerationTopic {
+  string id = 1;
+  string user_id = 2;
+  optional string title = 3;
+  optional string cover_url = 4;
+  string type = 5;
+  optional string visibility = 6;
+  optional string workspace_id = 7;
+  optional GenerationTopicCreator creator = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+// Generation mirrors the baseline transformed Generation shape.
+message Generation {
+  string id = 1;
+  optional string async_task_id = 2;
+  optional string file_id = 3;
+  optional int32 seed = 4;
+  google.protobuf.Struct asset = 5;
+  optional string previous_generation_id = 6;
+  GenerationTask task = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+// GenerationTask mirrors Generation.task.
+message GenerationTask {
+  string id = 1;
+  string status = 2;
+  google.protobuf.Struct error = 3;
+}
+
+// GenerationBatch mirrors the baseline GenerationBatch feed shape.
+message GenerationBatch {
+  string id = 1;
+  optional string generation_topic_id = 2;
+  string provider = 3;
+  string model = 4;
+  string prompt = 5;
+  optional int32 width = 6;
+  optional int32 height = 7;
+  google.protobuf.Struct config = 8;
+  optional GenerationTopicCreator creator = 9;
+  repeated Generation generations = 10;
+  optional string requested_model_id = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+// AsyncTask mirrors one public.async_tasks row.
+message AsyncTask {
+  string id = 1;
+  optional string type = 2;
+  optional string status = 3;
+  google.protobuf.Struct error = 4;
+  optional int32 duration = 5;
+  optional string parent_id = 6;
+  google.protobuf.Struct metadata = 7;
+  optional string inference_id = 8;
+  optional string workspace_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  google.protobuf.Timestamp accessed_at = 12;
+}
+
+message GetGenerationStatusRequest {
+  string async_task_id = 1;
+  string generation_id = 2;
+}
+
+message GetGenerationStatusResponse {
+  string status = 1;
+  google.protobuf.Struct error = 2;
+  Generation generation = 3;
+  optional string requested_model_id = 4;
+}
+
+message ListGenerationBatchesRequest {
+  string topic_id = 1;
+  optional string type = 2;
+}
+
+message ListGenerationBatchesResponse {
+  repeated GenerationBatch batches = 1;
+}
+
+message ListRecentGenerationBatchesRequest {
+  optional string cursor = 1;
+  optional int32 limit = 2;
+  optional string type = 3;
+}
+
+message ListRecentGenerationBatchesResponse {
+  repeated GenerationBatch items = 1;
+  optional string next_cursor = 2;
+}
+
+message ListGenerationTopicsRequest {
+  optional string type = 1;
+}
+
+message ListGenerationTopicsResponse {
+  repeated GenerationTopic topics = 1;
+}
+
+message CreateGenerationTopicRequest {
+  optional string title = 1;
+  optional string type = 2;
+  optional string visibility = 3;
+}
+
+message CreateGenerationTopicResponse {
+  string id = 1;
+  GenerationTopic topic = 2;
+}
+
+message UpdateGenerationTopicRequest {
+  string id = 1;
+  // Unset leaves the title unchanged; an explicit empty string clears it.
+  optional string title = 2;
+}
+
+message UpdateGenerationTopicResponse {
+  GenerationTopic topic = 1;
+}
+
+message SetGenerationTopicVisibilityRequest {
+  string id = 1;
+  string visibility = 2;
+}
+
+message SetGenerationTopicVisibilityResponse {
+  bool success = 1;
+}
+
+message GetAsyncTaskRequest {
+  string id = 1;
+}
+
+message GetAsyncTaskResponse {
+  AsyncTask task = 1;
+}
+
+message ListAsyncTasksByTypeRequest {
+  string type = 1;
+}
+
+message ListAsyncTasksByTypeResponse {
+  repeated AsyncTask tasks = 1;
+}

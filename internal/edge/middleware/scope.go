@@ -227,6 +227,8 @@ func defaultServiceScopeRules() map[string]ScopeRule {
 	chatRW := readWriteRule("chat:read", "chat:write")
 	userRW := readWriteRule("user:read", "user:write")
 	modelRW := readWriteRule("model:read", "model:write")
+	modelInvoke := ScopeRule{Scopes: []string{"model:invoke"}}
+	usageRead := ScopeRule{ReadScopes: []string{"usage:read"}, WriteScopes: []string{"usage:read"}}
 	fileRW := readWriteRule("file:read", "file:write")
 	knowledgeRW := readWriteRule("knowledge:read", "knowledge:write")
 	workspaceRW := readWriteRule("workspace:read", "workspace:write")
@@ -312,6 +314,10 @@ func defaultServiceScopeRules() map[string]ScopeRule {
 		// inside of a run and getSnapshotUrl hands back a presigned URL.
 		"lobehub.v1.model.LLMGenerationTracingService": blocked,
 		"lobehub.v1.model.ModelService":                modelRW,
+		// Baseline generation/generationBatch/generationTopic require
+		// model:invoke; topic mutations stack file:write via procedure overrides.
+		"lobehub.v1.model.GenerationService": modelInvoke,
+		"lobehub.v1.model.UsageService":      usageRead,
 
 		// workspace
 		"lobehub.v1.workspace.GoalService":                    agentRW,
@@ -332,6 +338,14 @@ func defaultServiceScopeRules() map[string]ScopeRule {
 
 func defaultProcedureScopeRules() map[string]ScopeRule {
 	return map[string]ScopeRule{
+		// Baseline generationTopic.updateTopic / setTopicVisibility stack
+		// file:write on top of the generationTopic model:invoke rule.
+		"/lobehub.v1.model.GenerationService/UpdateGenerationTopic": {
+			Scopes: []string{"model:invoke", "file:write"},
+		},
+		"/lobehub.v1.model.GenerationService/SetGenerationTopicVisibility": {
+			Scopes: []string{"model:invoke", "file:write"},
+		},
 		"/lobehub.v1.agent.AgentService/TransferAgent": {
 			Scopes: []string{"agent:write", "agent:transfer"},
 		},

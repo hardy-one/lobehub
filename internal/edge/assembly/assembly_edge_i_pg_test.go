@@ -470,6 +470,9 @@ func TestRuntimeEdgeAssemblyINewServices(t *testing.T) {
 	t.Run("existing domain representative services are unaffected", func(t *testing.T) {
 		requests := []edgeIProcedure{
 			{"identity.NotificationService", identityv1connect.NotificationServiceListNotificationsProcedure},
+			{"model.ModelService", modelv1connect.ModelServiceListProvidersProcedure},
+			{"model.GenerationService", modelv1connect.GenerationServiceListGenerationTopicsProcedure},
+			{"model.UsageService", modelv1connect.UsageServiceFindByMonthProcedure},
 			{"model.LLMGenerationTracingService", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure},
 			{"conversation.ConversationService", conversationv1connect.ConversationServiceGetTopicsProcedure},
 			{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},

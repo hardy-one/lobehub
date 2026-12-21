@@ -6,8 +6,11 @@ package modelv1connect
 
 import (
 	connect "connectrpc.com/connect"
-	_ "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model"
+	context "context"
+	errors "errors"
+	model "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model"
 	http "net/http"
+	strings "strings"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -22,8 +25,135 @@ const (
 	ModelServiceName = "lobehub.v1.model.ModelService"
 )
 
+// These constants are the fully-qualified names of the RPCs defined in this package. They're
+// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+//
+// Note that these are different from the fully-qualified method names used by
+// google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
+// reflection-formatted method names, remove the leading slash and convert the remaining slash to a
+// period.
+const (
+	// ModelServiceListProvidersProcedure is the fully-qualified name of the ModelService's
+	// ListProviders RPC.
+	ModelServiceListProvidersProcedure = "/lobehub.v1.model.ModelService/ListProviders"
+	// ModelServiceGetProviderProcedure is the fully-qualified name of the ModelService's GetProvider
+	// RPC.
+	ModelServiceGetProviderProcedure = "/lobehub.v1.model.ModelService/GetProvider"
+	// ModelServiceCreateProviderProcedure is the fully-qualified name of the ModelService's
+	// CreateProvider RPC.
+	ModelServiceCreateProviderProcedure = "/lobehub.v1.model.ModelService/CreateProvider"
+	// ModelServiceUpdateProviderProcedure is the fully-qualified name of the ModelService's
+	// UpdateProvider RPC.
+	ModelServiceUpdateProviderProcedure = "/lobehub.v1.model.ModelService/UpdateProvider"
+	// ModelServiceUpdateProviderConfigProcedure is the fully-qualified name of the ModelService's
+	// UpdateProviderConfig RPC.
+	ModelServiceUpdateProviderConfigProcedure = "/lobehub.v1.model.ModelService/UpdateProviderConfig"
+	// ModelServiceDeleteProviderProcedure is the fully-qualified name of the ModelService's
+	// DeleteProvider RPC.
+	ModelServiceDeleteProviderProcedure = "/lobehub.v1.model.ModelService/DeleteProvider"
+	// ModelServiceToggleProviderEnabledProcedure is the fully-qualified name of the ModelService's
+	// ToggleProviderEnabled RPC.
+	ModelServiceToggleProviderEnabledProcedure = "/lobehub.v1.model.ModelService/ToggleProviderEnabled"
+	// ModelServiceUpdateProviderOrderProcedure is the fully-qualified name of the ModelService's
+	// UpdateProviderOrder RPC.
+	ModelServiceUpdateProviderOrderProcedure = "/lobehub.v1.model.ModelService/UpdateProviderOrder"
+	// ModelServiceListModelsProcedure is the fully-qualified name of the ModelService's ListModels RPC.
+	ModelServiceListModelsProcedure = "/lobehub.v1.model.ModelService/ListModels"
+	// ModelServiceGetModelProcedure is the fully-qualified name of the ModelService's GetModel RPC.
+	ModelServiceGetModelProcedure = "/lobehub.v1.model.ModelService/GetModel"
+	// ModelServiceCreateModelProcedure is the fully-qualified name of the ModelService's CreateModel
+	// RPC.
+	ModelServiceCreateModelProcedure = "/lobehub.v1.model.ModelService/CreateModel"
+	// ModelServiceUpdateModelProcedure is the fully-qualified name of the ModelService's UpdateModel
+	// RPC.
+	ModelServiceUpdateModelProcedure = "/lobehub.v1.model.ModelService/UpdateModel"
+	// ModelServiceDeleteModelProcedure is the fully-qualified name of the ModelService's DeleteModel
+	// RPC.
+	ModelServiceDeleteModelProcedure = "/lobehub.v1.model.ModelService/DeleteModel"
+	// ModelServiceToggleModelEnabledProcedure is the fully-qualified name of the ModelService's
+	// ToggleModelEnabled RPC.
+	ModelServiceToggleModelEnabledProcedure = "/lobehub.v1.model.ModelService/ToggleModelEnabled"
+	// ModelServiceBatchToggleModelsProcedure is the fully-qualified name of the ModelService's
+	// BatchToggleModels RPC.
+	ModelServiceBatchToggleModelsProcedure = "/lobehub.v1.model.ModelService/BatchToggleModels"
+	// ModelServiceBatchUpdateModelsProcedure is the fully-qualified name of the ModelService's
+	// BatchUpdateModels RPC.
+	ModelServiceBatchUpdateModelsProcedure = "/lobehub.v1.model.ModelService/BatchUpdateModels"
+	// ModelServiceClearModelsByProviderProcedure is the fully-qualified name of the ModelService's
+	// ClearModelsByProvider RPC.
+	ModelServiceClearModelsByProviderProcedure = "/lobehub.v1.model.ModelService/ClearModelsByProvider"
+	// ModelServiceClearRemoteModelsProcedure is the fully-qualified name of the ModelService's
+	// ClearRemoteModels RPC.
+	ModelServiceClearRemoteModelsProcedure = "/lobehub.v1.model.ModelService/ClearRemoteModels"
+	// ModelServiceUpdateModelOrderProcedure is the fully-qualified name of the ModelService's
+	// UpdateModelOrder RPC.
+	ModelServiceUpdateModelOrderProcedure = "/lobehub.v1.model.ModelService/UpdateModelOrder"
+	// ModelServiceGetModelReasoningConfigProcedure is the fully-qualified name of the ModelService's
+	// GetModelReasoningConfig RPC.
+	ModelServiceGetModelReasoningConfigProcedure = "/lobehub.v1.model.ModelService/GetModelReasoningConfig"
+	// ModelServiceUpdateModelReasoningConfigProcedure is the fully-qualified name of the ModelService's
+	// UpdateModelReasoningConfig RPC.
+	ModelServiceUpdateModelReasoningConfigProcedure = "/lobehub.v1.model.ModelService/UpdateModelReasoningConfig"
+	// ModelServiceGetAllModelReasoningConfigsProcedure is the fully-qualified name of the
+	// ModelService's GetAllModelReasoningConfigs RPC.
+	ModelServiceGetAllModelReasoningConfigsProcedure = "/lobehub.v1.model.ModelService/GetAllModelReasoningConfigs"
+)
+
 // ModelServiceClient is a client for the lobehub.v1.model.ModelService service.
 type ModelServiceClient interface {
+	// Lists caller-scoped provider rows ordered by sort ASC, updated_at DESC.
+	ListProviders(context.Context, *connect.Request[model.ListProvidersRequest]) (*connect.Response[model.ListProvidersResponse], error)
+	// Returns one caller-scoped provider with decrypted key vaults. Restricted
+	// API keys receive the provider without key_vaults.
+	GetProvider(context.Context, *connect.Request[model.GetProviderRequest]) (*connect.Response[model.GetProviderResponse], error)
+	// Creates a provider row in the caller scope. Duplicate ids conflict.
+	CreateProvider(context.Context, *connect.Request[model.CreateProviderRequest]) (*connect.Response[model.CreateProviderResponse], error)
+	// Updates the editable profile fields of a caller-scoped provider.
+	UpdateProvider(context.Context, *connect.Request[model.UpdateProviderRequest]) (*connect.Response[model.UpdateProviderResponse], error)
+	// Merges key vaults / config into the caller-scoped provider, upserting the
+	// row when absent (baseline updateAiProviderConfig).
+	UpdateProviderConfig(context.Context, *connect.Request[model.UpdateProviderConfigRequest]) (*connect.Response[model.UpdateProviderConfigResponse], error)
+	// Deletes a provider and all of its models in the caller scope.
+	DeleteProvider(context.Context, *connect.Request[model.DeleteProviderRequest]) (*connect.Response[model.DeleteProviderResponse], error)
+	// Enables or disables a provider, upserting the row when absent.
+	ToggleProviderEnabled(context.Context, *connect.Request[model.ToggleProviderEnabledRequest]) (*connect.Response[model.ToggleProviderEnabledResponse], error)
+	// Persists the caller-scoped provider ordering.
+	UpdateProviderOrder(context.Context, *connect.Request[model.UpdateProviderOrderRequest]) (*connect.Response[model.UpdateProviderOrderResponse], error)
+	// Lists caller-scoped model rows. With provider_id set this is the
+	// provider-scoped list (baseline getAiProviderModelList); without it the
+	// caller's full model list is returned (baseline getAllModels).
+	ListModels(context.Context, *connect.Request[model.ListModelsRequest]) (*connect.Response[model.ListModelsResponse], error)
+	// Returns one caller-scoped model by id.
+	GetModel(context.Context, *connect.Request[model.GetModelRequest]) (*connect.Response[model.GetModelResponse], error)
+	// Creates a custom model in the caller scope. A preference-only shell is
+	// promoted instead of rejected; any other duplicate conflicts.
+	CreateModel(context.Context, *connect.Request[model.CreateModelRequest]) (*connect.Response[model.CreateModelResponse], error)
+	// Updates (or upserts) a model row; config is shallow-merged.
+	UpdateModel(context.Context, *connect.Request[model.UpdateModelRequest]) (*connect.Response[model.UpdateModelResponse], error)
+	// Deletes one model row from the caller scope.
+	DeleteModel(context.Context, *connect.Request[model.DeleteModelRequest]) (*connect.Response[model.DeleteModelResponse], error)
+	// Enables or disables one model, upserting the row when absent.
+	ToggleModelEnabled(context.Context, *connect.Request[model.ToggleModelEnabledRequest]) (*connect.Response[model.ToggleModelEnabledResponse], error)
+	// Enables or disables many models of one provider in a single upsert.
+	BatchToggleModels(context.Context, *connect.Request[model.BatchToggleModelsRequest]) (*connect.Response[model.BatchToggleModelsResponse], error)
+	// Upserts many models of one provider with the baseline builtin-protection
+	// and user-edit preservation rules.
+	BatchUpdateModels(context.Context, *connect.Request[model.BatchUpdateModelsRequest]) (*connect.Response[model.BatchUpdateModelsResponse], error)
+	// Deletes every model row of one provider in the caller scope.
+	ClearModelsByProvider(context.Context, *connect.Request[model.ClearModelsByProviderRequest]) (*connect.Response[model.ClearModelsByProviderResponse], error)
+	// Deletes remote models of one provider, demoting rows that carry a saved
+	// personal reasoning preference into preference-only shells.
+	ClearRemoteModels(context.Context, *connect.Request[model.ClearRemoteModelsRequest]) (*connect.Response[model.ClearRemoteModelsResponse], error)
+	// Persists the caller-scoped ordering of models within one provider.
+	UpdateModelOrder(context.Context, *connect.Request[model.UpdateModelOrderRequest]) (*connect.Response[model.UpdateModelOrderResponse], error)
+	// Returns the caller's personal reasoning defaults for one model instance.
+	GetModelReasoningConfig(context.Context, *connect.Request[model.GetModelReasoningConfigRequest]) (*connect.Response[model.GetModelReasoningConfigResponse], error)
+	// Partially updates the caller's personal reasoning defaults for one model
+	// instance (workspace_id IS NULL regardless of the active workspace).
+	UpdateModelReasoningConfig(context.Context, *connect.Request[model.UpdateModelReasoningConfigRequest]) (*connect.Response[model.UpdateModelReasoningConfigResponse], error)
+	// Returns every saved personal reasoning default keyed by
+	// "<provider_id>/<model_id>".
+	GetAllModelReasoningConfigs(context.Context, *connect.Request[model.GetAllModelReasoningConfigsRequest]) (*connect.Response[model.GetAllModelReasoningConfigsResponse], error)
 }
 
 // NewModelServiceClient constructs a client for the lobehub.v1.model.ModelService service. By
@@ -34,15 +164,335 @@ type ModelServiceClient interface {
 // The URL supplied here should be the base URL for the Connect or gRPC server (for example,
 // http://api.acme.com or https://acme.com/grpc).
 func NewModelServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ModelServiceClient {
-	return &modelServiceClient{}
+	baseURL = strings.TrimRight(baseURL, "/")
+	modelServiceMethods := model.File_lobehub_v1_model_model_proto.Services().ByName("ModelService").Methods()
+	return &modelServiceClient{
+		listProviders: connect.NewClient[model.ListProvidersRequest, model.ListProvidersResponse](
+			httpClient,
+			baseURL+ModelServiceListProvidersProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("ListProviders")),
+			connect.WithClientOptions(opts...),
+		),
+		getProvider: connect.NewClient[model.GetProviderRequest, model.GetProviderResponse](
+			httpClient,
+			baseURL+ModelServiceGetProviderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("GetProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		createProvider: connect.NewClient[model.CreateProviderRequest, model.CreateProviderResponse](
+			httpClient,
+			baseURL+ModelServiceCreateProviderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("CreateProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProvider: connect.NewClient[model.UpdateProviderRequest, model.UpdateProviderResponse](
+			httpClient,
+			baseURL+ModelServiceUpdateProviderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("UpdateProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProviderConfig: connect.NewClient[model.UpdateProviderConfigRequest, model.UpdateProviderConfigResponse](
+			httpClient,
+			baseURL+ModelServiceUpdateProviderConfigProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("UpdateProviderConfig")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteProvider: connect.NewClient[model.DeleteProviderRequest, model.DeleteProviderResponse](
+			httpClient,
+			baseURL+ModelServiceDeleteProviderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("DeleteProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		toggleProviderEnabled: connect.NewClient[model.ToggleProviderEnabledRequest, model.ToggleProviderEnabledResponse](
+			httpClient,
+			baseURL+ModelServiceToggleProviderEnabledProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("ToggleProviderEnabled")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProviderOrder: connect.NewClient[model.UpdateProviderOrderRequest, model.UpdateProviderOrderResponse](
+			httpClient,
+			baseURL+ModelServiceUpdateProviderOrderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("UpdateProviderOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		listModels: connect.NewClient[model.ListModelsRequest, model.ListModelsResponse](
+			httpClient,
+			baseURL+ModelServiceListModelsProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("ListModels")),
+			connect.WithClientOptions(opts...),
+		),
+		getModel: connect.NewClient[model.GetModelRequest, model.GetModelResponse](
+			httpClient,
+			baseURL+ModelServiceGetModelProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("GetModel")),
+			connect.WithClientOptions(opts...),
+		),
+		createModel: connect.NewClient[model.CreateModelRequest, model.CreateModelResponse](
+			httpClient,
+			baseURL+ModelServiceCreateModelProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("CreateModel")),
+			connect.WithClientOptions(opts...),
+		),
+		updateModel: connect.NewClient[model.UpdateModelRequest, model.UpdateModelResponse](
+			httpClient,
+			baseURL+ModelServiceUpdateModelProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("UpdateModel")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteModel: connect.NewClient[model.DeleteModelRequest, model.DeleteModelResponse](
+			httpClient,
+			baseURL+ModelServiceDeleteModelProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("DeleteModel")),
+			connect.WithClientOptions(opts...),
+		),
+		toggleModelEnabled: connect.NewClient[model.ToggleModelEnabledRequest, model.ToggleModelEnabledResponse](
+			httpClient,
+			baseURL+ModelServiceToggleModelEnabledProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("ToggleModelEnabled")),
+			connect.WithClientOptions(opts...),
+		),
+		batchToggleModels: connect.NewClient[model.BatchToggleModelsRequest, model.BatchToggleModelsResponse](
+			httpClient,
+			baseURL+ModelServiceBatchToggleModelsProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("BatchToggleModels")),
+			connect.WithClientOptions(opts...),
+		),
+		batchUpdateModels: connect.NewClient[model.BatchUpdateModelsRequest, model.BatchUpdateModelsResponse](
+			httpClient,
+			baseURL+ModelServiceBatchUpdateModelsProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("BatchUpdateModels")),
+			connect.WithClientOptions(opts...),
+		),
+		clearModelsByProvider: connect.NewClient[model.ClearModelsByProviderRequest, model.ClearModelsByProviderResponse](
+			httpClient,
+			baseURL+ModelServiceClearModelsByProviderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("ClearModelsByProvider")),
+			connect.WithClientOptions(opts...),
+		),
+		clearRemoteModels: connect.NewClient[model.ClearRemoteModelsRequest, model.ClearRemoteModelsResponse](
+			httpClient,
+			baseURL+ModelServiceClearRemoteModelsProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("ClearRemoteModels")),
+			connect.WithClientOptions(opts...),
+		),
+		updateModelOrder: connect.NewClient[model.UpdateModelOrderRequest, model.UpdateModelOrderResponse](
+			httpClient,
+			baseURL+ModelServiceUpdateModelOrderProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("UpdateModelOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		getModelReasoningConfig: connect.NewClient[model.GetModelReasoningConfigRequest, model.GetModelReasoningConfigResponse](
+			httpClient,
+			baseURL+ModelServiceGetModelReasoningConfigProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("GetModelReasoningConfig")),
+			connect.WithClientOptions(opts...),
+		),
+		updateModelReasoningConfig: connect.NewClient[model.UpdateModelReasoningConfigRequest, model.UpdateModelReasoningConfigResponse](
+			httpClient,
+			baseURL+ModelServiceUpdateModelReasoningConfigProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("UpdateModelReasoningConfig")),
+			connect.WithClientOptions(opts...),
+		),
+		getAllModelReasoningConfigs: connect.NewClient[model.GetAllModelReasoningConfigsRequest, model.GetAllModelReasoningConfigsResponse](
+			httpClient,
+			baseURL+ModelServiceGetAllModelReasoningConfigsProcedure,
+			connect.WithSchema(modelServiceMethods.ByName("GetAllModelReasoningConfigs")),
+			connect.WithClientOptions(opts...),
+		),
+	}
 }
 
 // modelServiceClient implements ModelServiceClient.
 type modelServiceClient struct {
+	listProviders               *connect.Client[model.ListProvidersRequest, model.ListProvidersResponse]
+	getProvider                 *connect.Client[model.GetProviderRequest, model.GetProviderResponse]
+	createProvider              *connect.Client[model.CreateProviderRequest, model.CreateProviderResponse]
+	updateProvider              *connect.Client[model.UpdateProviderRequest, model.UpdateProviderResponse]
+	updateProviderConfig        *connect.Client[model.UpdateProviderConfigRequest, model.UpdateProviderConfigResponse]
+	deleteProvider              *connect.Client[model.DeleteProviderRequest, model.DeleteProviderResponse]
+	toggleProviderEnabled       *connect.Client[model.ToggleProviderEnabledRequest, model.ToggleProviderEnabledResponse]
+	updateProviderOrder         *connect.Client[model.UpdateProviderOrderRequest, model.UpdateProviderOrderResponse]
+	listModels                  *connect.Client[model.ListModelsRequest, model.ListModelsResponse]
+	getModel                    *connect.Client[model.GetModelRequest, model.GetModelResponse]
+	createModel                 *connect.Client[model.CreateModelRequest, model.CreateModelResponse]
+	updateModel                 *connect.Client[model.UpdateModelRequest, model.UpdateModelResponse]
+	deleteModel                 *connect.Client[model.DeleteModelRequest, model.DeleteModelResponse]
+	toggleModelEnabled          *connect.Client[model.ToggleModelEnabledRequest, model.ToggleModelEnabledResponse]
+	batchToggleModels           *connect.Client[model.BatchToggleModelsRequest, model.BatchToggleModelsResponse]
+	batchUpdateModels           *connect.Client[model.BatchUpdateModelsRequest, model.BatchUpdateModelsResponse]
+	clearModelsByProvider       *connect.Client[model.ClearModelsByProviderRequest, model.ClearModelsByProviderResponse]
+	clearRemoteModels           *connect.Client[model.ClearRemoteModelsRequest, model.ClearRemoteModelsResponse]
+	updateModelOrder            *connect.Client[model.UpdateModelOrderRequest, model.UpdateModelOrderResponse]
+	getModelReasoningConfig     *connect.Client[model.GetModelReasoningConfigRequest, model.GetModelReasoningConfigResponse]
+	updateModelReasoningConfig  *connect.Client[model.UpdateModelReasoningConfigRequest, model.UpdateModelReasoningConfigResponse]
+	getAllModelReasoningConfigs *connect.Client[model.GetAllModelReasoningConfigsRequest, model.GetAllModelReasoningConfigsResponse]
+}
+
+// ListProviders calls lobehub.v1.model.ModelService.ListProviders.
+func (c *modelServiceClient) ListProviders(ctx context.Context, req *connect.Request[model.ListProvidersRequest]) (*connect.Response[model.ListProvidersResponse], error) {
+	return c.listProviders.CallUnary(ctx, req)
+}
+
+// GetProvider calls lobehub.v1.model.ModelService.GetProvider.
+func (c *modelServiceClient) GetProvider(ctx context.Context, req *connect.Request[model.GetProviderRequest]) (*connect.Response[model.GetProviderResponse], error) {
+	return c.getProvider.CallUnary(ctx, req)
+}
+
+// CreateProvider calls lobehub.v1.model.ModelService.CreateProvider.
+func (c *modelServiceClient) CreateProvider(ctx context.Context, req *connect.Request[model.CreateProviderRequest]) (*connect.Response[model.CreateProviderResponse], error) {
+	return c.createProvider.CallUnary(ctx, req)
+}
+
+// UpdateProvider calls lobehub.v1.model.ModelService.UpdateProvider.
+func (c *modelServiceClient) UpdateProvider(ctx context.Context, req *connect.Request[model.UpdateProviderRequest]) (*connect.Response[model.UpdateProviderResponse], error) {
+	return c.updateProvider.CallUnary(ctx, req)
+}
+
+// UpdateProviderConfig calls lobehub.v1.model.ModelService.UpdateProviderConfig.
+func (c *modelServiceClient) UpdateProviderConfig(ctx context.Context, req *connect.Request[model.UpdateProviderConfigRequest]) (*connect.Response[model.UpdateProviderConfigResponse], error) {
+	return c.updateProviderConfig.CallUnary(ctx, req)
+}
+
+// DeleteProvider calls lobehub.v1.model.ModelService.DeleteProvider.
+func (c *modelServiceClient) DeleteProvider(ctx context.Context, req *connect.Request[model.DeleteProviderRequest]) (*connect.Response[model.DeleteProviderResponse], error) {
+	return c.deleteProvider.CallUnary(ctx, req)
+}
+
+// ToggleProviderEnabled calls lobehub.v1.model.ModelService.ToggleProviderEnabled.
+func (c *modelServiceClient) ToggleProviderEnabled(ctx context.Context, req *connect.Request[model.ToggleProviderEnabledRequest]) (*connect.Response[model.ToggleProviderEnabledResponse], error) {
+	return c.toggleProviderEnabled.CallUnary(ctx, req)
+}
+
+// UpdateProviderOrder calls lobehub.v1.model.ModelService.UpdateProviderOrder.
+func (c *modelServiceClient) UpdateProviderOrder(ctx context.Context, req *connect.Request[model.UpdateProviderOrderRequest]) (*connect.Response[model.UpdateProviderOrderResponse], error) {
+	return c.updateProviderOrder.CallUnary(ctx, req)
+}
+
+// ListModels calls lobehub.v1.model.ModelService.ListModels.
+func (c *modelServiceClient) ListModels(ctx context.Context, req *connect.Request[model.ListModelsRequest]) (*connect.Response[model.ListModelsResponse], error) {
+	return c.listModels.CallUnary(ctx, req)
+}
+
+// GetModel calls lobehub.v1.model.ModelService.GetModel.
+func (c *modelServiceClient) GetModel(ctx context.Context, req *connect.Request[model.GetModelRequest]) (*connect.Response[model.GetModelResponse], error) {
+	return c.getModel.CallUnary(ctx, req)
+}
+
+// CreateModel calls lobehub.v1.model.ModelService.CreateModel.
+func (c *modelServiceClient) CreateModel(ctx context.Context, req *connect.Request[model.CreateModelRequest]) (*connect.Response[model.CreateModelResponse], error) {
+	return c.createModel.CallUnary(ctx, req)
+}
+
+// UpdateModel calls lobehub.v1.model.ModelService.UpdateModel.
+func (c *modelServiceClient) UpdateModel(ctx context.Context, req *connect.Request[model.UpdateModelRequest]) (*connect.Response[model.UpdateModelResponse], error) {
+	return c.updateModel.CallUnary(ctx, req)
+}
+
+// DeleteModel calls lobehub.v1.model.ModelService.DeleteModel.
+func (c *modelServiceClient) DeleteModel(ctx context.Context, req *connect.Request[model.DeleteModelRequest]) (*connect.Response[model.DeleteModelResponse], error) {
+	return c.deleteModel.CallUnary(ctx, req)
+}
+
+// ToggleModelEnabled calls lobehub.v1.model.ModelService.ToggleModelEnabled.
+func (c *modelServiceClient) ToggleModelEnabled(ctx context.Context, req *connect.Request[model.ToggleModelEnabledRequest]) (*connect.Response[model.ToggleModelEnabledResponse], error) {
+	return c.toggleModelEnabled.CallUnary(ctx, req)
+}
+
+// BatchToggleModels calls lobehub.v1.model.ModelService.BatchToggleModels.
+func (c *modelServiceClient) BatchToggleModels(ctx context.Context, req *connect.Request[model.BatchToggleModelsRequest]) (*connect.Response[model.BatchToggleModelsResponse], error) {
+	return c.batchToggleModels.CallUnary(ctx, req)
+}
+
+// BatchUpdateModels calls lobehub.v1.model.ModelService.BatchUpdateModels.
+func (c *modelServiceClient) BatchUpdateModels(ctx context.Context, req *connect.Request[model.BatchUpdateModelsRequest]) (*connect.Response[model.BatchUpdateModelsResponse], error) {
+	return c.batchUpdateModels.CallUnary(ctx, req)
+}
+
+// ClearModelsByProvider calls lobehub.v1.model.ModelService.ClearModelsByProvider.
+func (c *modelServiceClient) ClearModelsByProvider(ctx context.Context, req *connect.Request[model.ClearModelsByProviderRequest]) (*connect.Response[model.ClearModelsByProviderResponse], error) {
+	return c.clearModelsByProvider.CallUnary(ctx, req)
+}
+
+// ClearRemoteModels calls lobehub.v1.model.ModelService.ClearRemoteModels.
+func (c *modelServiceClient) ClearRemoteModels(ctx context.Context, req *connect.Request[model.ClearRemoteModelsRequest]) (*connect.Response[model.ClearRemoteModelsResponse], error) {
+	return c.clearRemoteModels.CallUnary(ctx, req)
+}
+
+// UpdateModelOrder calls lobehub.v1.model.ModelService.UpdateModelOrder.
+func (c *modelServiceClient) UpdateModelOrder(ctx context.Context, req *connect.Request[model.UpdateModelOrderRequest]) (*connect.Response[model.UpdateModelOrderResponse], error) {
+	return c.updateModelOrder.CallUnary(ctx, req)
+}
+
+// GetModelReasoningConfig calls lobehub.v1.model.ModelService.GetModelReasoningConfig.
+func (c *modelServiceClient) GetModelReasoningConfig(ctx context.Context, req *connect.Request[model.GetModelReasoningConfigRequest]) (*connect.Response[model.GetModelReasoningConfigResponse], error) {
+	return c.getModelReasoningConfig.CallUnary(ctx, req)
+}
+
+// UpdateModelReasoningConfig calls lobehub.v1.model.ModelService.UpdateModelReasoningConfig.
+func (c *modelServiceClient) UpdateModelReasoningConfig(ctx context.Context, req *connect.Request[model.UpdateModelReasoningConfigRequest]) (*connect.Response[model.UpdateModelReasoningConfigResponse], error) {
+	return c.updateModelReasoningConfig.CallUnary(ctx, req)
+}
+
+// GetAllModelReasoningConfigs calls lobehub.v1.model.ModelService.GetAllModelReasoningConfigs.
+func (c *modelServiceClient) GetAllModelReasoningConfigs(ctx context.Context, req *connect.Request[model.GetAllModelReasoningConfigsRequest]) (*connect.Response[model.GetAllModelReasoningConfigsResponse], error) {
+	return c.getAllModelReasoningConfigs.CallUnary(ctx, req)
 }
 
 // ModelServiceHandler is an implementation of the lobehub.v1.model.ModelService service.
 type ModelServiceHandler interface {
+	// Lists caller-scoped provider rows ordered by sort ASC, updated_at DESC.
+	ListProviders(context.Context, *connect.Request[model.ListProvidersRequest]) (*connect.Response[model.ListProvidersResponse], error)
+	// Returns one caller-scoped provider with decrypted key vaults. Restricted
+	// API keys receive the provider without key_vaults.
+	GetProvider(context.Context, *connect.Request[model.GetProviderRequest]) (*connect.Response[model.GetProviderResponse], error)
+	// Creates a provider row in the caller scope. Duplicate ids conflict.
+	CreateProvider(context.Context, *connect.Request[model.CreateProviderRequest]) (*connect.Response[model.CreateProviderResponse], error)
+	// Updates the editable profile fields of a caller-scoped provider.
+	UpdateProvider(context.Context, *connect.Request[model.UpdateProviderRequest]) (*connect.Response[model.UpdateProviderResponse], error)
+	// Merges key vaults / config into the caller-scoped provider, upserting the
+	// row when absent (baseline updateAiProviderConfig).
+	UpdateProviderConfig(context.Context, *connect.Request[model.UpdateProviderConfigRequest]) (*connect.Response[model.UpdateProviderConfigResponse], error)
+	// Deletes a provider and all of its models in the caller scope.
+	DeleteProvider(context.Context, *connect.Request[model.DeleteProviderRequest]) (*connect.Response[model.DeleteProviderResponse], error)
+	// Enables or disables a provider, upserting the row when absent.
+	ToggleProviderEnabled(context.Context, *connect.Request[model.ToggleProviderEnabledRequest]) (*connect.Response[model.ToggleProviderEnabledResponse], error)
+	// Persists the caller-scoped provider ordering.
+	UpdateProviderOrder(context.Context, *connect.Request[model.UpdateProviderOrderRequest]) (*connect.Response[model.UpdateProviderOrderResponse], error)
+	// Lists caller-scoped model rows. With provider_id set this is the
+	// provider-scoped list (baseline getAiProviderModelList); without it the
+	// caller's full model list is returned (baseline getAllModels).
+	ListModels(context.Context, *connect.Request[model.ListModelsRequest]) (*connect.Response[model.ListModelsResponse], error)
+	// Returns one caller-scoped model by id.
+	GetModel(context.Context, *connect.Request[model.GetModelRequest]) (*connect.Response[model.GetModelResponse], error)
+	// Creates a custom model in the caller scope. A preference-only shell is
+	// promoted instead of rejected; any other duplicate conflicts.
+	CreateModel(context.Context, *connect.Request[model.CreateModelRequest]) (*connect.Response[model.CreateModelResponse], error)
+	// Updates (or upserts) a model row; config is shallow-merged.
+	UpdateModel(context.Context, *connect.Request[model.UpdateModelRequest]) (*connect.Response[model.UpdateModelResponse], error)
+	// Deletes one model row from the caller scope.
+	DeleteModel(context.Context, *connect.Request[model.DeleteModelRequest]) (*connect.Response[model.DeleteModelResponse], error)
+	// Enables or disables one model, upserting the row when absent.
+	ToggleModelEnabled(context.Context, *connect.Request[model.ToggleModelEnabledRequest]) (*connect.Response[model.ToggleModelEnabledResponse], error)
+	// Enables or disables many models of one provider in a single upsert.
+	BatchToggleModels(context.Context, *connect.Request[model.BatchToggleModelsRequest]) (*connect.Response[model.BatchToggleModelsResponse], error)
+	// Upserts many models of one provider with the baseline builtin-protection
+	// and user-edit preservation rules.
+	BatchUpdateModels(context.Context, *connect.Request[model.BatchUpdateModelsRequest]) (*connect.Response[model.BatchUpdateModelsResponse], error)
+	// Deletes every model row of one provider in the caller scope.
+	ClearModelsByProvider(context.Context, *connect.Request[model.ClearModelsByProviderRequest]) (*connect.Response[model.ClearModelsByProviderResponse], error)
+	// Deletes remote models of one provider, demoting rows that carry a saved
+	// personal reasoning preference into preference-only shells.
+	ClearRemoteModels(context.Context, *connect.Request[model.ClearRemoteModelsRequest]) (*connect.Response[model.ClearRemoteModelsResponse], error)
+	// Persists the caller-scoped ordering of models within one provider.
+	UpdateModelOrder(context.Context, *connect.Request[model.UpdateModelOrderRequest]) (*connect.Response[model.UpdateModelOrderResponse], error)
+	// Returns the caller's personal reasoning defaults for one model instance.
+	GetModelReasoningConfig(context.Context, *connect.Request[model.GetModelReasoningConfigRequest]) (*connect.Response[model.GetModelReasoningConfigResponse], error)
+	// Partially updates the caller's personal reasoning defaults for one model
+	// instance (workspace_id IS NULL regardless of the active workspace).
+	UpdateModelReasoningConfig(context.Context, *connect.Request[model.UpdateModelReasoningConfigRequest]) (*connect.Response[model.UpdateModelReasoningConfigResponse], error)
+	// Returns every saved personal reasoning default keyed by
+	// "<provider_id>/<model_id>".
+	GetAllModelReasoningConfigs(context.Context, *connect.Request[model.GetAllModelReasoningConfigsRequest]) (*connect.Response[model.GetAllModelReasoningConfigsResponse], error)
 }
 
 // NewModelServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -51,8 +501,185 @@ type ModelServiceHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewModelServiceHandler(svc ModelServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	modelServiceMethods := model.File_lobehub_v1_model_model_proto.Services().ByName("ModelService").Methods()
+	modelServiceListProvidersHandler := connect.NewUnaryHandler(
+		ModelServiceListProvidersProcedure,
+		svc.ListProviders,
+		connect.WithSchema(modelServiceMethods.ByName("ListProviders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceGetProviderHandler := connect.NewUnaryHandler(
+		ModelServiceGetProviderProcedure,
+		svc.GetProvider,
+		connect.WithSchema(modelServiceMethods.ByName("GetProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceCreateProviderHandler := connect.NewUnaryHandler(
+		ModelServiceCreateProviderProcedure,
+		svc.CreateProvider,
+		connect.WithSchema(modelServiceMethods.ByName("CreateProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceUpdateProviderHandler := connect.NewUnaryHandler(
+		ModelServiceUpdateProviderProcedure,
+		svc.UpdateProvider,
+		connect.WithSchema(modelServiceMethods.ByName("UpdateProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceUpdateProviderConfigHandler := connect.NewUnaryHandler(
+		ModelServiceUpdateProviderConfigProcedure,
+		svc.UpdateProviderConfig,
+		connect.WithSchema(modelServiceMethods.ByName("UpdateProviderConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceDeleteProviderHandler := connect.NewUnaryHandler(
+		ModelServiceDeleteProviderProcedure,
+		svc.DeleteProvider,
+		connect.WithSchema(modelServiceMethods.ByName("DeleteProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceToggleProviderEnabledHandler := connect.NewUnaryHandler(
+		ModelServiceToggleProviderEnabledProcedure,
+		svc.ToggleProviderEnabled,
+		connect.WithSchema(modelServiceMethods.ByName("ToggleProviderEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceUpdateProviderOrderHandler := connect.NewUnaryHandler(
+		ModelServiceUpdateProviderOrderProcedure,
+		svc.UpdateProviderOrder,
+		connect.WithSchema(modelServiceMethods.ByName("UpdateProviderOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceListModelsHandler := connect.NewUnaryHandler(
+		ModelServiceListModelsProcedure,
+		svc.ListModels,
+		connect.WithSchema(modelServiceMethods.ByName("ListModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceGetModelHandler := connect.NewUnaryHandler(
+		ModelServiceGetModelProcedure,
+		svc.GetModel,
+		connect.WithSchema(modelServiceMethods.ByName("GetModel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceCreateModelHandler := connect.NewUnaryHandler(
+		ModelServiceCreateModelProcedure,
+		svc.CreateModel,
+		connect.WithSchema(modelServiceMethods.ByName("CreateModel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceUpdateModelHandler := connect.NewUnaryHandler(
+		ModelServiceUpdateModelProcedure,
+		svc.UpdateModel,
+		connect.WithSchema(modelServiceMethods.ByName("UpdateModel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceDeleteModelHandler := connect.NewUnaryHandler(
+		ModelServiceDeleteModelProcedure,
+		svc.DeleteModel,
+		connect.WithSchema(modelServiceMethods.ByName("DeleteModel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceToggleModelEnabledHandler := connect.NewUnaryHandler(
+		ModelServiceToggleModelEnabledProcedure,
+		svc.ToggleModelEnabled,
+		connect.WithSchema(modelServiceMethods.ByName("ToggleModelEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceBatchToggleModelsHandler := connect.NewUnaryHandler(
+		ModelServiceBatchToggleModelsProcedure,
+		svc.BatchToggleModels,
+		connect.WithSchema(modelServiceMethods.ByName("BatchToggleModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceBatchUpdateModelsHandler := connect.NewUnaryHandler(
+		ModelServiceBatchUpdateModelsProcedure,
+		svc.BatchUpdateModels,
+		connect.WithSchema(modelServiceMethods.ByName("BatchUpdateModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceClearModelsByProviderHandler := connect.NewUnaryHandler(
+		ModelServiceClearModelsByProviderProcedure,
+		svc.ClearModelsByProvider,
+		connect.WithSchema(modelServiceMethods.ByName("ClearModelsByProvider")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceClearRemoteModelsHandler := connect.NewUnaryHandler(
+		ModelServiceClearRemoteModelsProcedure,
+		svc.ClearRemoteModels,
+		connect.WithSchema(modelServiceMethods.ByName("ClearRemoteModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceUpdateModelOrderHandler := connect.NewUnaryHandler(
+		ModelServiceUpdateModelOrderProcedure,
+		svc.UpdateModelOrder,
+		connect.WithSchema(modelServiceMethods.ByName("UpdateModelOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceGetModelReasoningConfigHandler := connect.NewUnaryHandler(
+		ModelServiceGetModelReasoningConfigProcedure,
+		svc.GetModelReasoningConfig,
+		connect.WithSchema(modelServiceMethods.ByName("GetModelReasoningConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceUpdateModelReasoningConfigHandler := connect.NewUnaryHandler(
+		ModelServiceUpdateModelReasoningConfigProcedure,
+		svc.UpdateModelReasoningConfig,
+		connect.WithSchema(modelServiceMethods.ByName("UpdateModelReasoningConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelServiceGetAllModelReasoningConfigsHandler := connect.NewUnaryHandler(
+		ModelServiceGetAllModelReasoningConfigsProcedure,
+		svc.GetAllModelReasoningConfigs,
+		connect.WithSchema(modelServiceMethods.ByName("GetAllModelReasoningConfigs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.model.ModelService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ModelServiceListProvidersProcedure:
+			modelServiceListProvidersHandler.ServeHTTP(w, r)
+		case ModelServiceGetProviderProcedure:
+			modelServiceGetProviderHandler.ServeHTTP(w, r)
+		case ModelServiceCreateProviderProcedure:
+			modelServiceCreateProviderHandler.ServeHTTP(w, r)
+		case ModelServiceUpdateProviderProcedure:
+			modelServiceUpdateProviderHandler.ServeHTTP(w, r)
+		case ModelServiceUpdateProviderConfigProcedure:
+			modelServiceUpdateProviderConfigHandler.ServeHTTP(w, r)
+		case ModelServiceDeleteProviderProcedure:
+			modelServiceDeleteProviderHandler.ServeHTTP(w, r)
+		case ModelServiceToggleProviderEnabledProcedure:
+			modelServiceToggleProviderEnabledHandler.ServeHTTP(w, r)
+		case ModelServiceUpdateProviderOrderProcedure:
+			modelServiceUpdateProviderOrderHandler.ServeHTTP(w, r)
+		case ModelServiceListModelsProcedure:
+			modelServiceListModelsHandler.ServeHTTP(w, r)
+		case ModelServiceGetModelProcedure:
+			modelServiceGetModelHandler.ServeHTTP(w, r)
+		case ModelServiceCreateModelProcedure:
+			modelServiceCreateModelHandler.ServeHTTP(w, r)
+		case ModelServiceUpdateModelProcedure:
+			modelServiceUpdateModelHandler.ServeHTTP(w, r)
+		case ModelServiceDeleteModelProcedure:
+			modelServiceDeleteModelHandler.ServeHTTP(w, r)
+		case ModelServiceToggleModelEnabledProcedure:
+			modelServiceToggleModelEnabledHandler.ServeHTTP(w, r)
+		case ModelServiceBatchToggleModelsProcedure:
+			modelServiceBatchToggleModelsHandler.ServeHTTP(w, r)
+		case ModelServiceBatchUpdateModelsProcedure:
+			modelServiceBatchUpdateModelsHandler.ServeHTTP(w, r)
+		case ModelServiceClearModelsByProviderProcedure:
+			modelServiceClearModelsByProviderHandler.ServeHTTP(w, r)
+		case ModelServiceClearRemoteModelsProcedure:
+			modelServiceClearRemoteModelsHandler.ServeHTTP(w, r)
+		case ModelServiceUpdateModelOrderProcedure:
+			modelServiceUpdateModelOrderHandler.ServeHTTP(w, r)
+		case ModelServiceGetModelReasoningConfigProcedure:
+			modelServiceGetModelReasoningConfigHandler.ServeHTTP(w, r)
+		case ModelServiceUpdateModelReasoningConfigProcedure:
+			modelServiceUpdateModelReasoningConfigHandler.ServeHTTP(w, r)
+		case ModelServiceGetAllModelReasoningConfigsProcedure:
+			modelServiceGetAllModelReasoningConfigsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -61,3 +688,91 @@ func NewModelServiceHandler(svc ModelServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedModelServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedModelServiceHandler struct{}
+
+func (UnimplementedModelServiceHandler) ListProviders(context.Context, *connect.Request[model.ListProvidersRequest]) (*connect.Response[model.ListProvidersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.ListProviders is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) GetProvider(context.Context, *connect.Request[model.GetProviderRequest]) (*connect.Response[model.GetProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.GetProvider is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) CreateProvider(context.Context, *connect.Request[model.CreateProviderRequest]) (*connect.Response[model.CreateProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.CreateProvider is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) UpdateProvider(context.Context, *connect.Request[model.UpdateProviderRequest]) (*connect.Response[model.UpdateProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.UpdateProvider is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) UpdateProviderConfig(context.Context, *connect.Request[model.UpdateProviderConfigRequest]) (*connect.Response[model.UpdateProviderConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.UpdateProviderConfig is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) DeleteProvider(context.Context, *connect.Request[model.DeleteProviderRequest]) (*connect.Response[model.DeleteProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.DeleteProvider is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) ToggleProviderEnabled(context.Context, *connect.Request[model.ToggleProviderEnabledRequest]) (*connect.Response[model.ToggleProviderEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.ToggleProviderEnabled is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) UpdateProviderOrder(context.Context, *connect.Request[model.UpdateProviderOrderRequest]) (*connect.Response[model.UpdateProviderOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.UpdateProviderOrder is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) ListModels(context.Context, *connect.Request[model.ListModelsRequest]) (*connect.Response[model.ListModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.ListModels is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) GetModel(context.Context, *connect.Request[model.GetModelRequest]) (*connect.Response[model.GetModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.GetModel is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) CreateModel(context.Context, *connect.Request[model.CreateModelRequest]) (*connect.Response[model.CreateModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.CreateModel is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) UpdateModel(context.Context, *connect.Request[model.UpdateModelRequest]) (*connect.Response[model.UpdateModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.UpdateModel is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) DeleteModel(context.Context, *connect.Request[model.DeleteModelRequest]) (*connect.Response[model.DeleteModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.DeleteModel is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) ToggleModelEnabled(context.Context, *connect.Request[model.ToggleModelEnabledRequest]) (*connect.Response[model.ToggleModelEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.ToggleModelEnabled is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) BatchToggleModels(context.Context, *connect.Request[model.BatchToggleModelsRequest]) (*connect.Response[model.BatchToggleModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.BatchToggleModels is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) BatchUpdateModels(context.Context, *connect.Request[model.BatchUpdateModelsRequest]) (*connect.Response[model.BatchUpdateModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.BatchUpdateModels is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) ClearModelsByProvider(context.Context, *connect.Request[model.ClearModelsByProviderRequest]) (*connect.Response[model.ClearModelsByProviderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.ClearModelsByProvider is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) ClearRemoteModels(context.Context, *connect.Request[model.ClearRemoteModelsRequest]) (*connect.Response[model.ClearRemoteModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.ClearRemoteModels is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) UpdateModelOrder(context.Context, *connect.Request[model.UpdateModelOrderRequest]) (*connect.Response[model.UpdateModelOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.UpdateModelOrder is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) GetModelReasoningConfig(context.Context, *connect.Request[model.GetModelReasoningConfigRequest]) (*connect.Response[model.GetModelReasoningConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.GetModelReasoningConfig is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) UpdateModelReasoningConfig(context.Context, *connect.Request[model.UpdateModelReasoningConfigRequest]) (*connect.Response[model.UpdateModelReasoningConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.UpdateModelReasoningConfig is not implemented"))
+}
+
+func (UnimplementedModelServiceHandler) GetAllModelReasoningConfigs(context.Context, *connect.Request[model.GetAllModelReasoningConfigsRequest]) (*connect.Response[model.GetAllModelReasoningConfigsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.model.ModelService.GetAllModelReasoningConfigs is not implemented"))
+}

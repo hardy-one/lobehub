@@ -71,3 +71,29 @@ go test -count=1 ./internal/domain/model/...
 storage/metadata 更新、feedback 语义（data 保留、score 清空、团队 workspace 作用域、
 个人 user 隔离）、list 排序/limit/作用域、nil DB 与 context 取消；结束时 drop 临时库
 并断言无残留库（无 skip）。
+
+## 业务表 store（LOBE-822）
+
+除 tracing 的 sqlc/pgx 适配器外，本目录新增四个 `database/sql`（pgx stdlib）store，
+均以 `store.Scope{UserID, WorkspaceID}` 绑定已验证调用者：
+
+| 文件 | 表 | 主要能力 |
+| --- | --- | --- |
+| `provider_store.go` | `ai_providers` | `List`（sort ASC, updated_at DESC）、`Get`、`Ensure`（builtin 自动初始化）、`Create`、`Update`（presence patch）、`UpsertConfig`（keyVaults/config 合并）、`ToggleEnabled`、`UpdateOrder`（事务）、`Delete`（事务级联删除同 scope 的 `ai_models`） |
+| `model_store.go` | `ai_models` | `List`（provider 过滤/排序/limit/offset）、`Get` / `FindByIDAndProvider`、`Create`、`Upsert`（config 浅合并）、`Delete`、`ToggleEnabled`、`BatchToggle`、`BatchUpdate`（基线 builtin 保护 CASE + settings/sdkType 合并）、`ClearByProvider`、`ClearRemote`（保留 `chatConfig` 降级壳）、`UpdateOrder`、reasoning config 三方法（个人作用域 `workspace_id IS NULL`） |
+| `generation_store.go` | `generation_topics` / `generation_batches` / `generations` / `async_tasks` + `users` join | `GetAsyncTask` / `ListAsyncTasksByType` / `CheckTimeoutTasks`（298s）、`FindGenerationByID`（generation+batch+topic 三层 scope）、`ListGenerationBatchesByTopic`、`ListRecentGenerationBatches`（毫秒 keyset 游标）、`ListGenerationTopics` / `GetGenerationTopic` / `CreateGenerationTopic`（`gt_` 前缀 ID）/ `UpdateGenerationTopic` / `SetGenerationTopicVisibility`、`IsWorkspaceOwner` |
+| `usage_store.go` | `messages` + `topics` 存活检查 | `ListRecords`：`role='assistant'`、排除 `metadata.copied='true'`、排除回收站消息与回收站父 topic、可选 `agent_id` / 时间区间；优先 `usage` 列，回落 `metadata.usage` / `metadata.performance` / 旧扁平字段 |
+
+共同约定：
+
+- 作用域谓词：个人 `user_id = caller AND workspace_id IS NULL`；团队
+  `workspace_id = caller workspace`；`generation_topics` 叠加 `visibility` 过滤
+  （public/NULL 全员可见，private/owner 仅创建者）。
+- `ErrInvalidInput` / `ErrNotFound` / `ErrConflict` / `ErrScopeRequired` /
+  `ErrNilDB` 为稳定错误分类；唯一键冲突（SQLSTATE 23505）映射 `ErrConflict`。
+- `Optional[T]` 表示 patch presence：`Set=false` 不触碰列，`Set=true` + nil 清为
+  SQL NULL。
+- 测试：`catalog_store_pg_test.go`、`generation_usage_store_pg_test.go` 在真实
+  PostgreSQL 17 临时库 `lobe_native_model_tracing_store_*` 上覆盖生命周期、冲突、
+  scope 隔离、builtin 保护、remote 降级、reasoning config 个人作用域、可见性、
+  回收站过滤、游标分页与 usage 映射；结束后 drop 并检查无残留。

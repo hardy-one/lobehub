@@ -16,9 +16,9 @@
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes/authenticator/observer/rate limit/extra services）、`ServicePaths`、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、68 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务，以及 LOBE-788～792 新增 Meeting、Contact、ContactRequest、ContactTag、EmojiPack、TaskComment、TaskActivity、AgentMail 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
+| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、71 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务，LOBE-788～792 新增 Meeting、Contact、ContactRequest、ContactTag、EmojiPack、TaskComment、TaskActivity、AgentMail 服务，以及 LOBE-822 新增 ModelService、GenerationService、UsageService 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
 | `assembly_edge_i_pg_test.go` | 真实 PostgreSQL 17 + HTTP 探针：LOBE-788～792 八个新服务的 Connect 路径互不冲突、未认证 / 伪造 `X-User-Id` / 伪造 `X-Workspace-Id` 返回 401、认证后八个服务可达、伪造 actor 头与请求体 actor 不改变归属、identity/model/conversation/workspace/integration/knowledge 既有代表服务回归、实时监听 graceful shutdown 与幂等 Close |
-| `edge_traffic_matrix_pg_test.go` | 真实 PostgreSQL 17 临时库 + `assembly.New` + `httptest` 流量矩阵（LOBE-812）：API key 逐路径 scope 矩阵（identity/knowledge/conversation/workspace/integration/agent/edge 代表服务与本批新增 RPC）、会话/匿名主体不受 scope 限制、限流 429 + `Retry-After`（注入时钟）、`X-Request-Id`/`traceparent`/`tracestate` 与结构化访问日志/Observer、测试专用服务 panic recover、68 个已挂载服务的显式 scope 覆盖审计与 procedure override 校验 |
+| `edge_traffic_matrix_pg_test.go` | 真实 PostgreSQL 17 临时库 + `assembly.New` + `httptest` 流量矩阵（LOBE-812）：API key 逐路径 scope 矩阵（identity/knowledge/conversation/workspace/integration/agent/edge 代表服务与本批新增 RPC）、会话/匿名主体不受 scope 限制、限流 429 + `Retry-After`（注入时钟）、`X-Request-Id`/`traceparent`/`tracestate` 与结构化访问日志/Observer、测试专用服务 panic recover、71 个已挂载服务的显式 scope 覆盖审计与 procedure override 校验 |
 
 ## 2. 启动方式
 
@@ -84,18 +84,19 @@ OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 
 `edge/server.New` 必填 `ResourcePermissionService` 与 `LLMGenerationTracingService`，
 其余通过 `ServiceFactory` 封装各 `api.New*Handler(db, opts...).Handler(...)`，
-共挂载全部 68 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
+共挂载全部 71 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
 接入 LOBE-759～764 的 8 个项目 / 任务 / Agent 资源 / 上传 / 回收站服务，接入
 LOBE-766～770 的 10 个 Goal/Work/AgentQuota/AgentCronJob/AgentHistoryJob/
 DocumentComment/DocumentLike/DocumentShare/FileShare/KnowledgeBaseOps 服务，
 接入 LOBE-774～778 的 8 个 ProjectReview/ProjectSite/ProjectAgent/
 ProjectChatGroup/Operation/Intervention/Channel/OauthServer 服务，
 接入 LOBE-781～785 的 5 个 WorkspaceAudit/AgentEval/ChannelOps/Favorite/
-ResourceTransferRequest 服务，并接入 LOBE-788～792 的 8 个 Meeting/Contact/
-ContactRequest/ContactTag/EmojiPack/TaskComment/TaskActivity/AgentMail 服务）：
+ResourceTransferRequest 服务，接入 LOBE-788～792 的 8 个 Meeting/Contact/
+ContactRequest/ContactTag/EmojiPack/TaskComment/TaskActivity/AgentMail 服务，
+并接入 LOBE-822 的 3 个 ModelService/GenerationService/UsageService 服务）：
 
 认证属性：除 `lobehub.v1.identity.OauthHandoffService` 为有意公开的合约（无凭证
-可调用，单独验证 200）外，其余 67 个已挂载服务均要求 API Key 认证，未认证请求
+可调用，单独验证 200）外，其余 70 个已挂载服务均要求 API Key 认证，未认证请求
 返回 Connect `unauthenticated`（HTTP 401）；表格中该服务已标注为公开服务。
 
 | ConnectRPC 服务                                       | 路径前缀                                                | 实现来源                                                                                                             |
@@ -112,6 +113,9 @@ ContactRequest/ContactTag/EmojiPack/TaskComment/TaskActivity/AgentMail 服务）
 | `lobehub.v1.identity.FavoriteService`                 | `/lobehub.v1.identity.FavoriteService/`                 | `identity/api.NewFavoriteHandler`（注入 `identity/app.WithFavoriteClock(now)`）                                      |
 | `lobehub.v1.identity.ResourceTransferRequestService`  | `/lobehub.v1.identity.ResourceTransferRequestService/`  | `identity/api.NewTransferRequestHandler`（注入 `identity/app.WithTransferRequestClock(now)`）                        |
 | `lobehub.v1.model.LLMGenerationTracingService`        | `/lobehub.v1.model.LLMGenerationTracingService/`        | `model/api.NewLLMGenerationTracingHandler` + `model/app/tracing.NewService` + `model/store.NewTracingRepository`     |
+| `lobehub.v1.model.ModelService`                       | `/lobehub.v1.model.ModelService/`                       | `model/api.NewModelHandler` + `model/app.NewCatalogService` + `model/store.NewProviderStore` / `NewModelStore`（注入 clock 与 KeyVaults gateKeeper） |
+| `lobehub.v1.model.GenerationService`                  | `/lobehub.v1.model.GenerationService/`                  | `model/api.NewGenerationHandler` + `model/app.NewGenerationService` + `model/store.NewGenerationStore`（注入 clock）  |
+| `lobehub.v1.model.UsageService`                       | `/lobehub.v1.model.UsageService/`                       | `model/api.NewUsageHandler` + `model/app.NewUsageService` + `model/store.NewUsageStore`（注入 clock）                  |
 | `lobehub.v1.agent.AgentService`                       | `/lobehub.v1.agent.AgentService/`                       | `agent/api.NewAgentHandler`（Agent + AgentAccount，注入 clock 与 KeyVaults cipher）                                  |
 | `lobehub.v1.agent.AgentDocumentService`               | `/lobehub.v1.agent.AgentDocumentService/`               | `agent/api.NewDocumentHandler`（注入 `agent/api.WithClock(now)`）                                                    |
 | `lobehub.v1.agent.AgentShareService`                  | `/lobehub.v1.agent.AgentShareService/`                  | `agent/api.NewShareHandler`（注入 `agent/api.WithClock(now)`）                                                       |
@@ -179,9 +183,11 @@ HTTP 路由：
 
 ### 4.1 API key scope 覆盖审计（LOBE-812）
 
-- 已挂载服务：**68** 个；proto 中已挂载 RPC：**883** 个；显式 service 规则：
-  **68** 个（另保留未挂载占位 `IntegrationService` / `ModelService` 的 2 条规则）；
-  procedure 级覆盖：**39** 条；无规则缺失；未知 service/路径继续 fail closed。
+- 已挂载服务：**71** 个；proto 中已挂载 RPC：**918** 个；显式 service 规则：
+  **72** 个（另保留未挂载占位 `IntegrationService` 的 1 条规则）；
+  procedure 级覆盖：**41** 条（含 LOBE-822 的 `UpdateGenerationTopic` /
+  `SetGenerationTopicVisibility` 叠加 `file:write`）；无规则缺失；未知
+  service/路径继续 fail closed。
 - 审计对齐冻结基线 `packages/const/src/apiKeyScope.ts`，修复的语义不一致：
   - `AgentMailService`：`blocked` → `agent:read`/`agent:write`（基线
     `agentAccount.email` / `agentAccount.inbox`）；
@@ -258,13 +264,18 @@ HTTP 路由：
   `integrationOpts`（注入 clock；`AgentMailService` 仅使用 clock）。均不新增
   必填环境变量。LOBE-791 为对象存储写入删除闭环与 Document source 签名 URL，
   未新增 ConnectRPC 服务，既有 `FileService` / `UploadService` 保持挂载。
+- LOBE-822 新挂载服务：`ModelService`（provider/model 目录与用户配置）、
+  `GenerationService`（generation/batch/topic/async task）、`UsageService`（usage
+  查询）仅依赖 PostgreSQL 与 `KEY_VAULTS_SECRET`（既有必填项）；不新增必填环境
+  变量。`ModelService` 的 `GetProvider` 对受限 API Key 隐藏 `key_vaults`；
+  `GenerationService` 的 asset/config URL 解析端口默认 identity（S3 签名/代理
+  未接线，见 model 交付报告）。
 
 ### 5.1 明确未挂载服务
 
 | 服务                                        | 原因                                                              |
 | ------------------------------------------- | ----------------------------------------------------------------- |
 | `lobehub.v1.integration.IntegrationService` | Layer 0 空占位 proto（无 RPC），尚无业务 handler                  |
-| `lobehub.v1.model.ModelService`             | Layer 0 空占位 proto（无 RPC），尚无业务 handler                  |
 | `lobehub.internal.v1.WorkerService`         | 内部 worker gRPC 服务，由 Rust `lobe-worker` 提供，不属于 edge 面 |
 
 `lobe-core` 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth 回调、webhook 回调或
@@ -346,7 +357,7 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   - `TestEdgeTrafficMatrixPanicRecover`：经 `WithServices` 挂载测试专用 panic service，
     验证 500 + Connect `internal` 安全响应、panic/stack 仅进服务端日志、请求关联头
     保留、Observer 记录 500、panic 后真实服务继续可用；
-  - `TestEdgeTrafficMatrixScopeCoverageAudit`：从 `Runtime.ServicePaths()` 枚举 68 个
+  - `TestEdgeTrafficMatrixScopeCoverageAudit`：从 `Runtime.ServicePaths()` 枚举 71 个
     已挂载服务，断言每个服务有显式规则、39 条 procedure override 均指向真实已挂载
     RPC、未知路径 fail closed。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、

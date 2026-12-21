@@ -34,6 +34,7 @@ var (
 	storeTestRunPrefix string
 	storeTestDBName    string
 	storeTestPool      *pgxpool.Pool
+	storeTestSQLDB     *sql.DB
 	dbnamePattern      = regexp.MustCompile(`(?i)(\bdbname\s*=\s*)\S+`)
 )
 
@@ -82,6 +83,9 @@ func runStoreTestMain(m *testing.M) (exitCode int) {
 	fmt.Printf("[tracing store test] created temporary database %s on %s\n", storeTestDBName, version)
 
 	defer func() {
+		if storeTestSQLDB != nil {
+			_ = storeTestSQLDB.Close()
+		}
 		if storeTestPool != nil {
 			storeTestPool.Close()
 		}
@@ -146,6 +150,15 @@ func runStoreTestMain(m *testing.M) (exitCode int) {
 		return 1
 	}
 	storeTestPool = pool
+
+	sqlPool, err := sql.Open("pgx", testDSN)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[tracing store test] open database/sql: %v\n", err)
+		return 1
+	}
+	sqlPool.SetMaxOpenConns(8)
+	sqlPool.SetMaxIdleConns(2)
+	storeTestSQLDB = sqlPool
 
 	return m.Run()
 }

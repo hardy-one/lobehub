@@ -3,15 +3,281 @@
 /* eslint-disable */
 // @ts-nocheck
 
+import { BatchToggleModelsRequest, BatchToggleModelsResponse, BatchUpdateModelsRequest, BatchUpdateModelsResponse, ClearModelsByProviderRequest, ClearModelsByProviderResponse, ClearRemoteModelsRequest, ClearRemoteModelsResponse, CreateModelRequest, CreateModelResponse, CreateProviderRequest, CreateProviderResponse, DeleteModelRequest, DeleteModelResponse, DeleteProviderRequest, DeleteProviderResponse, GetAllModelReasoningConfigsRequest, GetAllModelReasoningConfigsResponse, GetModelReasoningConfigRequest, GetModelReasoningConfigResponse, GetModelRequest, GetModelResponse, GetProviderRequest, GetProviderResponse, ListModelsRequest, ListModelsResponse, ListProvidersRequest, ListProvidersResponse, ToggleModelEnabledRequest, ToggleModelEnabledResponse, ToggleProviderEnabledRequest, ToggleProviderEnabledResponse, UpdateModelOrderRequest, UpdateModelOrderResponse, UpdateModelReasoningConfigRequest, UpdateModelReasoningConfigResponse, UpdateModelRequest, UpdateModelResponse, UpdateProviderConfigRequest, UpdateProviderConfigResponse, UpdateProviderOrderRequest, UpdateProviderOrderResponse, UpdateProviderRequest, UpdateProviderResponse } from "./model_pb.js";
+import { MethodKind } from "@bufbuild/protobuf";
+
 /**
- * ModelService is the top-level ConnectRPC contract for the model bounded context.
- * Layer 0 placeholder: RPCs are added by the contract inventory tasks.
+ * ModelService is the top-level ConnectRPC contract for the model catalog and
+ * user provider configuration. It converges the Layer 0 placeholder into the
+ * baseline `aiProvider` / `aiModel` business surface that can be served from
+ * the frozen `ai_providers` / `ai_models` schema without calling an external
+ * model provider.
+ *
+ * Every RPC derives its actor and workspace exclusively from the verified
+ * kernel.ActorContext injected by the edge authn layer. Request messages never
+ * carry a caller user id or workspace id.
+ *
+ * Out of scope for this service (deferred to Layer 4 / runtime tasks):
+ *   - provider connectivity probes (real outbound model requests)
+ *   - runtime-state / heterogeneous-agent binding (builtin model-card catalog
+ *     merge and runtime capability probing)
  *
  * @generated from service lobehub.v1.model.ModelService
  */
 export const ModelService = {
   typeName: "lobehub.v1.model.ModelService",
   methods: {
+    /**
+     * Lists caller-scoped provider rows ordered by sort ASC, updated_at DESC.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.ListProviders
+     */
+    listProviders: {
+      name: "ListProviders",
+      I: ListProvidersRequest,
+      O: ListProvidersResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one caller-scoped provider with decrypted key vaults. Restricted
+     * API keys receive the provider without key_vaults.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.GetProvider
+     */
+    getProvider: {
+      name: "GetProvider",
+      I: GetProviderRequest,
+      O: GetProviderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a provider row in the caller scope. Duplicate ids conflict.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.CreateProvider
+     */
+    createProvider: {
+      name: "CreateProvider",
+      I: CreateProviderRequest,
+      O: CreateProviderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates the editable profile fields of a caller-scoped provider.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.UpdateProvider
+     */
+    updateProvider: {
+      name: "UpdateProvider",
+      I: UpdateProviderRequest,
+      O: UpdateProviderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Merges key vaults / config into the caller-scoped provider, upserting the
+     * row when absent (baseline updateAiProviderConfig).
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.UpdateProviderConfig
+     */
+    updateProviderConfig: {
+      name: "UpdateProviderConfig",
+      I: UpdateProviderConfigRequest,
+      O: UpdateProviderConfigResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes a provider and all of its models in the caller scope.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.DeleteProvider
+     */
+    deleteProvider: {
+      name: "DeleteProvider",
+      I: DeleteProviderRequest,
+      O: DeleteProviderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Enables or disables a provider, upserting the row when absent.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.ToggleProviderEnabled
+     */
+    toggleProviderEnabled: {
+      name: "ToggleProviderEnabled",
+      I: ToggleProviderEnabledRequest,
+      O: ToggleProviderEnabledResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Persists the caller-scoped provider ordering.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.UpdateProviderOrder
+     */
+    updateProviderOrder: {
+      name: "UpdateProviderOrder",
+      I: UpdateProviderOrderRequest,
+      O: UpdateProviderOrderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists caller-scoped model rows. With provider_id set this is the
+     * provider-scoped list (baseline getAiProviderModelList); without it the
+     * caller's full model list is returned (baseline getAllModels).
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.ListModels
+     */
+    listModels: {
+      name: "ListModels",
+      I: ListModelsRequest,
+      O: ListModelsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one caller-scoped model by id.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.GetModel
+     */
+    getModel: {
+      name: "GetModel",
+      I: GetModelRequest,
+      O: GetModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates a custom model in the caller scope. A preference-only shell is
+     * promoted instead of rejected; any other duplicate conflicts.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.CreateModel
+     */
+    createModel: {
+      name: "CreateModel",
+      I: CreateModelRequest,
+      O: CreateModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates (or upserts) a model row; config is shallow-merged.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.UpdateModel
+     */
+    updateModel: {
+      name: "UpdateModel",
+      I: UpdateModelRequest,
+      O: UpdateModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes one model row from the caller scope.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.DeleteModel
+     */
+    deleteModel: {
+      name: "DeleteModel",
+      I: DeleteModelRequest,
+      O: DeleteModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Enables or disables one model, upserting the row when absent.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.ToggleModelEnabled
+     */
+    toggleModelEnabled: {
+      name: "ToggleModelEnabled",
+      I: ToggleModelEnabledRequest,
+      O: ToggleModelEnabledResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Enables or disables many models of one provider in a single upsert.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.BatchToggleModels
+     */
+    batchToggleModels: {
+      name: "BatchToggleModels",
+      I: BatchToggleModelsRequest,
+      O: BatchToggleModelsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Upserts many models of one provider with the baseline builtin-protection
+     * and user-edit preservation rules.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.BatchUpdateModels
+     */
+    batchUpdateModels: {
+      name: "BatchUpdateModels",
+      I: BatchUpdateModelsRequest,
+      O: BatchUpdateModelsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes every model row of one provider in the caller scope.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.ClearModelsByProvider
+     */
+    clearModelsByProvider: {
+      name: "ClearModelsByProvider",
+      I: ClearModelsByProviderRequest,
+      O: ClearModelsByProviderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes remote models of one provider, demoting rows that carry a saved
+     * personal reasoning preference into preference-only shells.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.ClearRemoteModels
+     */
+    clearRemoteModels: {
+      name: "ClearRemoteModels",
+      I: ClearRemoteModelsRequest,
+      O: ClearRemoteModelsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Persists the caller-scoped ordering of models within one provider.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.UpdateModelOrder
+     */
+    updateModelOrder: {
+      name: "UpdateModelOrder",
+      I: UpdateModelOrderRequest,
+      O: UpdateModelOrderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the caller's personal reasoning defaults for one model instance.
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.GetModelReasoningConfig
+     */
+    getModelReasoningConfig: {
+      name: "GetModelReasoningConfig",
+      I: GetModelReasoningConfigRequest,
+      O: GetModelReasoningConfigResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Partially updates the caller's personal reasoning defaults for one model
+     * instance (workspace_id IS NULL regardless of the active workspace).
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.UpdateModelReasoningConfig
+     */
+    updateModelReasoningConfig: {
+      name: "UpdateModelReasoningConfig",
+      I: UpdateModelReasoningConfigRequest,
+      O: UpdateModelReasoningConfigResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns every saved personal reasoning default keyed by
+     * "<provider_id>/<model_id>".
+     *
+     * @generated from rpc lobehub.v1.model.ModelService.GetAllModelReasoningConfigs
+     */
+    getAllModelReasoningConfigs: {
+      name: "GetAllModelReasoningConfigs",
+      I: GetAllModelReasoningConfigsRequest,
+      O: GetAllModelReasoningConfigsResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 

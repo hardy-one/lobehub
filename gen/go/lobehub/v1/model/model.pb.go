@@ -9,7 +9,10 @@ package modelv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,20 +23,3626 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ProviderListItem mirrors the baseline AiProviderListItem projection.
+type ProviderListItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Description   *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Logo          *string                `protobuf:"bytes,4,opt,name=logo,proto3,oneof" json:"logo,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Sort          *int32                 `protobuf:"varint,6,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	Source        *string                `protobuf:"bytes,7,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderListItem) Reset() {
+	*x = ProviderListItem{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderListItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderListItem) ProtoMessage() {}
+
+func (x *ProviderListItem) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderListItem.ProtoReflect.Descriptor instead.
+func (*ProviderListItem) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ProviderListItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProviderListItem) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *ProviderListItem) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *ProviderListItem) GetLogo() string {
+	if x != nil && x.Logo != nil {
+		return *x.Logo
+	}
+	return ""
+}
+
+func (x *ProviderListItem) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *ProviderListItem) GetSort() int32 {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return 0
+}
+
+func (x *ProviderListItem) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+// Provider mirrors one public.ai_providers row with decrypted key vaults.
+// Nullable scalar columns are `optional`; JSONB columns are Struct (unset when
+// the SQL column is NULL).
+type Provider struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Description   *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Logo          *string                `protobuf:"bytes,4,opt,name=logo,proto3,oneof" json:"logo,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Sort          *int32                 `protobuf:"varint,6,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	Source        *string                `protobuf:"bytes,7,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	FetchOnClient *bool                  `protobuf:"varint,8,opt,name=fetch_on_client,json=fetchOnClient,proto3,oneof" json:"fetch_on_client,omitempty"`
+	CheckModel    *string                `protobuf:"bytes,9,opt,name=check_model,json=checkModel,proto3,oneof" json:"check_model,omitempty"`
+	KeyVaults     *structpb.Struct       `protobuf:"bytes,10,opt,name=key_vaults,json=keyVaults,proto3" json:"key_vaults,omitempty"`
+	Settings      *structpb.Struct       `protobuf:"bytes,11,opt,name=settings,proto3" json:"settings,omitempty"`
+	Config        *structpb.Struct       `protobuf:"bytes,12,opt,name=config,proto3" json:"config,omitempty"`
+	WorkspaceId   *string                `protobuf:"bytes,13,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Provider) Reset() {
+	*x = Provider{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Provider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Provider) ProtoMessage() {}
+
+func (x *Provider) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Provider.ProtoReflect.Descriptor instead.
+func (*Provider) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Provider) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Provider) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *Provider) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *Provider) GetLogo() string {
+	if x != nil && x.Logo != nil {
+		return *x.Logo
+	}
+	return ""
+}
+
+func (x *Provider) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *Provider) GetSort() int32 {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return 0
+}
+
+func (x *Provider) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+func (x *Provider) GetFetchOnClient() bool {
+	if x != nil && x.FetchOnClient != nil {
+		return *x.FetchOnClient
+	}
+	return false
+}
+
+func (x *Provider) GetCheckModel() string {
+	if x != nil && x.CheckModel != nil {
+		return *x.CheckModel
+	}
+	return ""
+}
+
+func (x *Provider) GetKeyVaults() *structpb.Struct {
+	if x != nil {
+		return x.KeyVaults
+	}
+	return nil
+}
+
+func (x *Provider) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *Provider) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *Provider) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *Provider) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Provider) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// Model mirrors one public.ai_models row. `sdk_type` is derived from
+// config.sdkType, falling back to settings.sdkType, matching the baseline list
+// projection.
+type Model struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId          string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	DisplayName         *string                `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
+	Description         *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Organization        *string                `protobuf:"bytes,5,opt,name=organization,proto3,oneof" json:"organization,omitempty"`
+	Enabled             *bool                  `protobuf:"varint,6,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Type                string                 `protobuf:"bytes,7,opt,name=type,proto3" json:"type,omitempty"`
+	Sort                *int32                 `protobuf:"varint,8,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	Source              *string                `protobuf:"bytes,9,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	ReleasedAt          *string                `protobuf:"bytes,10,opt,name=released_at,json=releasedAt,proto3,oneof" json:"released_at,omitempty"`
+	ContextWindowTokens *int32                 `protobuf:"varint,11,opt,name=context_window_tokens,json=contextWindowTokens,proto3,oneof" json:"context_window_tokens,omitempty"`
+	Abilities           *structpb.Struct       `protobuf:"bytes,12,opt,name=abilities,proto3" json:"abilities,omitempty"`
+	Parameters          *structpb.Struct       `protobuf:"bytes,13,opt,name=parameters,proto3" json:"parameters,omitempty"`
+	Pricing             *structpb.Struct       `protobuf:"bytes,14,opt,name=pricing,proto3" json:"pricing,omitempty"`
+	Config              *structpb.Struct       `protobuf:"bytes,15,opt,name=config,proto3" json:"config,omitempty"`
+	Settings            *structpb.Struct       `protobuf:"bytes,16,opt,name=settings,proto3" json:"settings,omitempty"`
+	SdkType             *string                `protobuf:"bytes,17,opt,name=sdk_type,json=sdkType,proto3,oneof" json:"sdk_type,omitempty"`
+	UserId              string                 `protobuf:"bytes,18,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	WorkspaceId         *string                `protobuf:"bytes,19,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	AccessedAt          *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	CreatedAt           *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *Model) Reset() {
+	*x = Model{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Model) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Model) ProtoMessage() {}
+
+func (x *Model) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Model.ProtoReflect.Descriptor instead.
+func (*Model) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Model) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Model) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *Model) GetDisplayName() string {
+	if x != nil && x.DisplayName != nil {
+		return *x.DisplayName
+	}
+	return ""
+}
+
+func (x *Model) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *Model) GetOrganization() string {
+	if x != nil && x.Organization != nil {
+		return *x.Organization
+	}
+	return ""
+}
+
+func (x *Model) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *Model) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *Model) GetSort() int32 {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return 0
+}
+
+func (x *Model) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+func (x *Model) GetReleasedAt() string {
+	if x != nil && x.ReleasedAt != nil {
+		return *x.ReleasedAt
+	}
+	return ""
+}
+
+func (x *Model) GetContextWindowTokens() int32 {
+	if x != nil && x.ContextWindowTokens != nil {
+		return *x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *Model) GetAbilities() *structpb.Struct {
+	if x != nil {
+		return x.Abilities
+	}
+	return nil
+}
+
+func (x *Model) GetParameters() *structpb.Struct {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *Model) GetPricing() *structpb.Struct {
+	if x != nil {
+		return x.Pricing
+	}
+	return nil
+}
+
+func (x *Model) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *Model) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *Model) GetSdkType() string {
+	if x != nil && x.SdkType != nil {
+		return *x.SdkType
+	}
+	return ""
+}
+
+func (x *Model) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *Model) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *Model) GetAccessedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessedAt
+	}
+	return nil
+}
+
+func (x *Model) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Model) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type ProviderSort struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Sort          int32                  `protobuf:"varint,2,opt,name=sort,proto3" json:"sort,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderSort) Reset() {
+	*x = ProviderSort{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderSort) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderSort) ProtoMessage() {}
+
+func (x *ProviderSort) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderSort.ProtoReflect.Descriptor instead.
+func (*ProviderSort) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ProviderSort) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProviderSort) GetSort() int32 {
+	if x != nil {
+		return x.Sort
+	}
+	return 0
+}
+
+type ModelSort struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Sort          int32                  `protobuf:"varint,2,opt,name=sort,proto3" json:"sort,omitempty"`
+	Type          *string                `protobuf:"bytes,3,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelSort) Reset() {
+	*x = ModelSort{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelSort) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelSort) ProtoMessage() {}
+
+func (x *ModelSort) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelSort.ProtoReflect.Descriptor instead.
+func (*ModelSort) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ModelSort) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelSort) GetSort() int32 {
+	if x != nil {
+		return x.Sort
+	}
+	return 0
+}
+
+func (x *ModelSort) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+// ModelWrite is the shared write shape for create/batch-update model inputs.
+// Unset optional fields are left untouched by the update path.
+type ModelWrite struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisplayName         *string                `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
+	Description         *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Organization        *string                `protobuf:"bytes,4,opt,name=organization,proto3,oneof" json:"organization,omitempty"`
+	Enabled             *bool                  `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Type                *string                `protobuf:"bytes,6,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	Sort                *int32                 `protobuf:"varint,7,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	Source              *string                `protobuf:"bytes,8,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	ReleasedAt          *string                `protobuf:"bytes,9,opt,name=released_at,json=releasedAt,proto3,oneof" json:"released_at,omitempty"`
+	ContextWindowTokens *int32                 `protobuf:"varint,10,opt,name=context_window_tokens,json=contextWindowTokens,proto3,oneof" json:"context_window_tokens,omitempty"`
+	Abilities           *structpb.Struct       `protobuf:"bytes,11,opt,name=abilities,proto3" json:"abilities,omitempty"`
+	Parameters          *structpb.Struct       `protobuf:"bytes,12,opt,name=parameters,proto3" json:"parameters,omitempty"`
+	Pricing             *structpb.Struct       `protobuf:"bytes,13,opt,name=pricing,proto3" json:"pricing,omitempty"`
+	Config              *structpb.Struct       `protobuf:"bytes,14,opt,name=config,proto3" json:"config,omitempty"`
+	Settings            *structpb.Struct       `protobuf:"bytes,15,opt,name=settings,proto3" json:"settings,omitempty"`
+	SdkType             *string                `protobuf:"bytes,16,opt,name=sdk_type,json=sdkType,proto3,oneof" json:"sdk_type,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ModelWrite) Reset() {
+	*x = ModelWrite{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelWrite) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelWrite) ProtoMessage() {}
+
+func (x *ModelWrite) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelWrite.ProtoReflect.Descriptor instead.
+func (*ModelWrite) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ModelWrite) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetDisplayName() string {
+	if x != nil && x.DisplayName != nil {
+		return *x.DisplayName
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetOrganization() string {
+	if x != nil && x.Organization != nil {
+		return *x.Organization
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *ModelWrite) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetSort() int32 {
+	if x != nil && x.Sort != nil {
+		return *x.Sort
+	}
+	return 0
+}
+
+func (x *ModelWrite) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetReleasedAt() string {
+	if x != nil && x.ReleasedAt != nil {
+		return *x.ReleasedAt
+	}
+	return ""
+}
+
+func (x *ModelWrite) GetContextWindowTokens() int32 {
+	if x != nil && x.ContextWindowTokens != nil {
+		return *x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *ModelWrite) GetAbilities() *structpb.Struct {
+	if x != nil {
+		return x.Abilities
+	}
+	return nil
+}
+
+func (x *ModelWrite) GetParameters() *structpb.Struct {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *ModelWrite) GetPricing() *structpb.Struct {
+	if x != nil {
+		return x.Pricing
+	}
+	return nil
+}
+
+func (x *ModelWrite) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *ModelWrite) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *ModelWrite) GetSdkType() string {
+	if x != nil && x.SdkType != nil {
+		return *x.SdkType
+	}
+	return ""
+}
+
+type ListProvidersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProvidersRequest) Reset() {
+	*x = ListProvidersRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProvidersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProvidersRequest) ProtoMessage() {}
+
+func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProvidersRequest.ProtoReflect.Descriptor instead.
+func (*ListProvidersRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{6}
+}
+
+type ListProvidersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Providers     []*ProviderListItem    `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProvidersResponse) Reset() {
+	*x = ListProvidersResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProvidersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProvidersResponse) ProtoMessage() {}
+
+func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProvidersResponse.ProtoReflect.Descriptor instead.
+func (*ListProvidersResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListProvidersResponse) GetProviders() []*ProviderListItem {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+type GetProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProviderRequest) Reset() {
+	*x = GetProviderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProviderRequest) ProtoMessage() {}
+
+func (x *GetProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProviderRequest.ProtoReflect.Descriptor instead.
+func (*GetProviderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetProviderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProviderResponse) Reset() {
+	*x = GetProviderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProviderResponse) ProtoMessage() {}
+
+func (x *GetProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProviderResponse.ProtoReflect.Descriptor instead.
+func (*GetProviderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetProviderResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type CreateProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description   *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Logo          *string                `protobuf:"bytes,4,opt,name=logo,proto3,oneof" json:"logo,omitempty"`
+	Source        *string                `protobuf:"bytes,5,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	SdkType       *string                `protobuf:"bytes,6,opt,name=sdk_type,json=sdkType,proto3,oneof" json:"sdk_type,omitempty"`
+	Settings      *structpb.Struct       `protobuf:"bytes,7,opt,name=settings,proto3" json:"settings,omitempty"`
+	Config        *structpb.Struct       `protobuf:"bytes,8,opt,name=config,proto3" json:"config,omitempty"`
+	KeyVaults     *structpb.Struct       `protobuf:"bytes,9,opt,name=key_vaults,json=keyVaults,proto3" json:"key_vaults,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateProviderRequest) Reset() {
+	*x = CreateProviderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateProviderRequest) ProtoMessage() {}
+
+func (x *CreateProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateProviderRequest.ProtoReflect.Descriptor instead.
+func (*CreateProviderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CreateProviderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetLogo() string {
+	if x != nil && x.Logo != nil {
+		return *x.Logo
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetSdkType() string {
+	if x != nil && x.SdkType != nil {
+		return *x.SdkType
+	}
+	return ""
+}
+
+func (x *CreateProviderRequest) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *CreateProviderRequest) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *CreateProviderRequest) GetKeyVaults() *structpb.Struct {
+	if x != nil {
+		return x.KeyVaults
+	}
+	return nil
+}
+
+type CreateProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateProviderResponse) Reset() {
+	*x = CreateProviderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateProviderResponse) ProtoMessage() {}
+
+func (x *CreateProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateProviderResponse.ProtoReflect.Descriptor instead.
+func (*CreateProviderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CreateProviderResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type UpdateProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description   *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Logo          *string                `protobuf:"bytes,4,opt,name=logo,proto3,oneof" json:"logo,omitempty"`
+	SdkType       *string                `protobuf:"bytes,5,opt,name=sdk_type,json=sdkType,proto3,oneof" json:"sdk_type,omitempty"`
+	Settings      *structpb.Struct       `protobuf:"bytes,6,opt,name=settings,proto3" json:"settings,omitempty"`
+	Config        *structpb.Struct       `protobuf:"bytes,7,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderRequest) Reset() {
+	*x = UpdateProviderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderRequest) ProtoMessage() {}
+
+func (x *UpdateProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProviderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *UpdateProviderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetLogo() string {
+	if x != nil && x.Logo != nil {
+		return *x.Logo
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetSdkType() string {
+	if x != nil && x.SdkType != nil {
+		return *x.SdkType
+	}
+	return ""
+}
+
+func (x *UpdateProviderRequest) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *UpdateProviderRequest) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+type UpdateProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderResponse) Reset() {
+	*x = UpdateProviderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderResponse) ProtoMessage() {}
+
+func (x *UpdateProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderResponse.ProtoReflect.Descriptor instead.
+func (*UpdateProviderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *UpdateProviderResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type UpdateProviderConfigRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	CheckModel    *string                `protobuf:"bytes,2,opt,name=check_model,json=checkModel,proto3,oneof" json:"check_model,omitempty"`
+	Config        *structpb.Struct       `protobuf:"bytes,3,opt,name=config,proto3" json:"config,omitempty"`
+	FetchOnClient *bool                  `protobuf:"varint,4,opt,name=fetch_on_client,json=fetchOnClient,proto3,oneof" json:"fetch_on_client,omitempty"`
+	KeyVaults     *structpb.Struct       `protobuf:"bytes,5,opt,name=key_vaults,json=keyVaults,proto3" json:"key_vaults,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderConfigRequest) Reset() {
+	*x = UpdateProviderConfigRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderConfigRequest) ProtoMessage() {}
+
+func (x *UpdateProviderConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderConfigRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProviderConfigRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UpdateProviderConfigRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateProviderConfigRequest) GetCheckModel() string {
+	if x != nil && x.CheckModel != nil {
+		return *x.CheckModel
+	}
+	return ""
+}
+
+func (x *UpdateProviderConfigRequest) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *UpdateProviderConfigRequest) GetFetchOnClient() bool {
+	if x != nil && x.FetchOnClient != nil {
+		return *x.FetchOnClient
+	}
+	return false
+}
+
+func (x *UpdateProviderConfigRequest) GetKeyVaults() *structpb.Struct {
+	if x != nil {
+		return x.KeyVaults
+	}
+	return nil
+}
+
+type UpdateProviderConfigResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderConfigResponse) Reset() {
+	*x = UpdateProviderConfigResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderConfigResponse) ProtoMessage() {}
+
+func (x *UpdateProviderConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderConfigResponse.ProtoReflect.Descriptor instead.
+func (*UpdateProviderConfigResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UpdateProviderConfigResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type DeleteProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProviderRequest) Reset() {
+	*x = DeleteProviderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProviderRequest) ProtoMessage() {}
+
+func (x *DeleteProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProviderRequest.ProtoReflect.Descriptor instead.
+func (*DeleteProviderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DeleteProviderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProviderResponse) Reset() {
+	*x = DeleteProviderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProviderResponse) ProtoMessage() {}
+
+func (x *DeleteProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProviderResponse.ProtoReflect.Descriptor instead.
+func (*DeleteProviderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{17}
+}
+
+type ToggleProviderEnabledRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToggleProviderEnabledRequest) Reset() {
+	*x = ToggleProviderEnabledRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToggleProviderEnabledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToggleProviderEnabledRequest) ProtoMessage() {}
+
+func (x *ToggleProviderEnabledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToggleProviderEnabledRequest.ProtoReflect.Descriptor instead.
+func (*ToggleProviderEnabledRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ToggleProviderEnabledRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ToggleProviderEnabledRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type ToggleProviderEnabledResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *Provider              `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToggleProviderEnabledResponse) Reset() {
+	*x = ToggleProviderEnabledResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToggleProviderEnabledResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToggleProviderEnabledResponse) ProtoMessage() {}
+
+func (x *ToggleProviderEnabledResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToggleProviderEnabledResponse.ProtoReflect.Descriptor instead.
+func (*ToggleProviderEnabledResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ToggleProviderEnabledResponse) GetProvider() *Provider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type UpdateProviderOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SortMap       []*ProviderSort        `protobuf:"bytes,1,rep,name=sort_map,json=sortMap,proto3" json:"sort_map,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderOrderRequest) Reset() {
+	*x = UpdateProviderOrderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderOrderRequest) ProtoMessage() {}
+
+func (x *UpdateProviderOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderOrderRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProviderOrderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UpdateProviderOrderRequest) GetSortMap() []*ProviderSort {
+	if x != nil {
+		return x.SortMap
+	}
+	return nil
+}
+
+type UpdateProviderOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProviderOrderResponse) Reset() {
+	*x = UpdateProviderOrderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProviderOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProviderOrderResponse) ProtoMessage() {}
+
+func (x *UpdateProviderOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProviderOrderResponse.ProtoReflect.Descriptor instead.
+func (*UpdateProviderOrderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{21}
+}
+
+type ListModelsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    *string                `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3,oneof" json:"provider_id,omitempty"`
+	Enabled       *bool                  `protobuf:"varint,2,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Type          *string                `protobuf:"bytes,3,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	Limit         *int32                 `protobuf:"varint,4,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	Offset        *int32                 `protobuf:"varint,5,opt,name=offset,proto3,oneof" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListModelsRequest) Reset() {
+	*x = ListModelsRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListModelsRequest) ProtoMessage() {}
+
+func (x *ListModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListModelsRequest.ProtoReflect.Descriptor instead.
+func (*ListModelsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListModelsRequest) GetProviderId() string {
+	if x != nil && x.ProviderId != nil {
+		return *x.ProviderId
+	}
+	return ""
+}
+
+func (x *ListModelsRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *ListModelsRequest) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+func (x *ListModelsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ListModelsRequest) GetOffset() int32 {
+	if x != nil && x.Offset != nil {
+		return *x.Offset
+	}
+	return 0
+}
+
+type ListModelsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Models        []*Model               `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListModelsResponse) Reset() {
+	*x = ListModelsResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListModelsResponse) ProtoMessage() {}
+
+func (x *ListModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListModelsResponse.ProtoReflect.Descriptor instead.
+func (*ListModelsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListModelsResponse) GetModels() []*Model {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+type GetModelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelRequest) Reset() {
+	*x = GetModelRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelRequest) ProtoMessage() {}
+
+func (x *GetModelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelRequest.ProtoReflect.Descriptor instead.
+func (*GetModelRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetModelRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetModelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelResponse) Reset() {
+	*x = GetModelResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelResponse) ProtoMessage() {}
+
+func (x *GetModelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelResponse.ProtoReflect.Descriptor instead.
+func (*GetModelResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetModelResponse) GetModel() *Model {
+	if x != nil {
+		return x.Model
+	}
+	return nil
+}
+
+type CreateModelRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId          string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	DisplayName         *string                `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
+	Description         *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Organization        *string                `protobuf:"bytes,5,opt,name=organization,proto3,oneof" json:"organization,omitempty"`
+	Type                *string                `protobuf:"bytes,6,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	ReleasedAt          *string                `protobuf:"bytes,7,opt,name=released_at,json=releasedAt,proto3,oneof" json:"released_at,omitempty"`
+	ContextWindowTokens *int32                 `protobuf:"varint,8,opt,name=context_window_tokens,json=contextWindowTokens,proto3,oneof" json:"context_window_tokens,omitempty"`
+	Abilities           *structpb.Struct       `protobuf:"bytes,9,opt,name=abilities,proto3" json:"abilities,omitempty"`
+	Parameters          *structpb.Struct       `protobuf:"bytes,10,opt,name=parameters,proto3" json:"parameters,omitempty"`
+	Pricing             *structpb.Struct       `protobuf:"bytes,11,opt,name=pricing,proto3" json:"pricing,omitempty"`
+	Config              *structpb.Struct       `protobuf:"bytes,12,opt,name=config,proto3" json:"config,omitempty"`
+	Settings            *structpb.Struct       `protobuf:"bytes,13,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *CreateModelRequest) Reset() {
+	*x = CreateModelRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateModelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateModelRequest) ProtoMessage() {}
+
+func (x *CreateModelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateModelRequest.ProtoReflect.Descriptor instead.
+func (*CreateModelRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CreateModelRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetDisplayName() string {
+	if x != nil && x.DisplayName != nil {
+		return *x.DisplayName
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetOrganization() string {
+	if x != nil && x.Organization != nil {
+		return *x.Organization
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetReleasedAt() string {
+	if x != nil && x.ReleasedAt != nil {
+		return *x.ReleasedAt
+	}
+	return ""
+}
+
+func (x *CreateModelRequest) GetContextWindowTokens() int32 {
+	if x != nil && x.ContextWindowTokens != nil {
+		return *x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *CreateModelRequest) GetAbilities() *structpb.Struct {
+	if x != nil {
+		return x.Abilities
+	}
+	return nil
+}
+
+func (x *CreateModelRequest) GetParameters() *structpb.Struct {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *CreateModelRequest) GetPricing() *structpb.Struct {
+	if x != nil {
+		return x.Pricing
+	}
+	return nil
+}
+
+func (x *CreateModelRequest) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *CreateModelRequest) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type CreateModelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Model         *Model                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateModelResponse) Reset() {
+	*x = CreateModelResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateModelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateModelResponse) ProtoMessage() {}
+
+func (x *CreateModelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateModelResponse.ProtoReflect.Descriptor instead.
+func (*CreateModelResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CreateModelResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CreateModelResponse) GetModel() *Model {
+	if x != nil {
+		return x.Model
+	}
+	return nil
+}
+
+type UpdateModelRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId          string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	DisplayName         *string                `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
+	Description         *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Organization        *string                `protobuf:"bytes,5,opt,name=organization,proto3,oneof" json:"organization,omitempty"`
+	Type                *string                `protobuf:"bytes,6,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	ReleasedAt          *string                `protobuf:"bytes,7,opt,name=released_at,json=releasedAt,proto3,oneof" json:"released_at,omitempty"`
+	ContextWindowTokens *int32                 `protobuf:"varint,8,opt,name=context_window_tokens,json=contextWindowTokens,proto3,oneof" json:"context_window_tokens,omitempty"`
+	Abilities           *structpb.Struct       `protobuf:"bytes,9,opt,name=abilities,proto3" json:"abilities,omitempty"`
+	Parameters          *structpb.Struct       `protobuf:"bytes,10,opt,name=parameters,proto3" json:"parameters,omitempty"`
+	Pricing             *structpb.Struct       `protobuf:"bytes,11,opt,name=pricing,proto3" json:"pricing,omitempty"`
+	Config              *structpb.Struct       `protobuf:"bytes,12,opt,name=config,proto3" json:"config,omitempty"`
+	Settings            *structpb.Struct       `protobuf:"bytes,13,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *UpdateModelRequest) Reset() {
+	*x = UpdateModelRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateModelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateModelRequest) ProtoMessage() {}
+
+func (x *UpdateModelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateModelRequest.ProtoReflect.Descriptor instead.
+func (*UpdateModelRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UpdateModelRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetDisplayName() string {
+	if x != nil && x.DisplayName != nil {
+		return *x.DisplayName
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetOrganization() string {
+	if x != nil && x.Organization != nil {
+		return *x.Organization
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetReleasedAt() string {
+	if x != nil && x.ReleasedAt != nil {
+		return *x.ReleasedAt
+	}
+	return ""
+}
+
+func (x *UpdateModelRequest) GetContextWindowTokens() int32 {
+	if x != nil && x.ContextWindowTokens != nil {
+		return *x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *UpdateModelRequest) GetAbilities() *structpb.Struct {
+	if x != nil {
+		return x.Abilities
+	}
+	return nil
+}
+
+func (x *UpdateModelRequest) GetParameters() *structpb.Struct {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *UpdateModelRequest) GetPricing() *structpb.Struct {
+	if x != nil {
+		return x.Pricing
+	}
+	return nil
+}
+
+func (x *UpdateModelRequest) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *UpdateModelRequest) GetSettings() *structpb.Struct {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type UpdateModelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateModelResponse) Reset() {
+	*x = UpdateModelResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateModelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateModelResponse) ProtoMessage() {}
+
+func (x *UpdateModelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateModelResponse.ProtoReflect.Descriptor instead.
+func (*UpdateModelResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *UpdateModelResponse) GetModel() *Model {
+	if x != nil {
+		return x.Model
+	}
+	return nil
+}
+
+type DeleteModelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId    string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteModelRequest) Reset() {
+	*x = DeleteModelRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteModelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteModelRequest) ProtoMessage() {}
+
+func (x *DeleteModelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteModelRequest.ProtoReflect.Descriptor instead.
+func (*DeleteModelRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DeleteModelRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeleteModelRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+type DeleteModelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteModelResponse) Reset() {
+	*x = DeleteModelResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteModelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteModelResponse) ProtoMessage() {}
+
+func (x *DeleteModelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteModelResponse.ProtoReflect.Descriptor instead.
+func (*DeleteModelResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{31}
+}
+
+type ToggleModelEnabledRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId    string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Enabled       bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Source        *string                `protobuf:"bytes,4,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	Type          *string                `protobuf:"bytes,5,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToggleModelEnabledRequest) Reset() {
+	*x = ToggleModelEnabledRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToggleModelEnabledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToggleModelEnabledRequest) ProtoMessage() {}
+
+func (x *ToggleModelEnabledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToggleModelEnabledRequest.ProtoReflect.Descriptor instead.
+func (*ToggleModelEnabledRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ToggleModelEnabledRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ToggleModelEnabledRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *ToggleModelEnabledRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *ToggleModelEnabledRequest) GetSource() string {
+	if x != nil && x.Source != nil {
+		return *x.Source
+	}
+	return ""
+}
+
+func (x *ToggleModelEnabledRequest) GetType() string {
+	if x != nil && x.Type != nil {
+		return *x.Type
+	}
+	return ""
+}
+
+type ToggleModelEnabledResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToggleModelEnabledResponse) Reset() {
+	*x = ToggleModelEnabledResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToggleModelEnabledResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToggleModelEnabledResponse) ProtoMessage() {}
+
+func (x *ToggleModelEnabledResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToggleModelEnabledResponse.ProtoReflect.Descriptor instead.
+func (*ToggleModelEnabledResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ToggleModelEnabledResponse) GetModel() *Model {
+	if x != nil {
+		return x.Model
+	}
+	return nil
+}
+
+type BatchToggleModelsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Models        []string               `protobuf:"bytes,2,rep,name=models,proto3" json:"models,omitempty"`
+	Enabled       bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchToggleModelsRequest) Reset() {
+	*x = BatchToggleModelsRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchToggleModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchToggleModelsRequest) ProtoMessage() {}
+
+func (x *BatchToggleModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchToggleModelsRequest.ProtoReflect.Descriptor instead.
+func (*BatchToggleModelsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *BatchToggleModelsRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *BatchToggleModelsRequest) GetModels() []string {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+func (x *BatchToggleModelsRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type BatchToggleModelsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchToggleModelsResponse) Reset() {
+	*x = BatchToggleModelsResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchToggleModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchToggleModelsResponse) ProtoMessage() {}
+
+func (x *BatchToggleModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchToggleModelsResponse.ProtoReflect.Descriptor instead.
+func (*BatchToggleModelsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{35}
+}
+
+type BatchUpdateModelsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Models        []*ModelWrite          `protobuf:"bytes,2,rep,name=models,proto3" json:"models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchUpdateModelsRequest) Reset() {
+	*x = BatchUpdateModelsRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchUpdateModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchUpdateModelsRequest) ProtoMessage() {}
+
+func (x *BatchUpdateModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchUpdateModelsRequest.ProtoReflect.Descriptor instead.
+func (*BatchUpdateModelsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *BatchUpdateModelsRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *BatchUpdateModelsRequest) GetModels() []*ModelWrite {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+type BatchUpdateModelsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Models        []*Model               `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchUpdateModelsResponse) Reset() {
+	*x = BatchUpdateModelsResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchUpdateModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchUpdateModelsResponse) ProtoMessage() {}
+
+func (x *BatchUpdateModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchUpdateModelsResponse.ProtoReflect.Descriptor instead.
+func (*BatchUpdateModelsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *BatchUpdateModelsResponse) GetModels() []*Model {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+type ClearModelsByProviderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearModelsByProviderRequest) Reset() {
+	*x = ClearModelsByProviderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearModelsByProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearModelsByProviderRequest) ProtoMessage() {}
+
+func (x *ClearModelsByProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearModelsByProviderRequest.ProtoReflect.Descriptor instead.
+func (*ClearModelsByProviderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ClearModelsByProviderRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+type ClearModelsByProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearModelsByProviderResponse) Reset() {
+	*x = ClearModelsByProviderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearModelsByProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearModelsByProviderResponse) ProtoMessage() {}
+
+func (x *ClearModelsByProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearModelsByProviderResponse.ProtoReflect.Descriptor instead.
+func (*ClearModelsByProviderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{39}
+}
+
+type ClearRemoteModelsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearRemoteModelsRequest) Reset() {
+	*x = ClearRemoteModelsRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearRemoteModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearRemoteModelsRequest) ProtoMessage() {}
+
+func (x *ClearRemoteModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearRemoteModelsRequest.ProtoReflect.Descriptor instead.
+func (*ClearRemoteModelsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ClearRemoteModelsRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+type ClearRemoteModelsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearRemoteModelsResponse) Reset() {
+	*x = ClearRemoteModelsResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearRemoteModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearRemoteModelsResponse) ProtoMessage() {}
+
+func (x *ClearRemoteModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearRemoteModelsResponse.ProtoReflect.Descriptor instead.
+func (*ClearRemoteModelsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{41}
+}
+
+type UpdateModelOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	SortMap       []*ModelSort           `protobuf:"bytes,2,rep,name=sort_map,json=sortMap,proto3" json:"sort_map,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateModelOrderRequest) Reset() {
+	*x = UpdateModelOrderRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateModelOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateModelOrderRequest) ProtoMessage() {}
+
+func (x *UpdateModelOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateModelOrderRequest.ProtoReflect.Descriptor instead.
+func (*UpdateModelOrderRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *UpdateModelOrderRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *UpdateModelOrderRequest) GetSortMap() []*ModelSort {
+	if x != nil {
+		return x.SortMap
+	}
+	return nil
+}
+
+type UpdateModelOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateModelOrderResponse) Reset() {
+	*x = UpdateModelOrderResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateModelOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateModelOrderResponse) ProtoMessage() {}
+
+func (x *UpdateModelOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateModelOrderResponse.ProtoReflect.Descriptor instead.
+func (*UpdateModelOrderResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{43}
+}
+
+type GetModelReasoningConfigRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId    string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelReasoningConfigRequest) Reset() {
+	*x = GetModelReasoningConfigRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelReasoningConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelReasoningConfigRequest) ProtoMessage() {}
+
+func (x *GetModelReasoningConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelReasoningConfigRequest.ProtoReflect.Descriptor instead.
+func (*GetModelReasoningConfigRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *GetModelReasoningConfigRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetModelReasoningConfigRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+type GetModelReasoningConfigResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// config.chatConfig for the caller's personal model-instance row; unset when
+	// the row or chatConfig is absent.
+	Config        *structpb.Struct `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelReasoningConfigResponse) Reset() {
+	*x = GetModelReasoningConfigResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelReasoningConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelReasoningConfigResponse) ProtoMessage() {}
+
+func (x *GetModelReasoningConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelReasoningConfigResponse.ProtoReflect.Descriptor instead.
+func (*GetModelReasoningConfigResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *GetModelReasoningConfigResponse) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+type UpdateModelReasoningConfigRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProviderId string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// Partial reasoning config (e.g. reasoningEffort / reasoningMode). Legacy
+	// effort keys are translated to reasoningEffort before persisting.
+	Value         *structpb.Struct `protobuf:"bytes,3,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateModelReasoningConfigRequest) Reset() {
+	*x = UpdateModelReasoningConfigRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateModelReasoningConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateModelReasoningConfigRequest) ProtoMessage() {}
+
+func (x *UpdateModelReasoningConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateModelReasoningConfigRequest.ProtoReflect.Descriptor instead.
+func (*UpdateModelReasoningConfigRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *UpdateModelReasoningConfigRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateModelReasoningConfigRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *UpdateModelReasoningConfigRequest) GetValue() *structpb.Struct {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+type UpdateModelReasoningConfigResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Config        *structpb.Struct       `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateModelReasoningConfigResponse) Reset() {
+	*x = UpdateModelReasoningConfigResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateModelReasoningConfigResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateModelReasoningConfigResponse) ProtoMessage() {}
+
+func (x *UpdateModelReasoningConfigResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateModelReasoningConfigResponse.ProtoReflect.Descriptor instead.
+func (*UpdateModelReasoningConfigResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *UpdateModelReasoningConfigResponse) GetConfig() *structpb.Struct {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+type GetAllModelReasoningConfigsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAllModelReasoningConfigsRequest) Reset() {
+	*x = GetAllModelReasoningConfigsRequest{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAllModelReasoningConfigsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAllModelReasoningConfigsRequest) ProtoMessage() {}
+
+func (x *GetAllModelReasoningConfigsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAllModelReasoningConfigsRequest.ProtoReflect.Descriptor instead.
+func (*GetAllModelReasoningConfigsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{48}
+}
+
+type GetAllModelReasoningConfigsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Keyed by "<provider_id>/<model_id>".
+	Configs       map[string]*structpb.Struct `protobuf:"bytes,1,rep,name=configs,proto3" json:"configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAllModelReasoningConfigsResponse) Reset() {
+	*x = GetAllModelReasoningConfigsResponse{}
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAllModelReasoningConfigsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAllModelReasoningConfigsResponse) ProtoMessage() {}
+
+func (x *GetAllModelReasoningConfigsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_model_model_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAllModelReasoningConfigsResponse.ProtoReflect.Descriptor instead.
+func (*GetAllModelReasoningConfigsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_model_model_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *GetAllModelReasoningConfigsResponse) GetConfigs() map[string]*structpb.Struct {
+	if x != nil {
+		return x.Configs
+	}
+	return nil
+}
+
 var File_lobehub_v1_model_model_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_model_model_proto_rawDesc = "" +
 	"\n" +
-	"\x1clobehub/v1/model/model.proto\x12\x10lobehub.v1.model2\x0e\n" +
-	"\fModelServiceBEZCgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1b\x06proto3"
+	"\x1clobehub/v1/model/model.proto\x12\x10lobehub.v1.model\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x92\x02\n" +
+	"\x10ProviderListItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04logo\x18\x04 \x01(\tH\x02R\x04logo\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x05 \x01(\bH\x03R\aenabled\x88\x01\x01\x12\x17\n" +
+	"\x04sort\x18\x06 \x01(\x05H\x04R\x04sort\x88\x01\x01\x12\x1b\n" +
+	"\x06source\x18\a \x01(\tH\x05R\x06source\x88\x01\x01B\a\n" +
+	"\x05_nameB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_logoB\n" +
+	"\n" +
+	"\b_enabledB\a\n" +
+	"\x05_sortB\t\n" +
+	"\a_source\"\xce\x05\n" +
+	"\bProvider\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04logo\x18\x04 \x01(\tH\x02R\x04logo\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x05 \x01(\bH\x03R\aenabled\x88\x01\x01\x12\x17\n" +
+	"\x04sort\x18\x06 \x01(\x05H\x04R\x04sort\x88\x01\x01\x12\x1b\n" +
+	"\x06source\x18\a \x01(\tH\x05R\x06source\x88\x01\x01\x12+\n" +
+	"\x0ffetch_on_client\x18\b \x01(\bH\x06R\rfetchOnClient\x88\x01\x01\x12$\n" +
+	"\vcheck_model\x18\t \x01(\tH\aR\n" +
+	"checkModel\x88\x01\x01\x126\n" +
+	"\n" +
+	"key_vaults\x18\n" +
+	" \x01(\v2\x17.google.protobuf.StructR\tkeyVaults\x123\n" +
+	"\bsettings\x18\v \x01(\v2\x17.google.protobuf.StructR\bsettings\x12/\n" +
+	"\x06config\x18\f \x01(\v2\x17.google.protobuf.StructR\x06config\x12&\n" +
+	"\fworkspace_id\x18\r \x01(\tH\bR\vworkspaceId\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\a\n" +
+	"\x05_nameB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_logoB\n" +
+	"\n" +
+	"\b_enabledB\a\n" +
+	"\x05_sortB\t\n" +
+	"\a_sourceB\x12\n" +
+	"\x10_fetch_on_clientB\x0e\n" +
+	"\f_check_modelB\x0f\n" +
+	"\r_workspace_id\"\xaf\b\n" +
+	"\x05Model\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12&\n" +
+	"\fdisplay_name\x18\x03 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12'\n" +
+	"\forganization\x18\x05 \x01(\tH\x02R\forganization\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x06 \x01(\bH\x03R\aenabled\x88\x01\x01\x12\x12\n" +
+	"\x04type\x18\a \x01(\tR\x04type\x12\x17\n" +
+	"\x04sort\x18\b \x01(\x05H\x04R\x04sort\x88\x01\x01\x12\x1b\n" +
+	"\x06source\x18\t \x01(\tH\x05R\x06source\x88\x01\x01\x12$\n" +
+	"\vreleased_at\x18\n" +
+	" \x01(\tH\x06R\n" +
+	"releasedAt\x88\x01\x01\x127\n" +
+	"\x15context_window_tokens\x18\v \x01(\x05H\aR\x13contextWindowTokens\x88\x01\x01\x125\n" +
+	"\tabilities\x18\f \x01(\v2\x17.google.protobuf.StructR\tabilities\x127\n" +
+	"\n" +
+	"parameters\x18\r \x01(\v2\x17.google.protobuf.StructR\n" +
+	"parameters\x121\n" +
+	"\apricing\x18\x0e \x01(\v2\x17.google.protobuf.StructR\apricing\x12/\n" +
+	"\x06config\x18\x0f \x01(\v2\x17.google.protobuf.StructR\x06config\x123\n" +
+	"\bsettings\x18\x10 \x01(\v2\x17.google.protobuf.StructR\bsettings\x12\x1e\n" +
+	"\bsdk_type\x18\x11 \x01(\tH\bR\asdkType\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\x12 \x01(\tR\x06userId\x12&\n" +
+	"\fworkspace_id\x18\x13 \x01(\tH\tR\vworkspaceId\x88\x01\x01\x12;\n" +
+	"\vaccessed_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"accessedAt\x129\n" +
+	"\n" +
+	"created_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0f\n" +
+	"\r_display_nameB\x0e\n" +
+	"\f_descriptionB\x0f\n" +
+	"\r_organizationB\n" +
+	"\n" +
+	"\b_enabledB\a\n" +
+	"\x05_sortB\t\n" +
+	"\a_sourceB\x0e\n" +
+	"\f_released_atB\x18\n" +
+	"\x16_context_window_tokensB\v\n" +
+	"\t_sdk_typeB\x0f\n" +
+	"\r_workspace_id\"2\n" +
+	"\fProviderSort\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04sort\x18\x02 \x01(\x05R\x04sort\"Q\n" +
+	"\tModelSort\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04sort\x18\x02 \x01(\x05R\x04sort\x12\x17\n" +
+	"\x04type\x18\x03 \x01(\tH\x00R\x04type\x88\x01\x01B\a\n" +
+	"\x05_type\"\x9c\x06\n" +
+	"\n" +
+	"ModelWrite\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
+	"\fdisplay_name\x18\x02 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12'\n" +
+	"\forganization\x18\x04 \x01(\tH\x02R\forganization\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x05 \x01(\bH\x03R\aenabled\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x06 \x01(\tH\x04R\x04type\x88\x01\x01\x12\x17\n" +
+	"\x04sort\x18\a \x01(\x05H\x05R\x04sort\x88\x01\x01\x12\x1b\n" +
+	"\x06source\x18\b \x01(\tH\x06R\x06source\x88\x01\x01\x12$\n" +
+	"\vreleased_at\x18\t \x01(\tH\aR\n" +
+	"releasedAt\x88\x01\x01\x127\n" +
+	"\x15context_window_tokens\x18\n" +
+	" \x01(\x05H\bR\x13contextWindowTokens\x88\x01\x01\x125\n" +
+	"\tabilities\x18\v \x01(\v2\x17.google.protobuf.StructR\tabilities\x127\n" +
+	"\n" +
+	"parameters\x18\f \x01(\v2\x17.google.protobuf.StructR\n" +
+	"parameters\x121\n" +
+	"\apricing\x18\r \x01(\v2\x17.google.protobuf.StructR\apricing\x12/\n" +
+	"\x06config\x18\x0e \x01(\v2\x17.google.protobuf.StructR\x06config\x123\n" +
+	"\bsettings\x18\x0f \x01(\v2\x17.google.protobuf.StructR\bsettings\x12\x1e\n" +
+	"\bsdk_type\x18\x10 \x01(\tH\tR\asdkType\x88\x01\x01B\x0f\n" +
+	"\r_display_nameB\x0e\n" +
+	"\f_descriptionB\x0f\n" +
+	"\r_organizationB\n" +
+	"\n" +
+	"\b_enabledB\a\n" +
+	"\x05_typeB\a\n" +
+	"\x05_sortB\t\n" +
+	"\a_sourceB\x0e\n" +
+	"\f_released_atB\x18\n" +
+	"\x16_context_window_tokensB\v\n" +
+	"\t_sdk_type\"\x16\n" +
+	"\x14ListProvidersRequest\"Y\n" +
+	"\x15ListProvidersResponse\x12@\n" +
+	"\tproviders\x18\x01 \x03(\v2\".lobehub.v1.model.ProviderListItemR\tproviders\"$\n" +
+	"\x12GetProviderRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"M\n" +
+	"\x13GetProviderResponse\x126\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1a.lobehub.v1.model.ProviderR\bprovider\"\x87\x03\n" +
+	"\x15CreateProviderRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04logo\x18\x04 \x01(\tH\x01R\x04logo\x88\x01\x01\x12\x1b\n" +
+	"\x06source\x18\x05 \x01(\tH\x02R\x06source\x88\x01\x01\x12\x1e\n" +
+	"\bsdk_type\x18\x06 \x01(\tH\x03R\asdkType\x88\x01\x01\x123\n" +
+	"\bsettings\x18\a \x01(\v2\x17.google.protobuf.StructR\bsettings\x12/\n" +
+	"\x06config\x18\b \x01(\v2\x17.google.protobuf.StructR\x06config\x126\n" +
+	"\n" +
+	"key_vaults\x18\t \x01(\v2\x17.google.protobuf.StructR\tkeyVaultsB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_logoB\t\n" +
+	"\a_sourceB\v\n" +
+	"\t_sdk_type\"P\n" +
+	"\x16CreateProviderResponse\x126\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1a.lobehub.v1.model.ProviderR\bprovider\"\xa7\x02\n" +
+	"\x15UpdateProviderRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04logo\x18\x04 \x01(\tH\x01R\x04logo\x88\x01\x01\x12\x1e\n" +
+	"\bsdk_type\x18\x05 \x01(\tH\x02R\asdkType\x88\x01\x01\x123\n" +
+	"\bsettings\x18\x06 \x01(\v2\x17.google.protobuf.StructR\bsettings\x12/\n" +
+	"\x06config\x18\a \x01(\v2\x17.google.protobuf.StructR\x06configB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_logoB\v\n" +
+	"\t_sdk_type\"P\n" +
+	"\x16UpdateProviderResponse\x126\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1a.lobehub.v1.model.ProviderR\bprovider\"\x8d\x02\n" +
+	"\x1bUpdateProviderConfigRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
+	"\vcheck_model\x18\x02 \x01(\tH\x00R\n" +
+	"checkModel\x88\x01\x01\x12/\n" +
+	"\x06config\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x06config\x12+\n" +
+	"\x0ffetch_on_client\x18\x04 \x01(\bH\x01R\rfetchOnClient\x88\x01\x01\x126\n" +
+	"\n" +
+	"key_vaults\x18\x05 \x01(\v2\x17.google.protobuf.StructR\tkeyVaultsB\x0e\n" +
+	"\f_check_modelB\x12\n" +
+	"\x10_fetch_on_client\"V\n" +
+	"\x1cUpdateProviderConfigResponse\x126\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1a.lobehub.v1.model.ProviderR\bprovider\"'\n" +
+	"\x15DeleteProviderRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
+	"\x16DeleteProviderResponse\"H\n" +
+	"\x1cToggleProviderEnabledRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\"W\n" +
+	"\x1dToggleProviderEnabledResponse\x126\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1a.lobehub.v1.model.ProviderR\bprovider\"W\n" +
+	"\x1aUpdateProviderOrderRequest\x129\n" +
+	"\bsort_map\x18\x01 \x03(\v2\x1e.lobehub.v1.model.ProviderSortR\asortMap\"\x1d\n" +
+	"\x1bUpdateProviderOrderResponse\"\xe3\x01\n" +
+	"\x11ListModelsRequest\x12$\n" +
+	"\vprovider_id\x18\x01 \x01(\tH\x00R\n" +
+	"providerId\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x02 \x01(\bH\x01R\aenabled\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x03 \x01(\tH\x02R\x04type\x88\x01\x01\x12\x19\n" +
+	"\x05limit\x18\x04 \x01(\x05H\x03R\x05limit\x88\x01\x01\x12\x1b\n" +
+	"\x06offset\x18\x05 \x01(\x05H\x04R\x06offset\x88\x01\x01B\x0e\n" +
+	"\f_provider_idB\n" +
+	"\n" +
+	"\b_enabledB\a\n" +
+	"\x05_typeB\b\n" +
+	"\x06_limitB\t\n" +
+	"\a_offset\"E\n" +
+	"\x12ListModelsResponse\x12/\n" +
+	"\x06models\x18\x01 \x03(\v2\x17.lobehub.v1.model.ModelR\x06models\"!\n" +
+	"\x0fGetModelRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"A\n" +
+	"\x10GetModelResponse\x12-\n" +
+	"\x05model\x18\x01 \x01(\v2\x17.lobehub.v1.model.ModelR\x05model\"\xa3\x05\n" +
+	"\x12CreateModelRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12&\n" +
+	"\fdisplay_name\x18\x03 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12'\n" +
+	"\forganization\x18\x05 \x01(\tH\x02R\forganization\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x06 \x01(\tH\x03R\x04type\x88\x01\x01\x12$\n" +
+	"\vreleased_at\x18\a \x01(\tH\x04R\n" +
+	"releasedAt\x88\x01\x01\x127\n" +
+	"\x15context_window_tokens\x18\b \x01(\x05H\x05R\x13contextWindowTokens\x88\x01\x01\x125\n" +
+	"\tabilities\x18\t \x01(\v2\x17.google.protobuf.StructR\tabilities\x127\n" +
+	"\n" +
+	"parameters\x18\n" +
+	" \x01(\v2\x17.google.protobuf.StructR\n" +
+	"parameters\x121\n" +
+	"\apricing\x18\v \x01(\v2\x17.google.protobuf.StructR\apricing\x12/\n" +
+	"\x06config\x18\f \x01(\v2\x17.google.protobuf.StructR\x06config\x123\n" +
+	"\bsettings\x18\r \x01(\v2\x17.google.protobuf.StructR\bsettingsB\x0f\n" +
+	"\r_display_nameB\x0e\n" +
+	"\f_descriptionB\x0f\n" +
+	"\r_organizationB\a\n" +
+	"\x05_typeB\x0e\n" +
+	"\f_released_atB\x18\n" +
+	"\x16_context_window_tokens\"T\n" +
+	"\x13CreateModelResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
+	"\x05model\x18\x02 \x01(\v2\x17.lobehub.v1.model.ModelR\x05model\"\xa3\x05\n" +
+	"\x12UpdateModelRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12&\n" +
+	"\fdisplay_name\x18\x03 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12'\n" +
+	"\forganization\x18\x05 \x01(\tH\x02R\forganization\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x06 \x01(\tH\x03R\x04type\x88\x01\x01\x12$\n" +
+	"\vreleased_at\x18\a \x01(\tH\x04R\n" +
+	"releasedAt\x88\x01\x01\x127\n" +
+	"\x15context_window_tokens\x18\b \x01(\x05H\x05R\x13contextWindowTokens\x88\x01\x01\x125\n" +
+	"\tabilities\x18\t \x01(\v2\x17.google.protobuf.StructR\tabilities\x127\n" +
+	"\n" +
+	"parameters\x18\n" +
+	" \x01(\v2\x17.google.protobuf.StructR\n" +
+	"parameters\x121\n" +
+	"\apricing\x18\v \x01(\v2\x17.google.protobuf.StructR\apricing\x12/\n" +
+	"\x06config\x18\f \x01(\v2\x17.google.protobuf.StructR\x06config\x123\n" +
+	"\bsettings\x18\r \x01(\v2\x17.google.protobuf.StructR\bsettingsB\x0f\n" +
+	"\r_display_nameB\x0e\n" +
+	"\f_descriptionB\x0f\n" +
+	"\r_organizationB\a\n" +
+	"\x05_typeB\x0e\n" +
+	"\f_released_atB\x18\n" +
+	"\x16_context_window_tokens\"D\n" +
+	"\x13UpdateModelResponse\x12-\n" +
+	"\x05model\x18\x01 \x01(\v2\x17.lobehub.v1.model.ModelR\x05model\"E\n" +
+	"\x12DeleteModelRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\"\x15\n" +
+	"\x13DeleteModelResponse\"\xb0\x01\n" +
+	"\x19ToggleModelEnabledRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\x12\x1b\n" +
+	"\x06source\x18\x04 \x01(\tH\x00R\x06source\x88\x01\x01\x12\x17\n" +
+	"\x04type\x18\x05 \x01(\tH\x01R\x04type\x88\x01\x01B\t\n" +
+	"\a_sourceB\a\n" +
+	"\x05_type\"K\n" +
+	"\x1aToggleModelEnabledResponse\x12-\n" +
+	"\x05model\x18\x01 \x01(\v2\x17.lobehub.v1.model.ModelR\x05model\"m\n" +
+	"\x18BatchToggleModelsRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x16\n" +
+	"\x06models\x18\x02 \x03(\tR\x06models\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"\x1b\n" +
+	"\x19BatchToggleModelsResponse\"q\n" +
+	"\x18BatchUpdateModelsRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x124\n" +
+	"\x06models\x18\x02 \x03(\v2\x1c.lobehub.v1.model.ModelWriteR\x06models\"L\n" +
+	"\x19BatchUpdateModelsResponse\x12/\n" +
+	"\x06models\x18\x01 \x03(\v2\x17.lobehub.v1.model.ModelR\x06models\"?\n" +
+	"\x1cClearModelsByProviderRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\"\x1f\n" +
+	"\x1dClearModelsByProviderResponse\";\n" +
+	"\x18ClearRemoteModelsRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\"\x1b\n" +
+	"\x19ClearRemoteModelsResponse\"r\n" +
+	"\x17UpdateModelOrderRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x126\n" +
+	"\bsort_map\x18\x02 \x03(\v2\x1b.lobehub.v1.model.ModelSortR\asortMap\"\x1a\n" +
+	"\x18UpdateModelOrderResponse\"Q\n" +
+	"\x1eGetModelReasoningConfigRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\"R\n" +
+	"\x1fGetModelReasoningConfigResponse\x12/\n" +
+	"\x06config\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06config\"\x83\x01\n" +
+	"!UpdateModelReasoningConfigRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12-\n" +
+	"\x05value\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x05value\"U\n" +
+	"\"UpdateModelReasoningConfigResponse\x12/\n" +
+	"\x06config\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06config\"$\n" +
+	"\"GetAllModelReasoningConfigsRequest\"\xd8\x01\n" +
+	"#GetAllModelReasoningConfigsResponse\x12\\\n" +
+	"\aconfigs\x18\x01 \x03(\v2B.lobehub.v1.model.GetAllModelReasoningConfigsResponse.ConfigsEntryR\aconfigs\x1aS\n" +
+	"\fConfigsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12-\n" +
+	"\x05value\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x05value:\x028\x012\xd7\x12\n" +
+	"\fModelService\x12`\n" +
+	"\rListProviders\x12&.lobehub.v1.model.ListProvidersRequest\x1a'.lobehub.v1.model.ListProvidersResponse\x12Z\n" +
+	"\vGetProvider\x12$.lobehub.v1.model.GetProviderRequest\x1a%.lobehub.v1.model.GetProviderResponse\x12c\n" +
+	"\x0eCreateProvider\x12'.lobehub.v1.model.CreateProviderRequest\x1a(.lobehub.v1.model.CreateProviderResponse\x12c\n" +
+	"\x0eUpdateProvider\x12'.lobehub.v1.model.UpdateProviderRequest\x1a(.lobehub.v1.model.UpdateProviderResponse\x12u\n" +
+	"\x14UpdateProviderConfig\x12-.lobehub.v1.model.UpdateProviderConfigRequest\x1a..lobehub.v1.model.UpdateProviderConfigResponse\x12c\n" +
+	"\x0eDeleteProvider\x12'.lobehub.v1.model.DeleteProviderRequest\x1a(.lobehub.v1.model.DeleteProviderResponse\x12x\n" +
+	"\x15ToggleProviderEnabled\x12..lobehub.v1.model.ToggleProviderEnabledRequest\x1a/.lobehub.v1.model.ToggleProviderEnabledResponse\x12r\n" +
+	"\x13UpdateProviderOrder\x12,.lobehub.v1.model.UpdateProviderOrderRequest\x1a-.lobehub.v1.model.UpdateProviderOrderResponse\x12W\n" +
+	"\n" +
+	"ListModels\x12#.lobehub.v1.model.ListModelsRequest\x1a$.lobehub.v1.model.ListModelsResponse\x12Q\n" +
+	"\bGetModel\x12!.lobehub.v1.model.GetModelRequest\x1a\".lobehub.v1.model.GetModelResponse\x12Z\n" +
+	"\vCreateModel\x12$.lobehub.v1.model.CreateModelRequest\x1a%.lobehub.v1.model.CreateModelResponse\x12Z\n" +
+	"\vUpdateModel\x12$.lobehub.v1.model.UpdateModelRequest\x1a%.lobehub.v1.model.UpdateModelResponse\x12Z\n" +
+	"\vDeleteModel\x12$.lobehub.v1.model.DeleteModelRequest\x1a%.lobehub.v1.model.DeleteModelResponse\x12o\n" +
+	"\x12ToggleModelEnabled\x12+.lobehub.v1.model.ToggleModelEnabledRequest\x1a,.lobehub.v1.model.ToggleModelEnabledResponse\x12l\n" +
+	"\x11BatchToggleModels\x12*.lobehub.v1.model.BatchToggleModelsRequest\x1a+.lobehub.v1.model.BatchToggleModelsResponse\x12l\n" +
+	"\x11BatchUpdateModels\x12*.lobehub.v1.model.BatchUpdateModelsRequest\x1a+.lobehub.v1.model.BatchUpdateModelsResponse\x12x\n" +
+	"\x15ClearModelsByProvider\x12..lobehub.v1.model.ClearModelsByProviderRequest\x1a/.lobehub.v1.model.ClearModelsByProviderResponse\x12l\n" +
+	"\x11ClearRemoteModels\x12*.lobehub.v1.model.ClearRemoteModelsRequest\x1a+.lobehub.v1.model.ClearRemoteModelsResponse\x12i\n" +
+	"\x10UpdateModelOrder\x12).lobehub.v1.model.UpdateModelOrderRequest\x1a*.lobehub.v1.model.UpdateModelOrderResponse\x12~\n" +
+	"\x17GetModelReasoningConfig\x120.lobehub.v1.model.GetModelReasoningConfigRequest\x1a1.lobehub.v1.model.GetModelReasoningConfigResponse\x12\x87\x01\n" +
+	"\x1aUpdateModelReasoningConfig\x123.lobehub.v1.model.UpdateModelReasoningConfigRequest\x1a4.lobehub.v1.model.UpdateModelReasoningConfigResponse\x12\x8a\x01\n" +
+	"\x1bGetAllModelReasoningConfigs\x124.lobehub.v1.model.GetAllModelReasoningConfigsRequest\x1a5.lobehub.v1.model.GetAllModelReasoningConfigsResponseBEZCgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/model;modelv1b\x06proto3"
 
-var file_lobehub_v1_model_model_proto_goTypes = []any{}
+var (
+	file_lobehub_v1_model_model_proto_rawDescOnce sync.Once
+	file_lobehub_v1_model_model_proto_rawDescData []byte
+)
+
+func file_lobehub_v1_model_model_proto_rawDescGZIP() []byte {
+	file_lobehub_v1_model_model_proto_rawDescOnce.Do(func() {
+		file_lobehub_v1_model_model_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_lobehub_v1_model_model_proto_rawDesc), len(file_lobehub_v1_model_model_proto_rawDesc)))
+	})
+	return file_lobehub_v1_model_model_proto_rawDescData
+}
+
+var file_lobehub_v1_model_model_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_lobehub_v1_model_model_proto_goTypes = []any{
+	(*ProviderListItem)(nil),                    // 0: lobehub.v1.model.ProviderListItem
+	(*Provider)(nil),                            // 1: lobehub.v1.model.Provider
+	(*Model)(nil),                               // 2: lobehub.v1.model.Model
+	(*ProviderSort)(nil),                        // 3: lobehub.v1.model.ProviderSort
+	(*ModelSort)(nil),                           // 4: lobehub.v1.model.ModelSort
+	(*ModelWrite)(nil),                          // 5: lobehub.v1.model.ModelWrite
+	(*ListProvidersRequest)(nil),                // 6: lobehub.v1.model.ListProvidersRequest
+	(*ListProvidersResponse)(nil),               // 7: lobehub.v1.model.ListProvidersResponse
+	(*GetProviderRequest)(nil),                  // 8: lobehub.v1.model.GetProviderRequest
+	(*GetProviderResponse)(nil),                 // 9: lobehub.v1.model.GetProviderResponse
+	(*CreateProviderRequest)(nil),               // 10: lobehub.v1.model.CreateProviderRequest
+	(*CreateProviderResponse)(nil),              // 11: lobehub.v1.model.CreateProviderResponse
+	(*UpdateProviderRequest)(nil),               // 12: lobehub.v1.model.UpdateProviderRequest
+	(*UpdateProviderResponse)(nil),              // 13: lobehub.v1.model.UpdateProviderResponse
+	(*UpdateProviderConfigRequest)(nil),         // 14: lobehub.v1.model.UpdateProviderConfigRequest
+	(*UpdateProviderConfigResponse)(nil),        // 15: lobehub.v1.model.UpdateProviderConfigResponse
+	(*DeleteProviderRequest)(nil),               // 16: lobehub.v1.model.DeleteProviderRequest
+	(*DeleteProviderResponse)(nil),              // 17: lobehub.v1.model.DeleteProviderResponse
+	(*ToggleProviderEnabledRequest)(nil),        // 18: lobehub.v1.model.ToggleProviderEnabledRequest
+	(*ToggleProviderEnabledResponse)(nil),       // 19: lobehub.v1.model.ToggleProviderEnabledResponse
+	(*UpdateProviderOrderRequest)(nil),          // 20: lobehub.v1.model.UpdateProviderOrderRequest
+	(*UpdateProviderOrderResponse)(nil),         // 21: lobehub.v1.model.UpdateProviderOrderResponse
+	(*ListModelsRequest)(nil),                   // 22: lobehub.v1.model.ListModelsRequest
+	(*ListModelsResponse)(nil),                  // 23: lobehub.v1.model.ListModelsResponse
+	(*GetModelRequest)(nil),                     // 24: lobehub.v1.model.GetModelRequest
+	(*GetModelResponse)(nil),                    // 25: lobehub.v1.model.GetModelResponse
+	(*CreateModelRequest)(nil),                  // 26: lobehub.v1.model.CreateModelRequest
+	(*CreateModelResponse)(nil),                 // 27: lobehub.v1.model.CreateModelResponse
+	(*UpdateModelRequest)(nil),                  // 28: lobehub.v1.model.UpdateModelRequest
+	(*UpdateModelResponse)(nil),                 // 29: lobehub.v1.model.UpdateModelResponse
+	(*DeleteModelRequest)(nil),                  // 30: lobehub.v1.model.DeleteModelRequest
+	(*DeleteModelResponse)(nil),                 // 31: lobehub.v1.model.DeleteModelResponse
+	(*ToggleModelEnabledRequest)(nil),           // 32: lobehub.v1.model.ToggleModelEnabledRequest
+	(*ToggleModelEnabledResponse)(nil),          // 33: lobehub.v1.model.ToggleModelEnabledResponse
+	(*BatchToggleModelsRequest)(nil),            // 34: lobehub.v1.model.BatchToggleModelsRequest
+	(*BatchToggleModelsResponse)(nil),           // 35: lobehub.v1.model.BatchToggleModelsResponse
+	(*BatchUpdateModelsRequest)(nil),            // 36: lobehub.v1.model.BatchUpdateModelsRequest
+	(*BatchUpdateModelsResponse)(nil),           // 37: lobehub.v1.model.BatchUpdateModelsResponse
+	(*ClearModelsByProviderRequest)(nil),        // 38: lobehub.v1.model.ClearModelsByProviderRequest
+	(*ClearModelsByProviderResponse)(nil),       // 39: lobehub.v1.model.ClearModelsByProviderResponse
+	(*ClearRemoteModelsRequest)(nil),            // 40: lobehub.v1.model.ClearRemoteModelsRequest
+	(*ClearRemoteModelsResponse)(nil),           // 41: lobehub.v1.model.ClearRemoteModelsResponse
+	(*UpdateModelOrderRequest)(nil),             // 42: lobehub.v1.model.UpdateModelOrderRequest
+	(*UpdateModelOrderResponse)(nil),            // 43: lobehub.v1.model.UpdateModelOrderResponse
+	(*GetModelReasoningConfigRequest)(nil),      // 44: lobehub.v1.model.GetModelReasoningConfigRequest
+	(*GetModelReasoningConfigResponse)(nil),     // 45: lobehub.v1.model.GetModelReasoningConfigResponse
+	(*UpdateModelReasoningConfigRequest)(nil),   // 46: lobehub.v1.model.UpdateModelReasoningConfigRequest
+	(*UpdateModelReasoningConfigResponse)(nil),  // 47: lobehub.v1.model.UpdateModelReasoningConfigResponse
+	(*GetAllModelReasoningConfigsRequest)(nil),  // 48: lobehub.v1.model.GetAllModelReasoningConfigsRequest
+	(*GetAllModelReasoningConfigsResponse)(nil), // 49: lobehub.v1.model.GetAllModelReasoningConfigsResponse
+	nil,                           // 50: lobehub.v1.model.GetAllModelReasoningConfigsResponse.ConfigsEntry
+	(*structpb.Struct)(nil),       // 51: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 52: google.protobuf.Timestamp
+}
 var file_lobehub_v1_model_model_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	51, // 0: lobehub.v1.model.Provider.key_vaults:type_name -> google.protobuf.Struct
+	51, // 1: lobehub.v1.model.Provider.settings:type_name -> google.protobuf.Struct
+	51, // 2: lobehub.v1.model.Provider.config:type_name -> google.protobuf.Struct
+	52, // 3: lobehub.v1.model.Provider.created_at:type_name -> google.protobuf.Timestamp
+	52, // 4: lobehub.v1.model.Provider.updated_at:type_name -> google.protobuf.Timestamp
+	51, // 5: lobehub.v1.model.Model.abilities:type_name -> google.protobuf.Struct
+	51, // 6: lobehub.v1.model.Model.parameters:type_name -> google.protobuf.Struct
+	51, // 7: lobehub.v1.model.Model.pricing:type_name -> google.protobuf.Struct
+	51, // 8: lobehub.v1.model.Model.config:type_name -> google.protobuf.Struct
+	51, // 9: lobehub.v1.model.Model.settings:type_name -> google.protobuf.Struct
+	52, // 10: lobehub.v1.model.Model.accessed_at:type_name -> google.protobuf.Timestamp
+	52, // 11: lobehub.v1.model.Model.created_at:type_name -> google.protobuf.Timestamp
+	52, // 12: lobehub.v1.model.Model.updated_at:type_name -> google.protobuf.Timestamp
+	51, // 13: lobehub.v1.model.ModelWrite.abilities:type_name -> google.protobuf.Struct
+	51, // 14: lobehub.v1.model.ModelWrite.parameters:type_name -> google.protobuf.Struct
+	51, // 15: lobehub.v1.model.ModelWrite.pricing:type_name -> google.protobuf.Struct
+	51, // 16: lobehub.v1.model.ModelWrite.config:type_name -> google.protobuf.Struct
+	51, // 17: lobehub.v1.model.ModelWrite.settings:type_name -> google.protobuf.Struct
+	0,  // 18: lobehub.v1.model.ListProvidersResponse.providers:type_name -> lobehub.v1.model.ProviderListItem
+	1,  // 19: lobehub.v1.model.GetProviderResponse.provider:type_name -> lobehub.v1.model.Provider
+	51, // 20: lobehub.v1.model.CreateProviderRequest.settings:type_name -> google.protobuf.Struct
+	51, // 21: lobehub.v1.model.CreateProviderRequest.config:type_name -> google.protobuf.Struct
+	51, // 22: lobehub.v1.model.CreateProviderRequest.key_vaults:type_name -> google.protobuf.Struct
+	1,  // 23: lobehub.v1.model.CreateProviderResponse.provider:type_name -> lobehub.v1.model.Provider
+	51, // 24: lobehub.v1.model.UpdateProviderRequest.settings:type_name -> google.protobuf.Struct
+	51, // 25: lobehub.v1.model.UpdateProviderRequest.config:type_name -> google.protobuf.Struct
+	1,  // 26: lobehub.v1.model.UpdateProviderResponse.provider:type_name -> lobehub.v1.model.Provider
+	51, // 27: lobehub.v1.model.UpdateProviderConfigRequest.config:type_name -> google.protobuf.Struct
+	51, // 28: lobehub.v1.model.UpdateProviderConfigRequest.key_vaults:type_name -> google.protobuf.Struct
+	1,  // 29: lobehub.v1.model.UpdateProviderConfigResponse.provider:type_name -> lobehub.v1.model.Provider
+	1,  // 30: lobehub.v1.model.ToggleProviderEnabledResponse.provider:type_name -> lobehub.v1.model.Provider
+	3,  // 31: lobehub.v1.model.UpdateProviderOrderRequest.sort_map:type_name -> lobehub.v1.model.ProviderSort
+	2,  // 32: lobehub.v1.model.ListModelsResponse.models:type_name -> lobehub.v1.model.Model
+	2,  // 33: lobehub.v1.model.GetModelResponse.model:type_name -> lobehub.v1.model.Model
+	51, // 34: lobehub.v1.model.CreateModelRequest.abilities:type_name -> google.protobuf.Struct
+	51, // 35: lobehub.v1.model.CreateModelRequest.parameters:type_name -> google.protobuf.Struct
+	51, // 36: lobehub.v1.model.CreateModelRequest.pricing:type_name -> google.protobuf.Struct
+	51, // 37: lobehub.v1.model.CreateModelRequest.config:type_name -> google.protobuf.Struct
+	51, // 38: lobehub.v1.model.CreateModelRequest.settings:type_name -> google.protobuf.Struct
+	2,  // 39: lobehub.v1.model.CreateModelResponse.model:type_name -> lobehub.v1.model.Model
+	51, // 40: lobehub.v1.model.UpdateModelRequest.abilities:type_name -> google.protobuf.Struct
+	51, // 41: lobehub.v1.model.UpdateModelRequest.parameters:type_name -> google.protobuf.Struct
+	51, // 42: lobehub.v1.model.UpdateModelRequest.pricing:type_name -> google.protobuf.Struct
+	51, // 43: lobehub.v1.model.UpdateModelRequest.config:type_name -> google.protobuf.Struct
+	51, // 44: lobehub.v1.model.UpdateModelRequest.settings:type_name -> google.protobuf.Struct
+	2,  // 45: lobehub.v1.model.UpdateModelResponse.model:type_name -> lobehub.v1.model.Model
+	2,  // 46: lobehub.v1.model.ToggleModelEnabledResponse.model:type_name -> lobehub.v1.model.Model
+	5,  // 47: lobehub.v1.model.BatchUpdateModelsRequest.models:type_name -> lobehub.v1.model.ModelWrite
+	2,  // 48: lobehub.v1.model.BatchUpdateModelsResponse.models:type_name -> lobehub.v1.model.Model
+	4,  // 49: lobehub.v1.model.UpdateModelOrderRequest.sort_map:type_name -> lobehub.v1.model.ModelSort
+	51, // 50: lobehub.v1.model.GetModelReasoningConfigResponse.config:type_name -> google.protobuf.Struct
+	51, // 51: lobehub.v1.model.UpdateModelReasoningConfigRequest.value:type_name -> google.protobuf.Struct
+	51, // 52: lobehub.v1.model.UpdateModelReasoningConfigResponse.config:type_name -> google.protobuf.Struct
+	50, // 53: lobehub.v1.model.GetAllModelReasoningConfigsResponse.configs:type_name -> lobehub.v1.model.GetAllModelReasoningConfigsResponse.ConfigsEntry
+	51, // 54: lobehub.v1.model.GetAllModelReasoningConfigsResponse.ConfigsEntry.value:type_name -> google.protobuf.Struct
+	6,  // 55: lobehub.v1.model.ModelService.ListProviders:input_type -> lobehub.v1.model.ListProvidersRequest
+	8,  // 56: lobehub.v1.model.ModelService.GetProvider:input_type -> lobehub.v1.model.GetProviderRequest
+	10, // 57: lobehub.v1.model.ModelService.CreateProvider:input_type -> lobehub.v1.model.CreateProviderRequest
+	12, // 58: lobehub.v1.model.ModelService.UpdateProvider:input_type -> lobehub.v1.model.UpdateProviderRequest
+	14, // 59: lobehub.v1.model.ModelService.UpdateProviderConfig:input_type -> lobehub.v1.model.UpdateProviderConfigRequest
+	16, // 60: lobehub.v1.model.ModelService.DeleteProvider:input_type -> lobehub.v1.model.DeleteProviderRequest
+	18, // 61: lobehub.v1.model.ModelService.ToggleProviderEnabled:input_type -> lobehub.v1.model.ToggleProviderEnabledRequest
+	20, // 62: lobehub.v1.model.ModelService.UpdateProviderOrder:input_type -> lobehub.v1.model.UpdateProviderOrderRequest
+	22, // 63: lobehub.v1.model.ModelService.ListModels:input_type -> lobehub.v1.model.ListModelsRequest
+	24, // 64: lobehub.v1.model.ModelService.GetModel:input_type -> lobehub.v1.model.GetModelRequest
+	26, // 65: lobehub.v1.model.ModelService.CreateModel:input_type -> lobehub.v1.model.CreateModelRequest
+	28, // 66: lobehub.v1.model.ModelService.UpdateModel:input_type -> lobehub.v1.model.UpdateModelRequest
+	30, // 67: lobehub.v1.model.ModelService.DeleteModel:input_type -> lobehub.v1.model.DeleteModelRequest
+	32, // 68: lobehub.v1.model.ModelService.ToggleModelEnabled:input_type -> lobehub.v1.model.ToggleModelEnabledRequest
+	34, // 69: lobehub.v1.model.ModelService.BatchToggleModels:input_type -> lobehub.v1.model.BatchToggleModelsRequest
+	36, // 70: lobehub.v1.model.ModelService.BatchUpdateModels:input_type -> lobehub.v1.model.BatchUpdateModelsRequest
+	38, // 71: lobehub.v1.model.ModelService.ClearModelsByProvider:input_type -> lobehub.v1.model.ClearModelsByProviderRequest
+	40, // 72: lobehub.v1.model.ModelService.ClearRemoteModels:input_type -> lobehub.v1.model.ClearRemoteModelsRequest
+	42, // 73: lobehub.v1.model.ModelService.UpdateModelOrder:input_type -> lobehub.v1.model.UpdateModelOrderRequest
+	44, // 74: lobehub.v1.model.ModelService.GetModelReasoningConfig:input_type -> lobehub.v1.model.GetModelReasoningConfigRequest
+	46, // 75: lobehub.v1.model.ModelService.UpdateModelReasoningConfig:input_type -> lobehub.v1.model.UpdateModelReasoningConfigRequest
+	48, // 76: lobehub.v1.model.ModelService.GetAllModelReasoningConfigs:input_type -> lobehub.v1.model.GetAllModelReasoningConfigsRequest
+	7,  // 77: lobehub.v1.model.ModelService.ListProviders:output_type -> lobehub.v1.model.ListProvidersResponse
+	9,  // 78: lobehub.v1.model.ModelService.GetProvider:output_type -> lobehub.v1.model.GetProviderResponse
+	11, // 79: lobehub.v1.model.ModelService.CreateProvider:output_type -> lobehub.v1.model.CreateProviderResponse
+	13, // 80: lobehub.v1.model.ModelService.UpdateProvider:output_type -> lobehub.v1.model.UpdateProviderResponse
+	15, // 81: lobehub.v1.model.ModelService.UpdateProviderConfig:output_type -> lobehub.v1.model.UpdateProviderConfigResponse
+	17, // 82: lobehub.v1.model.ModelService.DeleteProvider:output_type -> lobehub.v1.model.DeleteProviderResponse
+	19, // 83: lobehub.v1.model.ModelService.ToggleProviderEnabled:output_type -> lobehub.v1.model.ToggleProviderEnabledResponse
+	21, // 84: lobehub.v1.model.ModelService.UpdateProviderOrder:output_type -> lobehub.v1.model.UpdateProviderOrderResponse
+	23, // 85: lobehub.v1.model.ModelService.ListModels:output_type -> lobehub.v1.model.ListModelsResponse
+	25, // 86: lobehub.v1.model.ModelService.GetModel:output_type -> lobehub.v1.model.GetModelResponse
+	27, // 87: lobehub.v1.model.ModelService.CreateModel:output_type -> lobehub.v1.model.CreateModelResponse
+	29, // 88: lobehub.v1.model.ModelService.UpdateModel:output_type -> lobehub.v1.model.UpdateModelResponse
+	31, // 89: lobehub.v1.model.ModelService.DeleteModel:output_type -> lobehub.v1.model.DeleteModelResponse
+	33, // 90: lobehub.v1.model.ModelService.ToggleModelEnabled:output_type -> lobehub.v1.model.ToggleModelEnabledResponse
+	35, // 91: lobehub.v1.model.ModelService.BatchToggleModels:output_type -> lobehub.v1.model.BatchToggleModelsResponse
+	37, // 92: lobehub.v1.model.ModelService.BatchUpdateModels:output_type -> lobehub.v1.model.BatchUpdateModelsResponse
+	39, // 93: lobehub.v1.model.ModelService.ClearModelsByProvider:output_type -> lobehub.v1.model.ClearModelsByProviderResponse
+	41, // 94: lobehub.v1.model.ModelService.ClearRemoteModels:output_type -> lobehub.v1.model.ClearRemoteModelsResponse
+	43, // 95: lobehub.v1.model.ModelService.UpdateModelOrder:output_type -> lobehub.v1.model.UpdateModelOrderResponse
+	45, // 96: lobehub.v1.model.ModelService.GetModelReasoningConfig:output_type -> lobehub.v1.model.GetModelReasoningConfigResponse
+	47, // 97: lobehub.v1.model.ModelService.UpdateModelReasoningConfig:output_type -> lobehub.v1.model.UpdateModelReasoningConfigResponse
+	49, // 98: lobehub.v1.model.ModelService.GetAllModelReasoningConfigs:output_type -> lobehub.v1.model.GetAllModelReasoningConfigsResponse
+	77, // [77:99] is the sub-list for method output_type
+	55, // [55:77] is the sub-list for method input_type
+	55, // [55:55] is the sub-list for extension type_name
+	55, // [55:55] is the sub-list for extension extendee
+	0,  // [0:55] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_model_model_proto_init() }
@@ -41,18 +3650,31 @@ func file_lobehub_v1_model_model_proto_init() {
 	if File_lobehub_v1_model_model_proto != nil {
 		return
 	}
+	file_lobehub_v1_model_model_proto_msgTypes[0].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[1].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[2].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[4].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[5].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[10].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[12].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[14].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[22].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[26].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[28].OneofWrappers = []any{}
+	file_lobehub_v1_model_model_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_model_model_proto_rawDesc), len(file_lobehub_v1_model_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   0,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_lobehub_v1_model_model_proto_goTypes,
 		DependencyIndexes: file_lobehub_v1_model_model_proto_depIdxs,
+		MessageInfos:      file_lobehub_v1_model_model_proto_msgTypes,
 	}.Build()
 	File_lobehub_v1_model_model_proto = out.File
 	file_lobehub_v1_model_model_proto_goTypes = nil

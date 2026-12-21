@@ -32,6 +32,7 @@ var (
 	apiTestRunPrefix string
 	apiTestDBName    string
 	apiTestPool      *pgxpool.Pool
+	apiTestSQLDB     *sql.DB
 )
 
 var dbnamePattern = regexp.MustCompile(`(?i)(\bdbname\s*=\s*)\S+`)
@@ -81,6 +82,9 @@ func runAPITestMain(m *testing.M) (exitCode int) {
 	fmt.Printf("[model api test] created temporary database %s on %s\n", apiTestDBName, version)
 
 	defer func() {
+		if apiTestSQLDB != nil {
+			_ = apiTestSQLDB.Close()
+		}
 		if apiTestPool != nil {
 			apiTestPool.Close()
 		}
@@ -145,6 +149,15 @@ func runAPITestMain(m *testing.M) (exitCode int) {
 		return 1
 	}
 	apiTestPool = pool
+
+	sqlPool, err := sql.Open("pgx", testDSN)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[model api test] open database/sql: %v\n", err)
+		return 1
+	}
+	sqlPool.SetMaxOpenConns(8)
+	sqlPool.SetMaxIdleConns(2)
+	apiTestSQLDB = sqlPool
 
 	return m.Run()
 }

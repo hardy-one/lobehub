@@ -1,4 +1,11 @@
-# model API — `LLMGenerationTracingService` ConnectRPC handler
+# model API — ConnectRPC handlers
+
+本目录同时承载两组 ConnectRPC handler：
+
+- §1–§8：既有 `LLMGenerationTracingService`（3 RPC）。
+- §9：LOBE-822 补齐的 `ModelService`（22 RPC，provider/model 目录与配置）、
+  `GenerationService`（9 RPC，generation / batch / topic / async task 查询与
+  topic 写侧）与 `UsageService`（4 RPC，usage 记录查询）。
 
 本目录把 `lobehub.v1.model.LLMGenerationTracingService` 的 RPC 接通到 Layer 2B
 app 层 `internal/domain/model/app/tracing`：
@@ -175,9 +182,11 @@ service LLMGenerationTracingService {
   `workspace_id` 匹配、不按 `user_id` 过滤；个人空间 `user_id = caller AND
   workspace_id IS NULL`），与 `app/tracing` 实现一致。若后续需要成员资格校验，
   由 edge 中间件或后续任务补充。
-- 当前 edge 路由尚未挂载本服务；后续在 Hono/Connect 边缘路由为请求运行
-  `authn.Authenticator.Authenticate` 后，把 `AuthOutcome.Actor` 通过
-  `kernel.WithActorContext(r.Context(), outcome.Actor)` 注入即可：
+- 本服务已由 `internal/edge/assembly/runtime.go` 挂载：`buildEdgeServer`
+  构造 `tracing.NewService` 并作为 `edgeserver.Options.ModelService` 传入，
+  edge authn 中间件为每个请求运行 `authn.Authenticator.Authenticate` 后，把
+  `AuthOutcome.Actor` 通过 `kernel.WithActorContext(r.Context(), outcome.Actor)`
+  注入。下文保留最初的最小接线示意：
 
 ```go
 mux := http.NewServeMux()
@@ -295,9 +304,11 @@ make gen && make gen-check
   router 中存在对应 procedure；这是按任务要求为 649 模型查询能力补齐的原生
   ConnectRPC 契约。
 - `Record`、generateObject hook、S3 store 默认选择、CLI/viewer 等不在本层范围；
-  `TracingService` 装配进模型运行时中间件由后续任务完成。
-- edge authn 接线与 HTTP 路由注册（Hono/Connect 边缘路由挂载本 handler）由后续
-  任务负责；本任务只提供可 `Mount` 的 handler 与测试。
+  `TracingService` 装配进模型运行时中间件（tracing 中间件记录调用）仍由后续
+  L4 运行时任务完成。
+- edge authn 接线与 HTTP 路由注册已完成：`internal/edge/assembly/runtime.go`
+  挂载本 handler；`scope.go` 保持 `llmGenerationTracing` 对受限 API Key 的
+  blocked 语义。
 - 当前 `tracing` 表没有 `visibility` 列，团队作用域是 workspace 级（与基线
   `buildWorkspaceWhere` 一致），不额外校验调用者是否为 workspace 成员；成员资格
   路由守卫属于未来 edge/identity 集成。
@@ -311,3 +322,78 @@ make gen && make gen-check
   `Internal`；同理响应 `Struct` 含无法转 JSON 的 Go 值时映射为 `Internal`。
 - 未做游标分页：`ListRecentTracings` 只暴露基线 `listRecent(limit)` 的
   `created_at DESC LIMIT` 语义，没有 offset/cursor。
+
+## 9. 业务 API（LOBE-822）
+
+### 9.1 文件与 RPC
+
+| 文件 | 职责 |
+| --- | --- |
+| `model_handler.go` / `model_mapping.go` | `ModelService`（22 RPC）：provider 目录与用户配置（8）、model 目录与能力/配置（14，含 reasoning config） |
+| `generation_handler.go` / `generation_mapping.go` | `GenerationService`（9 RPC）：generation 状态、batch 列表/游标分页、topic 列表/创建/改名/可见性、async task 查询 |
+| `usage_handler.go` / `usage_mapping.go` | `UsageService`（4 RPC）：日期区间/按月/按日分组 usage 查询 |
+| `business_service.go` | 三个 handler 消费的 app 接口（编译期断言 `*app.CatalogService` / `*app.GenerationService` / `*app.UsageService` 满足） |
+| `actor_helpers.go` | 统一 actor 解析与受限 API Key 的 keyVaults 读取判定 |
+| `business_errors.go` | `app.ServiceError` → Connect code 映射 |
+| `business_contract_test.go` | 无 DB 契约测试：认证矩阵、请求/响应映射、presence 语义、错误码与内部错误脱敏 |
+| `business_pg_test.go` | 真实 PG17 全链路测试（临时库 `lobe_native_model_api_*`）：catalog、generation、usage |
+
+`ModelService` 的 provider/model RPC 把 N-0.3 contract map 中原本拆分的
+`AiProviderService` / `AiModelService` 收敛为单一顶层聚合契约，消除 Layer 0
+空占位；RPC 名称与基线 procedure 语义一一对应。
+
+### 9.2 关键语义
+
+- **Actor/scope**：请求不携带 `user_id` / `workspace_id`；个人空间
+  `user_id = caller AND workspace_id IS NULL`，团队空间按 `workspace_id` 匹配
+  （topic 额外叠加 `visibility`：public/NULL 全员可见，private/owner 仅创建者）。
+- **keyVaults 加密**：`CreateProvider` / `UpdateProviderConfig` 使用
+  `platform/crypto.KeyVaultsGateKeeper` AES-GCM 加密写入；`GetProvider` /
+  `UpdateProvider` 解密返回；受限 API Key（非 nil 且不含 `*` 的 scopes）不返回
+  `key_vaults`。未配置 gateKeeper 时写路径 fail-closed
+  （`failed_precondition`），读路径按基线回落空 map。
+- **provider 自动初始化**：`GetProvider` 对内置 provider（`providers` 嵌入
+  清单命中）在缺行时插入最小 builtin 行（基线 `getAiProviderById`）。
+- **model 写语义**：`CreateModel` 对 preference-only 壳（仅 `config.chatConfig`）
+  走提升而非冲突；重复普通模型返回 `already_exists`。`UpdateModel` 对 `config`
+  做 `COALESCE(config,'{}') || excluded.config` 浅合并。`BatchUpdateModels` 复刻
+  基线去重（`:image`/`:decision` 生成模型保留最后一个）与 builtin 保护 CASE；
+  `ClearRemoteModels` 先把带 `chatConfig` 的 remote 行降级为 preference-only 壳
+  再删其余 remote 行。
+- **reasoning config**：`Get/UpdateModelReasoningConfig` 固定个人作用域
+  （`workspace_id IS NULL`，跨 workspace 共享）；`UpdateModelReasoningConfig`
+  先按 `model/core` 移植的 `translateLegacyReasoningConfig` 把旧 effort key 迁移为
+  `reasoningEffort`，仅持久化 `reasoningEffort` / `reasoningMode`，并在写入
+  `reasoningEffort` 时从既有 `chatConfig` 剔除 legacy keys。
+- **generation 状态**：`GetGenerationStatus` 先执行 298s timeout 检查，再读
+  async task；`success` 时返回 transform 后的 generation（asset/config URL 经
+  `app.FileURLResolver`，默认 identity；组装层当前未配置 S3 签名/代理，见 §9.3），
+  `error` 时返回 task error；`requestedModelId` / `previousGenerationId` 从
+  task metadata 读取。
+- **cursor**：`ListRecentGenerationBatches` 使用 opaque base64url
+  `(created_at 毫秒, id)` keyset；未设置/0 limit 默认 30，范围 1..100。
+- **usage**：`FindUsageRecordsByDateRange` / `FindByMonth` 从 `messages`
+  派生（`role='assistant'`、排除 copied 与回收站父 topic）；date-only 结束日期
+  按基线推进一天。`FindAndGroupByDay` 补齐当月每一天（含最后一天，修正基线
+  `isBefore(endOfMonth date-only)` 漏掉月末的 off-by-one）。
+- **topic 写侧守卫**：`UpdateGenerationTopic` 在 workspace 模式仅创建者或
+  workspace primary owner 可改；`SetGenerationTopicVisibility` 仅创建者可调且
+  必须在 workspace 上下文（个人模式 `failed_precondition`），已是目标可见性时
+  幂等返回成功。
+
+### 9.3 明确未实现 / 延后（详见交付报告）
+
+- `checkProviderConnectivity`：需要真实外部 provider 网络调用（L4）。
+- `getAiProviderRuntimeState` / `getProviderBindingRuntime`：依赖内置 model card
+  目录合并、hidden-model/redirect 业务过滤与 heterogeneous binding 探测。
+- `getAiProviderModelList` 的内置 model card 合并：Go 构建只嵌入 provider 清单，
+  未嵌入 `model-bank` 模型卡片目录；`ListModels` 返回持久化行。
+- `providerCardDeclaresEffort` 完整卡片判定：仅保留基线特例
+  `providerId == "lobehub"`，其余按“卡片未声明 effort”迁移 legacy key。
+- generation 删除（`deleteGeneration` / `deleteGenerationBatch` / `deleteTopic`）、
+  `updateTopicCover`：依赖对象存储删除 / 封面上传（S3）。
+- `getVideoAvgLatencies`：依赖视频运行时延迟缓存（Redis/运行时）。
+- usage 的 `getAgentUsageStats` / `getAgentProfileStats`：依赖 agent 域
+  `agent_operations` 聚合、heterogeneous billing 分类与成本对账。
+- `ListGenerationBatches` 的 `type` 参数按基线只影响视频延迟补充；当前校验后
+  忽略。

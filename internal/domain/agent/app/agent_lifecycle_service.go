@@ -12,6 +12,45 @@ import (
 
 func boolPointer(value bool) *bool { return &value }
 
+// assertCanManageTrashedAgents applies the recycle-bin manageability guard:
+// in workspace scope a non-manager member may only restore or purge agents
+// they deleted themselves (trash_items.deleted_by_user_id); owners and admins
+// manage every visible public root, while private roots stay invisible to
+// them through the store scope filter. Legacy roots without a registry row
+// fall back to the creator-or-manager authority.
+func (s *AgentService) assertCanManageTrashedAgents(
+	ctx context.Context,
+	agentStore *store.AgentStore,
+	access scopeAccess,
+	actorUserID string,
+	records []*store.AgentRecord,
+	action string,
+) error {
+	if !access.workspace || core.CanManageTrash(access.role) || len(records) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(records))
+	for _, record := range records {
+		ids = append(ids, record.ID)
+	}
+	deletedBy, err := agentStore.TrashRootDeletedBy(ctx, ids)
+	if err != nil {
+		return mapStoreError("read trash deletion attribution", err)
+	}
+	for _, record := range records {
+		if deleter, ok := deletedBy[record.ID]; ok {
+			if deleter == actorUserID {
+				continue
+			}
+			return forbidden("only the member who deleted this agent or a workspace owner/admin can " + action + " it")
+		}
+		if !core.CanEditAgent(access.role, actorUserID, record.UserID) {
+			return forbidden("only the agent creator or a workspace owner/admin can " + action + " this agent")
+		}
+	}
+	return nil
+}
+
 func stringPointer(value string) *string { return &value }
 
 func copyStringSlice(values []string) []string {
@@ -319,8 +358,10 @@ func (s *AgentService) PurgeAgent(ctx context.Context, actor Actor, agentID stri
 	if err != nil {
 		return "", mapStoreError("get trashed agent", err)
 	}
-	if !core.CanEditAgent(access.role, normalized.UserID, current.UserID) {
-		return "", forbidden("only the agent creator or a workspace owner/admin can purge this agent")
+	if err := s.assertCanManageTrashedAgents(
+		ctx, agentStore, access, normalized.UserID, []*store.AgentRecord{current}, "purge",
+	); err != nil {
+		return "", err
 	}
 	purged, err := agentStore.PurgeAgents(ctx, []string{agentID})
 	if err != nil {
@@ -357,10 +398,10 @@ func (s *AgentService) PurgeAgents(
 	if err != nil {
 		return nil, mapStoreError("get trashed agents", err)
 	}
-	for _, record := range current {
-		if !core.CanEditAgent(access.role, normalized.UserID, record.UserID) {
-			return nil, forbidden("only the agent creator or a workspace owner/admin can purge this agent")
-		}
+	if err := s.assertCanManageTrashedAgents(
+		ctx, agentStore, access, normalized.UserID, current, "purge",
+	); err != nil {
+		return nil, err
 	}
 	purged, err := agentStore.PurgeAgents(ctx, ids)
 	if err != nil {

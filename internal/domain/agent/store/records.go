@@ -1,6 +1,17 @@
 package store
 
-import "time"
+import (
+	"context"
+	"time"
+)
+
+// FileObjectDeleter removes the stored object backing a released file row.
+// Implementations receive the row's stored URL and decide whether it maps to
+// a managed object key. Returning an error aborts the purge transaction so it
+// can be retried without orphaning the object.
+type FileObjectDeleter interface {
+	DeleteFileObject(ctx context.Context, storedURL string) error
+}
 
 // AgentStoreOptions configures a per-request AgentStore.
 type AgentStoreOptions struct {
@@ -13,6 +24,9 @@ type AgentStoreOptions struct {
 	WorkspaceID *string
 	// Clock supplies timestamps written by the store. Nil means time.Now.
 	Clock func() time.Time
+	// ObjectDeleter removes stored objects for files released by purge.
+	// Nil keeps the DB-only behavior.
+	ObjectDeleter FileObjectDeleter
 }
 
 // CreateAgentInput is the insert payload for public.agents. Visibility

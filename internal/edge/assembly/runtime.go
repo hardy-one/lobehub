@@ -519,12 +519,20 @@ func buildEdgeServer(
 		modelapp.WithUsageClock(now),
 	)
 	knowledgeTrashOptions := make([]knowledgewiring.TrashPortOption, 0, 1)
+	agentTrashOptions := make([]agentwiring.TrashPortOption, 0, 1)
+	agentHandlerOptions := []agentapi.HandlerOption{
+		agentapi.WithClock(now),
+		agentapi.WithSecretCipher(cipher),
+	}
 	if objectStorage, err := knowledgewiring.NewS3ObjectStorageFromEnv(); err == nil {
 		knowledgeTrashOptions = append(knowledgeTrashOptions, knowledgewiring.WithTrashObjectStorage(objectStorage))
+		objectDeleter := knowledgewiring.NewFileObjectDeleter(objectStorage)
+		agentTrashOptions = append(agentTrashOptions, agentwiring.WithTrashObjectDeleter(objectDeleter))
+		agentHandlerOptions = append(agentHandlerOptions, agentapi.WithObjectDeleter(objectDeleter))
 	}
 	trashHandler := conversationapi.NewTrashHandler(
 		db,
-		conversationapi.WithTrashPortFactory(agentwiring.NewTrashPortFactory(db)),
+		conversationapi.WithTrashPortFactory(agentwiring.NewTrashPortFactory(db, agentTrashOptions...)),
 		conversationapi.WithTrashPortFactory(knowledgewiring.NewTrashPortFactory(db, knowledgeTrashOptions...)),
 	)
 
@@ -568,11 +576,7 @@ func buildEdgeServer(
 			db,
 			identityapp.WithTransferRequestClock(now),
 		)),
-		serviceFactory(agentapi.NewAgentHandler(
-			db,
-			agentapi.WithClock(now),
-			agentapi.WithSecretCipher(cipher),
-		)),
+		serviceFactory(agentapi.NewAgentHandler(db, agentHandlerOptions...)),
 		serviceFactory(agentapi.NewDocumentHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewShareHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewLabelHandler(db, agentapi.WithClock(now))),

@@ -34,6 +34,9 @@ func NewAgentHandler(db *sql.DB, opts ...HandlerOption) *AgentHandler {
 	if cfg.cipher != nil {
 		serviceOpts = append(serviceOpts, app.WithSecretCipher(cfg.cipher))
 	}
+	if cfg.objectDeleter != nil {
+		serviceOpts = append(serviceOpts, app.WithObjectDeleter(cfg.objectDeleter))
+	}
 	if cfg.platformCatalog != nil {
 		serviceOpts = append(serviceOpts, app.WithPlatformAgentCatalog(cfg.platformCatalog))
 	}

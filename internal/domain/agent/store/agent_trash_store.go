@@ -112,11 +112,56 @@ func (s *AgentStore) ListTrashRoots(ctx context.Context, resourceType string) ([
 	return items, nil
 }
 
+// TrashRootDeletedBy maps each requested agent id to the member who moved it
+// into the caller's recycle bin (trash_items.deleted_by_user_id, falling back
+// to the root owner). Agents without a root row are absent from the map.
+func (s *AgentStore) TrashRootDeletedBy(
+	ctx context.Context,
+	agentIDs []string,
+) (map[string]string, error) {
+	const op = "read trash root deletion attribution"
+	if err := s.requireReady(op, ctx); err != nil {
+		return nil, err
+	}
+	ids, err := normalizeIDList(op, agentIDs)
+	if err != nil {
+		return nil, err
+	}
+	b := &queryBuilder{}
+	conditions := []string{
+		"resource_type = 'agent'",
+		"root_id IS NULL",
+		addInClause(b, "resource_id", ids),
+	}
+	conditions = append(conditions, s.trashRootScopeConditions(b, "")...)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT resource_id, COALESCE(deleted_by_user_id, user_id)
+		FROM trash_items WHERE `+joinAnd(conditions), b.args...)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	defer rows.Close()
+	deletedBy := make(map[string]string, len(ids))
+	for rows.Next() {
+		var resourceID, deleter string
+		if scanErr := rows.Scan(&resourceID, &deleter); scanErr != nil {
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		deletedBy[resourceID] = deleter
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return deletedBy, nil
+}
+
 type trashTopicRow struct {
 	ID        string
 	AgentID   *string
 	Title     *string
 	ProjectID *string
+	Status    *string
+	Metadata  map[string]any
 }
 
 type trashMessageRow struct {
@@ -199,21 +244,31 @@ func (s *AgentStore) TrashAgents(ctx context.Context, agentIDs []string) ([]*Age
 	topicRows, err := tx.QueryContext(ctx, `
 		UPDATE topics SET deleted_at = `+topicNow+`, is_deleted = true, updated_at = `+topicNow+`
 		WHERE `+joinAnd(topicConditions)+`
-		RETURNING id, agent_id, title, project_id`, tb.args...)
+		RETURNING id, agent_id, title, project_id, status, metadata`, tb.args...)
 	if err != nil {
 		return nil, mapDBError(op, ctx, err)
 	}
 	topicsByAgent := make(map[string][]trashTopicRow)
+	allTopics := make([]trashTopicRow, 0)
 	for topicRows.Next() {
 		var row trashTopicRow
-		var agentID, title, projectID sql.NullString
-		if err := topicRows.Scan(&row.ID, &agentID, &title, &projectID); err != nil {
+		var agentID, title, projectID, status sql.NullString
+		var metadataRaw []byte
+		if err := topicRows.Scan(&row.ID, &agentID, &title, &projectID, &status, &metadataRaw); err != nil {
 			topicRows.Close()
 			return nil, mapDBError(op, ctx, err)
 		}
 		row.AgentID = nullableString(agentID)
 		row.Title = nullableString(title)
 		row.ProjectID = nullableString(projectID)
+		row.Status = nullableString(status)
+		metadata, decodeErr := decodeJSONObject(metadataRaw)
+		if decodeErr != nil {
+			topicRows.Close()
+			return nil, mapDBError(op, ctx, decodeErr)
+		}
+		row.Metadata = metadata
+		allTopics = append(allTopics, row)
 		if row.AgentID != nil {
 			topicsByAgent[*row.AgentID] = append(topicsByAgent[*row.AgentID], row)
 		}
@@ -223,6 +278,12 @@ func (s *AgentStore) TrashAgents(ctx context.Context, agentIDs []string) ([]*Age
 		return nil, mapDBError(op, ctx, err)
 	}
 	topicRows.Close()
+	if err := s.recordTrashedWorktreeCleanupsTx(ctx, tx, op, allTopics, now); err != nil {
+		return nil, err
+	}
+	if err := s.deleteAgentInboundWebhooksTx(ctx, tx, op, ids); err != nil {
+		return nil, err
+	}
 
 	mb := &queryBuilder{}
 	messageNow := mb.add(now)
@@ -486,6 +547,9 @@ func (s *AgentStore) RestoreAgents(ctx context.Context, agentIDs []string) ([]*A
 			return nil, err
 		}
 	}
+	if err := s.clearTrashedWorktreeCleanupsTx(ctx, tx, op, ids, childTopics, now); err != nil {
+		return nil, err
+	}
 	for _, rootID := range rootIDs {
 		db := &queryBuilder{}
 		if err := execMapped(ctx, tx, op,
@@ -524,7 +588,7 @@ func (s *AgentStore) PurgeAgents(ctx context.Context, agentIDs []string) ([]stri
 	if _, err := s.loadScopedAgentsForUpdate(ctx, tx, op, ids, true); err != nil {
 		return nil, err
 	}
-	if err := purgeAgentsTx(ctx, tx, op, ids); err != nil {
+	if err := s.purgeAgentsTx(ctx, tx, op, ids); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -566,7 +630,7 @@ func (s *AgentStore) EmptyTrash(ctx context.Context, deletedByUserID string) ([]
 		return nil, err
 	}
 	if len(ids) > 0 {
-		if err := purgeAgentsTx(ctx, tx, op, ids); err != nil {
+		if err := s.purgeAgentsTx(ctx, tx, op, ids); err != nil {
 			return nil, err
 		}
 	}
@@ -576,7 +640,30 @@ func (s *AgentStore) EmptyTrash(ctx context.Context, deletedByUserID string) ([]
 	return ids, nil
 }
 
-func purgeAgentsTx(ctx context.Context, tx *sql.Tx, op string, ids []string) error {
+func (s *AgentStore) purgeAgentsTx(ctx context.Context, tx *sql.Tx, op string, ids []string) error {
+	now := s.now()
+	if err := s.assertNoWaitingWorktreeCleanupTx(ctx, tx, op, ids, now); err != nil {
+		return err
+	}
+	toolResultFileIDs, err := s.findToolResultImageFileIDsTx(ctx, tx, op, ids)
+	if err != nil {
+		return err
+	}
+	documentFileIDs, err := s.purgeAgentDocumentsTx(ctx, tx, op, ids)
+	if err != nil {
+		return err
+	}
+	shareFiles, err := s.findAgentShareFilesTx(ctx, tx, op, ids)
+	if err != nil {
+		return err
+	}
+	if err := s.unmountAgentConnectorsTx(ctx, tx, op, ids); err != nil {
+		return err
+	}
+	if err := s.deleteAgentSpacesTx(ctx, tx, op, ids); err != nil {
+		return err
+	}
+
 	sb := &queryBuilder{}
 	sessionIDs, err := queryStringColumn(ctx, tx, op, `
 		SELECT DISTINCT session_id FROM agents_to_sessions
@@ -712,6 +799,15 @@ func purgeAgentsTx(ctx context.Context, tx *sql.Tx, op string, ids []string) err
 			sessions.args...); err != nil {
 			return err
 		}
+	}
+	if err := s.purgeFileRowsTx(ctx, tx, op, shareFiles, true); err != nil {
+		return err
+	}
+	if err := s.purgeDocumentFileRowsTx(ctx, tx, op, documentFileIDs); err != nil {
+		return err
+	}
+	if err := s.purgeToolResultFilesTx(ctx, tx, op, toolResultFileIDs); err != nil {
+		return err
 	}
 	return nil
 }

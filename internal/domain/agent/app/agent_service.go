@@ -56,12 +56,21 @@ func WithSecretCipher(cipher agent.SecretCipher) ServiceOption {
 	}
 }
 
+// WithObjectDeleter wires the stored-object cleanup port used when an agent
+// purge releases files. Without it the purge stays DB-only.
+func WithObjectDeleter(deleter store.FileObjectDeleter) ServiceOption {
+	return func(s *AgentService) {
+		s.objectDeleter = deleter
+	}
+}
+
 // AgentService implements the Agent and AgentAccount application rules over
 // the PostgreSQL stores. It is stateless and safe for concurrent use.
 type AgentService struct {
 	db              *sql.DB
 	members         *store.MembershipStore
 	cipher          agent.SecretCipher
+	objectDeleter   store.FileObjectDeleter
 	platformCatalog PlatformAgentCatalog
 	now             func() time.Time
 }
@@ -82,9 +91,10 @@ func NewAgentService(db *sql.DB, opts ...ServiceOption) *AgentService {
 
 func (s *AgentService) agentStore(actor Actor) *store.AgentStore {
 	return store.NewAgentStore(s.db, store.AgentStoreOptions{
-		UserID:      actor.UserID,
-		WorkspaceID: workspaceIDPtr(actor.WorkspaceID),
-		Clock:       s.now,
+		UserID:        actor.UserID,
+		WorkspaceID:   workspaceIDPtr(actor.WorkspaceID),
+		Clock:         s.now,
+		ObjectDeleter: s.objectDeleter,
 	})
 }
 
@@ -479,8 +489,10 @@ func (s *AgentService) RestoreAgent(
 	if err != nil {
 		return nil, mapStoreError("get trashed agent", err)
 	}
-	if !core.CanEditAgent(access.role, normalized.UserID, current.UserID) {
-		return nil, forbidden("only the agent creator or a workspace owner/admin can restore this agent")
+	if err := s.assertCanManageTrashedAgents(
+		ctx, agentStore, access, normalized.UserID, []*store.AgentRecord{current}, "restore",
+	); err != nil {
+		return nil, err
 	}
 	rec, err := agentStore.Restore(ctx, agentID)
 	if errors.Is(err, store.ErrNotFound) {

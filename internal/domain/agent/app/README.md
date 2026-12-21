@@ -5,7 +5,8 @@
   viewer。
 - `errors.go`：`ErrorKind` + `mapStoreError`（store sentinel → app 错误，
   context canceled/deadline 原样传播，未知折叠为 `"internal error"`）。
-- `agent_service.go`：`AgentService`（`WithClock` / `WithSecretCipher`）；
+- `agent_service.go`：`AgentService`（`WithClock` / `WithSecretCipher` /
+  `WithObjectDeleter`，后者透传到 `AgentStore` 的 purge 对象删除端口）；
   Agent 创建（随机 `agt_` id / `xxx-xxxx-xxxx` slug、保留/平台 slug 剥离、
   workspace 策略默认值、长度与 visibility 校验）、读取、slug 解析、列表/计数
   （默认 limit 20 / max 100、offset 非负）、三态更新（委托 `agent_update.go`：
@@ -24,9 +25,14 @@
   - `DuplicateAgent`：读取可见 live agent，生成新 `agt_` id/随机 slug，复制配置
     子集；workspace 清洗 agency config 并清 pin；验证复制标题长度。
   - `DeleteAgents`：批量校验 builtin 与 `CanDeleteAgent` 后原子进回收站；
-    `PurgeAgent` / `PurgeAgents`：仅 trashed 可见行且需 `CanEditAgent`；
+    `RestoreAgent` / `PurgeAgent` / `PurgeAgents`：仅 trashed 可见行，并按
+    `trash_items.deleted_by_user_id` 守卫（workspace 非 manager 只能管理自己删除
+    的根，owner/admin 管理可见 public 根，private 根由 visibility 作用域隔离；
+    无 registry 的遗留根退回 creator-or-manager）；
     `EmptyAgentTrash`：workspace 非 manager 仅清自己删除的根，owner/admin 清全部
-    可见根。
+    可见根；purge 的 worktree cleanup 阻断与对象删除失败分别映射
+    `FailedPrecondition`（`ErrAgentWorktreeCleanupPending` /
+    `ErrAgentFileObjectCleanup`）。
 - `account_service.go`：`AgentService` 的账号方法：创建（capabilities 必填、初始
   active、所属 agent 可见且可编辑）、读取/列表（分页、kind 校验、账户作用域）、
   更新（仅非密文字段、capabilities/metadata/settings 不可为空对象占位）、

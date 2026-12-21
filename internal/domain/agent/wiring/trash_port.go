@@ -12,12 +12,32 @@ import (
 // TrashPortFactory builds agent recycle-bin adapters for the unified
 // TrashService.
 type TrashPortFactory struct {
-	db *sql.DB
+	db            *sql.DB
+	objectDeleter store.FileObjectDeleter
+}
+
+// TrashPortOption customizes the agent trash adapter factory.
+type TrashPortOption func(*TrashPortFactory)
+
+// WithTrashObjectDeleter wires the stored-object cleanup port into agent
+// purges. Without it purge stays DB-only.
+func WithTrashObjectDeleter(deleter store.FileObjectDeleter) TrashPortOption {
+	return func(f *TrashPortFactory) {
+		if deleter != nil {
+			f.objectDeleter = deleter
+		}
+	}
 }
 
 // NewTrashPortFactory creates a factory bound to db.
-func NewTrashPortFactory(db *sql.DB) *TrashPortFactory {
-	return &TrashPortFactory{db: db}
+func NewTrashPortFactory(db *sql.DB, opts ...TrashPortOption) *TrashPortFactory {
+	factory := &TrashPortFactory{db: db}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(factory)
+		}
+	}
+	return factory
 }
 
 // NewPort builds a caller-scoped adapter.
@@ -29,8 +49,9 @@ func (f *TrashPortFactory) NewPort(userID, workspaceID string) conversation.Tras
 	}
 	return &trashPort{
 		store: store.NewAgentStore(f.db, store.AgentStoreOptions{
-			UserID:      userID,
-			WorkspaceID: workspace,
+			UserID:        userID,
+			WorkspaceID:   workspace,
+			ObjectDeleter: f.objectDeleter,
 		}),
 		userID:      userID,
 		workspaceID: workspace,
@@ -98,7 +119,9 @@ func mapAgentTrashError(err error) error {
 	case errors.Is(err, store.ErrAgentTransferInProgress),
 		errors.Is(err, store.ErrAgentCopyInProgress),
 		errors.Is(err, store.ErrAgentSharedTransfer),
-		errors.Is(err, store.ErrAgentOwnedGroup):
+		errors.Is(err, store.ErrAgentOwnedGroup),
+		errors.Is(err, store.ErrAgentWorktreeCleanupPending),
+		errors.Is(err, store.ErrAgentFileObjectCleanup):
 		return conversation.ErrTrashPurgeBlocked
 	default:
 		return err

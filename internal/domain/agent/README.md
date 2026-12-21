@@ -143,7 +143,7 @@
 | 层 | 内容 |
 | --- | --- |
 | `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug、workspace 默认策略、编辑/删除/可见性/转移权限、回收站/复制、账号状态机、配额/调度规则、operation/intervention 校验，以及 eval run/run-topic 状态机与标识/枚举/embedding 校验。 |
-| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`、`AgentOperationStore`、`AgentInterventionStore`、`AgentEvalStore`；作用域谓词、分页/过滤、生命周期/回收站、配额/调度、eval 事务/幂等/冲突/级联、错误分类。 |
+| `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`、`AgentOperationStore`、`AgentInterventionStore`、`AgentEvalStore`；作用域谓词、分页/过滤、生命周期/回收站（含 `agent_rehome.go` 跨域 rehome 与 `agent_trash_cleanup.go` 外部副作用清理）、配额/调度、eval 事务/幂等/冲突/级联、错误分类。 |
 | `app/` | 应用服务：`AgentService`、资源/配额/调度服务、`OperationService`、`InterventionService`、`AgentEvalService`；actor/scope、校验、事务编排、密码学端口接线与错误映射。 |
 | `api/` | ConnectRPC handler：`AgentHandler`、资源/配额/调度 handler、`OperationHandler`、`InterventionHandler`、`AgentEvalHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`agent.SecretCipher`（`Encrypt` / `Decrypt`）。 |
@@ -227,24 +227,42 @@
 - **软删/恢复**：`DeleteAgent` / `DeleteAgents` 在同一事务内 stamp agent、
   agent 名下 live topics 与 topicless messages，并在 `trash_items` 注册根
   （`meta` 含 avatar/backgroundColor/childCount，workspace 额外记 `private`；
-  30 天 `expires_at`）与 topic/message children。`RestoreAgent` /
-  `RestoreAgents` 恢复 agent 与登记的 children 并删 registry 行。pending
-  transfer/copy job 阻断软删。
+  30 天 `expires_at`）与 topic/message children。软删同时删除该 agent 的
+  `inbound_webhooks`，并为 topic `metadata.ownedWorktrees` 写入
+  `cleanup={state:'pending',trigger:'trashed'}` 记录（running/waitingForHuman 或
+  `runningOperation` 的 topic 保持 hold，不写清理记录）。`RestoreAgent` /
+  `RestoreAgents` 恢复 agent 与登记的 children、删除 registry 行，并取消由本次
+  trash 写入的 pending worktree cleanup 记录。pending transfer/copy job 阻断软删。
 - **Transfer**：单/批（1–100）在一个事务内迁移 agent 与核心 conversation/
   association 行（sessions、topics、messages 及 child tables、threads、
   agents_files/knowledge_bases、cron/bot providers、tasks/children/briefs），
-  目标 scope slug 冲突自动 `-1..-99`；跨 workspace 清洗设备绑定并清 pinned/
-  session_group。源 workspace 仅创建者或 primary owner（非 private）可转移；
-  目标 workspace 需 active 非 viewer 成员；pending job、share、owned group 与
-  非 owner 携带他人会话均拒绝；目标 public 写入 `resource_permissions` edit。
+  并在同一事务内完成跨域 rehome（详见「跨域 rehome 与外部副作用」）；目标 scope
+  slug 冲突自动 `-1..-99`；跨 workspace 清洗设备绑定并清 pinned/session_group。
+  源 workspace 仅创建者或 primary owner（非 private）可转移；目标 workspace 需
+  active 非 viewer 成员；pending job、share、owned group 与非 owner 携带他人会话
+  均拒绝；目标 public 写入 `resource_permissions` edit。
 - **Duplicate**：复制可见 live agent 的配置子集到调用者名下，新 `agt_` id 与随机
   slug；标题规则显式 `new_title` → `<title> (Copy)` → `Copy`；workspace 清 team
   pin 并清洗设备绑定，个人 scope 保留 pin/设备配置；workspace 复制写入默认
   `resource_permissions` edit；要求 `agent:fork` RBAC 能力。
 - **Purge / Empty trash**：`PurgeAgent` / `PurgeAgents` 仅永久删除 trashed 可见
   agent，解绑存活 topic 下的 messages/threads，删除 agent、registry、源
-  `resource_permissions` 与空 session shell；`EmptyAgentTrash` 清空当前回收站，
-  workspace member 只清自己删除的根，owner/admin 清全部可见根。
+  `resource_permissions` 与空 session shell；同时清理 agent documents/uploads、
+  share visitor 上传、tool-result 图片（经 workspace 作用域的文件引用检查）、
+  agent spaces、connector 绑定与 mounted 标记；释放的 `global_files` 与对象经
+  `FileObjectDeleter` 端口删除（对象删除在事务内执行，失败回滚为
+  `ErrAgentFileObjectCleanup` 以便重试）。pending/running 且未过期（30 天）的
+  owned-worktree cleanup 会以 `ErrAgentWorktreeCleanupPending` 阻断 purge。
+  `EmptyAgentTrash` 清空当前回收站，workspace member 只清自己删除的根，
+  owner/admin 清全部可见根（private 根始终仅删除者可见）。
+- **回收站管理 RPC 与 deleted-by 守卫**：agent 类型通过统一
+  `conversation.TrashService`（`ListTrashItems` / `CountTrashByType` /
+  `RestoreTrashItems` / `PurgeTrashItems` / `EmptyTrash`）暴露 list/count/
+  restore-by-id/purge；`agent/wiring/trash_port.go` 提供 `Supports("agent")` 适配。
+  直接 agent RPC 的恢复/彻底删除同样遵守 `trash_items.deleted_by_user_id`：
+  workspace 非 manager 成员仅能管理自己删除的根，owner/admin 可管理可见 public 根，
+  private 根仍由 visibility 作用域隔离；无 registry 行的遗留根退回
+  creator-or-manager 规则。
 - **slug**：创建时省略/空/内置/`platform:` 前缀会被替换为随机 slug；重命名按
   `^[a-z0-9]+(?:-[a-z0-9]+)*$` 校验并小写化，返回
   `invalid` / `builtin` / `reserved` / `taken` / 成功结果；唯一冲突映射
@@ -549,8 +567,13 @@
     expired/cancelled；成功后改写 `agents.user_id`、清空 `client_id`、按目标
     owner 清洗设备绑定、停用并改归属旧 owner 的 `agent_cron_jobs` /
     `agent_bot_providers`；private agent 另外解除非 recipient 所属 group/project
-    关联与非本人创建的 task 指派；pending transfer/copy job、share、group-owned
-    agent 仍阻断交接且请求保持 pending。
+    关联与非本人创建的 task 指派；同一事务内执行 quota bindings + exclusive
+    provider accounts、labels + exclusive labels、agent space、knowledge/file
+    mounts（detach 不可见 + 保留项重归属/合并）、connectors（剥离凭据/解挂）、
+    expertise（独占域重归属/共享域解绑）与 documents（dedicated 重归属，associated
+    仅在 recipient 可见时保留 binding，不可见则解绑，duplicate binding 合并）；
+    pending transfer/copy job、share、group-owned agent 仍阻断交接且请求保持
+    pending。
 - **权限接入**：`app/access.go` 复用 `identity.PermissionEvaluator`，直接读取
   `workspace_members` / workspaces primary owner / 全局 RBAC codes /
   `resource_permissions` general access 与 collaborator grant；新管理 RPC 全部走
@@ -560,12 +583,46 @@
   的 model-bank 数据迁移、shared-agent model allowlist 锁、edit lock（Redis）、
   rename 通知/渠道 direct channel；`GetBuiltinAgent` 的 `DEFAULT_AGENT_CONFIG` /
   server/user 默认模型分层与 builtin avatar fallback；platform `skills` 的 builtin
-  skill 转换；handover 的 labels/quota bindings/spaces/knowledge mounts/connectors/
-  expertise/documents 跨域 rehome 与通知；`queryBoundToDevice` 的有效目标
+  skill 转换；handover / transfer 的跨域 rehome 通知与渠道投递（行迁移已实现）；
+  `queryBoundToDevice` 的有效目标
   override 合成与 `loadDeviceBoundAgents` 全链路。基线 `apps/server/src/routers/
   lambda/agent*` 的其余未在本任务范围的 procedure（编辑锁、知识库/文件挂载、
   plugin mode、async transfer job、marketplace/fork 查询、session resolve/
   default config 合成、execution target RPC）保持延后，详见交付报告。
+
+## 跨域 rehome 与外部副作用（LOBE-831）
+
+上述能力按冻结 schema 在现有事务内直接落库（与既有 agent store 跨表操作一致），
+不引入新的 proto/RPC；跨域失败与原有写入一起回滚，可重试。
+
+### 跨 scope Transfer / 同 workspace Ownership handover
+
+| 聚合 | Transfer（`TransferAgents`） | Ownership handover（`AcceptOwnershipTransfer`） | 基线 |
+| --- | --- | --- | --- |
+| `agent_labels` / `agent_label_assignments` | 删除源 scope assignment（label 属于源注册表） | assignment 重归属；仅被本 agent 使用的 label 一并重归属 | `repositories/agentTransfer/index.ts`、`utils/agentLabelsOwnership.ts` |
+| `agent_account_bindings` / `agent_provider_accounts` | binding 随 agent 迁移到目标 scope；目标用户独占的 provider account 一并迁移 | binding 重归属；仅被本 agent 使用的 account 一并重归属 | `models/agent/transferOwnership.ts`、`utils/agentQuotaBindings.ts` |
+| `knowledge_bases`（`type='agent'`） | agent 专属 space 随 agent 迁移并应用目标 visibility；未迁移文档从 space 解绑 | space 重归属（`client_id` 清空） | `utils/agentSpaceOwnership.ts` |
+| `agents_knowledge_bases` / `agents_files` | 随 agent 迁移 `user_id`/`workspace_id` | 先 detach recipient 不可见的 KB/file mount；保留项重归属，`agents_files` 重复 (agent,file) 合并 | `utils/agentKnowledgeMounts.ts` |
+| `user_connectors` / `user_connector_tools` | 普通 agent-owned connector 与 tool 行迁移；他人凭据清空并转 disconnected 壳、Composio account 字段清除；mounted base row 解挂；`agentEval` connector 不动 | 同上（recipient 视角）；他人 mounted base row 仅移除 `mountedByAgentId` | `utils/agentConnectors.ts` |
+| `expertise_bindings` / `expertise_domains` / `expertise_insights` / `expertise_runs` | binding 迁移；仅由迁移 agent 独占的域及 insights/runs 迁移，共享域留在源 scope | recipient 不可见的独占域重归属，共享域仅解绑本 agent binding | `repositories/agentTransfer/index.ts`、`utils/agentExpertise.ts` |
+| `agent_documents` / `documents` / `document_histories` / `topic_documents` / `task_documents` | dedicated provenance（`agent-document://<agent>/…`、skill-management 模板）且无外部消费者的文档连同 binding/history 迁移；associated 与外部共享文档解绑；slug 冲突置空；文档树整体迁移；topic/task junction 随文档迁移或清理 | dedicated 文档与 history 重归属；associated 仅 recipient 可见时保留并重归属 binding，不可见则解绑；duplicate binding 合并到 recipient | `utils/agentDocumentsOwnership.ts` |
+
+### Trash / purge 外部副作用
+
+| 副作用 | 实现 |
+| --- | --- |
+| Worktree cleanup 记录 | `TrashAgents` 为非 hold 的 topic `ownedWorktrees` 写 `pending/trashed` 记录（镜像 `scheduleWorktreeCleanup` 在无设备可达时的结果）；`RestoreAgents` 取消本次 trash 写入的 pending 记录；`PurgeAgents` 在 cleanup 仍等待设备（<30 天）时返回 `ErrAgentWorktreeCleanupPending`（统一 TrashService 映射为 `blocked`）。 |
+| Inbound webhooks | 软删即删除 agent 名下 `inbound_webhooks`（镜像 `removeByAgent`，不依赖外部 gateway）。 |
+| Agent documents / uploads / 对象 | `purgeAgentsTx` 删除 agent 的 `agent_documents` binding，删除无其他 binding 的 backing `documents`（保留被其他 agent 共享的文档），再对 unreferenced 的 `agent-document` 文件走 chunk/embedding/mirror-document/async-task/global-file 清理，并调用注入的 `FileObjectDeleter` 删除对象；对象删除失败回滚整个 purge（`ErrAgentFileObjectCleanup`）。 |
+| Share visitor | 删除 agent share 的 visitor 上传 `files`（`metadata.agentShare.shareId`）、`agent_share_grants` 随 share FK 级联删除，并释放对应对象。 |
+| Tool-result 图片 | purge 前收集 agent 消息工具卡片引用的 `fileId`，删除消息后仅清理不再被 message/Work/history 引用的 `tool-result` 文件与对象。 |
+| Agent spaces / connectors | 删除 `knowledge_bases`（`type='agent'`）并让文档 `knowledge_base_id` 经 FK 置空；agent-owned connector 随 FK 级联，其他成员的 base connector 移除 `mountedByAgentId` 标记。 |
+
+装配：`edge/assembly/runtime.go` 将同一存储对象 deleter（`knowledge/wiring.NewFileObjectDeleter`）
+注入 `agent/wiring.NewTrashPortFactory` 与 `agentapi.WithObjectDeleter`；未配置对象存储时
+保持纯 DB 清理。真实 PG/API 测试见 `store/agent_rehome_store_test.go`、
+`store/agent_trash_cleanup_store_test.go`、`api/agent_rehome_api_test.go` 与
+`conversation/api/unified_trash_pg_test.go`。
 
 ## 验证命令
 
@@ -644,18 +701,26 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
   normalization/heteroType/isInbox）；不支持 createdAt range 过滤；
   `include_virtual=true` 时当前实现不再按 inbox 单独过滤。
 - Transfer 同步重写迁移行（无异步 history backfill job，也不返回 transferJobId；
-  pending job 仅作守卫）。未迁移 expertise/documents/VFS/spaces/connectors/
-  knowledge mounts/quota bindings；topic/task document links 直接清理，task
-  checkpoint config 不 remap；同 workspace handover 已支持 pending request +
-  `TransferAgentOwnership`，仍未实现 labels/quota/spaces/knowledge mounts/
-  connectors/expertise/documents 的跨域 rehome 与通知；identity 通用
-  `ApproveTransferRequest` 仍只翻转请求状态，agent 交接由 agent 域
-  `TransferAgentOwnership` 原子完成。
-- Trash/purge 仅覆盖 agent + topics/topicless messages + registry；不清理
-  agent documents/uploads/storage objects、connectors/webhooks、agent spaces、
-  worktree cleanup、share visitor 等外部副作用；不提供回收站 list/count/restore-by-id
-  RPC、project/visibility side filter 或按 `deleted_by_user_id` 的逐项
-  restore/purge 守卫（`EmptyAgentTrash` 对 member 做了 deleted-by 过滤）。
+  pending job 仅作守卫）。已迁移 labels（跨 scope 解绑）、quota bindings/exclusive
+  provider accounts、spaces、knowledge/data mounts、connectors/webhooks、
+  expertise、agent documents（dedicated 迁移，associated 解绑）、topic/task
+  document junctions 与 topic/task checkpoint 外的全部现有事务行；未实现异步
+  transfer/copy history backfill job、transferJobId、通知与渠道投递、task
+  checkpoint remap、historical message rewrite threshold 与 VFS 目录树重建。
+  同 workspace handover 已完整实现 labels/quota/spaces/knowledge mounts/
+  connectors/expertise/documents 的跨域 rehome（通知延后）；identity 通用
+  `ApproveTransferRequest` 也执行部分 agent rehome，完整交接以 agent 域
+  `TransferAgentOwnership` 为准（未在本任务改动 identity 域）。
+- Trash/purge 已覆盖 agent + topics/topicless messages + registry，并清理 agent
+  documents/uploads、share visitor 与 tool-result 文件、释放的 `global_files`
+  与存储对象（`FileObjectDeleter` 端口）、agent spaces、connector 绑定/mounted
+  标记与 inbound webhooks；trash 记录 owned-worktree pending cleanup，purge 在
+  cleanup 仍等待设备时（30 天内）返回 blocked，restore 取消本次 trash 写入的
+  pending cleanup。仍不实现真实 S3/对象存储集群、device gateway 实际删除 worktree、
+  share visitor 的远程会话/消息配额清理、project/visibility 侧过滤（由统一
+  TrashService 承担）与后台 sweep worker 接入 River/cron；回收站 list/count/
+  restore-by-id/purge 由统一 `conversation.TrashService` 暴露（agent 走
+  `agent/wiring/trash_port.go`），直接 agent RPC 已带 `deleted_by_user_id` 守卫。
 - Duplicate 只复制 agent 配置，不复制会话历史（无 async copy job）；不执行
   跨域关联复制（documents/labels/quota/spaces 等）。
 - AgentAccount 不实现 provider 注册表 `provision`（不会拒绝 managed provider /

@@ -346,6 +346,12 @@ func TestWorkHandlerPGWorkAndVersionLifecycle(t *testing.T) {
 	requireCode(t, err, connect.CodeNotFound)
 
 	// ListWorks filters and keyset pagination.
+	execSQL(t, `
+		INSERT INTO documents (
+			id, file_type, total_char_count, total_line_count, source_type,
+			source, user_id, workspace_id, visibility
+		) VALUES ('doc_api_1', 'markdown', 0, 0, 'agent', 'agent', 'owner', 'ws-api-a', 'public')
+		ON CONFLICT (id) DO NOTHING`)
 	otherResp, err := owner.client.CreateWork(ctx, connect.NewRequest(&workspacev1.CreateWorkRequest{
 		Type:           "document",
 		ResourceType:   "document",

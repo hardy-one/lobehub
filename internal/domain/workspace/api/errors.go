@@ -135,6 +135,11 @@ func mapWorkspaceStoreError(err error) error {
 		return newConnectError(connect.CodeFailedPrecondition, "project status transition not allowed")
 	case errors.Is(err, store.ErrProjectMemberRequiresWorkspace):
 		return newConnectError(connect.CodeFailedPrecondition, "project members require a workspace project")
+	case errors.Is(err, store.ErrProjectTaskMoveDisabled):
+		return newConnectError(connect.CodeFailedPrecondition,
+			"moving tasks between projects is temporarily disabled")
+	case errors.Is(err, store.ErrProjectNotFound):
+		return notFoundError("project not found")
 	case errors.Is(err, store.ErrNotFound):
 		return notFoundError("resource not found")
 	case errors.Is(err, store.ErrPermissionDenied):

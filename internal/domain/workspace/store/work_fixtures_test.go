@@ -65,6 +65,21 @@ func seedWorkTopic(t *testing.T, id, workspaceID, userID string) {
 	)
 }
 
+func seedWorkDocument(t *testing.T, id, workspaceID, userID string) {
+	t.Helper()
+	_, err := testDB.ExecContext(context.Background(), `
+		INSERT INTO documents (
+			id, file_type, total_char_count, total_line_count, source_type,
+			source, user_id, workspace_id, visibility
+		) VALUES ($1, 'markdown', 0, 0, 'agent', 'agent', $2, NULLIF($3, ''), 'public')
+		ON CONFLICT (id) DO NOTHING`,
+		id, userID, workspaceID,
+	)
+	if err != nil {
+		t.Fatalf("seed work document %s: %v", id, err)
+	}
+}
+
 func mustCreateWork(
 	t *testing.T,
 	works *store.WorkStore,

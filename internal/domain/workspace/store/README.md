@@ -1124,3 +1124,90 @@ threads / message_groups → messages，随后在同一事务内删除 workspace
 `topics:<id>` / `messages:<id>` 0。非 owner、未命中或存在 pending transfer 时不写
 outbox。真实 PG `fts_outbox_test.go` 覆盖 workspace 内 topic、可搜索 message 与 tool
 message 的删除级联入队。
+
+## 15. 深度语义与审计埋点（LOBE-826）
+
+### 15.1 Task 深度语义
+
+- **JSONB 深合并**（`task_deep_store.go` + `core/merge.go`）：`TaskStore.Update` 对
+  `context`/`config` 不再整对象替换，而是调用 `core.DeepMergeJSON`：嵌套对象递归合并，
+  数组整体替换，`null` 值删除对应键（JSON 传输 `undefined` 的语义）。未给出的字段保持
+  原值；显式 `TaskNullableStruct` 无 value 时保持既有清空行为。
+- **Assignee 守卫与 stale repos**：创建/更新校验 assignee agent（`requireAgentUsable`
+  且 public task 不能指向 private agent）与 assignee user（workspace 下必须是活跃
+  owner/admin/member，personal 下必须是本人；private task 只能指派给创建者）；不满足返回
+  `ErrTaskAgentNotFound` / `ErrTaskAssigneeNotFound` / `ErrInvalidInput`。assignee agent
+  变化且本次写入未显式声明 `config.execution` 时，按 `core.ClearTaskReposSelection`
+  清除 `repos`/`workingDirectory`/`workingDirectoryConfig` 并保留 `boundDeviceId`。
+- **子树可见性**：`TaskStore.UpdateSubtreeVisibility` 在事务内锁根任务与可见子树：
+  - task、dependency、document 镜像 visibility；
+  - 降级到 private 时清除非创建者 `assignee_user_id`，并级联 `task_topics` /
+    `task_comments` / `task_activities`；升级到 public 不再回溯暴露 public 之前的行；
+  - `take_ownership` 在降级时先校验整棵子树无隐藏 private 子树且无 running task
+    （`ErrTaskTakeoverHiddenSubtasks` / `ErrTaskTakeoverRunning`），再把
+    `created_by_user_id` 改为调用者、停止 automation（scheduled → backlog）、
+    `automation_mode = NULL`，并同步 task Work 的 owner 与 visibility。
+- **整树归档到项目**：`TaskStore.MoveTreeToProject` 仅接受无 project 的根任务；递归收集
+  可见 scope 内整棵子树（visibility-blind）并拒绝已归档子任务、已归档根任务或指向子树
+  外且 project 不一致的依赖（`ErrTaskTreeMoveInvalid`），整树在一个事务内写入
+  `project_id`。
+- **批量操作**：`BatchUpdateTasks` / `BatchArchiveTasks` / `BatchDeleteTasks` 支持
+  1..500 个去重 id，逐任务返回 `updated`/`skipped` 结果和原因（`notFound`、`running`、
+  `unchanged`、`invalid`、`permissionDenied`、`failed`）；assignee 在校验阶段整体失败，
+  运行中任务禁止批量改 assignee。
+
+### 15.2 Goal 深度读视图
+
+- `GoalStore.Update` 的 `config` 使用 `core.MergeGoalConfig`：客户端顶层配置覆盖旧值，
+  但 `planningCheckpoint`/`planningProtocol`/`supervisorState`/`managerState`/
+  `understanding`/`quotaRetryWakeAt`/`rolloutState`/`sweepBackoff` 始终从当前行保留；
+  当前存在 `rollout` 时保留其 `spec`，客户端只覆盖其它 rollout 设置。
+- `GoalStore.List` 细化 rollup：在既有 finding/task/decision/sign-off 之上新增
+  `total_run_cost` / `total_run_duration`，按 `goal_nodes(kind='task')` 递归
+  `parent_task_id` 子树统计 `task_topics` + `topics`，与基线
+  `GoalModel.graphTaskRunStats` 一致并受 task ownership 约束。
+- `GetGraph` 的 `goal_node_work_versions` 行 hydrate 当前 Work/version 展示快照
+  （`work_id`/`work_type`/`version`/`title`/`identifier`/`status`/`url`）。
+- `GetSharedGoal` 对非 owner 返回脱敏图（`SharedGoalView.Redacted=true`）：清除 goal 的
+  user/workspace/agent/project/config/成本/round/subject/deleted 字段，清除 node 的
+  description/task/creator/confidence/resolved/accessed，清空 decisions/events/work
+  version links；owner 读仍返回完整图（`Redacted=false`）。
+
+### 15.3 Work 读门禁与引用守卫
+
+- `WorkStore.List` 按 baseline `resolveAllowedWorkTypes` 做类型 opt-in：默认仅
+  `document`/`external`/`task`；`include_file_works` 增加
+  `canvas`/`file`/`collection`，`include_artboard_works` 增加 `artboard`，
+  `include_live_report_works` 增加 `live_report`；`goal_report` 永不列出。
+- 同一查询附加 baseline `resourceLiveFilter`：隐藏 backing resource 已消失/回收的
+  task/document/file Work，以及不存在的 artboard/live_surface 引用。
+- `WorkStore.Purge` 在事务内检查 `agent_delivery_works.work_id` 与
+  `goal_node_work_versions → work_versions.work_id`；存在引用返回
+  `ErrWorkReferenced`（API `FailedPrecondition`），解除引用后才允许硬删。
+
+### 15.4 Project / WorkingDirectory / Member 深度能力
+
+- `ProjectStore.Move`（before_id/after_id，二选一）在 scope advisory lock 下重排
+  `projects.sort_order`，保留 `updated_at`；缺 anchor 或越权返回 `ErrProjectNotFound`。
+- `ProjectStore.ListOverviews` 一次批量返回所有可见项目的 task 计数（排除 canceled）、
+  最近 4 个任务（仅最新一条带 description summary）与可见 agent 数量/前 3 个成员
+  （coordinator 优先）。
+- `ProjectWorkingDirectoryStore` 新增 `Resolve`、`ListTopics`、`AssociateTopic`、
+  `GetExecutionOrder`、`ReorderExecutionEnvironments`：topic 读写受 workspace
+  visibility 与 agent 可见性约束；associate 拒绝 running、跨项目、已有不同目录绑定与
+  来源路径/设备不一致；execution order 以 `project_working_directories.sort_order`
+  加 `"sandbox"` 槽位，reorder 校验每个 runner 恰好出现一次并在事务内回写。
+- `WorkspaceMemberStore.ListRemovedMembers`（owner/admin）连接 `users` profile 并读取
+  `workspace_audit_logs` 的 `member.removed`/`member.left` 归因（忽略早于本次
+  `deleted_at` 的旧周期审计）；`SearchAssignableMembers` 按活跃
+  owner/admin/member（排除 viewer）与 nickname/name/username/email 搜索，返回
+  SQL 侧 total 与排序后的有界结果。
+
+### 15.5 错误与测试
+
+- 新增 sentinel：`ErrTaskAssigneeNotFound`、`ErrTaskTreeMoveInvalid`、
+  `ErrTaskTakeoverHiddenSubtasks`、`ErrTaskTakeoverRunning`、`ErrWorkReferenced`、
+  `ErrProjectTaskMoveDisabled`；所有 `isKnown*Error` 与 Connect 映射同步补充，保持固定
+  `Internal` 文案。
+- 真实 PG 测试：`store/task_deep_store_test.go`、`store/goal_deep_store_test.go`、
+  `store/work_gate_store_test.go`、`store/project_deep_store_test.go`。

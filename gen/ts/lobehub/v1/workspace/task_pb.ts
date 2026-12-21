@@ -1398,6 +1398,520 @@ export class UpdateTaskResponse extends Message<UpdateTaskResponse> {
 }
 
 /**
+ * @generated from message lobehub.v1.workspace.MoveTaskTreeToProjectRequest
+ */
+export class MoveTaskTreeToProjectRequest extends Message<MoveTaskTreeToProjectRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId = "";
+
+  constructor(data?: PartialMessage<MoveTaskTreeToProjectRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.MoveTaskTreeToProjectRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MoveTaskTreeToProjectRequest {
+    return new MoveTaskTreeToProjectRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MoveTaskTreeToProjectRequest {
+    return new MoveTaskTreeToProjectRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MoveTaskTreeToProjectRequest {
+    return new MoveTaskTreeToProjectRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MoveTaskTreeToProjectRequest | PlainMessage<MoveTaskTreeToProjectRequest> | undefined, b: MoveTaskTreeToProjectRequest | PlainMessage<MoveTaskTreeToProjectRequest> | undefined): boolean {
+    return proto3.util.equals(MoveTaskTreeToProjectRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.MoveTaskTreeToProjectResponse
+ */
+export class MoveTaskTreeToProjectResponse extends Message<MoveTaskTreeToProjectResponse> {
+  /**
+   * @generated from field: lobehub.v1.workspace.Task task = 1;
+   */
+  task?: Task;
+
+  /**
+   * @generated from field: int32 moved_count = 2;
+   */
+  movedCount = 0;
+
+  constructor(data?: PartialMessage<MoveTaskTreeToProjectResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.MoveTaskTreeToProjectResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "task", kind: "message", T: Task },
+    { no: 2, name: "moved_count", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MoveTaskTreeToProjectResponse {
+    return new MoveTaskTreeToProjectResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MoveTaskTreeToProjectResponse {
+    return new MoveTaskTreeToProjectResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MoveTaskTreeToProjectResponse {
+    return new MoveTaskTreeToProjectResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MoveTaskTreeToProjectResponse | PlainMessage<MoveTaskTreeToProjectResponse> | undefined, b: MoveTaskTreeToProjectResponse | PlainMessage<MoveTaskTreeToProjectResponse> | undefined): boolean {
+    return proto3.util.equals(MoveTaskTreeToProjectResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.UpdateTaskSubtreeVisibilityRequest
+ */
+export class UpdateTaskSubtreeVisibilityRequest extends Message<UpdateTaskSubtreeVisibilityRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: lobehub.v1.workspace.TaskVisibility visibility = 2;
+   */
+  visibility = TaskVisibility.UNSPECIFIED;
+
+  /**
+   * Take ownership of another member's public subtree while demoting it to
+   * private (baseline takeOverSubtree); refused when the subtree has hidden
+   * private descendants or running tasks.
+   *
+   * @generated from field: bool take_ownership = 3;
+   */
+  takeOwnership = false;
+
+  constructor(data?: PartialMessage<UpdateTaskSubtreeVisibilityRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.UpdateTaskSubtreeVisibilityRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "visibility", kind: "enum", T: proto3.getEnumType(TaskVisibility) },
+    { no: 3, name: "take_ownership", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateTaskSubtreeVisibilityRequest {
+    return new UpdateTaskSubtreeVisibilityRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateTaskSubtreeVisibilityRequest {
+    return new UpdateTaskSubtreeVisibilityRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateTaskSubtreeVisibilityRequest {
+    return new UpdateTaskSubtreeVisibilityRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateTaskSubtreeVisibilityRequest | PlainMessage<UpdateTaskSubtreeVisibilityRequest> | undefined, b: UpdateTaskSubtreeVisibilityRequest | PlainMessage<UpdateTaskSubtreeVisibilityRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateTaskSubtreeVisibilityRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.UpdateTaskSubtreeVisibilityResponse
+ */
+export class UpdateTaskSubtreeVisibilityResponse extends Message<UpdateTaskSubtreeVisibilityResponse> {
+  /**
+   * @generated from field: lobehub.v1.workspace.Task task = 1;
+   */
+  task?: Task;
+
+  /**
+   * @generated from field: int64 updated_count = 2;
+   */
+  updatedCount = protoInt64.zero;
+
+  constructor(data?: PartialMessage<UpdateTaskSubtreeVisibilityResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.UpdateTaskSubtreeVisibilityResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "task", kind: "message", T: Task },
+    { no: 2, name: "updated_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateTaskSubtreeVisibilityResponse {
+    return new UpdateTaskSubtreeVisibilityResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateTaskSubtreeVisibilityResponse {
+    return new UpdateTaskSubtreeVisibilityResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateTaskSubtreeVisibilityResponse {
+    return new UpdateTaskSubtreeVisibilityResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateTaskSubtreeVisibilityResponse | PlainMessage<UpdateTaskSubtreeVisibilityResponse> | undefined, b: UpdateTaskSubtreeVisibilityResponse | PlainMessage<UpdateTaskSubtreeVisibilityResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateTaskSubtreeVisibilityResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchUpdateTasksRequest
+ */
+export class BatchUpdateTasksRequest extends Message<BatchUpdateTasksRequest> {
+  /**
+   * 1..500 task ids. Duplicate ids are collapsed.
+   *
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  /**
+   * @generated from field: optional lobehub.v1.workspace.TaskStatus status = 2;
+   */
+  status?: TaskStatus;
+
+  /**
+   * @generated from field: lobehub.v1.workspace.TaskNullableInt32 priority = 3;
+   */
+  priority?: TaskNullableInt32;
+
+  /**
+   * @generated from field: lobehub.v1.workspace.TaskNullableString assignee_user_id = 4;
+   */
+  assigneeUserId?: TaskNullableString;
+
+  /**
+   * @generated from field: lobehub.v1.workspace.TaskNullableString assignee_agent_id = 5;
+   */
+  assigneeAgentId?: TaskNullableString;
+
+  constructor(data?: PartialMessage<BatchUpdateTasksRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchUpdateTasksRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "status", kind: "enum", T: proto3.getEnumType(TaskStatus), opt: true },
+    { no: 3, name: "priority", kind: "message", T: TaskNullableInt32 },
+    { no: 4, name: "assignee_user_id", kind: "message", T: TaskNullableString },
+    { no: 5, name: "assignee_agent_id", kind: "message", T: TaskNullableString },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchUpdateTasksRequest {
+    return new BatchUpdateTasksRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchUpdateTasksRequest {
+    return new BatchUpdateTasksRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchUpdateTasksRequest {
+    return new BatchUpdateTasksRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchUpdateTasksRequest | PlainMessage<BatchUpdateTasksRequest> | undefined, b: BatchUpdateTasksRequest | PlainMessage<BatchUpdateTasksRequest> | undefined): boolean {
+    return proto3.util.equals(BatchUpdateTasksRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchTaskOutcome
+ */
+export class BatchTaskOutcome extends Message<BatchTaskOutcome> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * "updated" or "skipped".
+   *
+   * @generated from field: string outcome = 2;
+   */
+  outcome = "";
+
+  /**
+   * Baseline skip reason: notFound, running, invalid, unchanged,
+   * archiveBlocked, permissionDenied.
+   *
+   * @generated from field: optional string reason = 3;
+   */
+  reason?: string;
+
+  /**
+   * @generated from field: lobehub.v1.workspace.Task task = 4;
+   */
+  task?: Task;
+
+  constructor(data?: PartialMessage<BatchTaskOutcome>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchTaskOutcome";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "outcome", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "task", kind: "message", T: Task },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchTaskOutcome {
+    return new BatchTaskOutcome().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchTaskOutcome {
+    return new BatchTaskOutcome().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchTaskOutcome {
+    return new BatchTaskOutcome().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchTaskOutcome | PlainMessage<BatchTaskOutcome> | undefined, b: BatchTaskOutcome | PlainMessage<BatchTaskOutcome> | undefined): boolean {
+    return proto3.util.equals(BatchTaskOutcome, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchUpdateTasksResponse
+ */
+export class BatchUpdateTasksResponse extends Message<BatchUpdateTasksResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.BatchTaskOutcome items = 1;
+   */
+  items: BatchTaskOutcome[] = [];
+
+  /**
+   * @generated from field: int64 updated_count = 2;
+   */
+  updatedCount = protoInt64.zero;
+
+  constructor(data?: PartialMessage<BatchUpdateTasksResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchUpdateTasksResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: BatchTaskOutcome, repeated: true },
+    { no: 2, name: "updated_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchUpdateTasksResponse {
+    return new BatchUpdateTasksResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchUpdateTasksResponse {
+    return new BatchUpdateTasksResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchUpdateTasksResponse {
+    return new BatchUpdateTasksResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchUpdateTasksResponse | PlainMessage<BatchUpdateTasksResponse> | undefined, b: BatchUpdateTasksResponse | PlainMessage<BatchUpdateTasksResponse> | undefined): boolean {
+    return proto3.util.equals(BatchUpdateTasksResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchArchiveTasksRequest
+ */
+export class BatchArchiveTasksRequest extends Message<BatchArchiveTasksRequest> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  /**
+   * @generated from field: bool archived = 2;
+   */
+  archived = false;
+
+  constructor(data?: PartialMessage<BatchArchiveTasksRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchArchiveTasksRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "archived", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchArchiveTasksRequest {
+    return new BatchArchiveTasksRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchArchiveTasksRequest {
+    return new BatchArchiveTasksRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchArchiveTasksRequest {
+    return new BatchArchiveTasksRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchArchiveTasksRequest | PlainMessage<BatchArchiveTasksRequest> | undefined, b: BatchArchiveTasksRequest | PlainMessage<BatchArchiveTasksRequest> | undefined): boolean {
+    return proto3.util.equals(BatchArchiveTasksRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchArchiveTasksResponse
+ */
+export class BatchArchiveTasksResponse extends Message<BatchArchiveTasksResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.BatchTaskOutcome items = 1;
+   */
+  items: BatchTaskOutcome[] = [];
+
+  /**
+   * @generated from field: int64 updated_count = 2;
+   */
+  updatedCount = protoInt64.zero;
+
+  constructor(data?: PartialMessage<BatchArchiveTasksResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchArchiveTasksResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: BatchTaskOutcome, repeated: true },
+    { no: 2, name: "updated_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchArchiveTasksResponse {
+    return new BatchArchiveTasksResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchArchiveTasksResponse {
+    return new BatchArchiveTasksResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchArchiveTasksResponse {
+    return new BatchArchiveTasksResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchArchiveTasksResponse | PlainMessage<BatchArchiveTasksResponse> | undefined, b: BatchArchiveTasksResponse | PlainMessage<BatchArchiveTasksResponse> | undefined): boolean {
+    return proto3.util.equals(BatchArchiveTasksResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchDeleteTasksRequest
+ */
+export class BatchDeleteTasksRequest extends Message<BatchDeleteTasksRequest> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  constructor(data?: PartialMessage<BatchDeleteTasksRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchDeleteTasksRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchDeleteTasksRequest {
+    return new BatchDeleteTasksRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchDeleteTasksRequest {
+    return new BatchDeleteTasksRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchDeleteTasksRequest {
+    return new BatchDeleteTasksRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchDeleteTasksRequest | PlainMessage<BatchDeleteTasksRequest> | undefined, b: BatchDeleteTasksRequest | PlainMessage<BatchDeleteTasksRequest> | undefined): boolean {
+    return proto3.util.equals(BatchDeleteTasksRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.BatchDeleteTasksResponse
+ */
+export class BatchDeleteTasksResponse extends Message<BatchDeleteTasksResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.workspace.BatchTaskOutcome items = 1;
+   */
+  items: BatchTaskOutcome[] = [];
+
+  /**
+   * @generated from field: int64 deleted_count = 2;
+   */
+  deletedCount = protoInt64.zero;
+
+  constructor(data?: PartialMessage<BatchDeleteTasksResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.BatchDeleteTasksResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: BatchTaskOutcome, repeated: true },
+    { no: 2, name: "deleted_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BatchDeleteTasksResponse {
+    return new BatchDeleteTasksResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BatchDeleteTasksResponse {
+    return new BatchDeleteTasksResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BatchDeleteTasksResponse {
+    return new BatchDeleteTasksResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BatchDeleteTasksResponse | PlainMessage<BatchDeleteTasksResponse> | undefined, b: BatchDeleteTasksResponse | PlainMessage<BatchDeleteTasksResponse> | undefined): boolean {
+    return proto3.util.equals(BatchDeleteTasksResponse, a, b);
+  }
+}
+
+/**
  * @generated from message lobehub.v1.workspace.DeleteTaskRequest
  */
 export class DeleteTaskRequest extends Message<DeleteTaskRequest> {

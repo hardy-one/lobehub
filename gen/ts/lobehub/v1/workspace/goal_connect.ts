@@ -55,8 +55,9 @@ export const GoalService = {
     },
     /**
      * Lists visible live goals that have a graph node, with the baseline graph
-     * roll-up (finding/task counts, pending decisions, sign-off), status/agent/
-     * project/topic filters, archived tab and offset pagination.
+     * roll-up (finding/task counts, pending decisions, sign-off, total run cost
+     * and duration), status/agent/project/topic filters, archived tab and offset
+     * pagination.
      *
      * @generated from rpc lobehub.v1.workspace.GoalService.ListGoals
      */
@@ -129,8 +130,8 @@ export const GoalService = {
     },
     /**
      * Returns the full graph snapshot of one visible goal: goal, nodes, edges,
-     * decisions, the newest 200 events and linked work versions (baseline
-     * GoalGraphModel.getGraph).
+     * decisions, the newest 200 events and linked work versions hydrated with
+     * the current Work/version display snapshot (baseline GoalGraphModel.getGraph).
      *
      * @generated from rpc lobehub.v1.workspace.GoalService.GetGoalGraph
      */
@@ -312,7 +313,8 @@ export const GoalService = {
     /**
      * Reads a shared goal by its share id. A link share is readable by anyone;
      * a private share only by its owner. A non-owner read increments
-     * page_view_count and a trashed goal reads as NotFound.
+     * page_view_count, returns a redacted graph (baseline allow-list view) and a
+     * trashed goal reads as NotFound.
      *
      * @generated from rpc lobehub.v1.workspace.GoalService.GetSharedGoal
      */

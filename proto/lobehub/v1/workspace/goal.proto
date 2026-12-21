@@ -33,8 +33,9 @@ service GoalService {
   rpc GetGoal(GetGoalRequest) returns (GetGoalResponse);
 
   // Lists visible live goals that have a graph node, with the baseline graph
-  // roll-up (finding/task counts, pending decisions, sign-off), status/agent/
-  // project/topic filters, archived tab and offset pagination.
+  // roll-up (finding/task counts, pending decisions, sign-off, total run cost
+  // and duration), status/agent/project/topic filters, archived tab and offset
+  // pagination.
   rpc ListGoals(ListGoalsRequest) returns (ListGoalsResponse);
 
   // Patches one visible goal the caller may manage (creator or workspace
@@ -59,8 +60,8 @@ service GoalService {
   rpc RestoreGoal(RestoreGoalRequest) returns (RestoreGoalResponse);
 
   // Returns the full graph snapshot of one visible goal: goal, nodes, edges,
-  // decisions, the newest 200 events and linked work versions (baseline
-  // GoalGraphModel.getGraph).
+  // decisions, the newest 200 events and linked work versions hydrated with
+  // the current Work/version display snapshot (baseline GoalGraphModel.getGraph).
   rpc GetGoalGraph(GetGoalGraphRequest) returns (GetGoalGraphResponse);
 
   // Creates a graph node and its created event. Supports problem, experiment,
@@ -122,7 +123,8 @@ service GoalService {
 
   // Reads a shared goal by its share id. A link share is readable by anyone;
   // a private share only by its owner. A non-owner read increments
-  // page_view_count and a trashed goal reads as NotFound.
+  // page_view_count, returns a redacted graph (baseline allow-list view) and a
+  // trashed goal reads as NotFound.
   rpc GetSharedGoal(GetSharedGoalRequest) returns (GetSharedGoalResponse);
 
   // Lists the subscriptions of one visible goal ordered oldest first.
@@ -322,6 +324,8 @@ message GoalListSummary {
   bool signed_off = 4;
   int64 task_done = 5;
   int64 task_total = 6;
+  double total_run_cost = 7;
+  double total_run_duration = 8;
 }
 
 message CreateGoalRequest {
@@ -486,6 +490,14 @@ message GoalWorkVersionLink {
   string work_version_id = 3;
   GoalNodeWorkVersionRelation relation = 4;
   google.protobuf.Timestamp created_at = 5;
+  // Hydrated display snapshot from the linked Work and version row.
+  optional string work_id = 6;
+  optional string work_type = 7;
+  optional int32 version = 8;
+  optional string title = 9;
+  optional string identifier = 10;
+  optional string status = 11;
+  optional string url = 12;
 }
 
 message GoalGraph {
@@ -688,6 +700,10 @@ message SharedGoal {
   GoalGraph graph = 1;
   bool is_owner = 2;
   GoalShareVisibility visibility = 3;
+  // True when the caller is not the share owner and the graph was redacted to
+  // the baseline guest allow-list (owner/run/money fields and internal child
+  // ids removed).
+  bool redacted = 4;
 }
 
 message GetSharedGoalResponse {

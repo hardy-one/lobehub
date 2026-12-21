@@ -73,6 +73,12 @@ func (h *WorkspaceHandler) CreateWorkspaceInvitation(ctx context.Context, req *c
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "member.invited", "invitation", record.ID, map[string]any{
+		"email": optionalString(record.Email),
+		"role":  record.Role,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
 	invitation, err := toProtoWorkspaceInvitation(record)
 	if err != nil {
 		return nil, internalError()
@@ -114,6 +120,11 @@ func (h *WorkspaceHandler) CreateWorkspaceLinkInvitation(ctx context.Context, re
 		ExpiresAt:   expiresAt,
 	})
 	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "invitation.link_created", "invitation", record.ID, map[string]any{
+		"role": record.Role,
+	}); err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
 	invitation, err := toProtoWorkspaceInvitation(record)
@@ -246,6 +257,9 @@ func (h *WorkspaceHandler) RevokeWorkspaceInvitation(ctx context.Context, req *c
 	if record == nil {
 		return nil, notFoundError("workspace invitation not found")
 	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "invitation.revoked", "invitation", record.ID, nil); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
 	invitation, err := toProtoWorkspaceInvitation(record)
 	if err != nil {
 		return nil, internalError()
@@ -275,6 +289,11 @@ func (h *WorkspaceHandler) RevokeWorkspaceLinkInvitation(ctx context.Context, re
 	revoked, err := h.invitationStore(actor).RevokeLinkInvitation(ctx, workspaceID, id)
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
+	}
+	if revoked {
+		if err := h.recordAudit(ctx, actor, workspaceID, "invitation.link_revoked", "invitation", id, nil); err != nil {
+			return nil, mapWorkspaceStoreError(err)
+		}
 	}
 	return connect.NewResponse(&workspacev1.RevokeWorkspaceLinkInvitationResponse{
 		Revoked: revoked,
@@ -308,6 +327,11 @@ func (h *WorkspaceHandler) UpdateWorkspaceInvitationStatus(ctx context.Context, 
 	}
 	if record == nil {
 		return nil, notFoundError("workspace invitation not found")
+	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "invitation.status_updated", "invitation", record.ID, map[string]any{
+		"status": record.Status,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
 	}
 	invitation, err := toProtoWorkspaceInvitation(record)
 	if err != nil {

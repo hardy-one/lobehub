@@ -426,7 +426,8 @@ func (s *GoalStore) Update(ctx context.Context, id string, patch GoalUpdate) (*G
 		if patch.Config.Value == nil {
 			sets = append(sets, "config = NULL")
 		} else {
-			encoded, encErr := encodeJSONObject(patch.Config.Value)
+			merged := core.MergeGoalConfig(current.Config, patch.Config.Value)
+			encoded, encErr := encodeJSONObject(merged)
 			if encErr != nil {
 				return nil, fmt.Errorf("%w: %v", ErrInvalidInput, encErr)
 			}
@@ -806,8 +807,13 @@ func (s *GoalStore) List(ctx context.Context, params GoalListParams) (*GoalListR
 	if err != nil {
 		return nil, mapKnownGoalError("load goal rollups", ctx, err)
 	}
+	runStats, err := s.goalListRunStats(ctx, ids)
+	if err != nil {
+		return nil, mapKnownGoalError("load goal run stats", ctx, err)
+	}
 	for _, goal := range goals {
 		st := stats[goal.ID]
+		runs := runStats[goal.ID]
 		result.Items = append(result.Items, &GoalListSummary{
 			Goal:             goal,
 			FindingCount:     st.findingCount,
@@ -815,6 +821,8 @@ func (s *GoalStore) List(ctx context.Context, params GoalListParams) (*GoalListR
 			SignedOff:        signedOff[goal.ID],
 			TaskDone:         st.taskDone,
 			TaskTotal:        st.taskTotal,
+			TotalRunCost:     runs.cost,
+			TotalRunDuration: runs.duration,
 		})
 	}
 	return result, nil
@@ -824,6 +832,91 @@ type goalListStats struct {
 	findingCount int64
 	taskDone     int64
 	taskTotal    int64
+}
+
+type goalRunStats struct {
+	cost     float64
+	duration float64
+}
+
+// goalTaskOwnershipSQL mirrors the workspace/user visibility ownership
+// predicate used by the task aggregate, scoped to this goal store's actor.
+func (s *GoalStore) goalTaskOwnershipSQL(b *goalSQLBuilder, alias string) string {
+	prefix := ""
+	if alias != "" {
+		prefix = alias + "."
+	}
+	userArg := b.bind(s.userID)
+	if s.workspaceID != "" {
+		wsArg := b.bind(s.workspaceID)
+		return fmt.Sprintf(
+			"(%sworkspace_id = %s AND %sis_deleted IS NOT TRUE AND (%svisibility = 'public' OR %screated_by_user_id = %s))",
+			prefix, wsArg, prefix, prefix, prefix, userArg,
+		)
+	}
+	return fmt.Sprintf(
+		"(%sworkspace_id IS NULL AND %sis_deleted IS NOT TRUE AND %screated_by_user_id = %s)",
+		prefix, prefix, prefix, userArg,
+	)
+}
+
+// goalListRunStats mirrors GoalModel.graphTaskRunStats: cost and run duration
+// across every task dispatched by the graph's task nodes, including tasks
+// those graph tasks spawned (recursive parent_task_id subtree), scoped by the
+// task ownership predicate.
+func (s *GoalStore) goalListRunStats(
+	ctx context.Context,
+	ids []string,
+) (map[string]goalRunStats, error) {
+	stats := make(map[string]goalRunStats)
+	if len(ids) == 0 {
+		return stats, nil
+	}
+	b := &goalSQLBuilder{}
+	idsArg := b.bind(ids)
+	rootOwnership := s.goalTaskOwnershipSQL(b, "tasks")
+	childOwnership := s.goalTaskOwnershipSQL(b, "child")
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		WITH RECURSIVE task_tree AS (
+			SELECT gn.goal_id AS goal_id, tasks.id AS task_id
+			FROM goal_nodes gn
+			JOIN tasks ON tasks.id = gn.task_id
+			WHERE gn.goal_id = ANY(%s)
+				AND gn.kind = 'task'
+				AND %s
+			UNION ALL
+			SELECT task_tree.goal_id, child.id
+			FROM tasks child
+			JOIN task_tree ON child.parent_task_id = task_tree.task_id
+			WHERE %s
+		)
+		SELECT
+			task_tree.goal_id,
+			COALESCE(SUM(topics.total_cost), 0)::float8,
+			COALESCE(
+				SUM(EXTRACT(EPOCH FROM (topics.completed_at - task_topics.created_at)) * 1000)
+					FILTER (WHERE topics.completed_at IS NOT NULL),
+				0)::float8
+		FROM task_tree
+		LEFT JOIN task_topics ON task_topics.task_id = task_tree.task_id
+		LEFT JOIN topics ON topics.id = task_topics.topic_id
+		GROUP BY task_tree.goal_id`, idsArg, rootOwnership, childOwnership), b.args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			goalID   string
+			cost     float64
+			duration float64
+		)
+		if err := rows.Scan(&goalID, &cost, &duration); err != nil {
+			return nil, err
+		}
+		stats[goalID] = goalRunStats{cost: cost, duration: duration}
+	}
+	return stats, rows.Err()
 }
 
 func prefixColumns(columns, alias string) string {

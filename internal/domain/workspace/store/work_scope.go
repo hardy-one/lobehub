@@ -362,6 +362,7 @@ func isKnownWorkStoreError(err error) bool {
 		errors.Is(err, ErrWorkProjectNotFound) ||
 		errors.Is(err, ErrWorkKnowledgeBaseNotFound) ||
 		errors.Is(err, ErrWorkSharedResource) ||
+		errors.Is(err, ErrWorkReferenced) ||
 		errors.Is(err, ErrProjectWorkNotFound) ||
 		errors.Is(err, ErrProjectWorkConflict) ||
 		errors.Is(err, ErrProjectKnowledgeBaseNotFound) ||

@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddTaskDependencyRequest, AddTaskDependencyResponse, AddTaskTopicRequest, AddTaskTopicResponse, ArchiveTaskRequest, ArchiveTaskResponse, AttachTaskLabelsRequest, AttachTaskLabelsResponse, CreateTaskExternalLinkRequest, CreateTaskExternalLinkResponse, CreateTaskLabelRequest, CreateTaskLabelResponse, CreateTaskRequest, CreateTaskResponse, DeleteTaskExternalLinkRequest, DeleteTaskExternalLinkResponse, DeleteTaskLabelRequest, DeleteTaskLabelResponse, DeleteTaskRequest, DeleteTaskResponse, DetachTaskLabelsRequest, DetachTaskLabelsResponse, FindTaskRequest, FindTaskResponse, GetTaskExternalLinkRequest, GetTaskExternalLinkResponse, GetTaskLabelsRequest, GetTaskLabelsResponse, GetTaskRequest, GetTaskResponse, ListTaskDependenciesRequest, ListTaskDependenciesResponse, ListTaskDocumentsRequest, ListTaskDocumentsResponse, ListTaskLabelsRequest, ListTaskLabelsResponse, ListTasksRequest, ListTasksResponse, ListTaskTopicsRequest, ListTaskTopicsResponse, PinTaskDocumentRequest, PinTaskDocumentResponse, RemoveTaskDependencyRequest, RemoveTaskDependencyResponse, RemoveTaskTopicRequest, RemoveTaskTopicResponse, RestoreTaskRequest, RestoreTaskResponse, SetTaskLabelsRequest, SetTaskLabelsResponse, UnpinTaskDocumentRequest, UnpinTaskDocumentResponse, UpdateTaskExternalLinkRequest, UpdateTaskExternalLinkResponse, UpdateTaskLabelRequest, UpdateTaskLabelResponse, UpdateTaskRequest, UpdateTaskResponse } from "./task_pb.js";
+import { AddTaskDependencyRequest, AddTaskDependencyResponse, AddTaskTopicRequest, AddTaskTopicResponse, ArchiveTaskRequest, ArchiveTaskResponse, AttachTaskLabelsRequest, AttachTaskLabelsResponse, BatchArchiveTasksRequest, BatchArchiveTasksResponse, BatchDeleteTasksRequest, BatchDeleteTasksResponse, BatchUpdateTasksRequest, BatchUpdateTasksResponse, CreateTaskExternalLinkRequest, CreateTaskExternalLinkResponse, CreateTaskLabelRequest, CreateTaskLabelResponse, CreateTaskRequest, CreateTaskResponse, DeleteTaskExternalLinkRequest, DeleteTaskExternalLinkResponse, DeleteTaskLabelRequest, DeleteTaskLabelResponse, DeleteTaskRequest, DeleteTaskResponse, DetachTaskLabelsRequest, DetachTaskLabelsResponse, FindTaskRequest, FindTaskResponse, GetTaskExternalLinkRequest, GetTaskExternalLinkResponse, GetTaskLabelsRequest, GetTaskLabelsResponse, GetTaskRequest, GetTaskResponse, ListTaskDependenciesRequest, ListTaskDependenciesResponse, ListTaskDocumentsRequest, ListTaskDocumentsResponse, ListTaskLabelsRequest, ListTaskLabelsResponse, ListTasksRequest, ListTasksResponse, ListTaskTopicsRequest, ListTaskTopicsResponse, MoveTaskTreeToProjectRequest, MoveTaskTreeToProjectResponse, PinTaskDocumentRequest, PinTaskDocumentResponse, RemoveTaskDependencyRequest, RemoveTaskDependencyResponse, RemoveTaskTopicRequest, RemoveTaskTopicResponse, RestoreTaskRequest, RestoreTaskResponse, SetTaskLabelsRequest, SetTaskLabelsResponse, UnpinTaskDocumentRequest, UnpinTaskDocumentResponse, UpdateTaskExternalLinkRequest, UpdateTaskExternalLinkResponse, UpdateTaskLabelRequest, UpdateTaskLabelResponse, UpdateTaskRequest, UpdateTaskResponse, UpdateTaskSubtreeVisibilityRequest, UpdateTaskSubtreeVisibilityResponse } from "./task_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -78,6 +78,9 @@ export const TaskService = {
     /**
      * Patches one visible task (baseline TaskModel.update). Omitted fields stay
      * unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+     * context and config are deep-merged into the stored JSON objects: nested
+     * objects merge recursively, arrays replace wholesale, and a null value
+     * removes the key (the JSON transport for an undefined patch).
      *
      * @generated from rpc lobehub.v1.workspace.TaskService.UpdateTask
      */
@@ -85,6 +88,71 @@ export const TaskService = {
       name: "UpdateTask",
       I: UpdateTaskRequest,
       O: UpdateTaskResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Files a root task that has no project, with every descendant, under one
+     * project (baseline moveUnfiledTreeToProject). Only an unfiled tree may move
+     * and a dependency reaching outside the tree must already belong to the
+     * target project.
+     *
+     * @generated from rpc lobehub.v1.workspace.TaskService.MoveTaskTreeToProject
+     */
+    moveTaskTreeToProject: {
+      name: "MoveTaskTreeToProject",
+      I: MoveTaskTreeToProjectRequest,
+      O: MoveTaskTreeToProjectResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves a task and its full subtree to a new visibility (baseline
+     * TaskSubtreeRepository.updateVisibility). Dependencies and documents mirror
+     * the change; demotion also clears other members' assignees and pulls
+     * public-era topics/comments/activities back to private.
+     *
+     * @generated from rpc lobehub.v1.workspace.TaskService.UpdateTaskSubtreeVisibility
+     */
+    updateTaskSubtreeVisibility: {
+      name: "UpdateTaskSubtreeVisibility",
+      I: UpdateTaskSubtreeVisibilityRequest,
+      O: UpdateTaskSubtreeVisibilityResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies one field patch (status, priority and/or assignees) to up to 500
+     * tasks and reports a per-task updated/skipped outcome (baseline
+     * TaskBatchService.updateFields/updateStatus).
+     *
+     * @generated from rpc lobehub.v1.workspace.TaskService.BatchUpdateTasks
+     */
+    batchUpdateTasks: {
+      name: "BatchUpdateTasks",
+      I: BatchUpdateTasksRequest,
+      O: BatchUpdateTasksResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Archives or restores up to 500 tasks with per-task outcomes (baseline
+     * TaskBatchService.archive).
+     *
+     * @generated from rpc lobehub.v1.workspace.TaskService.BatchArchiveTasks
+     */
+    batchArchiveTasks: {
+      name: "BatchArchiveTasks",
+      I: BatchArchiveTasksRequest,
+      O: BatchArchiveTasksResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hard-deletes up to 500 visible tasks with per-task outcomes (baseline
+     * TaskBatchService.delete).
+     *
+     * @generated from rpc lobehub.v1.workspace.TaskService.BatchDeleteTasks
+     */
+    batchDeleteTasks: {
+      name: "BatchDeleteTasks",
+      I: BatchDeleteTasksRequest,
+      O: BatchDeleteTasksResponse,
       kind: MethodKind.Unary,
     },
     /**

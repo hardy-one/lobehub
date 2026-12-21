@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -37,6 +38,21 @@ var _ workspacev1connect.WorkspaceServiceHandler = (*WorkspaceHandler)(nil)
 // NewWorkspaceHandler builds a handler over the PostgreSQL pool.
 func NewWorkspaceHandler(db *sql.DB) *WorkspaceHandler {
 	return &WorkspaceHandler{db: db, lifecycle: workspaceapp.NewLifecycleService(db)}
+}
+
+func (h *WorkspaceHandler) recordAudit(
+	ctx context.Context,
+	actor *kernel.ActorContext,
+	workspaceID string,
+	action string,
+	resourceType string,
+	resourceID string,
+	metadata map[string]any,
+) error {
+	return workspaceapp.EmitWorkspaceAudit(
+		ctx, h.db, time.Now, workspaceID, actor.UserID(),
+		action, resourceType, resourceID, metadata,
+	)
 }
 
 func appActor(actor *kernel.ActorContext) workspaceapp.Actor {
@@ -229,6 +245,12 @@ func (h *WorkspaceHandler) CreateWorkspace(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
+	if err := h.recordAudit(ctx, actor, record.ID, "workspace.created", "workspace", record.ID, map[string]any{
+		"slug": record.Slug,
+		"name": record.Name,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
 	workspace, err := toProtoWorkspace(record)
 	if err != nil {
 		return nil, internalError()
@@ -384,6 +406,9 @@ func (h *WorkspaceHandler) UpdateWorkspace(ctx context.Context, req *connect.Req
 	if record == nil {
 		return nil, notFoundError("workspace not found")
 	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "workspace.updated", "workspace", workspaceID, nil); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
 	workspace, err := toProtoWorkspace(record)
 	if err != nil {
 		return nil, internalError()
@@ -457,6 +482,12 @@ func (h *WorkspaceHandler) TransferWorkspaceOwnership(ctx context.Context, req *
 	}
 	if result == nil {
 		return nil, internalError()
+	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "workspace.primary_ownership_transferred", "workspace", workspaceID, map[string]any{
+		"previousPrimaryOwnerUserId": result.PreviousPrimaryOwnerUserID,
+		"newPrimaryOwnerUserId":      result.NewPrimaryOwnerUserID,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
 	}
 	updatedAt, err := toProtoTimestamp(result.UpdatedAt)
 	if err != nil {
@@ -562,6 +593,11 @@ func (h *WorkspaceHandler) AddWorkspaceMember(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "member.added", "member", userID, map[string]any{
+		"role": role,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
 	member, err := toProtoWorkspaceMember(record)
 	if err != nil {
 		return nil, internalError()
@@ -596,6 +632,11 @@ func (h *WorkspaceHandler) UpdateWorkspaceMemberRole(ctx context.Context, req *c
 	}
 	if affected == 0 {
 		return nil, notFoundError("workspace member not found")
+	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "member.role_updated", "member", userID, map[string]any{
+		"role": role,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
 	}
 	return connect.NewResponse(&workspacev1.UpdateWorkspaceMemberRoleResponse{
 		Updated:     true,
@@ -633,6 +674,9 @@ func (h *WorkspaceHandler) UpdateWorkspaceMemberProfile(ctx context.Context, req
 	}
 	if record == nil {
 		return nil, notFoundError("workspace member not found")
+	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "member.profile_updated", "member", userID, nil); err != nil {
+		return nil, mapWorkspaceStoreError(err)
 	}
 	member, err := toProtoWorkspaceMember(record)
 	if err != nil {
@@ -720,6 +764,11 @@ func (h *WorkspaceHandler) RestoreWorkspaceMember(ctx context.Context, req *conn
 	if record == nil {
 		return nil, notFoundError("removed workspace member not found")
 	}
+	if err := h.recordAudit(ctx, actor, workspaceID, "member.restored", "member", userID, map[string]any{
+		"role": role,
+	}); err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
 	member, err := toProtoWorkspaceMember(record)
 	if err != nil {
 		return nil, internalError()
@@ -748,5 +797,98 @@ func (h *WorkspaceHandler) PurgeWorkspaceMember(ctx context.Context, req *connec
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
+	if purged {
+		if err := h.recordAudit(ctx, actor, workspaceID, "member.purged", "member", userID, nil); err != nil {
+			return nil, mapWorkspaceStoreError(err)
+		}
+	}
 	return connect.NewResponse(&workspacev1.PurgeWorkspaceMemberResponse{Purged: purged}), nil
+}
+
+// ListWorkspaceRemovedMembers lists removed memberships with profile and
+// audit attribution. Owner/admin only.
+func (h *WorkspaceHandler) ListWorkspaceRemovedMembers(
+	ctx context.Context,
+	req *connect.Request[workspacev1.ListWorkspaceRemovedMembersRequest],
+) (*connect.Response[workspacev1.ListWorkspaceRemovedMembersResponse], error) {
+	actor, err := h.resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	workspaceID, err := effectiveWorkspaceID(req.Msg.GetWorkspaceId(), actor)
+	if err != nil {
+		return nil, err
+	}
+	records, err := h.memberStore(actor).ListRemovedMembers(ctx, workspaceID)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	items := make([]*workspacev1.WorkspaceRemovedMember, 0, len(records))
+	for _, record := range records {
+		role, roleErr := roleRecordToProto(record.Role)
+		if roleErr != nil {
+			return nil, internalError()
+		}
+		removedAt, tsErr := toProtoTimestamp(record.RemovedAt)
+		if tsErr != nil {
+			return nil, internalError()
+		}
+		items = append(items, &workspacev1.WorkspaceRemovedMember{
+			WorkspaceId: record.WorkspaceID,
+			UserId:      record.UserID,
+			Role:        role,
+			Avatar:      optionalString(record.Avatar),
+			Email:       optionalString(record.Email),
+			FullName:    optionalString(record.FullName),
+			Username:    optionalString(record.Username),
+			Title:       optionalString(record.Title),
+			RemovedAt:   removedAt,
+			Reason:      record.Reason,
+			RemovedBy:   optionalString(record.RemovedBy),
+		})
+	}
+	return connect.NewResponse(&workspacev1.ListWorkspaceRemovedMembersResponse{Items: items}), nil
+}
+
+// SearchWorkspaceAssignableMembers searches active members who may own tasks.
+func (h *WorkspaceHandler) SearchWorkspaceAssignableMembers(
+	ctx context.Context,
+	req *connect.Request[workspacev1.SearchWorkspaceAssignableMembersRequest],
+) (*connect.Response[workspacev1.SearchWorkspaceAssignableMembersResponse], error) {
+	actor, err := h.resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	workspaceID, err := effectiveWorkspaceID(req.Msg.GetWorkspaceId(), actor)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.memberStore(actor).SearchAssignableMembers(
+		ctx, workspaceID, req.Msg.GetQuery(), req.Msg.GetLimit(),
+	)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	items := make([]*workspacev1.WorkspaceAssignableMember, 0, len(result.Items))
+	for _, record := range result.Items {
+		role, roleErr := roleRecordToProto(record.Role)
+		if roleErr != nil {
+			return nil, internalError()
+		}
+		items = append(items, &workspacev1.WorkspaceAssignableMember{
+			UserId:   record.UserID,
+			Role:     role,
+			Nickname: optionalString(record.Nickname),
+		})
+	}
+	return connect.NewResponse(&workspacev1.SearchWorkspaceAssignableMembersResponse{
+		Items: items,
+		Total: result.Total,
+	}), nil
 }

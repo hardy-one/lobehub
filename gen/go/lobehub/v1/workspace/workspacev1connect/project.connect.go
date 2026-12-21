@@ -87,6 +87,15 @@ const (
 	// ProjectServiceRemoveProjectEnvironmentProcedure is the fully-qualified name of the
 	// ProjectService's RemoveProjectEnvironment RPC.
 	ProjectServiceRemoveProjectEnvironmentProcedure = "/lobehub.v1.workspace.ProjectService/RemoveProjectEnvironment"
+	// ProjectServiceMoveProjectProcedure is the fully-qualified name of the ProjectService's
+	// MoveProject RPC.
+	ProjectServiceMoveProjectProcedure = "/lobehub.v1.workspace.ProjectService/MoveProject"
+	// ProjectServiceListProjectOverviewsProcedure is the fully-qualified name of the ProjectService's
+	// ListProjectOverviews RPC.
+	ProjectServiceListProjectOverviewsProcedure = "/lobehub.v1.workspace.ProjectService/ListProjectOverviews"
+	// ProjectServiceMoveProjectTaskProcedure is the fully-qualified name of the ProjectService's
+	// MoveProjectTask RPC.
+	ProjectServiceMoveProjectTaskProcedure = "/lobehub.v1.workspace.ProjectService/MoveProjectTask"
 	// ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure is the fully-qualified name
 	// of the ProjectWorkingDirectoryService's ListProjectWorkingDirectories RPC.
 	ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectories"
@@ -102,6 +111,21 @@ const (
 	// ProjectWorkingDirectoryServiceDeleteProjectWorkingDirectoryProcedure is the fully-qualified name
 	// of the ProjectWorkingDirectoryService's DeleteProjectWorkingDirectory RPC.
 	ProjectWorkingDirectoryServiceDeleteProjectWorkingDirectoryProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/DeleteProjectWorkingDirectory"
+	// ProjectWorkingDirectoryServiceResolveProjectWorkingDirectoryProcedure is the fully-qualified name
+	// of the ProjectWorkingDirectoryService's ResolveProjectWorkingDirectory RPC.
+	ProjectWorkingDirectoryServiceResolveProjectWorkingDirectoryProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ResolveProjectWorkingDirectory"
+	// ProjectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsProcedure is the fully-qualified
+	// name of the ProjectWorkingDirectoryService's ListProjectWorkingDirectoryTopics RPC.
+	ProjectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectoryTopics"
+	// ProjectWorkingDirectoryServiceAssociateProjectTopicProcedure is the fully-qualified name of the
+	// ProjectWorkingDirectoryService's AssociateProjectTopic RPC.
+	ProjectWorkingDirectoryServiceAssociateProjectTopicProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/AssociateProjectTopic"
+	// ProjectWorkingDirectoryServiceGetProjectExecutionOrderProcedure is the fully-qualified name of
+	// the ProjectWorkingDirectoryService's GetProjectExecutionOrder RPC.
+	ProjectWorkingDirectoryServiceGetProjectExecutionOrderProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/GetProjectExecutionOrder"
+	// ProjectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsProcedure is the fully-qualified
+	// name of the ProjectWorkingDirectoryService's ReorderProjectExecutionEnvironments RPC.
+	ProjectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsProcedure = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ReorderProjectExecutionEnvironments"
 )
 
 // ProjectServiceClient is a client for the lobehub.v1.workspace.ProjectService service.
@@ -165,6 +189,15 @@ type ProjectServiceClient interface {
 	// Removes a project environment link. The environment row itself is left
 	// intact.
 	RemoveProjectEnvironment(context.Context, *connect.Request[workspace.RemoveProjectEnvironmentRequest]) (*connect.Response[workspace.RemoveProjectEnvironmentResponse], error)
+	// Moves one visible project in the scope's shared manual order, next to an
+	// anchor project (baseline ProjectModel.move).
+	MoveProject(context.Context, *connect.Request[workspace.MoveProjectRequest]) (*connect.Response[workspace.MoveProjectResponse], error)
+	// Folder-card overview of every visible project in one batch (baseline
+	// ProjectOverviewRepository.list).
+	ListProjectOverviews(context.Context, *connect.Request[workspace.ListProjectOverviewsRequest]) (*connect.Response[workspace.ListProjectOverviewsResponse], error)
+	// Preserves the baseline disabled-contract response: moving a task between
+	// projects is temporarily disabled and returns FailedPrecondition.
+	MoveProjectTask(context.Context, *connect.Request[workspace.MoveProjectTaskRequest]) (*connect.Response[workspace.MoveProjectTaskResponse], error)
 }
 
 // NewProjectServiceClient constructs a client for the lobehub.v1.workspace.ProjectService service.
@@ -280,6 +313,24 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(projectServiceMethods.ByName("RemoveProjectEnvironment")),
 			connect.WithClientOptions(opts...),
 		),
+		moveProject: connect.NewClient[workspace.MoveProjectRequest, workspace.MoveProjectResponse](
+			httpClient,
+			baseURL+ProjectServiceMoveProjectProcedure,
+			connect.WithSchema(projectServiceMethods.ByName("MoveProject")),
+			connect.WithClientOptions(opts...),
+		),
+		listProjectOverviews: connect.NewClient[workspace.ListProjectOverviewsRequest, workspace.ListProjectOverviewsResponse](
+			httpClient,
+			baseURL+ProjectServiceListProjectOverviewsProcedure,
+			connect.WithSchema(projectServiceMethods.ByName("ListProjectOverviews")),
+			connect.WithClientOptions(opts...),
+		),
+		moveProjectTask: connect.NewClient[workspace.MoveProjectTaskRequest, workspace.MoveProjectTaskResponse](
+			httpClient,
+			baseURL+ProjectServiceMoveProjectTaskProcedure,
+			connect.WithSchema(projectServiceMethods.ByName("MoveProjectTask")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -302,6 +353,9 @@ type projectServiceClient struct {
 	addProjectEnvironment           *connect.Client[workspace.AddProjectEnvironmentRequest, workspace.AddProjectEnvironmentResponse]
 	updateProjectEnvironment        *connect.Client[workspace.UpdateProjectEnvironmentRequest, workspace.UpdateProjectEnvironmentResponse]
 	removeProjectEnvironment        *connect.Client[workspace.RemoveProjectEnvironmentRequest, workspace.RemoveProjectEnvironmentResponse]
+	moveProject                     *connect.Client[workspace.MoveProjectRequest, workspace.MoveProjectResponse]
+	listProjectOverviews            *connect.Client[workspace.ListProjectOverviewsRequest, workspace.ListProjectOverviewsResponse]
+	moveProjectTask                 *connect.Client[workspace.MoveProjectTaskRequest, workspace.MoveProjectTaskResponse]
 }
 
 // CheckProjectIdentifierAvailable calls
@@ -390,6 +444,21 @@ func (c *projectServiceClient) RemoveProjectEnvironment(ctx context.Context, req
 	return c.removeProjectEnvironment.CallUnary(ctx, req)
 }
 
+// MoveProject calls lobehub.v1.workspace.ProjectService.MoveProject.
+func (c *projectServiceClient) MoveProject(ctx context.Context, req *connect.Request[workspace.MoveProjectRequest]) (*connect.Response[workspace.MoveProjectResponse], error) {
+	return c.moveProject.CallUnary(ctx, req)
+}
+
+// ListProjectOverviews calls lobehub.v1.workspace.ProjectService.ListProjectOverviews.
+func (c *projectServiceClient) ListProjectOverviews(ctx context.Context, req *connect.Request[workspace.ListProjectOverviewsRequest]) (*connect.Response[workspace.ListProjectOverviewsResponse], error) {
+	return c.listProjectOverviews.CallUnary(ctx, req)
+}
+
+// MoveProjectTask calls lobehub.v1.workspace.ProjectService.MoveProjectTask.
+func (c *projectServiceClient) MoveProjectTask(ctx context.Context, req *connect.Request[workspace.MoveProjectTaskRequest]) (*connect.Response[workspace.MoveProjectTaskResponse], error) {
+	return c.moveProjectTask.CallUnary(ctx, req)
+}
+
 // ProjectServiceHandler is an implementation of the lobehub.v1.workspace.ProjectService service.
 type ProjectServiceHandler interface {
 	// Reports whether a project identifier is free in the actor's scope
@@ -451,6 +520,15 @@ type ProjectServiceHandler interface {
 	// Removes a project environment link. The environment row itself is left
 	// intact.
 	RemoveProjectEnvironment(context.Context, *connect.Request[workspace.RemoveProjectEnvironmentRequest]) (*connect.Response[workspace.RemoveProjectEnvironmentResponse], error)
+	// Moves one visible project in the scope's shared manual order, next to an
+	// anchor project (baseline ProjectModel.move).
+	MoveProject(context.Context, *connect.Request[workspace.MoveProjectRequest]) (*connect.Response[workspace.MoveProjectResponse], error)
+	// Folder-card overview of every visible project in one batch (baseline
+	// ProjectOverviewRepository.list).
+	ListProjectOverviews(context.Context, *connect.Request[workspace.ListProjectOverviewsRequest]) (*connect.Response[workspace.ListProjectOverviewsResponse], error)
+	// Preserves the baseline disabled-contract response: moving a task between
+	// projects is temporarily disabled and returns FailedPrecondition.
+	MoveProjectTask(context.Context, *connect.Request[workspace.MoveProjectTaskRequest]) (*connect.Response[workspace.MoveProjectTaskResponse], error)
 }
 
 // NewProjectServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -562,6 +640,24 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		connect.WithSchema(projectServiceMethods.ByName("RemoveProjectEnvironment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	projectServiceMoveProjectHandler := connect.NewUnaryHandler(
+		ProjectServiceMoveProjectProcedure,
+		svc.MoveProject,
+		connect.WithSchema(projectServiceMethods.ByName("MoveProject")),
+		connect.WithHandlerOptions(opts...),
+	)
+	projectServiceListProjectOverviewsHandler := connect.NewUnaryHandler(
+		ProjectServiceListProjectOverviewsProcedure,
+		svc.ListProjectOverviews,
+		connect.WithSchema(projectServiceMethods.ByName("ListProjectOverviews")),
+		connect.WithHandlerOptions(opts...),
+	)
+	projectServiceMoveProjectTaskHandler := connect.NewUnaryHandler(
+		ProjectServiceMoveProjectTaskProcedure,
+		svc.MoveProjectTask,
+		connect.WithSchema(projectServiceMethods.ByName("MoveProjectTask")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.workspace.ProjectService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProjectServiceCheckProjectIdentifierAvailableProcedure:
@@ -598,6 +694,12 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 			projectServiceUpdateProjectEnvironmentHandler.ServeHTTP(w, r)
 		case ProjectServiceRemoveProjectEnvironmentProcedure:
 			projectServiceRemoveProjectEnvironmentHandler.ServeHTTP(w, r)
+		case ProjectServiceMoveProjectProcedure:
+			projectServiceMoveProjectHandler.ServeHTTP(w, r)
+		case ProjectServiceListProjectOverviewsProcedure:
+			projectServiceListProjectOverviewsHandler.ServeHTTP(w, r)
+		case ProjectServiceMoveProjectTaskProcedure:
+			projectServiceMoveProjectTaskHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -675,6 +777,18 @@ func (UnimplementedProjectServiceHandler) RemoveProjectEnvironment(context.Conte
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectService.RemoveProjectEnvironment is not implemented"))
 }
 
+func (UnimplementedProjectServiceHandler) MoveProject(context.Context, *connect.Request[workspace.MoveProjectRequest]) (*connect.Response[workspace.MoveProjectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectService.MoveProject is not implemented"))
+}
+
+func (UnimplementedProjectServiceHandler) ListProjectOverviews(context.Context, *connect.Request[workspace.ListProjectOverviewsRequest]) (*connect.Response[workspace.ListProjectOverviewsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectService.ListProjectOverviews is not implemented"))
+}
+
+func (UnimplementedProjectServiceHandler) MoveProjectTask(context.Context, *connect.Request[workspace.MoveProjectTaskRequest]) (*connect.Response[workspace.MoveProjectTaskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectService.MoveProjectTask is not implemented"))
+}
+
 // ProjectWorkingDirectoryServiceClient is a client for the
 // lobehub.v1.workspace.ProjectWorkingDirectoryService service.
 type ProjectWorkingDirectoryServiceClient interface {
@@ -692,6 +806,19 @@ type ProjectWorkingDirectoryServiceClient interface {
 	UpdateProjectWorkingDirectory(context.Context, *connect.Request[workspace.UpdateProjectWorkingDirectoryRequest]) (*connect.Response[workspace.UpdateProjectWorkingDirectoryResponse], error)
 	// Removes a working directory binding from the project.
 	DeleteProjectWorkingDirectory(context.Context, *connect.Request[workspace.DeleteProjectWorkingDirectoryRequest]) (*connect.Response[workspace.DeleteProjectWorkingDirectoryResponse], error)
+	// Resolves one visible working directory in caller scope, checking that it
+	// belongs to a live project (baseline ProjectWorkingDirectoryModel.resolve).
+	ResolveProjectWorkingDirectory(context.Context, *connect.Request[workspace.ResolveProjectWorkingDirectoryRequest]) (*connect.Response[workspace.ResolveProjectWorkingDirectoryResponse], error)
+	// Lists the conversations bound to one visible working directory.
+	ListProjectWorkingDirectoryTopics(context.Context, *connect.Request[workspace.ListProjectWorkingDirectoryTopicsRequest]) (*connect.Response[workspace.ListProjectWorkingDirectoryTopicsResponse], error)
+	// Associates one visible topic with a project and optional working
+	// directory (baseline ProjectDirectoryRepository.associateTopic; the
+	// device-gateway path check is not part of this local write).
+	AssociateProjectTopic(context.Context, *connect.Request[workspace.AssociateProjectTopicRequest]) (*connect.Response[workspace.AssociateProjectTopicResponse], error)
+	// Returns the project's execution-environment order (device folder ids and
+	// the "sandbox" slot) and rewrites it atomically.
+	GetProjectExecutionOrder(context.Context, *connect.Request[workspace.GetProjectExecutionOrderRequest]) (*connect.Response[workspace.GetProjectExecutionOrderResponse], error)
+	ReorderProjectExecutionEnvironments(context.Context, *connect.Request[workspace.ReorderProjectExecutionEnvironmentsRequest]) (*connect.Response[workspace.ReorderProjectExecutionEnvironmentsResponse], error)
 }
 
 // NewProjectWorkingDirectoryServiceClient constructs a client for the
@@ -736,16 +863,51 @@ func NewProjectWorkingDirectoryServiceClient(httpClient connect.HTTPClient, base
 			connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("DeleteProjectWorkingDirectory")),
 			connect.WithClientOptions(opts...),
 		),
+		resolveProjectWorkingDirectory: connect.NewClient[workspace.ResolveProjectWorkingDirectoryRequest, workspace.ResolveProjectWorkingDirectoryResponse](
+			httpClient,
+			baseURL+ProjectWorkingDirectoryServiceResolveProjectWorkingDirectoryProcedure,
+			connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("ResolveProjectWorkingDirectory")),
+			connect.WithClientOptions(opts...),
+		),
+		listProjectWorkingDirectoryTopics: connect.NewClient[workspace.ListProjectWorkingDirectoryTopicsRequest, workspace.ListProjectWorkingDirectoryTopicsResponse](
+			httpClient,
+			baseURL+ProjectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsProcedure,
+			connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("ListProjectWorkingDirectoryTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		associateProjectTopic: connect.NewClient[workspace.AssociateProjectTopicRequest, workspace.AssociateProjectTopicResponse](
+			httpClient,
+			baseURL+ProjectWorkingDirectoryServiceAssociateProjectTopicProcedure,
+			connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("AssociateProjectTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		getProjectExecutionOrder: connect.NewClient[workspace.GetProjectExecutionOrderRequest, workspace.GetProjectExecutionOrderResponse](
+			httpClient,
+			baseURL+ProjectWorkingDirectoryServiceGetProjectExecutionOrderProcedure,
+			connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("GetProjectExecutionOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		reorderProjectExecutionEnvironments: connect.NewClient[workspace.ReorderProjectExecutionEnvironmentsRequest, workspace.ReorderProjectExecutionEnvironmentsResponse](
+			httpClient,
+			baseURL+ProjectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsProcedure,
+			connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("ReorderProjectExecutionEnvironments")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // projectWorkingDirectoryServiceClient implements ProjectWorkingDirectoryServiceClient.
 type projectWorkingDirectoryServiceClient struct {
-	listProjectWorkingDirectories *connect.Client[workspace.ListProjectWorkingDirectoriesRequest, workspace.ListProjectWorkingDirectoriesResponse]
-	getProjectWorkingDirectory    *connect.Client[workspace.GetProjectWorkingDirectoryRequest, workspace.GetProjectWorkingDirectoryResponse]
-	createProjectWorkingDirectory *connect.Client[workspace.CreateProjectWorkingDirectoryRequest, workspace.CreateProjectWorkingDirectoryResponse]
-	updateProjectWorkingDirectory *connect.Client[workspace.UpdateProjectWorkingDirectoryRequest, workspace.UpdateProjectWorkingDirectoryResponse]
-	deleteProjectWorkingDirectory *connect.Client[workspace.DeleteProjectWorkingDirectoryRequest, workspace.DeleteProjectWorkingDirectoryResponse]
+	listProjectWorkingDirectories       *connect.Client[workspace.ListProjectWorkingDirectoriesRequest, workspace.ListProjectWorkingDirectoriesResponse]
+	getProjectWorkingDirectory          *connect.Client[workspace.GetProjectWorkingDirectoryRequest, workspace.GetProjectWorkingDirectoryResponse]
+	createProjectWorkingDirectory       *connect.Client[workspace.CreateProjectWorkingDirectoryRequest, workspace.CreateProjectWorkingDirectoryResponse]
+	updateProjectWorkingDirectory       *connect.Client[workspace.UpdateProjectWorkingDirectoryRequest, workspace.UpdateProjectWorkingDirectoryResponse]
+	deleteProjectWorkingDirectory       *connect.Client[workspace.DeleteProjectWorkingDirectoryRequest, workspace.DeleteProjectWorkingDirectoryResponse]
+	resolveProjectWorkingDirectory      *connect.Client[workspace.ResolveProjectWorkingDirectoryRequest, workspace.ResolveProjectWorkingDirectoryResponse]
+	listProjectWorkingDirectoryTopics   *connect.Client[workspace.ListProjectWorkingDirectoryTopicsRequest, workspace.ListProjectWorkingDirectoryTopicsResponse]
+	associateProjectTopic               *connect.Client[workspace.AssociateProjectTopicRequest, workspace.AssociateProjectTopicResponse]
+	getProjectExecutionOrder            *connect.Client[workspace.GetProjectExecutionOrderRequest, workspace.GetProjectExecutionOrderResponse]
+	reorderProjectExecutionEnvironments *connect.Client[workspace.ReorderProjectExecutionEnvironmentsRequest, workspace.ReorderProjectExecutionEnvironmentsResponse]
 }
 
 // ListProjectWorkingDirectories calls
@@ -778,6 +940,36 @@ func (c *projectWorkingDirectoryServiceClient) DeleteProjectWorkingDirectory(ctx
 	return c.deleteProjectWorkingDirectory.CallUnary(ctx, req)
 }
 
+// ResolveProjectWorkingDirectory calls
+// lobehub.v1.workspace.ProjectWorkingDirectoryService.ResolveProjectWorkingDirectory.
+func (c *projectWorkingDirectoryServiceClient) ResolveProjectWorkingDirectory(ctx context.Context, req *connect.Request[workspace.ResolveProjectWorkingDirectoryRequest]) (*connect.Response[workspace.ResolveProjectWorkingDirectoryResponse], error) {
+	return c.resolveProjectWorkingDirectory.CallUnary(ctx, req)
+}
+
+// ListProjectWorkingDirectoryTopics calls
+// lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectoryTopics.
+func (c *projectWorkingDirectoryServiceClient) ListProjectWorkingDirectoryTopics(ctx context.Context, req *connect.Request[workspace.ListProjectWorkingDirectoryTopicsRequest]) (*connect.Response[workspace.ListProjectWorkingDirectoryTopicsResponse], error) {
+	return c.listProjectWorkingDirectoryTopics.CallUnary(ctx, req)
+}
+
+// AssociateProjectTopic calls
+// lobehub.v1.workspace.ProjectWorkingDirectoryService.AssociateProjectTopic.
+func (c *projectWorkingDirectoryServiceClient) AssociateProjectTopic(ctx context.Context, req *connect.Request[workspace.AssociateProjectTopicRequest]) (*connect.Response[workspace.AssociateProjectTopicResponse], error) {
+	return c.associateProjectTopic.CallUnary(ctx, req)
+}
+
+// GetProjectExecutionOrder calls
+// lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectExecutionOrder.
+func (c *projectWorkingDirectoryServiceClient) GetProjectExecutionOrder(ctx context.Context, req *connect.Request[workspace.GetProjectExecutionOrderRequest]) (*connect.Response[workspace.GetProjectExecutionOrderResponse], error) {
+	return c.getProjectExecutionOrder.CallUnary(ctx, req)
+}
+
+// ReorderProjectExecutionEnvironments calls
+// lobehub.v1.workspace.ProjectWorkingDirectoryService.ReorderProjectExecutionEnvironments.
+func (c *projectWorkingDirectoryServiceClient) ReorderProjectExecutionEnvironments(ctx context.Context, req *connect.Request[workspace.ReorderProjectExecutionEnvironmentsRequest]) (*connect.Response[workspace.ReorderProjectExecutionEnvironmentsResponse], error) {
+	return c.reorderProjectExecutionEnvironments.CallUnary(ctx, req)
+}
+
 // ProjectWorkingDirectoryServiceHandler is an implementation of the
 // lobehub.v1.workspace.ProjectWorkingDirectoryService service.
 type ProjectWorkingDirectoryServiceHandler interface {
@@ -795,6 +987,19 @@ type ProjectWorkingDirectoryServiceHandler interface {
 	UpdateProjectWorkingDirectory(context.Context, *connect.Request[workspace.UpdateProjectWorkingDirectoryRequest]) (*connect.Response[workspace.UpdateProjectWorkingDirectoryResponse], error)
 	// Removes a working directory binding from the project.
 	DeleteProjectWorkingDirectory(context.Context, *connect.Request[workspace.DeleteProjectWorkingDirectoryRequest]) (*connect.Response[workspace.DeleteProjectWorkingDirectoryResponse], error)
+	// Resolves one visible working directory in caller scope, checking that it
+	// belongs to a live project (baseline ProjectWorkingDirectoryModel.resolve).
+	ResolveProjectWorkingDirectory(context.Context, *connect.Request[workspace.ResolveProjectWorkingDirectoryRequest]) (*connect.Response[workspace.ResolveProjectWorkingDirectoryResponse], error)
+	// Lists the conversations bound to one visible working directory.
+	ListProjectWorkingDirectoryTopics(context.Context, *connect.Request[workspace.ListProjectWorkingDirectoryTopicsRequest]) (*connect.Response[workspace.ListProjectWorkingDirectoryTopicsResponse], error)
+	// Associates one visible topic with a project and optional working
+	// directory (baseline ProjectDirectoryRepository.associateTopic; the
+	// device-gateway path check is not part of this local write).
+	AssociateProjectTopic(context.Context, *connect.Request[workspace.AssociateProjectTopicRequest]) (*connect.Response[workspace.AssociateProjectTopicResponse], error)
+	// Returns the project's execution-environment order (device folder ids and
+	// the "sandbox" slot) and rewrites it atomically.
+	GetProjectExecutionOrder(context.Context, *connect.Request[workspace.GetProjectExecutionOrderRequest]) (*connect.Response[workspace.GetProjectExecutionOrderResponse], error)
+	ReorderProjectExecutionEnvironments(context.Context, *connect.Request[workspace.ReorderProjectExecutionEnvironmentsRequest]) (*connect.Response[workspace.ReorderProjectExecutionEnvironmentsResponse], error)
 }
 
 // NewProjectWorkingDirectoryServiceHandler builds an HTTP handler from the service implementation.
@@ -834,6 +1039,36 @@ func NewProjectWorkingDirectoryServiceHandler(svc ProjectWorkingDirectoryService
 		connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("DeleteProjectWorkingDirectory")),
 		connect.WithHandlerOptions(opts...),
 	)
+	projectWorkingDirectoryServiceResolveProjectWorkingDirectoryHandler := connect.NewUnaryHandler(
+		ProjectWorkingDirectoryServiceResolveProjectWorkingDirectoryProcedure,
+		svc.ResolveProjectWorkingDirectory,
+		connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("ResolveProjectWorkingDirectory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	projectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsHandler := connect.NewUnaryHandler(
+		ProjectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsProcedure,
+		svc.ListProjectWorkingDirectoryTopics,
+		connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("ListProjectWorkingDirectoryTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	projectWorkingDirectoryServiceAssociateProjectTopicHandler := connect.NewUnaryHandler(
+		ProjectWorkingDirectoryServiceAssociateProjectTopicProcedure,
+		svc.AssociateProjectTopic,
+		connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("AssociateProjectTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	projectWorkingDirectoryServiceGetProjectExecutionOrderHandler := connect.NewUnaryHandler(
+		ProjectWorkingDirectoryServiceGetProjectExecutionOrderProcedure,
+		svc.GetProjectExecutionOrder,
+		connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("GetProjectExecutionOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	projectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsHandler := connect.NewUnaryHandler(
+		ProjectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsProcedure,
+		svc.ReorderProjectExecutionEnvironments,
+		connect.WithSchema(projectWorkingDirectoryServiceMethods.ByName("ReorderProjectExecutionEnvironments")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.workspace.ProjectWorkingDirectoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure:
@@ -846,6 +1081,16 @@ func NewProjectWorkingDirectoryServiceHandler(svc ProjectWorkingDirectoryService
 			projectWorkingDirectoryServiceUpdateProjectWorkingDirectoryHandler.ServeHTTP(w, r)
 		case ProjectWorkingDirectoryServiceDeleteProjectWorkingDirectoryProcedure:
 			projectWorkingDirectoryServiceDeleteProjectWorkingDirectoryHandler.ServeHTTP(w, r)
+		case ProjectWorkingDirectoryServiceResolveProjectWorkingDirectoryProcedure:
+			projectWorkingDirectoryServiceResolveProjectWorkingDirectoryHandler.ServeHTTP(w, r)
+		case ProjectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsProcedure:
+			projectWorkingDirectoryServiceListProjectWorkingDirectoryTopicsHandler.ServeHTTP(w, r)
+		case ProjectWorkingDirectoryServiceAssociateProjectTopicProcedure:
+			projectWorkingDirectoryServiceAssociateProjectTopicHandler.ServeHTTP(w, r)
+		case ProjectWorkingDirectoryServiceGetProjectExecutionOrderProcedure:
+			projectWorkingDirectoryServiceGetProjectExecutionOrderHandler.ServeHTTP(w, r)
+		case ProjectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsProcedure:
+			projectWorkingDirectoryServiceReorderProjectExecutionEnvironmentsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -873,4 +1118,24 @@ func (UnimplementedProjectWorkingDirectoryServiceHandler) UpdateProjectWorkingDi
 
 func (UnimplementedProjectWorkingDirectoryServiceHandler) DeleteProjectWorkingDirectory(context.Context, *connect.Request[workspace.DeleteProjectWorkingDirectoryRequest]) (*connect.Response[workspace.DeleteProjectWorkingDirectoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectWorkingDirectoryService.DeleteProjectWorkingDirectory is not implemented"))
+}
+
+func (UnimplementedProjectWorkingDirectoryServiceHandler) ResolveProjectWorkingDirectory(context.Context, *connect.Request[workspace.ResolveProjectWorkingDirectoryRequest]) (*connect.Response[workspace.ResolveProjectWorkingDirectoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectWorkingDirectoryService.ResolveProjectWorkingDirectory is not implemented"))
+}
+
+func (UnimplementedProjectWorkingDirectoryServiceHandler) ListProjectWorkingDirectoryTopics(context.Context, *connect.Request[workspace.ListProjectWorkingDirectoryTopicsRequest]) (*connect.Response[workspace.ListProjectWorkingDirectoryTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectoryTopics is not implemented"))
+}
+
+func (UnimplementedProjectWorkingDirectoryServiceHandler) AssociateProjectTopic(context.Context, *connect.Request[workspace.AssociateProjectTopicRequest]) (*connect.Response[workspace.AssociateProjectTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectWorkingDirectoryService.AssociateProjectTopic is not implemented"))
+}
+
+func (UnimplementedProjectWorkingDirectoryServiceHandler) GetProjectExecutionOrder(context.Context, *connect.Request[workspace.GetProjectExecutionOrderRequest]) (*connect.Response[workspace.GetProjectExecutionOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectExecutionOrder is not implemented"))
+}
+
+func (UnimplementedProjectWorkingDirectoryServiceHandler) ReorderProjectExecutionEnvironments(context.Context, *connect.Request[workspace.ReorderProjectExecutionEnvironmentsRequest]) (*connect.Response[workspace.ReorderProjectExecutionEnvironmentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.ProjectWorkingDirectoryService.ReorderProjectExecutionEnvironments is not implemented"))
 }

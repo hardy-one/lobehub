@@ -88,7 +88,18 @@ func (s *ProjectService) CreateProject(
 	actor Actor,
 	input store.CreateProjectInput,
 ) (*store.ProjectRecord, error) {
-	return s.projectStore(actor).Create(ctx, input)
+	rec, err := s.projectStore(actor).Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.created", "project", rec.ID, map[string]any{
+		"name":       rec.Name,
+		"visibility": rec.Visibility,
+		"status":     rec.Status,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetProject resolves a visible project by id, slug or identifier.
@@ -116,7 +127,19 @@ func (s *ProjectService) UpdateProject(
 	id string,
 	patch store.ProjectUpdate,
 ) (*store.ProjectRecord, error) {
-	return s.projectStore(actor).Update(ctx, id, patch)
+	rec, err := s.projectStore(actor).Update(ctx, id, patch)
+	if err != nil {
+		return nil, err
+	}
+	if rec != nil {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.updated", "project", rec.ID, map[string]any{
+			"visibility": rec.Visibility,
+			"status":     rec.Status,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return rec, nil
 }
 
 // UpdateProjectStatus applies a direct project status transition.
@@ -126,7 +149,19 @@ func (s *ProjectService) UpdateProjectStatus(
 	id string,
 	status string,
 ) (*store.ProjectRecord, error) {
-	return s.projectStore(actor).UpdateStatus(ctx, id, status)
+	rec, err := s.projectStore(actor).UpdateStatus(ctx, id, status)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.status_updated", "project", rec.ID, map[string]any{
+		"status": rec.Status,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteProject hard-deletes a project the actor may edit.
@@ -135,7 +170,16 @@ func (s *ProjectService) DeleteProject(
 	actor Actor,
 	id string,
 ) (store.ProjectDeleteResult, error) {
-	return s.projectStore(actor).Delete(ctx, id)
+	result, err := s.projectStore(actor).Delete(ctx, id)
+	if err != nil {
+		return result, err
+	}
+	if result.Deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.deleted", "project", id, nil); err != nil {
+			return result, err
+		}
+	}
+	return result, nil
 }
 
 // GetProjectMember returns one active project member override.
@@ -163,7 +207,21 @@ func (s *ProjectService) AddProjectMember(
 	actor Actor,
 	input store.AddProjectMemberInput,
 ) (*store.ProjectMemberRecord, error) {
-	return s.memberStore(actor).Add(ctx, input)
+	rec, err := s.memberStore(actor).Add(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.member_added", "project_member", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+		"userId":    rec.UserID,
+		"role":      rec.Role,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectMemberRole updates an existing project member override role.
@@ -174,7 +232,21 @@ func (s *ProjectService) UpdateProjectMemberRole(
 	userID string,
 	role string,
 ) (*store.ProjectMemberRecord, error) {
-	return s.memberStore(actor).UpdateRole(ctx, projectID, userID, role)
+	rec, err := s.memberStore(actor).UpdateRole(ctx, projectID, userID, role)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.member_role_updated", "project_member", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+		"userId":    rec.UserID,
+		"role":      rec.Role,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveProjectMember removes a project member override.
@@ -184,7 +256,19 @@ func (s *ProjectService) RemoveProjectMember(
 	projectID string,
 	userID string,
 ) (bool, error) {
-	return s.memberStore(actor).Remove(ctx, projectID, userID)
+	removed, err := s.memberStore(actor).Remove(ctx, projectID, userID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.member_removed", "project_member", userID, map[string]any{
+			"projectId": projectID,
+			"userId":    userID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }
 
 // GetProjectEnvironment returns one project environment link.
@@ -212,7 +296,19 @@ func (s *ProjectService) AddProjectEnvironment(
 	actor Actor,
 	input store.AddProjectEnvironmentInput,
 ) (*store.ProjectEnvironmentRecord, error) {
-	return s.environmentStore(actor).Add(ctx, input)
+	rec, err := s.environmentStore(actor).Add(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.environment_added", "project_environment", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectEnvironment patches a project environment link.
@@ -223,7 +319,19 @@ func (s *ProjectService) UpdateProjectEnvironment(
 	linkID string,
 	patch store.UpdateProjectEnvironmentInput,
 ) (*store.ProjectEnvironmentRecord, error) {
-	return s.environmentStore(actor).Update(ctx, projectID, linkID, patch)
+	rec, err := s.environmentStore(actor).Update(ctx, projectID, linkID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.environment_updated", "project_environment", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveProjectEnvironment removes a project environment link.
@@ -233,7 +341,18 @@ func (s *ProjectService) RemoveProjectEnvironment(
 	projectID string,
 	linkID string,
 ) (bool, error) {
-	return s.environmentStore(actor).Remove(ctx, projectID, linkID)
+	removed, err := s.environmentStore(actor).Remove(ctx, projectID, linkID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.environment_removed", "project_environment", linkID, map[string]any{
+			"projectId": projectID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }
 
 // ListProjectWorkingDirectories lists a project's working directories.
@@ -261,7 +380,19 @@ func (s *ProjectService) CreateProjectWorkingDirectory(
 	actor Actor,
 	input store.CreateProjectWorkingDirectoryInput,
 ) (*store.ProjectWorkingDirectoryRecord, error) {
-	return s.directoryStore(actor).Create(ctx, input)
+	rec, err := s.directoryStore(actor).Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.directory_created", "project_working_directory", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateProjectWorkingDirectory patches a working directory binding.
@@ -272,7 +403,19 @@ func (s *ProjectService) UpdateProjectWorkingDirectory(
 	directoryID string,
 	patch store.ProjectWorkingDirectoryUpdate,
 ) (*store.ProjectWorkingDirectoryRecord, error) {
-	return s.directoryStore(actor).Update(ctx, projectID, directoryID, patch)
+	rec, err := s.directoryStore(actor).Update(ctx, projectID, directoryID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.directory_updated", "project_working_directory", rec.ID, map[string]any{
+		"projectId": rec.ProjectID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteProjectWorkingDirectory removes a working directory binding.
@@ -282,5 +425,117 @@ func (s *ProjectService) DeleteProjectWorkingDirectory(
 	projectID string,
 	directoryID string,
 ) (bool, error) {
-	return s.directoryStore(actor).Delete(ctx, projectID, directoryID)
+	deleted, err := s.directoryStore(actor).Delete(ctx, projectID, directoryID)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "project.directory_deleted", "project_working_directory", directoryID, map[string]any{
+			"projectId": projectID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
+}
+
+// MoveProject reorders one visible project next to an anchor project.
+func (s *ProjectService) MoveProject(
+	ctx context.Context,
+	actor Actor,
+	id string,
+	anchor store.ProjectMoveAnchor,
+) error {
+	if err := s.projectStore(actor).Move(ctx, id, anchor); err != nil {
+		return err
+	}
+	return emitActorAudit(ctx, s.db, s.now, actor, "project.moved", "project", id, nil)
+}
+
+// ListProjectOverviews returns folder-card content for every visible project.
+func (s *ProjectService) ListProjectOverviews(
+	ctx context.Context,
+	actor Actor,
+) ([]store.ProjectOverview, error) {
+	return s.projectStore(actor).ListOverviews(ctx)
+}
+
+// MoveProjectTask preserves the baseline disabled moveTask contract.
+func (s *ProjectService) MoveProjectTask(
+	ctx context.Context,
+	actor Actor,
+	projectID string,
+	taskID string,
+) error {
+	if _, err := s.projectStore(actor).FindByReference(ctx, projectID); err != nil {
+		return err
+	}
+	return store.ErrProjectTaskMoveDisabled
+}
+
+// ResolveProjectWorkingDirectory resolves one visible working directory.
+func (s *ProjectService) ResolveProjectWorkingDirectory(
+	ctx context.Context,
+	actor Actor,
+	id string,
+) (*store.ProjectWorkingDirectoryRecord, error) {
+	return s.directoryStore(actor).Resolve(ctx, id)
+}
+
+// ListProjectWorkingDirectoryTopics lists a directory's bound conversations.
+func (s *ProjectService) ListProjectWorkingDirectoryTopics(
+	ctx context.Context,
+	actor Actor,
+	id string,
+) ([]store.ProjectWorkingDirectoryTopic, error) {
+	return s.directoryStore(actor).ListTopics(ctx, id)
+}
+
+// AssociateProjectTopic files a topic into a project/directory.
+func (s *ProjectService) AssociateProjectTopic(
+	ctx context.Context,
+	actor Actor,
+	projectID string,
+	topicID string,
+	directoryID *string,
+) (*store.ProjectWorkingDirectoryRecord, bool, error) {
+	rec, updated, err := s.directoryStore(actor).AssociateTopic(ctx, projectID, topicID, directoryID)
+	if err != nil {
+		return nil, false, err
+	}
+	auditErr := emitActorAudit(ctx, s.db, s.now, actor, "project.topic_associated", "topic", topicID, map[string]any{
+		"projectId": projectID,
+	})
+	if auditErr != nil {
+		return nil, false, auditErr
+	}
+	return rec, updated, nil
+}
+
+// GetProjectExecutionOrder returns the project's ordered runner ids.
+func (s *ProjectService) GetProjectExecutionOrder(
+	ctx context.Context,
+	actor Actor,
+	projectID string,
+) ([]string, error) {
+	return s.directoryStore(actor).GetExecutionOrder(ctx, projectID)
+}
+
+// ReorderProjectExecutionEnvironments rewrites the project runner order.
+func (s *ProjectService) ReorderProjectExecutionEnvironments(
+	ctx context.Context,
+	actor Actor,
+	projectID string,
+	order []string,
+) ([]string, error) {
+	normalized, err := s.directoryStore(actor).ReorderExecutionEnvironments(ctx, projectID, order)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "project.execution_order_updated", "project", projectID, map[string]any{
+		"order": normalized,
+	}); err != nil {
+		return nil, err
+	}
+	return normalized, nil
 }

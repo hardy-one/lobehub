@@ -555,6 +555,8 @@ func goalListSummaryToProto(item *store.GoalListSummary) (*workspacev1.GoalListS
 		SignedOff:        item.SignedOff,
 		TaskDone:         item.TaskDone,
 		TaskTotal:        item.TaskTotal,
+		TotalRunCost:     item.TotalRunCost,
+		TotalRunDuration: item.TotalRunDuration,
 	}, nil
 }
 
@@ -738,6 +740,13 @@ func goalWorkVersionLinkToProto(rec *store.GoalWorkVersionLinkRecord) (*workspac
 		WorkVersionId: rec.WorkVersionID,
 		Relation:      relation,
 		CreatedAt:     createdAt,
+		WorkId:        rec.WorkID,
+		WorkType:      rec.WorkType,
+		Version:       rec.Version,
+		Title:         rec.Title,
+		Identifier:    rec.Identifier,
+		Status:        rec.Status,
+		Url:           rec.URL,
 	}, nil
 }
 

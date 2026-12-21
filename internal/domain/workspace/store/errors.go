@@ -141,6 +141,9 @@ var (
 	// ErrProjectMemberRequiresWorkspace is returned when a project member
 	// override is written for a personal (workspace-less) project.
 	ErrProjectMemberRequiresWorkspace = errors.New("workspace/store: project members require a workspace project")
+	// ErrProjectTaskMoveDisabled mirrors the baseline project.moveTask refusal:
+	// moving tasks between projects is temporarily disabled.
+	ErrProjectTaskMoveDisabled = errors.New("workspace/store: moving tasks between projects is disabled")
 	// ErrProjectNotFound is returned when a project is absent, trashed, private
 	// to another user, or outside the caller's workspace/personal scope.
 	ErrProjectNotFound = errors.New("workspace/store: project not found")
@@ -252,6 +255,19 @@ var (
 	ErrTaskActivityNotFound = errors.New("workspace/store: task activity not found")
 	// ErrTaskActivityConflict matches duplicate task_activities ids.
 	ErrTaskActivityConflict = errors.New("workspace/store: task activity already exists")
+	// ErrTaskAssigneeNotFound is returned when an assignee user is absent,
+	// not an active member of the workspace, or cannot manage tasks.
+	ErrTaskAssigneeNotFound = errors.New("workspace/store: task assignee not found")
+	// ErrTaskTreeMoveInvalid wraps a refused whole-tree project move; the
+	// wrapped reason mirrors TaskProjectMoveRefusal (has_parent, filed_task,
+	// filed_subtask, external_dependency).
+	ErrTaskTreeMoveInvalid = errors.New("workspace/store: task tree cannot move to the project")
+	// ErrTaskTakeoverHiddenSubtasks is returned when a takeover cannot see a
+	// private descendant of the subtree.
+	ErrTaskTakeoverHiddenSubtasks = errors.New("workspace/store: task subtree has hidden subtasks")
+	// ErrTaskTakeoverRunning is returned when a takeover would move a running
+	// task or subtask.
+	ErrTaskTakeoverRunning = errors.New("workspace/store: task subtree is running")
 
 	// ErrGoalNotFound is returned when a goal is absent, trashed, or hidden by
 	// the caller's workspace/visibility scope.
@@ -341,6 +357,9 @@ var (
 	// ErrWorkSharedResource is returned when a shared workspace project tries
 	// to bind a non-public resource.
 	ErrWorkSharedResource = errors.New("workspace/store: shared project requires a public resource")
+	// ErrWorkReferenced is returned when purging a Work still referenced by a
+	// goal node work version or an agent delivery.
+	ErrWorkReferenced = errors.New("workspace/store: work is referenced by a goal or delivery")
 	// ErrProjectWorkNotFound is returned when a project Work binding is absent
 	// in the visible project.
 	ErrProjectWorkNotFound = errors.New("workspace/store: project work binding not found")

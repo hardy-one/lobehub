@@ -36,6 +36,8 @@ const (
 	WorkspaceService_LeaveWorkspace_FullMethodName                        = "/lobehub.v1.workspace.WorkspaceService/LeaveWorkspace"
 	WorkspaceService_RestoreWorkspaceMember_FullMethodName                = "/lobehub.v1.workspace.WorkspaceService/RestoreWorkspaceMember"
 	WorkspaceService_PurgeWorkspaceMember_FullMethodName                  = "/lobehub.v1.workspace.WorkspaceService/PurgeWorkspaceMember"
+	WorkspaceService_ListWorkspaceRemovedMembers_FullMethodName           = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceRemovedMembers"
+	WorkspaceService_SearchWorkspaceAssignableMembers_FullMethodName      = "/lobehub.v1.workspace.WorkspaceService/SearchWorkspaceAssignableMembers"
 	WorkspaceService_ListWorkspaceTeams_FullMethodName                    = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceTeams"
 	WorkspaceService_GetWorkspaceTeam_FullMethodName                      = "/lobehub.v1.workspace.WorkspaceService/GetWorkspaceTeam"
 	WorkspaceService_CreateWorkspaceTeam_FullMethodName                   = "/lobehub.v1.workspace.WorkspaceService/CreateWorkspaceTeam"
@@ -138,6 +140,12 @@ type WorkspaceServiceClient interface {
 	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
 	// touched. Requires Admin/Owner.
 	PurgeWorkspaceMember(ctx context.Context, in *PurgeWorkspaceMemberRequest, opts ...grpc.CallOption) (*PurgeWorkspaceMemberResponse, error)
+	// Lists removed memberships with their user profile and audit attribution
+	// (who removed them, or that they left). Owner/admin only.
+	ListWorkspaceRemovedMembers(ctx context.Context, in *ListWorkspaceRemovedMembersRequest, opts ...grpc.CallOption) (*ListWorkspaceRemovedMembersResponse, error)
+	// Searches active members whose role may own a task, ranked by workspace
+	// nickname/name (baseline WorkspaceMemberModel.searchAssignableMembers).
+	SearchWorkspaceAssignableMembers(ctx context.Context, in *SearchWorkspaceAssignableMembersRequest, opts ...grpc.CallOption) (*SearchWorkspaceAssignableMembersResponse, error)
 	// Lists the workspace's teams with member counts (baseline
 	// WorkspaceTeamModel.list). Requires an active workspace member.
 	ListWorkspaceTeams(ctx context.Context, in *ListWorkspaceTeamsRequest, opts ...grpc.CallOption) (*ListWorkspaceTeamsResponse, error)
@@ -391,6 +399,26 @@ func (c *workspaceServiceClient) PurgeWorkspaceMember(ctx context.Context, in *P
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PurgeWorkspaceMemberResponse)
 	err := c.cc.Invoke(ctx, WorkspaceService_PurgeWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) ListWorkspaceRemovedMembers(ctx context.Context, in *ListWorkspaceRemovedMembersRequest, opts ...grpc.CallOption) (*ListWorkspaceRemovedMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListWorkspaceRemovedMembersResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_ListWorkspaceRemovedMembers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) SearchWorkspaceAssignableMembers(ctx context.Context, in *SearchWorkspaceAssignableMembersRequest, opts ...grpc.CallOption) (*SearchWorkspaceAssignableMembersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchWorkspaceAssignableMembersResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_SearchWorkspaceAssignableMembers_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -722,6 +750,12 @@ type WorkspaceServiceServer interface {
 	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
 	// touched. Requires Admin/Owner.
 	PurgeWorkspaceMember(context.Context, *PurgeWorkspaceMemberRequest) (*PurgeWorkspaceMemberResponse, error)
+	// Lists removed memberships with their user profile and audit attribution
+	// (who removed them, or that they left). Owner/admin only.
+	ListWorkspaceRemovedMembers(context.Context, *ListWorkspaceRemovedMembersRequest) (*ListWorkspaceRemovedMembersResponse, error)
+	// Searches active members whose role may own a task, ranked by workspace
+	// nickname/name (baseline WorkspaceMemberModel.searchAssignableMembers).
+	SearchWorkspaceAssignableMembers(context.Context, *SearchWorkspaceAssignableMembersRequest) (*SearchWorkspaceAssignableMembersResponse, error)
 	// Lists the workspace's teams with member counts (baseline
 	// WorkspaceTeamModel.list). Requires an active workspace member.
 	ListWorkspaceTeams(context.Context, *ListWorkspaceTeamsRequest) (*ListWorkspaceTeamsResponse, error)
@@ -861,6 +895,12 @@ func (UnimplementedWorkspaceServiceServer) RestoreWorkspaceMember(context.Contex
 }
 func (UnimplementedWorkspaceServiceServer) PurgeWorkspaceMember(context.Context, *PurgeWorkspaceMemberRequest) (*PurgeWorkspaceMemberResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PurgeWorkspaceMember not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) ListWorkspaceRemovedMembers(context.Context, *ListWorkspaceRemovedMembersRequest) (*ListWorkspaceRemovedMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListWorkspaceRemovedMembers not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) SearchWorkspaceAssignableMembers(context.Context, *SearchWorkspaceAssignableMembersRequest) (*SearchWorkspaceAssignableMembersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchWorkspaceAssignableMembers not implemented")
 }
 func (UnimplementedWorkspaceServiceServer) ListWorkspaceTeams(context.Context, *ListWorkspaceTeamsRequest) (*ListWorkspaceTeamsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListWorkspaceTeams not implemented")
@@ -1260,6 +1300,42 @@ func _WorkspaceService_PurgeWorkspaceMember_Handler(srv interface{}, ctx context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkspaceServiceServer).PurgeWorkspaceMember(ctx, req.(*PurgeWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_ListWorkspaceRemovedMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListWorkspaceRemovedMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).ListWorkspaceRemovedMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_ListWorkspaceRemovedMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).ListWorkspaceRemovedMembers(ctx, req.(*ListWorkspaceRemovedMembersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_SearchWorkspaceAssignableMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchWorkspaceAssignableMembersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).SearchWorkspaceAssignableMembers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_SearchWorkspaceAssignableMembers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).SearchWorkspaceAssignableMembers(ctx, req.(*SearchWorkspaceAssignableMembersRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1788,6 +1864,14 @@ var WorkspaceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PurgeWorkspaceMember",
 			Handler:    _WorkspaceService_PurgeWorkspaceMember_Handler,
+		},
+		{
+			MethodName: "ListWorkspaceRemovedMembers",
+			Handler:    _WorkspaceService_ListWorkspaceRemovedMembers_Handler,
+		},
+		{
+			MethodName: "SearchWorkspaceAssignableMembers",
+			Handler:    _WorkspaceService_SearchWorkspaceAssignableMembers_Handler,
 		},
 		{
 			MethodName: "ListWorkspaceTeams",

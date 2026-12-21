@@ -62,6 +62,9 @@ export const WorkService = {
      * Lists visible live Works with type/resource/visibility/status/origin/
      * search filters and an opaque updated_at|id keyset cursor ordered by
      * updated_at DESC, id DESC (baseline WorkModel.listByWorkspace shape).
+     * Newer Work types are opt-in: without the matching include_* flag the list
+     * only returns the legacy document/external/task types. Orphaned Works whose
+     * backing task/document/file/artboard/live report is gone are hidden.
      *
      * @generated from rpc lobehub.v1.workspace.WorkService.ListWorks
      */
@@ -122,7 +125,8 @@ export const WorkService = {
     },
     /**
      * Hard-deletes one Work in caller scope; FK cascades remove work_versions,
-     * project_works and other Work-owned links.
+     * project_works and other Work-owned links. A Work referenced by a goal
+     * node work version or an agent delivery is refused with FailedPrecondition.
      *
      * @generated from rpc lobehub.v1.workspace.WorkService.PurgeWork
      */

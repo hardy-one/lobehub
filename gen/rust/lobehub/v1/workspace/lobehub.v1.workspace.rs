@@ -84,6 +84,10 @@ pub struct GoalListSummary {
     pub task_done: i64,
     #[prost(int64, tag="6")]
     pub task_total: i64,
+    #[prost(double, tag="7")]
+    pub total_run_cost: f64,
+    #[prost(double, tag="8")]
+    pub total_run_duration: f64,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateGoalRequest {
@@ -349,6 +353,21 @@ pub struct GoalWorkVersionLink {
     pub relation: i32,
     #[prost(message, optional, tag="5")]
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Hydrated display snapshot from the linked Work and version row.
+    #[prost(string, optional, tag="6")]
+    pub work_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub work_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="8")]
+    pub version: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="9")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GoalGraph {
@@ -651,6 +670,11 @@ pub struct SharedGoal {
     pub is_owner: bool,
     #[prost(enumeration="GoalShareVisibility", tag="3")]
     pub visibility: i32,
+    /// True when the caller is not the share owner and the graph was redacted to
+    /// the baseline guest allow-list (owner/run/money fields and internal child
+    /// ids removed).
+    #[prost(bool, tag="4")]
+    pub redacted: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetSharedGoalResponse {
@@ -1667,6 +1691,70 @@ pub struct PurgeWorkspaceMemberResponse {
     #[prost(bool, tag="1")]
     pub purged: bool,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkspaceRemovedMember {
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(enumeration="WorkspaceMemberRole", tag="3")]
+    pub role: i32,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub email: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub full_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub username: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub removed_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// "" when no matching audit survives, otherwise "removed" or "left".
+    #[prost(string, tag="10")]
+    pub reason: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="11")]
+    pub removed_by: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListWorkspaceRemovedMembersRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListWorkspaceRemovedMembersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceRemovedMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkspaceAssignableMember {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(enumeration="WorkspaceMemberRole", tag="2")]
+    pub role: i32,
+    #[prost(string, optional, tag="3")]
+    pub nickname: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SearchWorkspaceAssignableMembersRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub query: ::prost::alloc::string::String,
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SearchWorkspaceAssignableMembersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceAssignableMember>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
 /// WorkspaceTeam mirrors one public.workspace_teams row returned by
 /// WorkspaceTeamModel/WorkspaceTeamStore. Nullable columns use proto3 optional.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2680,6 +2768,166 @@ pub struct DeleteProjectWorkingDirectoryResponse {
     #[prost(string, tag="3")]
     pub id: ::prost::alloc::string::String,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MoveProjectRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Exactly one anchor must be set.
+    #[prost(string, optional, tag="2")]
+    pub before_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub after_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MoveProjectResponse {
+    #[prost(bool, tag="1")]
+    pub moved: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectOverviewTask {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectOverviewAgent {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ProjectOverview {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(int64, tag="2")]
+    pub task_count: i64,
+    #[prost(int64, tag="3")]
+    pub task_done_count: i64,
+    #[prost(message, repeated, tag="4")]
+    pub recent_tasks: ::prost::alloc::vec::Vec<ProjectOverviewTask>,
+    #[prost(int64, tag="5")]
+    pub agent_count: i64,
+    #[prost(message, repeated, tag="6")]
+    pub agents: ::prost::alloc::vec::Vec<ProjectOverviewAgent>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectOverviewsRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectOverviewsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectOverview>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MoveProjectTaskRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub task_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MoveProjectTaskResponse {
+    #[prost(bool, tag="1")]
+    pub moved: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveProjectWorkingDirectoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveProjectWorkingDirectoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub directory: ::core::option::Option<ProjectWorkingDirectory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectWorkingDirectoryTopic {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub agent_title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub agent_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub agent_avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="8")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectWorkingDirectoryTopicsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectWorkingDirectoryTopicsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectWorkingDirectoryTopic>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssociateProjectTopicRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub directory_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssociateProjectTopicResponse {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub directory_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="4")]
+    pub updated: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectExecutionOrderRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectExecutionOrderResponse {
+    /// Ordered runner ids: project working-directory ids and "sandbox".
+    #[prost(string, repeated, tag="1")]
+    pub order: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReorderProjectExecutionEnvironmentsRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub order: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReorderProjectExecutionEnvironmentsResponse {
+    #[prost(string, repeated, tag="1")]
+    pub order: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// ProjectStatus mirrors public.projects.status values from the frozen schema.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -3645,6 +3893,100 @@ pub struct UpdateTaskRequest {
 pub struct UpdateTaskResponse {
     #[prost(message, optional, tag="1")]
     pub task: ::core::option::Option<Task>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MoveTaskTreeToProjectRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MoveTaskTreeToProjectResponse {
+    #[prost(message, optional, tag="1")]
+    pub task: ::core::option::Option<Task>,
+    #[prost(int32, tag="2")]
+    pub moved_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTaskSubtreeVisibilityRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="TaskVisibility", tag="2")]
+    pub visibility: i32,
+    /// Take ownership of another member's public subtree while demoting it to
+    /// private (baseline takeOverSubtree); refused when the subtree has hidden
+    /// private descendants or running tasks.
+    #[prost(bool, tag="3")]
+    pub take_ownership: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTaskSubtreeVisibilityResponse {
+    #[prost(message, optional, tag="1")]
+    pub task: ::core::option::Option<Task>,
+    #[prost(int64, tag="2")]
+    pub updated_count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BatchUpdateTasksRequest {
+    /// 1..500 task ids. Duplicate ids are collapsed.
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(enumeration="TaskStatus", optional, tag="2")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="3")]
+    pub priority: ::core::option::Option<TaskNullableInt32>,
+    #[prost(message, optional, tag="4")]
+    pub assignee_user_id: ::core::option::Option<TaskNullableString>,
+    #[prost(message, optional, tag="5")]
+    pub assignee_agent_id: ::core::option::Option<TaskNullableString>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchTaskOutcome {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// "updated" or "skipped".
+    #[prost(string, tag="2")]
+    pub outcome: ::prost::alloc::string::String,
+    /// Baseline skip reason: notFound, running, invalid, unchanged,
+    /// archiveBlocked, permissionDenied.
+    #[prost(string, optional, tag="3")]
+    pub reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub task: ::core::option::Option<Task>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchUpdateTasksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<BatchTaskOutcome>,
+    #[prost(int64, tag="2")]
+    pub updated_count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BatchArchiveTasksRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="2")]
+    pub archived: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchArchiveTasksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<BatchTaskOutcome>,
+    #[prost(int64, tag="2")]
+    pub updated_count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BatchDeleteTasksRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchDeleteTasksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<BatchTaskOutcome>,
+    #[prost(int64, tag="2")]
+    pub deleted_count: i64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteTaskRequest {
@@ -4714,6 +5056,13 @@ pub struct ListWorksRequest {
     /// Opaque keyset cursor returned as next_cursor by the previous page.
     #[prost(string, tag="9")]
     pub cursor: ::prost::alloc::string::String,
+    /// Opt-in gates for newer Work types (baseline resolveAllowedWorkTypes).
+    #[prost(bool, tag="10")]
+    pub include_file_works: bool,
+    #[prost(bool, tag="11")]
+    pub include_artboard_works: bool,
+    #[prost(bool, tag="12")]
+    pub include_live_report_works: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListWorksResponse {

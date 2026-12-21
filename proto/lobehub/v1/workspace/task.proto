@@ -40,7 +40,35 @@ service TaskService {
 
   // Patches one visible task (baseline TaskModel.update). Omitted fields stay
   // unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+  // context and config are deep-merged into the stored JSON objects: nested
+  // objects merge recursively, arrays replace wholesale, and a null value
+  // removes the key (the JSON transport for an undefined patch).
   rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse);
+
+  // Files a root task that has no project, with every descendant, under one
+  // project (baseline moveUnfiledTreeToProject). Only an unfiled tree may move
+  // and a dependency reaching outside the tree must already belong to the
+  // target project.
+  rpc MoveTaskTreeToProject(MoveTaskTreeToProjectRequest) returns (MoveTaskTreeToProjectResponse);
+
+  // Moves a task and its full subtree to a new visibility (baseline
+  // TaskSubtreeRepository.updateVisibility). Dependencies and documents mirror
+  // the change; demotion also clears other members' assignees and pulls
+  // public-era topics/comments/activities back to private.
+  rpc UpdateTaskSubtreeVisibility(UpdateTaskSubtreeVisibilityRequest) returns (UpdateTaskSubtreeVisibilityResponse);
+
+  // Applies one field patch (status, priority and/or assignees) to up to 500
+  // tasks and reports a per-task updated/skipped outcome (baseline
+  // TaskBatchService.updateFields/updateStatus).
+  rpc BatchUpdateTasks(BatchUpdateTasksRequest) returns (BatchUpdateTasksResponse);
+
+  // Archives or restores up to 500 tasks with per-task outcomes (baseline
+  // TaskBatchService.archive).
+  rpc BatchArchiveTasks(BatchArchiveTasksRequest) returns (BatchArchiveTasksResponse);
+
+  // Hard-deletes up to 500 visible tasks with per-task outcomes (baseline
+  // TaskBatchService.delete).
+  rpc BatchDeleteTasks(BatchDeleteTasksRequest) returns (BatchDeleteTasksResponse);
 
   // Hard-deletes one visible task (baseline TaskModel.delete). Owned child
   // rows cascade through foreign keys and direct subtasks are detached.
@@ -348,6 +376,73 @@ message UpdateTaskRequest {
 
 message UpdateTaskResponse {
   Task task = 1;
+}
+
+message MoveTaskTreeToProjectRequest {
+  string id = 1;
+  string project_id = 2;
+}
+
+message MoveTaskTreeToProjectResponse {
+  Task task = 1;
+  int32 moved_count = 2;
+}
+
+message UpdateTaskSubtreeVisibilityRequest {
+  string id = 1;
+  TaskVisibility visibility = 2;
+  // Take ownership of another member's public subtree while demoting it to
+  // private (baseline takeOverSubtree); refused when the subtree has hidden
+  // private descendants or running tasks.
+  bool take_ownership = 3;
+}
+
+message UpdateTaskSubtreeVisibilityResponse {
+  Task task = 1;
+  int64 updated_count = 2;
+}
+
+message BatchUpdateTasksRequest {
+  // 1..500 task ids. Duplicate ids are collapsed.
+  repeated string ids = 1;
+  optional TaskStatus status = 2;
+  TaskNullableInt32 priority = 3;
+  TaskNullableString assignee_user_id = 4;
+  TaskNullableString assignee_agent_id = 5;
+}
+
+message BatchTaskOutcome {
+  string id = 1;
+  // "updated" or "skipped".
+  string outcome = 2;
+  // Baseline skip reason: notFound, running, invalid, unchanged,
+  // archiveBlocked, permissionDenied.
+  optional string reason = 3;
+  Task task = 4;
+}
+
+message BatchUpdateTasksResponse {
+  repeated BatchTaskOutcome items = 1;
+  int64 updated_count = 2;
+}
+
+message BatchArchiveTasksRequest {
+  repeated string ids = 1;
+  bool archived = 2;
+}
+
+message BatchArchiveTasksResponse {
+  repeated BatchTaskOutcome items = 1;
+  int64 updated_count = 2;
+}
+
+message BatchDeleteTasksRequest {
+  repeated string ids = 1;
+}
+
+message BatchDeleteTasksResponse {
+  repeated BatchTaskOutcome items = 1;
+  int64 deleted_count = 2;
 }
 
 message DeleteTaskRequest {

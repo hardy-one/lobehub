@@ -22,6 +22,7 @@ func TestWorkStoreCreateFindListUpdateAndSoftDeleteScope(t *testing.T) {
 	seedMember(t, "ws-work-a", "viewer", "viewer", t0)
 	seedWorkTopic(t, "tpc_origin", "ws-work-a", "owner")
 	seedProjectAgent(t, "agt_origin", "owner", stringPtr("ws-work-a"), "public")
+	seedWorkDocument(t, "doc_1", "ws-work-a", "owner")
 
 	clock := &mutableProjectClock{now: t0}
 	owner := store.NewWorkStore(testDB, store.WorkStoreOptions{
@@ -92,7 +93,7 @@ func TestWorkStoreCreateFindListUpdateAndSoftDeleteScope(t *testing.T) {
 	}
 
 	defaulted := mustCreateWork(t, member, store.CreateWorkInput{
-		Type:           "note",
+		Type:           "external",
 		ResourceType:   "note",
 		ToolName:       "createWork",
 		ToolIdentifier: "lobe-work",

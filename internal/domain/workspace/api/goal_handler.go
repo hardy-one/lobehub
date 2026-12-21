@@ -988,6 +988,7 @@ func (h *GoalHandler) GetSharedGoal(
 			Graph:      graph,
 			IsOwner:    view.IsOwner,
 			Visibility: visibility,
+			Redacted:   view.Redacted,
 		},
 	}), nil
 }

@@ -996,6 +996,16 @@ export class GoalListSummary extends Message<GoalListSummary> {
    */
   taskTotal = protoInt64.zero;
 
+  /**
+   * @generated from field: double total_run_cost = 7;
+   */
+  totalRunCost = 0;
+
+  /**
+   * @generated from field: double total_run_duration = 8;
+   */
+  totalRunDuration = 0;
+
   constructor(data?: PartialMessage<GoalListSummary>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1010,6 +1020,8 @@ export class GoalListSummary extends Message<GoalListSummary> {
     { no: 4, name: "signed_off", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 5, name: "task_done", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
     { no: 6, name: "task_total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 7, name: "total_run_cost", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
+    { no: 8, name: "total_run_duration", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GoalListSummary {
@@ -2254,6 +2266,43 @@ export class GoalWorkVersionLink extends Message<GoalWorkVersionLink> {
    */
   createdAt?: Timestamp;
 
+  /**
+   * Hydrated display snapshot from the linked Work and version row.
+   *
+   * @generated from field: optional string work_id = 6;
+   */
+  workId?: string;
+
+  /**
+   * @generated from field: optional string work_type = 7;
+   */
+  workType?: string;
+
+  /**
+   * @generated from field: optional int32 version = 8;
+   */
+  version?: number;
+
+  /**
+   * @generated from field: optional string title = 9;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string identifier = 10;
+   */
+  identifier?: string;
+
+  /**
+   * @generated from field: optional string status = 11;
+   */
+  status?: string;
+
+  /**
+   * @generated from field: optional string url = 12;
+   */
+  url?: string;
+
   constructor(data?: PartialMessage<GoalWorkVersionLink>) {
     super();
     proto3.util.initPartial(data, this);
@@ -2267,6 +2316,13 @@ export class GoalWorkVersionLink extends Message<GoalWorkVersionLink> {
     { no: 3, name: "work_version_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 4, name: "relation", kind: "enum", T: proto3.getEnumType(GoalNodeWorkVersionRelation) },
     { no: 5, name: "created_at", kind: "message", T: Timestamp },
+    { no: 6, name: "work_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "work_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 8, name: "version", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 9, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 10, name: "identifier", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 11, name: "status", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 12, name: "url", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GoalWorkVersionLink {
@@ -3910,6 +3966,15 @@ export class SharedGoal extends Message<SharedGoal> {
    */
   visibility = GoalShareVisibility.UNSPECIFIED;
 
+  /**
+   * True when the caller is not the share owner and the graph was redacted to
+   * the baseline guest allow-list (owner/run/money fields and internal child
+   * ids removed).
+   *
+   * @generated from field: bool redacted = 4;
+   */
+  redacted = false;
+
   constructor(data?: PartialMessage<SharedGoal>) {
     super();
     proto3.util.initPartial(data, this);
@@ -3921,6 +3986,7 @@ export class SharedGoal extends Message<SharedGoal> {
     { no: 1, name: "graph", kind: "message", T: GoalGraph },
     { no: 2, name: "is_owner", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 3, name: "visibility", kind: "enum", T: proto3.getEnumType(GoalShareVisibility) },
+    { no: 4, name: "redacted", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SharedGoal {

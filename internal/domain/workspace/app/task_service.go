@@ -156,7 +156,19 @@ func (s *TaskService) CreateTask(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.Create(ctx, input)
+	rec, err := tasks.Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.created", "task", rec.ID, map[string]any{
+		"identifier": rec.Identifier,
+		"projectId":  optionalStringValue(rec.ProjectID),
+		"status":     rec.Status,
+		"visibility": rec.Visibility,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetTask returns one visible task by id.
@@ -271,7 +283,18 @@ func (s *TaskService) UpdateTask(
 			return nil, err
 		}
 	}
-	return tasks.Update(ctx, id, patch)
+	rec, err := tasks.Update(ctx, id, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.updated", "task", rec.ID, map[string]any{
+		"status":     rec.Status,
+		"visibility": rec.Visibility,
+		"projectId":  optionalStringValue(rec.ProjectID),
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteTask hard-deletes one visible task.
@@ -280,7 +303,16 @@ func (s *TaskService) DeleteTask(ctx context.Context, actor Actor, id string) (b
 	if err != nil {
 		return false, err
 	}
-	return tasks.Delete(ctx, id)
+	deleted, err := tasks.Delete(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "task.deleted", "task", id, nil); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // ArchiveTask archives one visible task after the store's status/automation
@@ -294,7 +326,14 @@ func (s *TaskService) ArchiveTask(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.Archive(ctx, id)
+	rec, err := tasks.Archive(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.archived", "task", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RestoreTask clears a task's archive stamp.
@@ -307,7 +346,14 @@ func (s *TaskService) RestoreTask(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.Restore(ctx, id)
+	rec, err := tasks.Restore(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.restored", "task", rec.ID, nil); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // ListTaskLabels returns the shared label registry in caller scope.
@@ -334,7 +380,16 @@ func (s *TaskService) CreateTaskLabel(
 	if err := s.taskStore(actor).AuthorizeScope(ctx, true); err != nil {
 		return nil, err
 	}
-	return s.labelStore(actor).Create(ctx, input)
+	rec, err := s.labelStore(actor).Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task_label.created", "task_label", rec.ID, map[string]any{
+		"name": rec.Name,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateTaskLabel patches one registry label.
@@ -350,7 +405,16 @@ func (s *TaskService) UpdateTaskLabel(
 	if err := s.taskStore(actor).AuthorizeScope(ctx, true); err != nil {
 		return nil, err
 	}
-	return s.labelStore(actor).Update(ctx, id, patch)
+	rec, err := s.labelStore(actor).Update(ctx, id, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task_label.updated", "task_label", rec.ID, map[string]any{
+		"name": rec.Name,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteTaskLabel hard-deletes one registry label.
@@ -361,7 +425,16 @@ func (s *TaskService) DeleteTaskLabel(ctx context.Context, actor Actor, id strin
 	if err := s.taskStore(actor).AuthorizeScope(ctx, true); err != nil {
 		return false, err
 	}
-	return s.labelStore(actor).Delete(ctx, id)
+	deleted, err := s.labelStore(actor).Delete(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "task_label.deleted", "task_label", id, nil); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // AttachTaskLabels adds labels to one task.
@@ -455,7 +528,18 @@ func (s *TaskService) AddTaskDependency(
 			}
 		}
 	}
-	return tasks.AddDependency(ctx, input)
+	rec, err := tasks.AddDependency(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.dependency_added", "task_dependency", rec.ID, map[string]any{
+		"taskId":      rec.TaskID,
+		"dependsOnId": rec.DependsOnID,
+		"type":        rec.Type,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveTaskDependency removes one dependency edge.
@@ -469,7 +553,18 @@ func (s *TaskService) RemoveTaskDependency(
 	if err != nil {
 		return false, err
 	}
-	return tasks.RemoveDependency(ctx, taskID, dependsOnID)
+	removed, err := tasks.RemoveDependency(ctx, taskID, dependsOnID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "task.dependency_removed", "task", taskID, map[string]any{
+			"dependsOnId": dependsOnID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }
 
 // GetTaskExternalLink returns the external link of one visible task.
@@ -495,7 +590,18 @@ func (s *TaskService) CreateTaskExternalLink(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.CreateExternalLink(ctx, input)
+	rec, err := tasks.CreateExternalLink(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.external_link_created", "task_external_link", rec.ID, map[string]any{
+		"taskId":     rec.TaskID,
+		"provider":   rec.Provider,
+		"externalId": rec.ExternalID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateTaskExternalLink patches the external link of one visible task.
@@ -509,7 +615,16 @@ func (s *TaskService) UpdateTaskExternalLink(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.UpdateExternalLink(ctx, taskID, patch)
+	rec, err := tasks.UpdateExternalLink(ctx, taskID, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.external_link_updated", "task_external_link", rec.ID, map[string]any{
+		"taskId": rec.TaskID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteTaskExternalLink removes the external link of one visible task.
@@ -522,7 +637,16 @@ func (s *TaskService) DeleteTaskExternalLink(
 	if err != nil {
 		return false, err
 	}
-	return tasks.DeleteExternalLink(ctx, taskID)
+	deleted, err := tasks.DeleteExternalLink(ctx, taskID)
+	if err != nil {
+		return false, err
+	}
+	if deleted {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "task.external_link_deleted", "task", taskID, nil); err != nil {
+			return false, err
+		}
+	}
+	return deleted, nil
 }
 
 // ListTaskDocuments lists documents pinned to one visible task.
@@ -550,7 +674,16 @@ func (s *TaskService) PinTaskDocument(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.PinDocument(ctx, taskID, documentID, pinnedBy)
+	rec, err := tasks.PinDocument(ctx, taskID, documentID, pinnedBy)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.document_pinned", "task", taskID, map[string]any{
+		"documentId": documentID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UnpinTaskDocument removes a document association from one visible task.
@@ -564,7 +697,18 @@ func (s *TaskService) UnpinTaskDocument(
 	if err != nil {
 		return false, err
 	}
-	return tasks.UnpinDocument(ctx, taskID, documentID)
+	removed, err := tasks.UnpinDocument(ctx, taskID, documentID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "task.document_unpinned", "task", taskID, map[string]any{
+			"documentId": documentID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
 }
 
 // ListTaskTopics lists run associations of one visible task.
@@ -590,7 +734,17 @@ func (s *TaskService) AddTaskTopic(
 	if err != nil {
 		return nil, err
 	}
-	return tasks.AddTopic(ctx, input)
+	rec, err := tasks.AddTopic(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.topic_added", "task", input.TaskID, map[string]any{
+		"topicId": input.TopicID,
+		"seq":     rec.Seq,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveTaskTopic removes a topic association from one visible task.
@@ -604,5 +758,188 @@ func (s *TaskService) RemoveTaskTopic(
 	if err != nil {
 		return false, err
 	}
-	return tasks.RemoveTopic(ctx, taskID, topicID)
+	removed, err := tasks.RemoveTopic(ctx, taskID, topicID)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		if err := emitActorAudit(ctx, s.db, s.now, actor, "task.topic_removed", "task", taskID, map[string]any{
+			"topicId": topicID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	return removed, nil
+}
+
+// MoveTaskTreeToProject files a root task and its subtree under projectID.
+func (s *TaskService) MoveTaskTreeToProject(
+	ctx context.Context,
+	actor Actor,
+	id string,
+	projectID string,
+) (*store.TaskTreeMoveResult, error) {
+	if strings.TrimSpace(projectID) == "" {
+		return nil, fmt.Errorf("%w: project id is required", store.ErrInvalidInput)
+	}
+	tasks, err := s.authorizeTaskAccess(ctx, actor, id, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := tasks.AuthorizeProject(ctx, strings.TrimSpace(projectID), true); err != nil {
+		return nil, err
+	}
+	result, err := tasks.MoveTreeToProject(ctx, id, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.tree_moved", "task", id, map[string]any{
+		"projectId":  projectID,
+		"movedCount": result.MovedCount,
+	}); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// UpdateTaskSubtreeVisibility cascades a visibility change through a task
+// subtree and its mirrored child rows.
+func (s *TaskService) UpdateTaskSubtreeVisibility(
+	ctx context.Context,
+	actor Actor,
+	id string,
+	visibility string,
+	takeOwnership bool,
+) (*store.TaskSubtreeVisibilityResult, error) {
+	if !core.IsTaskVisibility(visibility) {
+		return nil, fmt.Errorf("%w: task visibility must be private or public", store.ErrInvalidInput)
+	}
+	tasks, err := s.authorizeTaskAccess(ctx, actor, id, true)
+	if err != nil {
+		return nil, err
+	}
+	result, err := tasks.UpdateSubtreeVisibility(ctx, id, visibility, takeOwnership)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.visibility_updated", "task", id, map[string]any{
+		"visibility":   visibility,
+		"updatedCount": result.UpdatedCount,
+		"takeOver":     takeOwnership,
+	}); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func validateBatchTaskIDs(ids []string) error {
+	unique := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		trimmed := strings.TrimSpace(id)
+		if trimmed == "" {
+			return fmt.Errorf("%w: task id must not be blank", store.ErrInvalidInput)
+		}
+		unique[trimmed] = struct{}{}
+	}
+	if len(unique) == 0 {
+		return fmt.Errorf("%w: at least one task id is required", store.ErrInvalidInput)
+	}
+	if len(unique) > core.TaskBatchMaxIDs {
+		return fmt.Errorf("%w: at most %d task ids are allowed", store.ErrInvalidInput, core.TaskBatchMaxIDs)
+	}
+	return nil
+}
+
+// BatchUpdateTasks applies one patch to many tasks with per-task outcomes.
+func (s *TaskService) BatchUpdateTasks(
+	ctx context.Context,
+	actor Actor,
+	ids []string,
+	patch store.TaskBatchPatch,
+) ([]store.TaskBatchOutcome, error) {
+	if err := validateTaskActor(actor); err != nil {
+		return nil, err
+	}
+	if err := validateBatchTaskIDs(ids); err != nil {
+		return nil, err
+	}
+	if patch.Status.Set && !core.IsTaskBatchStatus(patch.Status.Value) {
+		return nil, fmt.Errorf("%w: unsupported batch task status %q", store.ErrInvalidInput, patch.Status.Value)
+	}
+	if patch.Priority.Set && patch.Priority.Value != nil && !core.IsTaskPriority(*patch.Priority.Value) {
+		return nil, fmt.Errorf("%w: task priority must be between 0 and 4", store.ErrInvalidInput)
+	}
+	tasks, err := s.authorizeWrite(ctx, actor, nil)
+	if err != nil {
+		return nil, err
+	}
+	outcomes, err := tasks.BatchUpdateTasks(ctx, ids, patch)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.batch_updated", "task", "", map[string]any{
+		"requested": len(ids),
+		"outcomes":  len(outcomes),
+	}); err != nil {
+		return nil, err
+	}
+	return outcomes, nil
+}
+
+// BatchArchiveTasks archives or restores many tasks with per-task outcomes.
+func (s *TaskService) BatchArchiveTasks(
+	ctx context.Context,
+	actor Actor,
+	ids []string,
+	archived bool,
+) ([]store.TaskBatchOutcome, error) {
+	if err := validateTaskActor(actor); err != nil {
+		return nil, err
+	}
+	if err := validateBatchTaskIDs(ids); err != nil {
+		return nil, err
+	}
+	tasks, err := s.authorizeWrite(ctx, actor, nil)
+	if err != nil {
+		return nil, err
+	}
+	outcomes, err := tasks.BatchArchiveTasks(ctx, ids, archived)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.batch_archived", "task", "", map[string]any{
+		"requested": len(ids),
+		"archived":  archived,
+	}); err != nil {
+		return nil, err
+	}
+	return outcomes, nil
+}
+
+// BatchDeleteTasks hard-deletes many tasks with per-task outcomes.
+func (s *TaskService) BatchDeleteTasks(
+	ctx context.Context,
+	actor Actor,
+	ids []string,
+) ([]store.TaskBatchOutcome, error) {
+	if err := validateTaskActor(actor); err != nil {
+		return nil, err
+	}
+	if err := validateBatchTaskIDs(ids); err != nil {
+		return nil, err
+	}
+	tasks, err := s.authorizeWrite(ctx, actor, nil)
+	if err != nil {
+		return nil, err
+	}
+	outcomes, err := tasks.BatchDeleteTasks(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.batch_deleted", "task", "", map[string]any{
+		"requested": len(ids),
+	}); err != nil {
+		return nil, err
+	}
+	return outcomes, nil
 }

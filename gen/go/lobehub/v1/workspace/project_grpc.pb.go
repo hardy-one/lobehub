@@ -36,6 +36,9 @@ const (
 	ProjectService_AddProjectEnvironment_FullMethodName           = "/lobehub.v1.workspace.ProjectService/AddProjectEnvironment"
 	ProjectService_UpdateProjectEnvironment_FullMethodName        = "/lobehub.v1.workspace.ProjectService/UpdateProjectEnvironment"
 	ProjectService_RemoveProjectEnvironment_FullMethodName        = "/lobehub.v1.workspace.ProjectService/RemoveProjectEnvironment"
+	ProjectService_MoveProject_FullMethodName                     = "/lobehub.v1.workspace.ProjectService/MoveProject"
+	ProjectService_ListProjectOverviews_FullMethodName            = "/lobehub.v1.workspace.ProjectService/ListProjectOverviews"
+	ProjectService_MoveProjectTask_FullMethodName                 = "/lobehub.v1.workspace.ProjectService/MoveProjectTask"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -117,6 +120,15 @@ type ProjectServiceClient interface {
 	// Removes a project environment link. The environment row itself is left
 	// intact.
 	RemoveProjectEnvironment(ctx context.Context, in *RemoveProjectEnvironmentRequest, opts ...grpc.CallOption) (*RemoveProjectEnvironmentResponse, error)
+	// Moves one visible project in the scope's shared manual order, next to an
+	// anchor project (baseline ProjectModel.move).
+	MoveProject(ctx context.Context, in *MoveProjectRequest, opts ...grpc.CallOption) (*MoveProjectResponse, error)
+	// Folder-card overview of every visible project in one batch (baseline
+	// ProjectOverviewRepository.list).
+	ListProjectOverviews(ctx context.Context, in *ListProjectOverviewsRequest, opts ...grpc.CallOption) (*ListProjectOverviewsResponse, error)
+	// Preserves the baseline disabled-contract response: moving a task between
+	// projects is temporarily disabled and returns FailedPrecondition.
+	MoveProjectTask(ctx context.Context, in *MoveProjectTaskRequest, opts ...grpc.CallOption) (*MoveProjectTaskResponse, error)
 }
 
 type projectServiceClient struct {
@@ -297,6 +309,36 @@ func (c *projectServiceClient) RemoveProjectEnvironment(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *projectServiceClient) MoveProject(ctx context.Context, in *MoveProjectRequest, opts ...grpc.CallOption) (*MoveProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MoveProjectResponse)
+	err := c.cc.Invoke(ctx, ProjectService_MoveProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) ListProjectOverviews(ctx context.Context, in *ListProjectOverviewsRequest, opts ...grpc.CallOption) (*ListProjectOverviewsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListProjectOverviewsResponse)
+	err := c.cc.Invoke(ctx, ProjectService_ListProjectOverviews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectServiceClient) MoveProjectTask(ctx context.Context, in *MoveProjectTaskRequest, opts ...grpc.CallOption) (*MoveProjectTaskResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MoveProjectTaskResponse)
+	err := c.cc.Invoke(ctx, ProjectService_MoveProjectTask_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectServiceServer is the server API for ProjectService service.
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
@@ -376,6 +418,15 @@ type ProjectServiceServer interface {
 	// Removes a project environment link. The environment row itself is left
 	// intact.
 	RemoveProjectEnvironment(context.Context, *RemoveProjectEnvironmentRequest) (*RemoveProjectEnvironmentResponse, error)
+	// Moves one visible project in the scope's shared manual order, next to an
+	// anchor project (baseline ProjectModel.move).
+	MoveProject(context.Context, *MoveProjectRequest) (*MoveProjectResponse, error)
+	// Folder-card overview of every visible project in one batch (baseline
+	// ProjectOverviewRepository.list).
+	ListProjectOverviews(context.Context, *ListProjectOverviewsRequest) (*ListProjectOverviewsResponse, error)
+	// Preserves the baseline disabled-contract response: moving a task between
+	// projects is temporarily disabled and returns FailedPrecondition.
+	MoveProjectTask(context.Context, *MoveProjectTaskRequest) (*MoveProjectTaskResponse, error)
 	mustEmbedUnimplementedProjectServiceServer()
 }
 
@@ -436,6 +487,15 @@ func (UnimplementedProjectServiceServer) UpdateProjectEnvironment(context.Contex
 }
 func (UnimplementedProjectServiceServer) RemoveProjectEnvironment(context.Context, *RemoveProjectEnvironmentRequest) (*RemoveProjectEnvironmentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveProjectEnvironment not implemented")
+}
+func (UnimplementedProjectServiceServer) MoveProject(context.Context, *MoveProjectRequest) (*MoveProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MoveProject not implemented")
+}
+func (UnimplementedProjectServiceServer) ListProjectOverviews(context.Context, *ListProjectOverviewsRequest) (*ListProjectOverviewsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListProjectOverviews not implemented")
+}
+func (UnimplementedProjectServiceServer) MoveProjectTask(context.Context, *MoveProjectTaskRequest) (*MoveProjectTaskResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MoveProjectTask not implemented")
 }
 func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
 func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
@@ -764,6 +824,60 @@ func _ProjectService_RemoveProjectEnvironment_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_MoveProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MoveProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).MoveProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_MoveProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).MoveProject(ctx, req.(*MoveProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_ListProjectOverviews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListProjectOverviewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).ListProjectOverviews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_ListProjectOverviews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).ListProjectOverviews(ctx, req.(*ListProjectOverviewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectService_MoveProjectTask_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MoveProjectTaskRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).MoveProjectTask(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_MoveProjectTask_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).MoveProjectTask(ctx, req.(*MoveProjectTaskRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -839,17 +953,34 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "RemoveProjectEnvironment",
 			Handler:    _ProjectService_RemoveProjectEnvironment_Handler,
 		},
+		{
+			MethodName: "MoveProject",
+			Handler:    _ProjectService_MoveProject_Handler,
+		},
+		{
+			MethodName: "ListProjectOverviews",
+			Handler:    _ProjectService_ListProjectOverviews_Handler,
+		},
+		{
+			MethodName: "MoveProjectTask",
+			Handler:    _ProjectService_MoveProjectTask_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "lobehub/v1/workspace/project.proto",
 }
 
 const (
-	ProjectWorkingDirectoryService_ListProjectWorkingDirectories_FullMethodName = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectories"
-	ProjectWorkingDirectoryService_GetProjectWorkingDirectory_FullMethodName    = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/GetProjectWorkingDirectory"
-	ProjectWorkingDirectoryService_CreateProjectWorkingDirectory_FullMethodName = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/CreateProjectWorkingDirectory"
-	ProjectWorkingDirectoryService_UpdateProjectWorkingDirectory_FullMethodName = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/UpdateProjectWorkingDirectory"
-	ProjectWorkingDirectoryService_DeleteProjectWorkingDirectory_FullMethodName = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/DeleteProjectWorkingDirectory"
+	ProjectWorkingDirectoryService_ListProjectWorkingDirectories_FullMethodName       = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectories"
+	ProjectWorkingDirectoryService_GetProjectWorkingDirectory_FullMethodName          = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/GetProjectWorkingDirectory"
+	ProjectWorkingDirectoryService_CreateProjectWorkingDirectory_FullMethodName       = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/CreateProjectWorkingDirectory"
+	ProjectWorkingDirectoryService_UpdateProjectWorkingDirectory_FullMethodName       = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/UpdateProjectWorkingDirectory"
+	ProjectWorkingDirectoryService_DeleteProjectWorkingDirectory_FullMethodName       = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/DeleteProjectWorkingDirectory"
+	ProjectWorkingDirectoryService_ResolveProjectWorkingDirectory_FullMethodName      = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ResolveProjectWorkingDirectory"
+	ProjectWorkingDirectoryService_ListProjectWorkingDirectoryTopics_FullMethodName   = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ListProjectWorkingDirectoryTopics"
+	ProjectWorkingDirectoryService_AssociateProjectTopic_FullMethodName               = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/AssociateProjectTopic"
+	ProjectWorkingDirectoryService_GetProjectExecutionOrder_FullMethodName            = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/GetProjectExecutionOrder"
+	ProjectWorkingDirectoryService_ReorderProjectExecutionEnvironments_FullMethodName = "/lobehub.v1.workspace.ProjectWorkingDirectoryService/ReorderProjectExecutionEnvironments"
 )
 
 // ProjectWorkingDirectoryServiceClient is the client API for ProjectWorkingDirectoryService service.
@@ -875,6 +1006,19 @@ type ProjectWorkingDirectoryServiceClient interface {
 	UpdateProjectWorkingDirectory(ctx context.Context, in *UpdateProjectWorkingDirectoryRequest, opts ...grpc.CallOption) (*UpdateProjectWorkingDirectoryResponse, error)
 	// Removes a working directory binding from the project.
 	DeleteProjectWorkingDirectory(ctx context.Context, in *DeleteProjectWorkingDirectoryRequest, opts ...grpc.CallOption) (*DeleteProjectWorkingDirectoryResponse, error)
+	// Resolves one visible working directory in caller scope, checking that it
+	// belongs to a live project (baseline ProjectWorkingDirectoryModel.resolve).
+	ResolveProjectWorkingDirectory(ctx context.Context, in *ResolveProjectWorkingDirectoryRequest, opts ...grpc.CallOption) (*ResolveProjectWorkingDirectoryResponse, error)
+	// Lists the conversations bound to one visible working directory.
+	ListProjectWorkingDirectoryTopics(ctx context.Context, in *ListProjectWorkingDirectoryTopicsRequest, opts ...grpc.CallOption) (*ListProjectWorkingDirectoryTopicsResponse, error)
+	// Associates one visible topic with a project and optional working
+	// directory (baseline ProjectDirectoryRepository.associateTopic; the
+	// device-gateway path check is not part of this local write).
+	AssociateProjectTopic(ctx context.Context, in *AssociateProjectTopicRequest, opts ...grpc.CallOption) (*AssociateProjectTopicResponse, error)
+	// Returns the project's execution-environment order (device folder ids and
+	// the "sandbox" slot) and rewrites it atomically.
+	GetProjectExecutionOrder(ctx context.Context, in *GetProjectExecutionOrderRequest, opts ...grpc.CallOption) (*GetProjectExecutionOrderResponse, error)
+	ReorderProjectExecutionEnvironments(ctx context.Context, in *ReorderProjectExecutionEnvironmentsRequest, opts ...grpc.CallOption) (*ReorderProjectExecutionEnvironmentsResponse, error)
 }
 
 type projectWorkingDirectoryServiceClient struct {
@@ -935,6 +1079,56 @@ func (c *projectWorkingDirectoryServiceClient) DeleteProjectWorkingDirectory(ctx
 	return out, nil
 }
 
+func (c *projectWorkingDirectoryServiceClient) ResolveProjectWorkingDirectory(ctx context.Context, in *ResolveProjectWorkingDirectoryRequest, opts ...grpc.CallOption) (*ResolveProjectWorkingDirectoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveProjectWorkingDirectoryResponse)
+	err := c.cc.Invoke(ctx, ProjectWorkingDirectoryService_ResolveProjectWorkingDirectory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectWorkingDirectoryServiceClient) ListProjectWorkingDirectoryTopics(ctx context.Context, in *ListProjectWorkingDirectoryTopicsRequest, opts ...grpc.CallOption) (*ListProjectWorkingDirectoryTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListProjectWorkingDirectoryTopicsResponse)
+	err := c.cc.Invoke(ctx, ProjectWorkingDirectoryService_ListProjectWorkingDirectoryTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectWorkingDirectoryServiceClient) AssociateProjectTopic(ctx context.Context, in *AssociateProjectTopicRequest, opts ...grpc.CallOption) (*AssociateProjectTopicResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AssociateProjectTopicResponse)
+	err := c.cc.Invoke(ctx, ProjectWorkingDirectoryService_AssociateProjectTopic_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectWorkingDirectoryServiceClient) GetProjectExecutionOrder(ctx context.Context, in *GetProjectExecutionOrderRequest, opts ...grpc.CallOption) (*GetProjectExecutionOrderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetProjectExecutionOrderResponse)
+	err := c.cc.Invoke(ctx, ProjectWorkingDirectoryService_GetProjectExecutionOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *projectWorkingDirectoryServiceClient) ReorderProjectExecutionEnvironments(ctx context.Context, in *ReorderProjectExecutionEnvironmentsRequest, opts ...grpc.CallOption) (*ReorderProjectExecutionEnvironmentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReorderProjectExecutionEnvironmentsResponse)
+	err := c.cc.Invoke(ctx, ProjectWorkingDirectoryService_ReorderProjectExecutionEnvironments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectWorkingDirectoryServiceServer is the server API for ProjectWorkingDirectoryService service.
 // All implementations must embed UnimplementedProjectWorkingDirectoryServiceServer
 // for forward compatibility.
@@ -958,6 +1152,19 @@ type ProjectWorkingDirectoryServiceServer interface {
 	UpdateProjectWorkingDirectory(context.Context, *UpdateProjectWorkingDirectoryRequest) (*UpdateProjectWorkingDirectoryResponse, error)
 	// Removes a working directory binding from the project.
 	DeleteProjectWorkingDirectory(context.Context, *DeleteProjectWorkingDirectoryRequest) (*DeleteProjectWorkingDirectoryResponse, error)
+	// Resolves one visible working directory in caller scope, checking that it
+	// belongs to a live project (baseline ProjectWorkingDirectoryModel.resolve).
+	ResolveProjectWorkingDirectory(context.Context, *ResolveProjectWorkingDirectoryRequest) (*ResolveProjectWorkingDirectoryResponse, error)
+	// Lists the conversations bound to one visible working directory.
+	ListProjectWorkingDirectoryTopics(context.Context, *ListProjectWorkingDirectoryTopicsRequest) (*ListProjectWorkingDirectoryTopicsResponse, error)
+	// Associates one visible topic with a project and optional working
+	// directory (baseline ProjectDirectoryRepository.associateTopic; the
+	// device-gateway path check is not part of this local write).
+	AssociateProjectTopic(context.Context, *AssociateProjectTopicRequest) (*AssociateProjectTopicResponse, error)
+	// Returns the project's execution-environment order (device folder ids and
+	// the "sandbox" slot) and rewrites it atomically.
+	GetProjectExecutionOrder(context.Context, *GetProjectExecutionOrderRequest) (*GetProjectExecutionOrderResponse, error)
+	ReorderProjectExecutionEnvironments(context.Context, *ReorderProjectExecutionEnvironmentsRequest) (*ReorderProjectExecutionEnvironmentsResponse, error)
 	mustEmbedUnimplementedProjectWorkingDirectoryServiceServer()
 }
 
@@ -982,6 +1189,21 @@ func (UnimplementedProjectWorkingDirectoryServiceServer) UpdateProjectWorkingDir
 }
 func (UnimplementedProjectWorkingDirectoryServiceServer) DeleteProjectWorkingDirectory(context.Context, *DeleteProjectWorkingDirectoryRequest) (*DeleteProjectWorkingDirectoryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteProjectWorkingDirectory not implemented")
+}
+func (UnimplementedProjectWorkingDirectoryServiceServer) ResolveProjectWorkingDirectory(context.Context, *ResolveProjectWorkingDirectoryRequest) (*ResolveProjectWorkingDirectoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveProjectWorkingDirectory not implemented")
+}
+func (UnimplementedProjectWorkingDirectoryServiceServer) ListProjectWorkingDirectoryTopics(context.Context, *ListProjectWorkingDirectoryTopicsRequest) (*ListProjectWorkingDirectoryTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListProjectWorkingDirectoryTopics not implemented")
+}
+func (UnimplementedProjectWorkingDirectoryServiceServer) AssociateProjectTopic(context.Context, *AssociateProjectTopicRequest) (*AssociateProjectTopicResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AssociateProjectTopic not implemented")
+}
+func (UnimplementedProjectWorkingDirectoryServiceServer) GetProjectExecutionOrder(context.Context, *GetProjectExecutionOrderRequest) (*GetProjectExecutionOrderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetProjectExecutionOrder not implemented")
+}
+func (UnimplementedProjectWorkingDirectoryServiceServer) ReorderProjectExecutionEnvironments(context.Context, *ReorderProjectExecutionEnvironmentsRequest) (*ReorderProjectExecutionEnvironmentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReorderProjectExecutionEnvironments not implemented")
 }
 func (UnimplementedProjectWorkingDirectoryServiceServer) mustEmbedUnimplementedProjectWorkingDirectoryServiceServer() {
 }
@@ -1095,6 +1317,96 @@ func _ProjectWorkingDirectoryService_DeleteProjectWorkingDirectory_Handler(srv i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectWorkingDirectoryService_ResolveProjectWorkingDirectory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveProjectWorkingDirectoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectWorkingDirectoryServiceServer).ResolveProjectWorkingDirectory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectWorkingDirectoryService_ResolveProjectWorkingDirectory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectWorkingDirectoryServiceServer).ResolveProjectWorkingDirectory(ctx, req.(*ResolveProjectWorkingDirectoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectWorkingDirectoryService_ListProjectWorkingDirectoryTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListProjectWorkingDirectoryTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectWorkingDirectoryServiceServer).ListProjectWorkingDirectoryTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectWorkingDirectoryService_ListProjectWorkingDirectoryTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectWorkingDirectoryServiceServer).ListProjectWorkingDirectoryTopics(ctx, req.(*ListProjectWorkingDirectoryTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectWorkingDirectoryService_AssociateProjectTopic_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AssociateProjectTopicRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectWorkingDirectoryServiceServer).AssociateProjectTopic(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectWorkingDirectoryService_AssociateProjectTopic_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectWorkingDirectoryServiceServer).AssociateProjectTopic(ctx, req.(*AssociateProjectTopicRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectWorkingDirectoryService_GetProjectExecutionOrder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetProjectExecutionOrderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectWorkingDirectoryServiceServer).GetProjectExecutionOrder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectWorkingDirectoryService_GetProjectExecutionOrder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectWorkingDirectoryServiceServer).GetProjectExecutionOrder(ctx, req.(*GetProjectExecutionOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProjectWorkingDirectoryService_ReorderProjectExecutionEnvironments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReorderProjectExecutionEnvironmentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectWorkingDirectoryServiceServer).ReorderProjectExecutionEnvironments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectWorkingDirectoryService_ReorderProjectExecutionEnvironments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectWorkingDirectoryServiceServer).ReorderProjectExecutionEnvironments(ctx, req.(*ReorderProjectExecutionEnvironmentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectWorkingDirectoryService_ServiceDesc is the grpc.ServiceDesc for ProjectWorkingDirectoryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1121,6 +1433,26 @@ var ProjectWorkingDirectoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteProjectWorkingDirectory",
 			Handler:    _ProjectWorkingDirectoryService_DeleteProjectWorkingDirectory_Handler,
+		},
+		{
+			MethodName: "ResolveProjectWorkingDirectory",
+			Handler:    _ProjectWorkingDirectoryService_ResolveProjectWorkingDirectory_Handler,
+		},
+		{
+			MethodName: "ListProjectWorkingDirectoryTopics",
+			Handler:    _ProjectWorkingDirectoryService_ListProjectWorkingDirectoryTopics_Handler,
+		},
+		{
+			MethodName: "AssociateProjectTopic",
+			Handler:    _ProjectWorkingDirectoryService_AssociateProjectTopic_Handler,
+		},
+		{
+			MethodName: "GetProjectExecutionOrder",
+			Handler:    _ProjectWorkingDirectoryService_GetProjectExecutionOrder_Handler,
+		},
+		{
+			MethodName: "ReorderProjectExecutionEnvironments",
+			Handler:    _ProjectWorkingDirectoryService_ReorderProjectExecutionEnvironments_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

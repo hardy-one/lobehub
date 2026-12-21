@@ -925,6 +925,23 @@ export class ListWorksRequest extends Message<ListWorksRequest> {
    */
   cursor = "";
 
+  /**
+   * Opt-in gates for newer Work types (baseline resolveAllowedWorkTypes).
+   *
+   * @generated from field: bool include_file_works = 10;
+   */
+  includeFileWorks = false;
+
+  /**
+   * @generated from field: bool include_artboard_works = 11;
+   */
+  includeArtboardWorks = false;
+
+  /**
+   * @generated from field: bool include_live_report_works = 12;
+   */
+  includeLiveReportWorks = false;
+
   constructor(data?: PartialMessage<ListWorksRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -942,6 +959,9 @@ export class ListWorksRequest extends Message<ListWorksRequest> {
     { no: 7, name: "search", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 8, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 9, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "include_file_works", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 11, name: "include_artboard_works", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 12, name: "include_live_report_works", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListWorksRequest {

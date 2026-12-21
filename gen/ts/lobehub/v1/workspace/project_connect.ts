@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddProjectEnvironmentRequest, AddProjectEnvironmentResponse, AddProjectMemberRequest, AddProjectMemberResponse, CheckProjectIdentifierAvailableRequest, CheckProjectIdentifierAvailableResponse, CreateProjectRequest, CreateProjectResponse, CreateProjectWorkingDirectoryRequest, CreateProjectWorkingDirectoryResponse, DeleteProjectRequest, DeleteProjectResponse, DeleteProjectWorkingDirectoryRequest, DeleteProjectWorkingDirectoryResponse, GetProjectEnvironmentRequest, GetProjectEnvironmentResponse, GetProjectMemberRequest, GetProjectMemberResponse, GetProjectRequest, GetProjectResponse, GetProjectWorkingDirectoryRequest, GetProjectWorkingDirectoryResponse, ListProjectEnvironmentsRequest, ListProjectEnvironmentsResponse, ListProjectMembersRequest, ListProjectMembersResponse, ListProjectsRequest, ListProjectsResponse, ListProjectWorkingDirectoriesRequest, ListProjectWorkingDirectoriesResponse, RemoveProjectEnvironmentRequest, RemoveProjectEnvironmentResponse, RemoveProjectMemberRequest, RemoveProjectMemberResponse, UpdateProjectEnvironmentRequest, UpdateProjectEnvironmentResponse, UpdateProjectMemberRoleRequest, UpdateProjectMemberRoleResponse, UpdateProjectRequest, UpdateProjectResponse, UpdateProjectStatusRequest, UpdateProjectStatusResponse, UpdateProjectWorkingDirectoryRequest, UpdateProjectWorkingDirectoryResponse } from "./project_pb.js";
+import { AddProjectEnvironmentRequest, AddProjectEnvironmentResponse, AddProjectMemberRequest, AddProjectMemberResponse, AssociateProjectTopicRequest, AssociateProjectTopicResponse, CheckProjectIdentifierAvailableRequest, CheckProjectIdentifierAvailableResponse, CreateProjectRequest, CreateProjectResponse, CreateProjectWorkingDirectoryRequest, CreateProjectWorkingDirectoryResponse, DeleteProjectRequest, DeleteProjectResponse, DeleteProjectWorkingDirectoryRequest, DeleteProjectWorkingDirectoryResponse, GetProjectEnvironmentRequest, GetProjectEnvironmentResponse, GetProjectExecutionOrderRequest, GetProjectExecutionOrderResponse, GetProjectMemberRequest, GetProjectMemberResponse, GetProjectRequest, GetProjectResponse, GetProjectWorkingDirectoryRequest, GetProjectWorkingDirectoryResponse, ListProjectEnvironmentsRequest, ListProjectEnvironmentsResponse, ListProjectMembersRequest, ListProjectMembersResponse, ListProjectOverviewsRequest, ListProjectOverviewsResponse, ListProjectsRequest, ListProjectsResponse, ListProjectWorkingDirectoriesRequest, ListProjectWorkingDirectoriesResponse, ListProjectWorkingDirectoryTopicsRequest, ListProjectWorkingDirectoryTopicsResponse, MoveProjectRequest, MoveProjectResponse, MoveProjectTaskRequest, MoveProjectTaskResponse, RemoveProjectEnvironmentRequest, RemoveProjectEnvironmentResponse, RemoveProjectMemberRequest, RemoveProjectMemberResponse, ReorderProjectExecutionEnvironmentsRequest, ReorderProjectExecutionEnvironmentsResponse, ResolveProjectWorkingDirectoryRequest, ResolveProjectWorkingDirectoryResponse, UpdateProjectEnvironmentRequest, UpdateProjectEnvironmentResponse, UpdateProjectMemberRoleRequest, UpdateProjectMemberRoleResponse, UpdateProjectRequest, UpdateProjectResponse, UpdateProjectStatusRequest, UpdateProjectStatusResponse, UpdateProjectWorkingDirectoryRequest, UpdateProjectWorkingDirectoryResponse } from "./project_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -240,6 +240,42 @@ export const ProjectService = {
       O: RemoveProjectEnvironmentResponse,
       kind: MethodKind.Unary,
     },
+    /**
+     * Moves one visible project in the scope's shared manual order, next to an
+     * anchor project (baseline ProjectModel.move).
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectService.MoveProject
+     */
+    moveProject: {
+      name: "MoveProject",
+      I: MoveProjectRequest,
+      O: MoveProjectResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Folder-card overview of every visible project in one batch (baseline
+     * ProjectOverviewRepository.list).
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectService.ListProjectOverviews
+     */
+    listProjectOverviews: {
+      name: "ListProjectOverviews",
+      I: ListProjectOverviewsRequest,
+      O: ListProjectOverviewsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Preserves the baseline disabled-contract response: moving a task between
+     * projects is temporarily disabled and returns FailedPrecondition.
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectService.MoveProjectTask
+     */
+    moveProjectTask: {
+      name: "MoveProjectTask",
+      I: MoveProjectTaskRequest,
+      O: MoveProjectTaskResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 
@@ -311,6 +347,63 @@ export const ProjectWorkingDirectoryService = {
       name: "DeleteProjectWorkingDirectory",
       I: DeleteProjectWorkingDirectoryRequest,
       O: DeleteProjectWorkingDirectoryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves one visible working directory in caller scope, checking that it
+     * belongs to a live project (baseline ProjectWorkingDirectoryModel.resolve).
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectWorkingDirectoryService.ResolveProjectWorkingDirectory
+     */
+    resolveProjectWorkingDirectory: {
+      name: "ResolveProjectWorkingDirectory",
+      I: ResolveProjectWorkingDirectoryRequest,
+      O: ResolveProjectWorkingDirectoryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the conversations bound to one visible working directory.
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectWorkingDirectoryService.ListProjectWorkingDirectoryTopics
+     */
+    listProjectWorkingDirectoryTopics: {
+      name: "ListProjectWorkingDirectoryTopics",
+      I: ListProjectWorkingDirectoryTopicsRequest,
+      O: ListProjectWorkingDirectoryTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Associates one visible topic with a project and optional working
+     * directory (baseline ProjectDirectoryRepository.associateTopic; the
+     * device-gateway path check is not part of this local write).
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectWorkingDirectoryService.AssociateProjectTopic
+     */
+    associateProjectTopic: {
+      name: "AssociateProjectTopic",
+      I: AssociateProjectTopicRequest,
+      O: AssociateProjectTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the project's execution-environment order (device folder ids and
+     * the "sandbox" slot) and rewrites it atomically.
+     *
+     * @generated from rpc lobehub.v1.workspace.ProjectWorkingDirectoryService.GetProjectExecutionOrder
+     */
+    getProjectExecutionOrder: {
+      name: "GetProjectExecutionOrder",
+      I: GetProjectExecutionOrderRequest,
+      O: GetProjectExecutionOrderResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc lobehub.v1.workspace.ProjectWorkingDirectoryService.ReorderProjectExecutionEnvironments
+     */
+    reorderProjectExecutionEnvironments: {
+      name: "ReorderProjectExecutionEnvironments",
+      I: ReorderProjectExecutionEnvironmentsRequest,
+      O: ReorderProjectExecutionEnvironmentsResponse,
       kind: MethodKind.Unary,
     },
   }

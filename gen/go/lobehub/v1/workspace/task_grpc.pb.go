@@ -19,35 +19,40 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TaskService_CreateTask_FullMethodName             = "/lobehub.v1.workspace.TaskService/CreateTask"
-	TaskService_GetTask_FullMethodName                = "/lobehub.v1.workspace.TaskService/GetTask"
-	TaskService_FindTask_FullMethodName               = "/lobehub.v1.workspace.TaskService/FindTask"
-	TaskService_ListTasks_FullMethodName              = "/lobehub.v1.workspace.TaskService/ListTasks"
-	TaskService_UpdateTask_FullMethodName             = "/lobehub.v1.workspace.TaskService/UpdateTask"
-	TaskService_DeleteTask_FullMethodName             = "/lobehub.v1.workspace.TaskService/DeleteTask"
-	TaskService_ArchiveTask_FullMethodName            = "/lobehub.v1.workspace.TaskService/ArchiveTask"
-	TaskService_RestoreTask_FullMethodName            = "/lobehub.v1.workspace.TaskService/RestoreTask"
-	TaskService_ListTaskLabels_FullMethodName         = "/lobehub.v1.workspace.TaskService/ListTaskLabels"
-	TaskService_CreateTaskLabel_FullMethodName        = "/lobehub.v1.workspace.TaskService/CreateTaskLabel"
-	TaskService_UpdateTaskLabel_FullMethodName        = "/lobehub.v1.workspace.TaskService/UpdateTaskLabel"
-	TaskService_DeleteTaskLabel_FullMethodName        = "/lobehub.v1.workspace.TaskService/DeleteTaskLabel"
-	TaskService_AttachTaskLabels_FullMethodName       = "/lobehub.v1.workspace.TaskService/AttachTaskLabels"
-	TaskService_DetachTaskLabels_FullMethodName       = "/lobehub.v1.workspace.TaskService/DetachTaskLabels"
-	TaskService_SetTaskLabels_FullMethodName          = "/lobehub.v1.workspace.TaskService/SetTaskLabels"
-	TaskService_GetTaskLabels_FullMethodName          = "/lobehub.v1.workspace.TaskService/GetTaskLabels"
-	TaskService_ListTaskDependencies_FullMethodName   = "/lobehub.v1.workspace.TaskService/ListTaskDependencies"
-	TaskService_AddTaskDependency_FullMethodName      = "/lobehub.v1.workspace.TaskService/AddTaskDependency"
-	TaskService_RemoveTaskDependency_FullMethodName   = "/lobehub.v1.workspace.TaskService/RemoveTaskDependency"
-	TaskService_GetTaskExternalLink_FullMethodName    = "/lobehub.v1.workspace.TaskService/GetTaskExternalLink"
-	TaskService_CreateTaskExternalLink_FullMethodName = "/lobehub.v1.workspace.TaskService/CreateTaskExternalLink"
-	TaskService_UpdateTaskExternalLink_FullMethodName = "/lobehub.v1.workspace.TaskService/UpdateTaskExternalLink"
-	TaskService_DeleteTaskExternalLink_FullMethodName = "/lobehub.v1.workspace.TaskService/DeleteTaskExternalLink"
-	TaskService_ListTaskDocuments_FullMethodName      = "/lobehub.v1.workspace.TaskService/ListTaskDocuments"
-	TaskService_PinTaskDocument_FullMethodName        = "/lobehub.v1.workspace.TaskService/PinTaskDocument"
-	TaskService_UnpinTaskDocument_FullMethodName      = "/lobehub.v1.workspace.TaskService/UnpinTaskDocument"
-	TaskService_ListTaskTopics_FullMethodName         = "/lobehub.v1.workspace.TaskService/ListTaskTopics"
-	TaskService_AddTaskTopic_FullMethodName           = "/lobehub.v1.workspace.TaskService/AddTaskTopic"
-	TaskService_RemoveTaskTopic_FullMethodName        = "/lobehub.v1.workspace.TaskService/RemoveTaskTopic"
+	TaskService_CreateTask_FullMethodName                  = "/lobehub.v1.workspace.TaskService/CreateTask"
+	TaskService_GetTask_FullMethodName                     = "/lobehub.v1.workspace.TaskService/GetTask"
+	TaskService_FindTask_FullMethodName                    = "/lobehub.v1.workspace.TaskService/FindTask"
+	TaskService_ListTasks_FullMethodName                   = "/lobehub.v1.workspace.TaskService/ListTasks"
+	TaskService_UpdateTask_FullMethodName                  = "/lobehub.v1.workspace.TaskService/UpdateTask"
+	TaskService_MoveTaskTreeToProject_FullMethodName       = "/lobehub.v1.workspace.TaskService/MoveTaskTreeToProject"
+	TaskService_UpdateTaskSubtreeVisibility_FullMethodName = "/lobehub.v1.workspace.TaskService/UpdateTaskSubtreeVisibility"
+	TaskService_BatchUpdateTasks_FullMethodName            = "/lobehub.v1.workspace.TaskService/BatchUpdateTasks"
+	TaskService_BatchArchiveTasks_FullMethodName           = "/lobehub.v1.workspace.TaskService/BatchArchiveTasks"
+	TaskService_BatchDeleteTasks_FullMethodName            = "/lobehub.v1.workspace.TaskService/BatchDeleteTasks"
+	TaskService_DeleteTask_FullMethodName                  = "/lobehub.v1.workspace.TaskService/DeleteTask"
+	TaskService_ArchiveTask_FullMethodName                 = "/lobehub.v1.workspace.TaskService/ArchiveTask"
+	TaskService_RestoreTask_FullMethodName                 = "/lobehub.v1.workspace.TaskService/RestoreTask"
+	TaskService_ListTaskLabels_FullMethodName              = "/lobehub.v1.workspace.TaskService/ListTaskLabels"
+	TaskService_CreateTaskLabel_FullMethodName             = "/lobehub.v1.workspace.TaskService/CreateTaskLabel"
+	TaskService_UpdateTaskLabel_FullMethodName             = "/lobehub.v1.workspace.TaskService/UpdateTaskLabel"
+	TaskService_DeleteTaskLabel_FullMethodName             = "/lobehub.v1.workspace.TaskService/DeleteTaskLabel"
+	TaskService_AttachTaskLabels_FullMethodName            = "/lobehub.v1.workspace.TaskService/AttachTaskLabels"
+	TaskService_DetachTaskLabels_FullMethodName            = "/lobehub.v1.workspace.TaskService/DetachTaskLabels"
+	TaskService_SetTaskLabels_FullMethodName               = "/lobehub.v1.workspace.TaskService/SetTaskLabels"
+	TaskService_GetTaskLabels_FullMethodName               = "/lobehub.v1.workspace.TaskService/GetTaskLabels"
+	TaskService_ListTaskDependencies_FullMethodName        = "/lobehub.v1.workspace.TaskService/ListTaskDependencies"
+	TaskService_AddTaskDependency_FullMethodName           = "/lobehub.v1.workspace.TaskService/AddTaskDependency"
+	TaskService_RemoveTaskDependency_FullMethodName        = "/lobehub.v1.workspace.TaskService/RemoveTaskDependency"
+	TaskService_GetTaskExternalLink_FullMethodName         = "/lobehub.v1.workspace.TaskService/GetTaskExternalLink"
+	TaskService_CreateTaskExternalLink_FullMethodName      = "/lobehub.v1.workspace.TaskService/CreateTaskExternalLink"
+	TaskService_UpdateTaskExternalLink_FullMethodName      = "/lobehub.v1.workspace.TaskService/UpdateTaskExternalLink"
+	TaskService_DeleteTaskExternalLink_FullMethodName      = "/lobehub.v1.workspace.TaskService/DeleteTaskExternalLink"
+	TaskService_ListTaskDocuments_FullMethodName           = "/lobehub.v1.workspace.TaskService/ListTaskDocuments"
+	TaskService_PinTaskDocument_FullMethodName             = "/lobehub.v1.workspace.TaskService/PinTaskDocument"
+	TaskService_UnpinTaskDocument_FullMethodName           = "/lobehub.v1.workspace.TaskService/UnpinTaskDocument"
+	TaskService_ListTaskTopics_FullMethodName              = "/lobehub.v1.workspace.TaskService/ListTaskTopics"
+	TaskService_AddTaskTopic_FullMethodName                = "/lobehub.v1.workspace.TaskService/AddTaskTopic"
+	TaskService_RemoveTaskTopic_FullMethodName             = "/lobehub.v1.workspace.TaskService/RemoveTaskTopic"
 )
 
 // TaskServiceClient is the client API for TaskService service.
@@ -83,7 +88,30 @@ type TaskServiceClient interface {
 	ListTasks(ctx context.Context, in *ListTasksRequest, opts ...grpc.CallOption) (*ListTasksResponse, error)
 	// Patches one visible task (baseline TaskModel.update). Omitted fields stay
 	// unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+	// context and config are deep-merged into the stored JSON objects: nested
+	// objects merge recursively, arrays replace wholesale, and a null value
+	// removes the key (the JSON transport for an undefined patch).
 	UpdateTask(ctx context.Context, in *UpdateTaskRequest, opts ...grpc.CallOption) (*UpdateTaskResponse, error)
+	// Files a root task that has no project, with every descendant, under one
+	// project (baseline moveUnfiledTreeToProject). Only an unfiled tree may move
+	// and a dependency reaching outside the tree must already belong to the
+	// target project.
+	MoveTaskTreeToProject(ctx context.Context, in *MoveTaskTreeToProjectRequest, opts ...grpc.CallOption) (*MoveTaskTreeToProjectResponse, error)
+	// Moves a task and its full subtree to a new visibility (baseline
+	// TaskSubtreeRepository.updateVisibility). Dependencies and documents mirror
+	// the change; demotion also clears other members' assignees and pulls
+	// public-era topics/comments/activities back to private.
+	UpdateTaskSubtreeVisibility(ctx context.Context, in *UpdateTaskSubtreeVisibilityRequest, opts ...grpc.CallOption) (*UpdateTaskSubtreeVisibilityResponse, error)
+	// Applies one field patch (status, priority and/or assignees) to up to 500
+	// tasks and reports a per-task updated/skipped outcome (baseline
+	// TaskBatchService.updateFields/updateStatus).
+	BatchUpdateTasks(ctx context.Context, in *BatchUpdateTasksRequest, opts ...grpc.CallOption) (*BatchUpdateTasksResponse, error)
+	// Archives or restores up to 500 tasks with per-task outcomes (baseline
+	// TaskBatchService.archive).
+	BatchArchiveTasks(ctx context.Context, in *BatchArchiveTasksRequest, opts ...grpc.CallOption) (*BatchArchiveTasksResponse, error)
+	// Hard-deletes up to 500 visible tasks with per-task outcomes (baseline
+	// TaskBatchService.delete).
+	BatchDeleteTasks(ctx context.Context, in *BatchDeleteTasksRequest, opts ...grpc.CallOption) (*BatchDeleteTasksResponse, error)
 	// Hard-deletes one visible task (baseline TaskModel.delete). Owned child
 	// rows cascade through foreign keys and direct subtasks are detached.
 	DeleteTask(ctx context.Context, in *DeleteTaskRequest, opts ...grpc.CallOption) (*DeleteTaskResponse, error)
@@ -213,6 +241,56 @@ func (c *taskServiceClient) UpdateTask(ctx context.Context, in *UpdateTaskReques
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpdateTaskResponse)
 	err := c.cc.Invoke(ctx, TaskService_UpdateTask_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taskServiceClient) MoveTaskTreeToProject(ctx context.Context, in *MoveTaskTreeToProjectRequest, opts ...grpc.CallOption) (*MoveTaskTreeToProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MoveTaskTreeToProjectResponse)
+	err := c.cc.Invoke(ctx, TaskService_MoveTaskTreeToProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taskServiceClient) UpdateTaskSubtreeVisibility(ctx context.Context, in *UpdateTaskSubtreeVisibilityRequest, opts ...grpc.CallOption) (*UpdateTaskSubtreeVisibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTaskSubtreeVisibilityResponse)
+	err := c.cc.Invoke(ctx, TaskService_UpdateTaskSubtreeVisibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taskServiceClient) BatchUpdateTasks(ctx context.Context, in *BatchUpdateTasksRequest, opts ...grpc.CallOption) (*BatchUpdateTasksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchUpdateTasksResponse)
+	err := c.cc.Invoke(ctx, TaskService_BatchUpdateTasks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taskServiceClient) BatchArchiveTasks(ctx context.Context, in *BatchArchiveTasksRequest, opts ...grpc.CallOption) (*BatchArchiveTasksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchArchiveTasksResponse)
+	err := c.cc.Invoke(ctx, TaskService_BatchArchiveTasks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taskServiceClient) BatchDeleteTasks(ctx context.Context, in *BatchDeleteTasksRequest, opts ...grpc.CallOption) (*BatchDeleteTasksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchDeleteTasksResponse)
+	err := c.cc.Invoke(ctx, TaskService_BatchDeleteTasks_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +570,30 @@ type TaskServiceServer interface {
 	ListTasks(context.Context, *ListTasksRequest) (*ListTasksResponse, error)
 	// Patches one visible task (baseline TaskModel.update). Omitted fields stay
 	// unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+	// context and config are deep-merged into the stored JSON objects: nested
+	// objects merge recursively, arrays replace wholesale, and a null value
+	// removes the key (the JSON transport for an undefined patch).
 	UpdateTask(context.Context, *UpdateTaskRequest) (*UpdateTaskResponse, error)
+	// Files a root task that has no project, with every descendant, under one
+	// project (baseline moveUnfiledTreeToProject). Only an unfiled tree may move
+	// and a dependency reaching outside the tree must already belong to the
+	// target project.
+	MoveTaskTreeToProject(context.Context, *MoveTaskTreeToProjectRequest) (*MoveTaskTreeToProjectResponse, error)
+	// Moves a task and its full subtree to a new visibility (baseline
+	// TaskSubtreeRepository.updateVisibility). Dependencies and documents mirror
+	// the change; demotion also clears other members' assignees and pulls
+	// public-era topics/comments/activities back to private.
+	UpdateTaskSubtreeVisibility(context.Context, *UpdateTaskSubtreeVisibilityRequest) (*UpdateTaskSubtreeVisibilityResponse, error)
+	// Applies one field patch (status, priority and/or assignees) to up to 500
+	// tasks and reports a per-task updated/skipped outcome (baseline
+	// TaskBatchService.updateFields/updateStatus).
+	BatchUpdateTasks(context.Context, *BatchUpdateTasksRequest) (*BatchUpdateTasksResponse, error)
+	// Archives or restores up to 500 tasks with per-task outcomes (baseline
+	// TaskBatchService.archive).
+	BatchArchiveTasks(context.Context, *BatchArchiveTasksRequest) (*BatchArchiveTasksResponse, error)
+	// Hard-deletes up to 500 visible tasks with per-task outcomes (baseline
+	// TaskBatchService.delete).
+	BatchDeleteTasks(context.Context, *BatchDeleteTasksRequest) (*BatchDeleteTasksResponse, error)
 	// Hard-deletes one visible task (baseline TaskModel.delete). Owned child
 	// rows cascade through foreign keys and direct subtasks are detached.
 	DeleteTask(context.Context, *DeleteTaskRequest) (*DeleteTaskResponse, error)
@@ -592,6 +693,21 @@ func (UnimplementedTaskServiceServer) ListTasks(context.Context, *ListTasksReque
 }
 func (UnimplementedTaskServiceServer) UpdateTask(context.Context, *UpdateTaskRequest) (*UpdateTaskResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateTask not implemented")
+}
+func (UnimplementedTaskServiceServer) MoveTaskTreeToProject(context.Context, *MoveTaskTreeToProjectRequest) (*MoveTaskTreeToProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MoveTaskTreeToProject not implemented")
+}
+func (UnimplementedTaskServiceServer) UpdateTaskSubtreeVisibility(context.Context, *UpdateTaskSubtreeVisibilityRequest) (*UpdateTaskSubtreeVisibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTaskSubtreeVisibility not implemented")
+}
+func (UnimplementedTaskServiceServer) BatchUpdateTasks(context.Context, *BatchUpdateTasksRequest) (*BatchUpdateTasksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchUpdateTasks not implemented")
+}
+func (UnimplementedTaskServiceServer) BatchArchiveTasks(context.Context, *BatchArchiveTasksRequest) (*BatchArchiveTasksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchArchiveTasks not implemented")
+}
+func (UnimplementedTaskServiceServer) BatchDeleteTasks(context.Context, *BatchDeleteTasksRequest) (*BatchDeleteTasksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchDeleteTasks not implemented")
 }
 func (UnimplementedTaskServiceServer) DeleteTask(context.Context, *DeleteTaskRequest) (*DeleteTaskResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteTask not implemented")
@@ -772,6 +888,96 @@ func _TaskService_UpdateTask_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TaskServiceServer).UpdateTask(ctx, req.(*UpdateTaskRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaskService_MoveTaskTreeToProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MoveTaskTreeToProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaskServiceServer).MoveTaskTreeToProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaskService_MoveTaskTreeToProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaskServiceServer).MoveTaskTreeToProject(ctx, req.(*MoveTaskTreeToProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaskService_UpdateTaskSubtreeVisibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTaskSubtreeVisibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaskServiceServer).UpdateTaskSubtreeVisibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaskService_UpdateTaskSubtreeVisibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaskServiceServer).UpdateTaskSubtreeVisibility(ctx, req.(*UpdateTaskSubtreeVisibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaskService_BatchUpdateTasks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchUpdateTasksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaskServiceServer).BatchUpdateTasks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaskService_BatchUpdateTasks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaskServiceServer).BatchUpdateTasks(ctx, req.(*BatchUpdateTasksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaskService_BatchArchiveTasks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchArchiveTasksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaskServiceServer).BatchArchiveTasks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaskService_BatchArchiveTasks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaskServiceServer).BatchArchiveTasks(ctx, req.(*BatchArchiveTasksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaskService_BatchDeleteTasks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchDeleteTasksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaskServiceServer).BatchDeleteTasks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaskService_BatchDeleteTasks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaskServiceServer).BatchDeleteTasks(ctx, req.(*BatchDeleteTasksRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1234,6 +1440,26 @@ var TaskService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateTask",
 			Handler:    _TaskService_UpdateTask_Handler,
+		},
+		{
+			MethodName: "MoveTaskTreeToProject",
+			Handler:    _TaskService_MoveTaskTreeToProject_Handler,
+		},
+		{
+			MethodName: "UpdateTaskSubtreeVisibility",
+			Handler:    _TaskService_UpdateTaskSubtreeVisibility_Handler,
+		},
+		{
+			MethodName: "BatchUpdateTasks",
+			Handler:    _TaskService_BatchUpdateTasks_Handler,
+		},
+		{
+			MethodName: "BatchArchiveTasks",
+			Handler:    _TaskService_BatchArchiveTasks_Handler,
+		},
+		{
+			MethodName: "BatchDeleteTasks",
+			Handler:    _TaskService_BatchDeleteTasks_Handler,
 		},
 		{
 			MethodName: "DeleteTask",

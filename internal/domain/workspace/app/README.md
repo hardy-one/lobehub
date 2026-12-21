@@ -27,3 +27,13 @@
   （默认 50、上限 200），暴露评论 5 个用例与 activity 3 个用例；不把 SQL/驱动细节
   透传给 handler。
 - 事务边界与权限前移保留在各 store 内（见 `../store/README.md` §7）。
+
+## 审计埋点（LOBE-826）
+
+`audit_emit.go` 提供 `EmitWorkspaceAudit` / `emitActorAudit`，把各域 app 写路径成功后的
+事件通过 `workspace.AuditLogWriter` 端口追加到 `workspace_audit_logs`：workspace/actor
+身份来自已验证 `Actor` 或显式目标 workspace，personal scope（空 workspace）为 no-op；
+metadata 经 store 敏感键清洗与大小/深度限制。已接入 Task、TaskCollab、Project、
+ProjectOps、Goal、Work、Lifecycle；workspace 顶层 handler 通过同一 helper 记录
+workspace/member/invitation 事件。审计写入失败会向上返回错误（与基线 await 语义一致），
+workspace 硬删的级联清理保持 LOBE-781 行为。

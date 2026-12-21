@@ -89,7 +89,16 @@ func (s *TaskCollabService) CreateTaskComment(
 	if _, err := s.taskService().authorizeTaskAccess(ctx, actor, input.TaskID, true); err != nil {
 		return nil, err
 	}
-	return s.commentStore(actor).CreateComment(ctx, input)
+	rec, err := s.commentStore(actor).CreateComment(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.comment_created", "task_comment", rec.ID, map[string]any{
+		"taskId": rec.TaskID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetTaskComment returns one comment belonging to one visible task.
@@ -162,7 +171,16 @@ func (s *TaskCollabService) UpdateTaskComment(
 	if _, err := s.taskService().authorizeTaskAccess(ctx, actor, input.TaskID, true); err != nil {
 		return nil, err
 	}
-	return s.commentStore(actor).UpdateComment(ctx, input)
+	rec, err := s.commentStore(actor).UpdateComment(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.comment_updated", "task_comment", rec.ID, map[string]any{
+		"taskId": rec.TaskID,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // DeleteTaskComment validates task write access before deleting one manageable
@@ -189,6 +207,11 @@ func (s *TaskCollabService) DeleteTaskComment(
 	if !deleted {
 		return false, fmt.Errorf("%w: comment not found", store.ErrTaskCommentNotFound)
 	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.comment_deleted", "task_comment", commentID, map[string]any{
+		"taskId": taskID,
+	}); err != nil {
+		return false, err
+	}
 	return true, nil
 }
 
@@ -211,7 +234,17 @@ func (s *TaskCollabService) AppendTaskActivity(
 	if _, err := s.taskService().authorizeTaskAccess(ctx, actor, input.TaskID, true); err != nil {
 		return nil, err
 	}
-	return s.activityStore(actor).AppendActivity(ctx, input)
+	rec, err := s.activityStore(actor).AppendActivity(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := emitActorAudit(ctx, s.db, s.now, actor, "task.activity_appended", "task_activity", rec.ID, map[string]any{
+		"taskId": rec.TaskID,
+		"type":   rec.Type,
+	}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // GetTaskActivity returns one activity row belonging to one visible task.

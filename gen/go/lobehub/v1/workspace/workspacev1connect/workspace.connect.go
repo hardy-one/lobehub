@@ -84,6 +84,12 @@ const (
 	// WorkspaceServicePurgeWorkspaceMemberProcedure is the fully-qualified name of the
 	// WorkspaceService's PurgeWorkspaceMember RPC.
 	WorkspaceServicePurgeWorkspaceMemberProcedure = "/lobehub.v1.workspace.WorkspaceService/PurgeWorkspaceMember"
+	// WorkspaceServiceListWorkspaceRemovedMembersProcedure is the fully-qualified name of the
+	// WorkspaceService's ListWorkspaceRemovedMembers RPC.
+	WorkspaceServiceListWorkspaceRemovedMembersProcedure = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceRemovedMembers"
+	// WorkspaceServiceSearchWorkspaceAssignableMembersProcedure is the fully-qualified name of the
+	// WorkspaceService's SearchWorkspaceAssignableMembers RPC.
+	WorkspaceServiceSearchWorkspaceAssignableMembersProcedure = "/lobehub.v1.workspace.WorkspaceService/SearchWorkspaceAssignableMembers"
 	// WorkspaceServiceListWorkspaceTeamsProcedure is the fully-qualified name of the WorkspaceService's
 	// ListWorkspaceTeams RPC.
 	WorkspaceServiceListWorkspaceTeamsProcedure = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceTeams"
@@ -223,6 +229,12 @@ type WorkspaceServiceClient interface {
 	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
 	// touched. Requires Admin/Owner.
 	PurgeWorkspaceMember(context.Context, *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error)
+	// Lists removed memberships with their user profile and audit attribution
+	// (who removed them, or that they left). Owner/admin only.
+	ListWorkspaceRemovedMembers(context.Context, *connect.Request[workspace.ListWorkspaceRemovedMembersRequest]) (*connect.Response[workspace.ListWorkspaceRemovedMembersResponse], error)
+	// Searches active members whose role may own a task, ranked by workspace
+	// nickname/name (baseline WorkspaceMemberModel.searchAssignableMembers).
+	SearchWorkspaceAssignableMembers(context.Context, *connect.Request[workspace.SearchWorkspaceAssignableMembersRequest]) (*connect.Response[workspace.SearchWorkspaceAssignableMembersResponse], error)
 	// Lists the workspace's teams with member counts (baseline
 	// WorkspaceTeamModel.list). Requires an active workspace member.
 	ListWorkspaceTeams(context.Context, *connect.Request[workspace.ListWorkspaceTeamsRequest]) (*connect.Response[workspace.ListWorkspaceTeamsResponse], error)
@@ -417,6 +429,18 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(workspaceServiceMethods.ByName("PurgeWorkspaceMember")),
 			connect.WithClientOptions(opts...),
 		),
+		listWorkspaceRemovedMembers: connect.NewClient[workspace.ListWorkspaceRemovedMembersRequest, workspace.ListWorkspaceRemovedMembersResponse](
+			httpClient,
+			baseURL+WorkspaceServiceListWorkspaceRemovedMembersProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("ListWorkspaceRemovedMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		searchWorkspaceAssignableMembers: connect.NewClient[workspace.SearchWorkspaceAssignableMembersRequest, workspace.SearchWorkspaceAssignableMembersResponse](
+			httpClient,
+			baseURL+WorkspaceServiceSearchWorkspaceAssignableMembersProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("SearchWorkspaceAssignableMembers")),
+			connect.WithClientOptions(opts...),
+		),
 		listWorkspaceTeams: connect.NewClient[workspace.ListWorkspaceTeamsRequest, workspace.ListWorkspaceTeamsResponse](
 			httpClient,
 			baseURL+WorkspaceServiceListWorkspaceTeamsProcedure,
@@ -589,6 +613,8 @@ type workspaceServiceClient struct {
 	leaveWorkspace                        *connect.Client[workspace.LeaveWorkspaceRequest, workspace.LeaveWorkspaceResponse]
 	restoreWorkspaceMember                *connect.Client[workspace.RestoreWorkspaceMemberRequest, workspace.RestoreWorkspaceMemberResponse]
 	purgeWorkspaceMember                  *connect.Client[workspace.PurgeWorkspaceMemberRequest, workspace.PurgeWorkspaceMemberResponse]
+	listWorkspaceRemovedMembers           *connect.Client[workspace.ListWorkspaceRemovedMembersRequest, workspace.ListWorkspaceRemovedMembersResponse]
+	searchWorkspaceAssignableMembers      *connect.Client[workspace.SearchWorkspaceAssignableMembersRequest, workspace.SearchWorkspaceAssignableMembersResponse]
 	listWorkspaceTeams                    *connect.Client[workspace.ListWorkspaceTeamsRequest, workspace.ListWorkspaceTeamsResponse]
 	getWorkspaceTeam                      *connect.Client[workspace.GetWorkspaceTeamRequest, workspace.GetWorkspaceTeamResponse]
 	createWorkspaceTeam                   *connect.Client[workspace.CreateWorkspaceTeamRequest, workspace.CreateWorkspaceTeamResponse]
@@ -702,6 +728,18 @@ func (c *workspaceServiceClient) RestoreWorkspaceMember(ctx context.Context, req
 // PurgeWorkspaceMember calls lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember.
 func (c *workspaceServiceClient) PurgeWorkspaceMember(ctx context.Context, req *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error) {
 	return c.purgeWorkspaceMember.CallUnary(ctx, req)
+}
+
+// ListWorkspaceRemovedMembers calls
+// lobehub.v1.workspace.WorkspaceService.ListWorkspaceRemovedMembers.
+func (c *workspaceServiceClient) ListWorkspaceRemovedMembers(ctx context.Context, req *connect.Request[workspace.ListWorkspaceRemovedMembersRequest]) (*connect.Response[workspace.ListWorkspaceRemovedMembersResponse], error) {
+	return c.listWorkspaceRemovedMembers.CallUnary(ctx, req)
+}
+
+// SearchWorkspaceAssignableMembers calls
+// lobehub.v1.workspace.WorkspaceService.SearchWorkspaceAssignableMembers.
+func (c *workspaceServiceClient) SearchWorkspaceAssignableMembers(ctx context.Context, req *connect.Request[workspace.SearchWorkspaceAssignableMembersRequest]) (*connect.Response[workspace.SearchWorkspaceAssignableMembersResponse], error) {
+	return c.searchWorkspaceAssignableMembers.CallUnary(ctx, req)
 }
 
 // ListWorkspaceTeams calls lobehub.v1.workspace.WorkspaceService.ListWorkspaceTeams.
@@ -905,6 +943,12 @@ type WorkspaceServiceHandler interface {
 	// WorkspaceMemberModel.purgeRemovedMember). Active memberships are never
 	// touched. Requires Admin/Owner.
 	PurgeWorkspaceMember(context.Context, *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error)
+	// Lists removed memberships with their user profile and audit attribution
+	// (who removed them, or that they left). Owner/admin only.
+	ListWorkspaceRemovedMembers(context.Context, *connect.Request[workspace.ListWorkspaceRemovedMembersRequest]) (*connect.Response[workspace.ListWorkspaceRemovedMembersResponse], error)
+	// Searches active members whose role may own a task, ranked by workspace
+	// nickname/name (baseline WorkspaceMemberModel.searchAssignableMembers).
+	SearchWorkspaceAssignableMembers(context.Context, *connect.Request[workspace.SearchWorkspaceAssignableMembersRequest]) (*connect.Response[workspace.SearchWorkspaceAssignableMembersResponse], error)
 	// Lists the workspace's teams with member counts (baseline
 	// WorkspaceTeamModel.list). Requires an active workspace member.
 	ListWorkspaceTeams(context.Context, *connect.Request[workspace.ListWorkspaceTeamsRequest]) (*connect.Response[workspace.ListWorkspaceTeamsResponse], error)
@@ -1095,6 +1139,18 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		connect.WithSchema(workspaceServiceMethods.ByName("PurgeWorkspaceMember")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceServiceListWorkspaceRemovedMembersHandler := connect.NewUnaryHandler(
+		WorkspaceServiceListWorkspaceRemovedMembersProcedure,
+		svc.ListWorkspaceRemovedMembers,
+		connect.WithSchema(workspaceServiceMethods.ByName("ListWorkspaceRemovedMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceSearchWorkspaceAssignableMembersHandler := connect.NewUnaryHandler(
+		WorkspaceServiceSearchWorkspaceAssignableMembersProcedure,
+		svc.SearchWorkspaceAssignableMembers,
+		connect.WithSchema(workspaceServiceMethods.ByName("SearchWorkspaceAssignableMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workspaceServiceListWorkspaceTeamsHandler := connect.NewUnaryHandler(
 		WorkspaceServiceListWorkspaceTeamsProcedure,
 		svc.ListWorkspaceTeams,
@@ -1281,6 +1337,10 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceRestoreWorkspaceMemberHandler.ServeHTTP(w, r)
 		case WorkspaceServicePurgeWorkspaceMemberProcedure:
 			workspaceServicePurgeWorkspaceMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServiceListWorkspaceRemovedMembersProcedure:
+			workspaceServiceListWorkspaceRemovedMembersHandler.ServeHTTP(w, r)
+		case WorkspaceServiceSearchWorkspaceAssignableMembersProcedure:
+			workspaceServiceSearchWorkspaceAssignableMembersHandler.ServeHTTP(w, r)
 		case WorkspaceServiceListWorkspaceTeamsProcedure:
 			workspaceServiceListWorkspaceTeamsHandler.ServeHTTP(w, r)
 		case WorkspaceServiceGetWorkspaceTeamProcedure:
@@ -1406,6 +1466,14 @@ func (UnimplementedWorkspaceServiceHandler) RestoreWorkspaceMember(context.Conte
 
 func (UnimplementedWorkspaceServiceHandler) PurgeWorkspaceMember(context.Context, *connect.Request[workspace.PurgeWorkspaceMemberRequest]) (*connect.Response[workspace.PurgeWorkspaceMemberResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.PurgeWorkspaceMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) ListWorkspaceRemovedMembers(context.Context, *connect.Request[workspace.ListWorkspaceRemovedMembersRequest]) (*connect.Response[workspace.ListWorkspaceRemovedMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.ListWorkspaceRemovedMembers is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) SearchWorkspaceAssignableMembers(context.Context, *connect.Request[workspace.SearchWorkspaceAssignableMembersRequest]) (*connect.Response[workspace.SearchWorkspaceAssignableMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.WorkspaceService.SearchWorkspaceAssignableMembers is not implemented"))
 }
 
 func (UnimplementedWorkspaceServiceHandler) ListWorkspaceTeams(context.Context, *connect.Request[workspace.ListWorkspaceTeamsRequest]) (*connect.Response[workspace.ListWorkspaceTeamsResponse], error) {

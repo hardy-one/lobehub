@@ -78,7 +78,21 @@ func (s *LifecycleService) AcceptInvitation(
 		UserID: strings.TrimSpace(actor.UserID),
 		Clock:  s.now,
 	})
-	return invitations.AcceptInvitation(ctx, token)
+	rec, err := invitations.AcceptInvitation(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	if err := EmitWorkspaceAudit(
+		ctx, s.db, s.now, rec.WorkspaceID, actor.UserID,
+		"member.joined", "member", actor.UserID,
+		map[string]any{"invitationId": rec.ID, "role": rec.Role},
+	); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // RemoveMember removes one member of the target workspace as the actor.
@@ -88,7 +102,19 @@ func (s *LifecycleService) RemoveMember(
 	workspaceID string,
 	targetUserID string,
 ) (store.RemoveMemberResult, error) {
-	return s.memberStore(actor).RemoveMember(ctx, workspaceID, targetUserID)
+	result, err := s.memberStore(actor).RemoveMember(ctx, workspaceID, targetUserID)
+	if err != nil {
+		return result, err
+	}
+	if result.Removed {
+		if err := EmitWorkspaceAudit(
+			ctx, s.db, s.now, workspaceID, actor.UserID,
+			"member.removed", "member", targetUserID, nil,
+		); err != nil {
+			return result, err
+		}
+	}
+	return result, nil
 }
 
 // LeaveWorkspace removes the actor from the target workspace.
@@ -97,7 +123,19 @@ func (s *LifecycleService) LeaveWorkspace(
 	actor Actor,
 	workspaceID string,
 ) (store.RemoveMemberResult, error) {
-	return s.memberStore(actor).LeaveWorkspace(ctx, workspaceID)
+	result, err := s.memberStore(actor).LeaveWorkspace(ctx, workspaceID)
+	if err != nil {
+		return result, err
+	}
+	if result.Removed {
+		if err := EmitWorkspaceAudit(
+			ctx, s.db, s.now, workspaceID, actor.UserID,
+			"member.left", "member", actor.UserID, nil,
+		); err != nil {
+			return result, err
+		}
+	}
+	return result, nil
 }
 
 // DeleteWorkspace hard-deletes the actor's owned workspace after the pending

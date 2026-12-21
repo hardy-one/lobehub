@@ -105,6 +105,9 @@ type WorkServiceClient interface {
 	// Lists visible live Works with type/resource/visibility/status/origin/
 	// search filters and an opaque updated_at|id keyset cursor ordered by
 	// updated_at DESC, id DESC (baseline WorkModel.listByWorkspace shape).
+	// Newer Work types are opt-in: without the matching include_* flag the list
+	// only returns the legacy document/external/task types. Orphaned Works whose
+	// backing task/document/file/artboard/live report is gone are hidden.
 	ListWorks(context.Context, *connect.Request[workspace.ListWorksRequest]) (*connect.Response[workspace.ListWorksResponse], error)
 	// Patches one visible live Work. Omitted fields stay unchanged; nullable
 	// wrappers support explicit SQL NULL clearing (baseline WorkModel update
@@ -120,7 +123,8 @@ type WorkServiceClient interface {
 	// Clears the recycle-bin stamps on one trashed Work in caller scope.
 	RestoreWork(context.Context, *connect.Request[workspace.RestoreWorkRequest]) (*connect.Response[workspace.RestoreWorkResponse], error)
 	// Hard-deletes one Work in caller scope; FK cascades remove work_versions,
-	// project_works and other Work-owned links.
+	// project_works and other Work-owned links. A Work referenced by a goal
+	// node work version or an agent delivery is refused with FailedPrecondition.
 	PurgeWork(context.Context, *connect.Request[workspace.PurgeWorkRequest]) (*connect.Response[workspace.PurgeWorkResponse], error)
 	// Appends one immutable Work version in caller scope, allocating the next
 	// 1-based version number and updating the Work's current projection in one
@@ -455,6 +459,9 @@ type WorkServiceHandler interface {
 	// Lists visible live Works with type/resource/visibility/status/origin/
 	// search filters and an opaque updated_at|id keyset cursor ordered by
 	// updated_at DESC, id DESC (baseline WorkModel.listByWorkspace shape).
+	// Newer Work types are opt-in: without the matching include_* flag the list
+	// only returns the legacy document/external/task types. Orphaned Works whose
+	// backing task/document/file/artboard/live report is gone are hidden.
 	ListWorks(context.Context, *connect.Request[workspace.ListWorksRequest]) (*connect.Response[workspace.ListWorksResponse], error)
 	// Patches one visible live Work. Omitted fields stay unchanged; nullable
 	// wrappers support explicit SQL NULL clearing (baseline WorkModel update
@@ -470,7 +477,8 @@ type WorkServiceHandler interface {
 	// Clears the recycle-bin stamps on one trashed Work in caller scope.
 	RestoreWork(context.Context, *connect.Request[workspace.RestoreWorkRequest]) (*connect.Response[workspace.RestoreWorkResponse], error)
 	// Hard-deletes one Work in caller scope; FK cascades remove work_versions,
-	// project_works and other Work-owned links.
+	// project_works and other Work-owned links. A Work referenced by a goal
+	// node work version or an agent delivery is refused with FailedPrecondition.
 	PurgeWork(context.Context, *connect.Request[workspace.PurgeWorkRequest]) (*connect.Response[workspace.PurgeWorkResponse], error)
 	// Appends one immutable Work version in caller scope, allocating the next
 	// 1-based version number and updating the Work's current projection in one

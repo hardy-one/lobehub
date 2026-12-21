@@ -43,6 +43,21 @@ const (
 	TaskServiceListTasksProcedure = "/lobehub.v1.workspace.TaskService/ListTasks"
 	// TaskServiceUpdateTaskProcedure is the fully-qualified name of the TaskService's UpdateTask RPC.
 	TaskServiceUpdateTaskProcedure = "/lobehub.v1.workspace.TaskService/UpdateTask"
+	// TaskServiceMoveTaskTreeToProjectProcedure is the fully-qualified name of the TaskService's
+	// MoveTaskTreeToProject RPC.
+	TaskServiceMoveTaskTreeToProjectProcedure = "/lobehub.v1.workspace.TaskService/MoveTaskTreeToProject"
+	// TaskServiceUpdateTaskSubtreeVisibilityProcedure is the fully-qualified name of the TaskService's
+	// UpdateTaskSubtreeVisibility RPC.
+	TaskServiceUpdateTaskSubtreeVisibilityProcedure = "/lobehub.v1.workspace.TaskService/UpdateTaskSubtreeVisibility"
+	// TaskServiceBatchUpdateTasksProcedure is the fully-qualified name of the TaskService's
+	// BatchUpdateTasks RPC.
+	TaskServiceBatchUpdateTasksProcedure = "/lobehub.v1.workspace.TaskService/BatchUpdateTasks"
+	// TaskServiceBatchArchiveTasksProcedure is the fully-qualified name of the TaskService's
+	// BatchArchiveTasks RPC.
+	TaskServiceBatchArchiveTasksProcedure = "/lobehub.v1.workspace.TaskService/BatchArchiveTasks"
+	// TaskServiceBatchDeleteTasksProcedure is the fully-qualified name of the TaskService's
+	// BatchDeleteTasks RPC.
+	TaskServiceBatchDeleteTasksProcedure = "/lobehub.v1.workspace.TaskService/BatchDeleteTasks"
 	// TaskServiceDeleteTaskProcedure is the fully-qualified name of the TaskService's DeleteTask RPC.
 	TaskServiceDeleteTaskProcedure = "/lobehub.v1.workspace.TaskService/DeleteTask"
 	// TaskServiceArchiveTaskProcedure is the fully-qualified name of the TaskService's ArchiveTask RPC.
@@ -133,7 +148,30 @@ type TaskServiceClient interface {
 	ListTasks(context.Context, *connect.Request[workspace.ListTasksRequest]) (*connect.Response[workspace.ListTasksResponse], error)
 	// Patches one visible task (baseline TaskModel.update). Omitted fields stay
 	// unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+	// context and config are deep-merged into the stored JSON objects: nested
+	// objects merge recursively, arrays replace wholesale, and a null value
+	// removes the key (the JSON transport for an undefined patch).
 	UpdateTask(context.Context, *connect.Request[workspace.UpdateTaskRequest]) (*connect.Response[workspace.UpdateTaskResponse], error)
+	// Files a root task that has no project, with every descendant, under one
+	// project (baseline moveUnfiledTreeToProject). Only an unfiled tree may move
+	// and a dependency reaching outside the tree must already belong to the
+	// target project.
+	MoveTaskTreeToProject(context.Context, *connect.Request[workspace.MoveTaskTreeToProjectRequest]) (*connect.Response[workspace.MoveTaskTreeToProjectResponse], error)
+	// Moves a task and its full subtree to a new visibility (baseline
+	// TaskSubtreeRepository.updateVisibility). Dependencies and documents mirror
+	// the change; demotion also clears other members' assignees and pulls
+	// public-era topics/comments/activities back to private.
+	UpdateTaskSubtreeVisibility(context.Context, *connect.Request[workspace.UpdateTaskSubtreeVisibilityRequest]) (*connect.Response[workspace.UpdateTaskSubtreeVisibilityResponse], error)
+	// Applies one field patch (status, priority and/or assignees) to up to 500
+	// tasks and reports a per-task updated/skipped outcome (baseline
+	// TaskBatchService.updateFields/updateStatus).
+	BatchUpdateTasks(context.Context, *connect.Request[workspace.BatchUpdateTasksRequest]) (*connect.Response[workspace.BatchUpdateTasksResponse], error)
+	// Archives or restores up to 500 tasks with per-task outcomes (baseline
+	// TaskBatchService.archive).
+	BatchArchiveTasks(context.Context, *connect.Request[workspace.BatchArchiveTasksRequest]) (*connect.Response[workspace.BatchArchiveTasksResponse], error)
+	// Hard-deletes up to 500 visible tasks with per-task outcomes (baseline
+	// TaskBatchService.delete).
+	BatchDeleteTasks(context.Context, *connect.Request[workspace.BatchDeleteTasksRequest]) (*connect.Response[workspace.BatchDeleteTasksResponse], error)
 	// Hard-deletes one visible task (baseline TaskModel.delete). Owned child
 	// rows cascade through foreign keys and direct subtasks are detached.
 	DeleteTask(context.Context, *connect.Request[workspace.DeleteTaskRequest]) (*connect.Response[workspace.DeleteTaskResponse], error)
@@ -250,6 +288,36 @@ func NewTaskServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+TaskServiceUpdateTaskProcedure,
 			connect.WithSchema(taskServiceMethods.ByName("UpdateTask")),
+			connect.WithClientOptions(opts...),
+		),
+		moveTaskTreeToProject: connect.NewClient[workspace.MoveTaskTreeToProjectRequest, workspace.MoveTaskTreeToProjectResponse](
+			httpClient,
+			baseURL+TaskServiceMoveTaskTreeToProjectProcedure,
+			connect.WithSchema(taskServiceMethods.ByName("MoveTaskTreeToProject")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTaskSubtreeVisibility: connect.NewClient[workspace.UpdateTaskSubtreeVisibilityRequest, workspace.UpdateTaskSubtreeVisibilityResponse](
+			httpClient,
+			baseURL+TaskServiceUpdateTaskSubtreeVisibilityProcedure,
+			connect.WithSchema(taskServiceMethods.ByName("UpdateTaskSubtreeVisibility")),
+			connect.WithClientOptions(opts...),
+		),
+		batchUpdateTasks: connect.NewClient[workspace.BatchUpdateTasksRequest, workspace.BatchUpdateTasksResponse](
+			httpClient,
+			baseURL+TaskServiceBatchUpdateTasksProcedure,
+			connect.WithSchema(taskServiceMethods.ByName("BatchUpdateTasks")),
+			connect.WithClientOptions(opts...),
+		),
+		batchArchiveTasks: connect.NewClient[workspace.BatchArchiveTasksRequest, workspace.BatchArchiveTasksResponse](
+			httpClient,
+			baseURL+TaskServiceBatchArchiveTasksProcedure,
+			connect.WithSchema(taskServiceMethods.ByName("BatchArchiveTasks")),
+			connect.WithClientOptions(opts...),
+		),
+		batchDeleteTasks: connect.NewClient[workspace.BatchDeleteTasksRequest, workspace.BatchDeleteTasksResponse](
+			httpClient,
+			baseURL+TaskServiceBatchDeleteTasksProcedure,
+			connect.WithSchema(taskServiceMethods.ByName("BatchDeleteTasks")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteTask: connect.NewClient[workspace.DeleteTaskRequest, workspace.DeleteTaskResponse](
@@ -401,35 +469,40 @@ func NewTaskServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // taskServiceClient implements TaskServiceClient.
 type taskServiceClient struct {
-	createTask             *connect.Client[workspace.CreateTaskRequest, workspace.CreateTaskResponse]
-	getTask                *connect.Client[workspace.GetTaskRequest, workspace.GetTaskResponse]
-	findTask               *connect.Client[workspace.FindTaskRequest, workspace.FindTaskResponse]
-	listTasks              *connect.Client[workspace.ListTasksRequest, workspace.ListTasksResponse]
-	updateTask             *connect.Client[workspace.UpdateTaskRequest, workspace.UpdateTaskResponse]
-	deleteTask             *connect.Client[workspace.DeleteTaskRequest, workspace.DeleteTaskResponse]
-	archiveTask            *connect.Client[workspace.ArchiveTaskRequest, workspace.ArchiveTaskResponse]
-	restoreTask            *connect.Client[workspace.RestoreTaskRequest, workspace.RestoreTaskResponse]
-	listTaskLabels         *connect.Client[workspace.ListTaskLabelsRequest, workspace.ListTaskLabelsResponse]
-	createTaskLabel        *connect.Client[workspace.CreateTaskLabelRequest, workspace.CreateTaskLabelResponse]
-	updateTaskLabel        *connect.Client[workspace.UpdateTaskLabelRequest, workspace.UpdateTaskLabelResponse]
-	deleteTaskLabel        *connect.Client[workspace.DeleteTaskLabelRequest, workspace.DeleteTaskLabelResponse]
-	attachTaskLabels       *connect.Client[workspace.AttachTaskLabelsRequest, workspace.AttachTaskLabelsResponse]
-	detachTaskLabels       *connect.Client[workspace.DetachTaskLabelsRequest, workspace.DetachTaskLabelsResponse]
-	setTaskLabels          *connect.Client[workspace.SetTaskLabelsRequest, workspace.SetTaskLabelsResponse]
-	getTaskLabels          *connect.Client[workspace.GetTaskLabelsRequest, workspace.GetTaskLabelsResponse]
-	listTaskDependencies   *connect.Client[workspace.ListTaskDependenciesRequest, workspace.ListTaskDependenciesResponse]
-	addTaskDependency      *connect.Client[workspace.AddTaskDependencyRequest, workspace.AddTaskDependencyResponse]
-	removeTaskDependency   *connect.Client[workspace.RemoveTaskDependencyRequest, workspace.RemoveTaskDependencyResponse]
-	getTaskExternalLink    *connect.Client[workspace.GetTaskExternalLinkRequest, workspace.GetTaskExternalLinkResponse]
-	createTaskExternalLink *connect.Client[workspace.CreateTaskExternalLinkRequest, workspace.CreateTaskExternalLinkResponse]
-	updateTaskExternalLink *connect.Client[workspace.UpdateTaskExternalLinkRequest, workspace.UpdateTaskExternalLinkResponse]
-	deleteTaskExternalLink *connect.Client[workspace.DeleteTaskExternalLinkRequest, workspace.DeleteTaskExternalLinkResponse]
-	listTaskDocuments      *connect.Client[workspace.ListTaskDocumentsRequest, workspace.ListTaskDocumentsResponse]
-	pinTaskDocument        *connect.Client[workspace.PinTaskDocumentRequest, workspace.PinTaskDocumentResponse]
-	unpinTaskDocument      *connect.Client[workspace.UnpinTaskDocumentRequest, workspace.UnpinTaskDocumentResponse]
-	listTaskTopics         *connect.Client[workspace.ListTaskTopicsRequest, workspace.ListTaskTopicsResponse]
-	addTaskTopic           *connect.Client[workspace.AddTaskTopicRequest, workspace.AddTaskTopicResponse]
-	removeTaskTopic        *connect.Client[workspace.RemoveTaskTopicRequest, workspace.RemoveTaskTopicResponse]
+	createTask                  *connect.Client[workspace.CreateTaskRequest, workspace.CreateTaskResponse]
+	getTask                     *connect.Client[workspace.GetTaskRequest, workspace.GetTaskResponse]
+	findTask                    *connect.Client[workspace.FindTaskRequest, workspace.FindTaskResponse]
+	listTasks                   *connect.Client[workspace.ListTasksRequest, workspace.ListTasksResponse]
+	updateTask                  *connect.Client[workspace.UpdateTaskRequest, workspace.UpdateTaskResponse]
+	moveTaskTreeToProject       *connect.Client[workspace.MoveTaskTreeToProjectRequest, workspace.MoveTaskTreeToProjectResponse]
+	updateTaskSubtreeVisibility *connect.Client[workspace.UpdateTaskSubtreeVisibilityRequest, workspace.UpdateTaskSubtreeVisibilityResponse]
+	batchUpdateTasks            *connect.Client[workspace.BatchUpdateTasksRequest, workspace.BatchUpdateTasksResponse]
+	batchArchiveTasks           *connect.Client[workspace.BatchArchiveTasksRequest, workspace.BatchArchiveTasksResponse]
+	batchDeleteTasks            *connect.Client[workspace.BatchDeleteTasksRequest, workspace.BatchDeleteTasksResponse]
+	deleteTask                  *connect.Client[workspace.DeleteTaskRequest, workspace.DeleteTaskResponse]
+	archiveTask                 *connect.Client[workspace.ArchiveTaskRequest, workspace.ArchiveTaskResponse]
+	restoreTask                 *connect.Client[workspace.RestoreTaskRequest, workspace.RestoreTaskResponse]
+	listTaskLabels              *connect.Client[workspace.ListTaskLabelsRequest, workspace.ListTaskLabelsResponse]
+	createTaskLabel             *connect.Client[workspace.CreateTaskLabelRequest, workspace.CreateTaskLabelResponse]
+	updateTaskLabel             *connect.Client[workspace.UpdateTaskLabelRequest, workspace.UpdateTaskLabelResponse]
+	deleteTaskLabel             *connect.Client[workspace.DeleteTaskLabelRequest, workspace.DeleteTaskLabelResponse]
+	attachTaskLabels            *connect.Client[workspace.AttachTaskLabelsRequest, workspace.AttachTaskLabelsResponse]
+	detachTaskLabels            *connect.Client[workspace.DetachTaskLabelsRequest, workspace.DetachTaskLabelsResponse]
+	setTaskLabels               *connect.Client[workspace.SetTaskLabelsRequest, workspace.SetTaskLabelsResponse]
+	getTaskLabels               *connect.Client[workspace.GetTaskLabelsRequest, workspace.GetTaskLabelsResponse]
+	listTaskDependencies        *connect.Client[workspace.ListTaskDependenciesRequest, workspace.ListTaskDependenciesResponse]
+	addTaskDependency           *connect.Client[workspace.AddTaskDependencyRequest, workspace.AddTaskDependencyResponse]
+	removeTaskDependency        *connect.Client[workspace.RemoveTaskDependencyRequest, workspace.RemoveTaskDependencyResponse]
+	getTaskExternalLink         *connect.Client[workspace.GetTaskExternalLinkRequest, workspace.GetTaskExternalLinkResponse]
+	createTaskExternalLink      *connect.Client[workspace.CreateTaskExternalLinkRequest, workspace.CreateTaskExternalLinkResponse]
+	updateTaskExternalLink      *connect.Client[workspace.UpdateTaskExternalLinkRequest, workspace.UpdateTaskExternalLinkResponse]
+	deleteTaskExternalLink      *connect.Client[workspace.DeleteTaskExternalLinkRequest, workspace.DeleteTaskExternalLinkResponse]
+	listTaskDocuments           *connect.Client[workspace.ListTaskDocumentsRequest, workspace.ListTaskDocumentsResponse]
+	pinTaskDocument             *connect.Client[workspace.PinTaskDocumentRequest, workspace.PinTaskDocumentResponse]
+	unpinTaskDocument           *connect.Client[workspace.UnpinTaskDocumentRequest, workspace.UnpinTaskDocumentResponse]
+	listTaskTopics              *connect.Client[workspace.ListTaskTopicsRequest, workspace.ListTaskTopicsResponse]
+	addTaskTopic                *connect.Client[workspace.AddTaskTopicRequest, workspace.AddTaskTopicResponse]
+	removeTaskTopic             *connect.Client[workspace.RemoveTaskTopicRequest, workspace.RemoveTaskTopicResponse]
 }
 
 // CreateTask calls lobehub.v1.workspace.TaskService.CreateTask.
@@ -455,6 +528,31 @@ func (c *taskServiceClient) ListTasks(ctx context.Context, req *connect.Request[
 // UpdateTask calls lobehub.v1.workspace.TaskService.UpdateTask.
 func (c *taskServiceClient) UpdateTask(ctx context.Context, req *connect.Request[workspace.UpdateTaskRequest]) (*connect.Response[workspace.UpdateTaskResponse], error) {
 	return c.updateTask.CallUnary(ctx, req)
+}
+
+// MoveTaskTreeToProject calls lobehub.v1.workspace.TaskService.MoveTaskTreeToProject.
+func (c *taskServiceClient) MoveTaskTreeToProject(ctx context.Context, req *connect.Request[workspace.MoveTaskTreeToProjectRequest]) (*connect.Response[workspace.MoveTaskTreeToProjectResponse], error) {
+	return c.moveTaskTreeToProject.CallUnary(ctx, req)
+}
+
+// UpdateTaskSubtreeVisibility calls lobehub.v1.workspace.TaskService.UpdateTaskSubtreeVisibility.
+func (c *taskServiceClient) UpdateTaskSubtreeVisibility(ctx context.Context, req *connect.Request[workspace.UpdateTaskSubtreeVisibilityRequest]) (*connect.Response[workspace.UpdateTaskSubtreeVisibilityResponse], error) {
+	return c.updateTaskSubtreeVisibility.CallUnary(ctx, req)
+}
+
+// BatchUpdateTasks calls lobehub.v1.workspace.TaskService.BatchUpdateTasks.
+func (c *taskServiceClient) BatchUpdateTasks(ctx context.Context, req *connect.Request[workspace.BatchUpdateTasksRequest]) (*connect.Response[workspace.BatchUpdateTasksResponse], error) {
+	return c.batchUpdateTasks.CallUnary(ctx, req)
+}
+
+// BatchArchiveTasks calls lobehub.v1.workspace.TaskService.BatchArchiveTasks.
+func (c *taskServiceClient) BatchArchiveTasks(ctx context.Context, req *connect.Request[workspace.BatchArchiveTasksRequest]) (*connect.Response[workspace.BatchArchiveTasksResponse], error) {
+	return c.batchArchiveTasks.CallUnary(ctx, req)
+}
+
+// BatchDeleteTasks calls lobehub.v1.workspace.TaskService.BatchDeleteTasks.
+func (c *taskServiceClient) BatchDeleteTasks(ctx context.Context, req *connect.Request[workspace.BatchDeleteTasksRequest]) (*connect.Response[workspace.BatchDeleteTasksResponse], error) {
+	return c.batchDeleteTasks.CallUnary(ctx, req)
 }
 
 // DeleteTask calls lobehub.v1.workspace.TaskService.DeleteTask.
@@ -596,7 +694,30 @@ type TaskServiceHandler interface {
 	ListTasks(context.Context, *connect.Request[workspace.ListTasksRequest]) (*connect.Response[workspace.ListTasksResponse], error)
 	// Patches one visible task (baseline TaskModel.update). Omitted fields stay
 	// unchanged; nullable patch wrappers support explicit SQL NULL clearing.
+	// context and config are deep-merged into the stored JSON objects: nested
+	// objects merge recursively, arrays replace wholesale, and a null value
+	// removes the key (the JSON transport for an undefined patch).
 	UpdateTask(context.Context, *connect.Request[workspace.UpdateTaskRequest]) (*connect.Response[workspace.UpdateTaskResponse], error)
+	// Files a root task that has no project, with every descendant, under one
+	// project (baseline moveUnfiledTreeToProject). Only an unfiled tree may move
+	// and a dependency reaching outside the tree must already belong to the
+	// target project.
+	MoveTaskTreeToProject(context.Context, *connect.Request[workspace.MoveTaskTreeToProjectRequest]) (*connect.Response[workspace.MoveTaskTreeToProjectResponse], error)
+	// Moves a task and its full subtree to a new visibility (baseline
+	// TaskSubtreeRepository.updateVisibility). Dependencies and documents mirror
+	// the change; demotion also clears other members' assignees and pulls
+	// public-era topics/comments/activities back to private.
+	UpdateTaskSubtreeVisibility(context.Context, *connect.Request[workspace.UpdateTaskSubtreeVisibilityRequest]) (*connect.Response[workspace.UpdateTaskSubtreeVisibilityResponse], error)
+	// Applies one field patch (status, priority and/or assignees) to up to 500
+	// tasks and reports a per-task updated/skipped outcome (baseline
+	// TaskBatchService.updateFields/updateStatus).
+	BatchUpdateTasks(context.Context, *connect.Request[workspace.BatchUpdateTasksRequest]) (*connect.Response[workspace.BatchUpdateTasksResponse], error)
+	// Archives or restores up to 500 tasks with per-task outcomes (baseline
+	// TaskBatchService.archive).
+	BatchArchiveTasks(context.Context, *connect.Request[workspace.BatchArchiveTasksRequest]) (*connect.Response[workspace.BatchArchiveTasksResponse], error)
+	// Hard-deletes up to 500 visible tasks with per-task outcomes (baseline
+	// TaskBatchService.delete).
+	BatchDeleteTasks(context.Context, *connect.Request[workspace.BatchDeleteTasksRequest]) (*connect.Response[workspace.BatchDeleteTasksResponse], error)
 	// Hard-deletes one visible task (baseline TaskModel.delete). Owned child
 	// rows cascade through foreign keys and direct subtasks are detached.
 	DeleteTask(context.Context, *connect.Request[workspace.DeleteTaskRequest]) (*connect.Response[workspace.DeleteTaskResponse], error)
@@ -709,6 +830,36 @@ func NewTaskServiceHandler(svc TaskServiceHandler, opts ...connect.HandlerOption
 		TaskServiceUpdateTaskProcedure,
 		svc.UpdateTask,
 		connect.WithSchema(taskServiceMethods.ByName("UpdateTask")),
+		connect.WithHandlerOptions(opts...),
+	)
+	taskServiceMoveTaskTreeToProjectHandler := connect.NewUnaryHandler(
+		TaskServiceMoveTaskTreeToProjectProcedure,
+		svc.MoveTaskTreeToProject,
+		connect.WithSchema(taskServiceMethods.ByName("MoveTaskTreeToProject")),
+		connect.WithHandlerOptions(opts...),
+	)
+	taskServiceUpdateTaskSubtreeVisibilityHandler := connect.NewUnaryHandler(
+		TaskServiceUpdateTaskSubtreeVisibilityProcedure,
+		svc.UpdateTaskSubtreeVisibility,
+		connect.WithSchema(taskServiceMethods.ByName("UpdateTaskSubtreeVisibility")),
+		connect.WithHandlerOptions(opts...),
+	)
+	taskServiceBatchUpdateTasksHandler := connect.NewUnaryHandler(
+		TaskServiceBatchUpdateTasksProcedure,
+		svc.BatchUpdateTasks,
+		connect.WithSchema(taskServiceMethods.ByName("BatchUpdateTasks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	taskServiceBatchArchiveTasksHandler := connect.NewUnaryHandler(
+		TaskServiceBatchArchiveTasksProcedure,
+		svc.BatchArchiveTasks,
+		connect.WithSchema(taskServiceMethods.ByName("BatchArchiveTasks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	taskServiceBatchDeleteTasksHandler := connect.NewUnaryHandler(
+		TaskServiceBatchDeleteTasksProcedure,
+		svc.BatchDeleteTasks,
+		connect.WithSchema(taskServiceMethods.ByName("BatchDeleteTasks")),
 		connect.WithHandlerOptions(opts...),
 	)
 	taskServiceDeleteTaskHandler := connect.NewUnaryHandler(
@@ -867,6 +1018,16 @@ func NewTaskServiceHandler(svc TaskServiceHandler, opts ...connect.HandlerOption
 			taskServiceListTasksHandler.ServeHTTP(w, r)
 		case TaskServiceUpdateTaskProcedure:
 			taskServiceUpdateTaskHandler.ServeHTTP(w, r)
+		case TaskServiceMoveTaskTreeToProjectProcedure:
+			taskServiceMoveTaskTreeToProjectHandler.ServeHTTP(w, r)
+		case TaskServiceUpdateTaskSubtreeVisibilityProcedure:
+			taskServiceUpdateTaskSubtreeVisibilityHandler.ServeHTTP(w, r)
+		case TaskServiceBatchUpdateTasksProcedure:
+			taskServiceBatchUpdateTasksHandler.ServeHTTP(w, r)
+		case TaskServiceBatchArchiveTasksProcedure:
+			taskServiceBatchArchiveTasksHandler.ServeHTTP(w, r)
+		case TaskServiceBatchDeleteTasksProcedure:
+			taskServiceBatchDeleteTasksHandler.ServeHTTP(w, r)
 		case TaskServiceDeleteTaskProcedure:
 			taskServiceDeleteTaskHandler.ServeHTTP(w, r)
 		case TaskServiceArchiveTaskProcedure:
@@ -942,6 +1103,26 @@ func (UnimplementedTaskServiceHandler) ListTasks(context.Context, *connect.Reque
 
 func (UnimplementedTaskServiceHandler) UpdateTask(context.Context, *connect.Request[workspace.UpdateTaskRequest]) (*connect.Response[workspace.UpdateTaskResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.TaskService.UpdateTask is not implemented"))
+}
+
+func (UnimplementedTaskServiceHandler) MoveTaskTreeToProject(context.Context, *connect.Request[workspace.MoveTaskTreeToProjectRequest]) (*connect.Response[workspace.MoveTaskTreeToProjectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.TaskService.MoveTaskTreeToProject is not implemented"))
+}
+
+func (UnimplementedTaskServiceHandler) UpdateTaskSubtreeVisibility(context.Context, *connect.Request[workspace.UpdateTaskSubtreeVisibilityRequest]) (*connect.Response[workspace.UpdateTaskSubtreeVisibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.TaskService.UpdateTaskSubtreeVisibility is not implemented"))
+}
+
+func (UnimplementedTaskServiceHandler) BatchUpdateTasks(context.Context, *connect.Request[workspace.BatchUpdateTasksRequest]) (*connect.Response[workspace.BatchUpdateTasksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.TaskService.BatchUpdateTasks is not implemented"))
+}
+
+func (UnimplementedTaskServiceHandler) BatchArchiveTasks(context.Context, *connect.Request[workspace.BatchArchiveTasksRequest]) (*connect.Response[workspace.BatchArchiveTasksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.TaskService.BatchArchiveTasks is not implemented"))
+}
+
+func (UnimplementedTaskServiceHandler) BatchDeleteTasks(context.Context, *connect.Request[workspace.BatchDeleteTasksRequest]) (*connect.Response[workspace.BatchDeleteTasksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.workspace.TaskService.BatchDeleteTasks is not implemented"))
 }
 
 func (UnimplementedTaskServiceHandler) DeleteTask(context.Context, *connect.Request[workspace.DeleteTaskRequest]) (*connect.Response[workspace.DeleteTaskResponse], error) {

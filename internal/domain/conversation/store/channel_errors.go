@@ -28,6 +28,25 @@ var (
 	ErrChannelReactionConflict          = errors.New("conversation/store: reaction already exists for this message, member and emoji")
 	ErrChannelPinConflict               = errors.New("conversation/store: message is already pinned in this channel")
 	ErrChannelFavoriteConflict          = errors.New("conversation/store: message is already favorited by this user")
+
+	ErrChannelSectionNotFound         = errors.New("conversation/store: channel section not found")
+	ErrChannelSectionNameConflict     = errors.New("conversation/store: channel section name already exists in scope")
+	ErrChannelMessageFileConflict     = errors.New("conversation/store: file is already attached to this message")
+	ErrChannelMessageFileNotFound     = errors.New("conversation/store: channel message file attachment not found")
+	ErrChannelMemberGrantNotFound     = errors.New("conversation/store: channel member grant not found")
+	ErrChannelMemberGrantConflict     = errors.New("conversation/store: channel member grant already exists for member")
+	ErrChannelAgentGrantNotFound      = errors.New("conversation/store: channel agent grant not found")
+	ErrChannelAgentGrantConflict      = errors.New("conversation/store: live channel agent grant already exists for scope")
+	ErrChannelCredentialGrantNotFound = errors.New("conversation/store: channel credential grant not found")
+	ErrChannelCredentialGrantConflict = errors.New("conversation/store: live channel credential grant already exists for scope")
+	ErrChannelCredentialGrantRevoked  = errors.New("conversation/store: channel credential grant is revoked")
+	ErrChannelCredentialGrantExpired  = errors.New("conversation/store: channel credential grant is expired")
+	ErrChannelJobNotFound             = errors.New("conversation/store: channel job not found")
+	ErrChannelJobDeliveryConflict     = errors.New("conversation/store: channel job already exists for message and member")
+	ErrChannelJobOperationConflict    = errors.New("conversation/store: channel job operation id already exists")
+	ErrChannelJobConflict             = errors.New("conversation/store: channel job id already exists")
+	ErrChannelJobTerminal             = errors.New("conversation/store: channel job is in a terminal status")
+	ErrChannelGrantNotDecidable       = errors.New("conversation/store: channel grant is no longer pending")
 )
 
 func channelNotFoundError(op string, sentinel error, detail string) error {
@@ -80,6 +99,22 @@ func channelConflictSentinels(constraint string) []error {
 		return []error{ErrChannelPinConflict}
 	case "channel_message_favorites_user_message_unique":
 		return []error{ErrChannelFavoriteConflict}
+	case "channel_message_files_pkey":
+		return []error{ErrChannelMessageFileConflict}
+	case "channel_message_files_message_file_unique":
+		return []error{ErrChannelMessageFileConflict}
+	case "channel_member_grants_pkey", "channel_member_grants_member_unique":
+		return []error{ErrChannelMemberGrantConflict}
+	case "channel_agent_grants_pkey", "channel_agent_grants_live_scope_unique":
+		return []error{ErrChannelAgentGrantConflict}
+	case "channel_credential_grants_pkey", "channel_credential_grants_live_scope_unique":
+		return []error{ErrChannelCredentialGrantConflict}
+	case "channel_jobs_pkey", "channel_jobs_scope_unique":
+		return []error{ErrChannelJobConflict}
+	case "channel_jobs_operation_id_unique":
+		return []error{ErrChannelJobOperationConflict}
+	case "channel_jobs_delivery_unique":
+		return []error{ErrChannelJobDeliveryConflict}
 	default:
 		return nil
 	}

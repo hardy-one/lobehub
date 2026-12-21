@@ -949,3 +949,75 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+## 11. Channel Ops 持久化（L3 conversation 域 G，LOBE-783）
+
+### 11.1 文件与表映射
+
+| 文件 | 职责 |
+| --- | --- |
+| `channel_ops_records.go` | 7 张表记录结构、输入/查询参数、列投影与扫描（sections/message files/member grants/agent grants/credential grants/jobs/audit） |
+| `channel_section_store.go` | `channel_sections` 创建/读取/全量列表/更新/删除/事务重排；scope 内名称唯一、`sort` 重排；删除经 FK 置空 `channel_members.section_id` |
+| `channel_file_store.go` | `channel_message_files` 挂载/解除/列表；校验 files 行在 caller scope 未软删、消息作者或 owner/admin 权限、sort_order 递增/显式值、联表返回文件元数据、维护 channel/message version |
+| `channel_grant_store.go` | `channel_member_grants` 与 `channel_agent_grants` 创建/查询/分页过滤/decision/revoke、状态机与 live scope 唯一；device owner / agent owner 权限守卫 |
+| `channel_credential_grant_store.go` | `channel_credential_grants` 创建/读取/分页过滤/撤销/resolve；scope 约束、过期校验、使用计数/最后使用元数据、grantor/频道成员权限与 workspace 边界 |
+| `channel_job_store.go` | `channel_jobs` 创建（queued，不执行）/读取/分页过滤/状态迁移/取消；同频道 member/message/thread/requester 校验、delivery 与 operation 唯一、终态守卫、取消 publication_revoked |
+| `channel_audit_store.go` | `channel_audit` 只追加（owner/admin）与分页过滤查询（活跃成员），无更新/删除方法 |
+| `channel_errors.go`（扩展） | 新增 Section/File/Grant/Job sentinel 与约束名冲突映射 |
+| `channel_store.go`（修改） | `Purge` 先清理 jobs/grants 再清 thread/message，避免 `channel_jobs_thread_fk` 等 NO ACTION FK 阻塞 |
+
+表：`public.channel_sections`、`public.channel_message_files`、`public.channel_member_grants`、
+`public.channel_agent_grants`、`public.channel_credential_grants`、`public.channel_jobs`、
+`public.channel_audit`（字段/约束/索引按 `db/schema.sql`，无新迁移）。
+
+### 11.2 作用域/权限/错误语义
+
+- 所有频道内操作要求 caller 在同 scope 频道为 `actor_type='user' AND status='active'`
+  成员；非成员/跨域返回 `ErrChannelNotFound` 或 `(nil,nil)`；角色/所有权不足返回
+  `ErrChannelForbidden`。
+- Sections 仅 `user_id=caller` 且 personal `workspace_id IS NULL` / workspace
+  `workspace_id=ws`；名称在 scope 内唯一（应用层冲突 `ErrChannelSectionNameConflict`），
+  `ReorderSections` 要求 id 无重复且覆盖 scope 全部 section，否则 `ErrInvalidInput` /
+  `ErrChannelSectionNotFound`。
+- Files：消息作者或 owner/admin 可挂/解；files 引用需 `files.user_id=caller` 且同
+  workspace 边界、`is_deleted IS NOT TRUE`；重复 `(message_id,file_id)` 映射
+  `ErrChannelMessageFileConflict`，缺失消息 `ErrChannelMessageNotFound`；删除消息/频道
+  由 FK CASCADE 清理附件。
+- Member grants：requested_by 为 caller 成员行，device_owner 必须为同频道活跃 user 成员；
+  member 唯一冲突 `ErrChannelMemberGrantConflict`；仅 device owner 可决定（批准/拒绝）和
+  撤销；非 pending 决定/非可撤销状态返回 `ErrChannelGrantNotDecidable`；已撤销撤销幂等。
+- Agent grants：目标必须为同频道 agent 成员，owner 由 `agents.user_id` 派生；grantee/thread
+  必须属于同频道；live `(member, coalesce(grantee), coalesce(thread))` 在 pending/approved
+  唯一（`ErrChannelAgentGrantConflict`）；仅 owner 可决定/撤销；revoked 行释放 live scope。
+- credential grants：grantor=caller，workspace=store scope；scope 约束
+  `once` 禁止 `expires_at`、`thread` 需 channel+thread、`channel` 需 channel 且不得带 thread、
+  `agent` 禁止 channel/thread；`expires_at` 必须晚于当前时钟；agent/channel/thread/requester
+  引用按 scope 校验；live scope 唯一（revoked 与 once 除外）；仅 grantor 可 Get/List/Revoke，
+  resolve 允许 grantor 或绑定频道活跃成员，revoked/expired 分别返回
+  `ErrChannelCredentialGrantRevoked` / `ErrChannelCredentialGrantExpired`，成功递增
+  `use_count` 并写 `last_used_at/last_used_by/last_operation_id`。
+- Jobs：目标 agent 成员、message、thread、requester 必须同频道；requester 缺省为 caller
+  成员，显式指定其他 requester 需 owner/admin；`(message_id,member_id)` 唯一
+  `ErrChannelJobDeliveryConflict`，operation_id 唯一 `ErrChannelJobOperationConflict`，
+  (channel_id,id) 唯一 `ErrChannelJobConflict`；状态机 only queued→running/failed/cancelled/
+  merged、running→completed/failed/cancelled/silent，终态不可迁移 `ErrChannelJobTerminal`；
+  running 首次设置 claimed_at；cancelled/failed 设置 publication_revoked；取消幂等于已取消；
+  requester 用户或 owner/admin 可管理。
+- Audit：仅 owner/admin 追加，空 event/target 拒绝，details 默认 `{}`；活跃成员分页查询
+  event/target 过滤；无更新/删除入口。
+- 冲突/状态/引用/非法输入均沿用 `ErrConflict`/`ErrInvalidInput`/`ErrReferenceViolation`
+  分类及 sentinel，供 API 映射稳定 Connect 码，不泄露 SQL/绑定值。
+
+### 11.3 真实 PG 测试与缺口
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestChannelStoreSectionsCRUDScopeReorderAndUnique` | chunk/唯一名称/personal-workspace 隔离/列表排序/更新/重复重排错误/完整重排/删除与 member.section_id FK SET NULL |
+| `TestChannelStoreMessageFilesAttachPermissionMetadataCascade` | 挂载元数据联表/自动递增与显式 sort_order/重复冲突/文件所有权与软删引用/作者或 owner 权限/解除/非成员隔离/消息删除级联 |
+| `TestChannelStoreMemberAndAgentGrantsPermissionsAndConflicts` | member grant 创建/pending/冲突/device owner 守卫/decide/revoke/幂等/分页过滤；agent grant owner 派生/引用校验/live scope 唯一/owner 守卫/decide/revoke/释放 scope |
+| `TestChannelStoreCredentialGrantsScopeRevokeExpiryAndIsolation` | 四种 scope 约束/重复 live 冲突/invalid 输入/引用缺失/非成员隔离/once 可重复/resolve 使用计数与频道成员权限/撤销与幂等/重建/可控时钟过期/Query 默认过滤与 includeExpired/workspace 隔离 |
+| `TestChannelStoreJobsAuditLifecycleCascadeAndIsolation` | job 创建默认值/引用校验/delivery 冲突/非成员与跨 requester 权限/Get/Query 过滤分页/状态迁移与终态/blocked 元数据/取消幂等/权限；audit 追加权限/空输入/默认 details/查询过滤分页/非成员隔离/purge 级联清理 jobs+audit+grants+attachments |
+
+缺口：sections/message files 列表未分页；jobs 仅持久化状态不执行/不 claim/不调度 worker；
+audit 无外部分发/导出；credential 值本身不入库（仅 grant 元数据）；member/agent grant
+schema 无 expiry 列；统一跨域 TrashService 未注册 channel 子表；edge/cmd 未挂载新服务。

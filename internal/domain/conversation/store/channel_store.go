@@ -509,10 +509,23 @@ func (s *ChannelStore) Purge(ctx context.Context, channelID string) (int64, erro
 	if member.Role == nil || !core.IsChannelOwner(*member.Role) {
 		return 0, channelForbiddenError("purge channel", "channel owner role required")
 	}
-	// Messages and threads reference each other without cascading deletes:
-	// thread messages first, then threads (which hold root message references),
-	// then remaining messages (cascading reactions/pins and nulling favorites),
-	// then the channel (which cascades members/grants/jobs).
+	// Jobs and grants reference threads, messages and members without
+	// cascading deletes on those paths, so remove them first. Then thread
+	// messages, then threads (which hold root message references), then
+	// remaining messages (cascading reactions/pins/attachments and nulling
+	// favorites), then the channel (which cascades members and audit rows).
+	if _, err := tx.ExecContext(ctx, `DELETE FROM channel_jobs WHERE channel_id = $1`, rec.ID); err != nil {
+		return 0, mapDBError("purge channel jobs", ctx, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM channel_member_grants WHERE channel_id = $1`, rec.ID); err != nil {
+		return 0, mapDBError("purge channel member grants", ctx, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM channel_agent_grants WHERE channel_id = $1`, rec.ID); err != nil {
+		return 0, mapDBError("purge channel agent grants", ctx, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM channel_credential_grants WHERE channel_id = $1`, rec.ID); err != nil {
+		return 0, mapDBError("purge channel credential grants", ctx, err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM channel_messages WHERE channel_id = $1 AND thread_id IS NOT NULL`, rec.ID); err != nil {
 		return 0, mapDBError("purge channel thread messages", ctx, err)
 	}

@@ -37,6 +37,9 @@ type KnowledgeBaseStoreOptions struct {
 	// workspace mode; empty, "private" or any other value uses the standard
 	// filter. Personal mode ignores it.
 	CallerAgentVisibility CallerAgentVisibility
+	// DeleteOptions controls the cascade Delete / DeleteAll perform against
+	// exclusive linked files (baseline KnowledgeBaseModel.deleteWithFiles).
+	DeleteOptions KnowledgeBaseDeleteOptions
 }
 
 // KnowledgeBaseQueryOptions mirrors the options of KnowledgeBaseModel.query.
@@ -85,8 +88,9 @@ type KnowledgeBaseRecord struct {
 // use. Construct one per request so caller and workspace options never leak
 // across requests.
 type KnowledgeBaseStore struct {
-	db    *sql.DB
-	scope readScope
+	db            *sql.DB
+	scope         readScope
+	deleteOptions KnowledgeBaseDeleteOptions
 }
 
 // NewKnowledgeBaseStore creates a per-request knowledge base read store. A
@@ -94,8 +98,9 @@ type KnowledgeBaseStore struct {
 // then return ErrNilDB.
 func NewKnowledgeBaseStore(db *sql.DB, opts KnowledgeBaseStoreOptions) *KnowledgeBaseStore {
 	return &KnowledgeBaseStore{
-		db:    db,
-		scope: makeReadScope(opts.UserID, opts.WorkspaceID, opts.CallerAgentVisibility),
+		db:            db,
+		scope:         makeReadScope(opts.UserID, opts.WorkspaceID, opts.CallerAgentVisibility),
+		deleteOptions: opts.DeleteOptions,
 	}
 }
 

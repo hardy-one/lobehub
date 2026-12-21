@@ -83,6 +83,7 @@ type KnowledgeBaseHandler struct {
 	knowledgeBaseAccess *wiring.KnowledgeBaseAccess
 	documentViewAccess  *wiring.DocumentViewAccessResolver
 	urlAccessor         core.FileURLAccessor
+	objectStorage       wiring.ObjectStorage
 	now                 func() time.Time
 }
 
@@ -95,6 +96,15 @@ func WithKnowledgeBaseURLAccessor(
 	accessor core.FileURLAccessor,
 ) KnowledgeBaseHandlerOption {
 	return func(h *KnowledgeBaseHandler) { h.urlAccessor = accessor }
+}
+
+// WithKnowledgeBaseObjectStorage injects the object storage adapter used to
+// remove the stored objects of files cascade-deleted by DeleteDocument(s) and
+// DeleteKnowledgeBase(s).
+func WithKnowledgeBaseObjectStorage(
+	objectStorage wiring.ObjectStorage,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.objectStorage = objectStorage }
 }
 
 // WithKnowledgeBaseClock injects the handler clock.
@@ -131,16 +141,22 @@ func NewKnowledgeBaseHandler(
 		newHistoryStore: func(db *sql.DB, opts store.DocumentHistoryStoreOptions) documentHistoryStore {
 			return store.NewDocumentHistoryStore(db, opts)
 		},
-		newWriteContext: func(actor app.Actor) *app.DocumentWriteContext {
-			return wiring.NewDocumentWriteContext(db, actor)
-		},
+		newWriteContext:     nil,
 		canEditDocumentPage: pageAccess.CanEditPage,
 		knowledgeBaseAccess: wiring.NewKnowledgeBaseAccess(db),
 		documentViewAccess:  wiring.NewDocumentViewAccessResolver(db),
 		now:                 time.Now,
 	}
+	h.newWriteContext = func(actor app.Actor) *app.DocumentWriteContext {
+		return wiring.NewDocumentWriteContext(
+			db, actor, wiring.WithDocumentObjectStorage(h.objectStorage),
+		)
+	}
 	if accessor, err := wiring.NewS3FileURLAccessorFromEnv(db); err == nil {
 		h.urlAccessor = accessor
+	}
+	if objectStorage, err := wiring.NewS3ObjectStorageFromEnv(); err == nil {
+		h.objectStorage = objectStorage
 	}
 	for _, option := range options {
 		if option != nil {
@@ -606,5 +622,8 @@ func (h *KnowledgeBaseHandler) requestStore(actor *kernel.ActorContext) knowledg
 	return h.newStore(h.db, store.KnowledgeBaseStoreOptions{
 		UserID:      actor.UserID(),
 		WorkspaceID: workspaceID,
+		DeleteOptions: store.KnowledgeBaseDeleteOptions{
+			ObjectDeleter: wiring.NewFileObjectDeleter(h.objectStorage),
+		},
 	})
 }

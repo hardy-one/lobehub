@@ -647,15 +647,18 @@ CGO_ENABLED=0 go build ./...
    `knowledge_base:create/update/delete` 的 `:all`/`:owner`）、
    `assertKnowledgeItemsAccessible` 已在 handler 接入；列表返回
    `member_restricted` / `permission_manageable`。剩余差异见 §12.5。
-7. **KnowledgeBase 文件对象存储清理**：基线 `removeKnowledgeBase` /
+7. **KnowledgeBase 文件对象存储清理（LOBE-799 已补齐）**：基线 `removeKnowledgeBase` /
    `removeAllKnowledgeBases` 使用 `deleteWithFiles` 并调用 `FileService.deleteFiles`
-   删除 exclusive 文件；本层 `DeleteAllKnowledgeBases` 逐个调用 `Delete`，只执行数据库
-   删除（`knowledge_base_files` 级联、`documents.knowledge_base_id` 置 NULL），不删除
-   `files` 行或对象存储文件。
-8. **DeleteAll 与基线的剩余差异**：`DeleteAllKnowledgeBases` 先 `store.Query`（与基线
-   `query()` 一致，套 `isUserKnowledgeBase()` 排除 `agent` / `project` 专用库）并按
-   LOBE-770 的 `RestrictedKnowledgeBaseIDs` 跳过受限库，再顺序逐个 `store.Delete`。
-   未实现的仅是 `deleteWithFiles` 文件对象清理（见第 7 条）。
+   删除 exclusive 文件；本层 `DeleteKnowledgeBase` / `DeleteAllKnowledgeBases` 通过
+   `store.KnowledgeBaseDeleteOptions.ObjectDeleter`（handler 默认装配 S3 adapter，支持
+   `WithKnowledgeBaseObjectStorage` 注入 fake）在 KB 删除事务内删除 exclusive `files` 行
+   及 released 对象；共享给其他 KB 或外作用域的文件保留。对象删除失败返回
+   `Unavailable`/`FailedPrecondition` 并回滚 KB/文件/global 行，可重试。
+8. **DeleteAll 与基线的剩余差异（LOBE-799 已补齐文件对象清理）**：
+   `DeleteAllKnowledgeBases` 先 `store.Query`（与基线 `query()` 一致，套
+   `isUserKnowledgeBase()` 排除 `agent` / `project` 专用库）并按 LOBE-770 的
+   `RestrictedKnowledgeBaseIDs` 跳过受限库，再顺序逐个 `store.Delete`（每次事务内级联
+   exclusive files + 对象）；共享文件在后一个 KB 删除时重新评估为 exclusive 并清理。
 9. **KnowledgeBase Update 无法表达 `null` 清空**：基线 `updatableKnowledgeBaseFields` 中
    `avatar` / `cover` / `description` 为 `nullish()`，`null` 会写 SQL NULL；proto3
    `optional string` 只能区分「未设置」与「设置为某字符串」，无法表达显式 `null`。当前
@@ -706,12 +709,15 @@ CGO_ENABLED=0 go build ./...
     UTF-16 计数检查。默认 `CharLimitChecker` 为 `UnlimitedDocumentCharLimitChecker`
     （基线 OSS 默认），生产需通过 `wiring.WithCharLimitChecker` 注入 plan 限额；
     更新额度检查在原 `wiring.RoomWriter` 之外完成，未改变既有适配器行为。
-20. **Document 删除路径未清理 files 行 / 对象存储 / page room**：基线
+20. **Document 删除级联（LOBE-799 已补齐 files/对象，page room 仍缺口）**：基线
     `DocumentService.deleteDocument` 会为文件夹内 `files.parent_id` 与文档
     `file_id` 删除 `files` 行并调用存储 `deleteFile`，并在 workspace 调用
-    `dropPageRooms`。本层只删除 `documents` 行（含可见子树）并清理请求 id 的
-    `resource_permissions`；`files` 行、S3/对象存储对象与协同 room 保持原状（LOBE-791 仅补齐
-    `FileService.DeleteFile` / `DeleteFiles` 硬删的对象清理，未改 Document 删除级联）。文件夹
+    `dropPageRooms`。本层 `DeleteDocument` / `DeleteDocuments` → `DocumentStore.DeleteSubtree`
+    已级联删除可见 live ordinary `files` 行（chunks/镜像文档/async task/`global_files`）并在
+    注入对象存储时删除 released 对象；`WithKnowledgeBaseObjectStorage` 可注入 fake 或 S3
+    adapter，对象删除失败映射 `Unavailable`/`FailedPrecondition` 且整笔事务回滚可重试。
+    `restrictToCreator` 与软删/回收站 purge 由 store `DocumentDeleteOptions` / `PurgeSubtree`
+    提供（API 保持基线 live-only 删除）；协同 room `dropPageRooms` 仍不在本层范围。文件夹
     级联只覆盖调用者 ownership/visibility 作用域内、未软删且沿 `custom/folder` 链可达的
     后代（非 folder 子节点只删除自身，其子节点及他人 private 子节点保留并由 FK 置空
     `parent_id`），且权限清理只针对请求的根 id（不级联子节点），与基线路由调用
@@ -1014,6 +1020,7 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 | `../wiring/object_storage.go` | `ObjectStorage` 可注入端口与 `S3ObjectStorage` 默认适配（env / KeyVaults 凭据、平台 S3 + SigV4 presigner） |
 | `../wiring/object_storage_memory.go` | `InMemoryObjectStorage` fake（测试用，无网络 I/O） |
 | `../wiring/upload_object_store.go` | 对象写入/删除 helper、`FileObjectDeleter`（`store.FileObjectDeleter` 适配，含 URL→key 解析）、`SweepExpiredUploads`（过期上传清理） |
+| `../wiring/upload_cleanup_runner.go` | LOBE-799 过期上传清理 worker/tick：`UploadCleanupRunner`（`Tick`/`RunOnce`、注入时钟、跨 scope 发现、失败回调/日志） |
 | `upload_handler.go` | `UploadServiceHandler` 实现 `knowledgev1connect.UploadServiceHandler`、`NewUploadServiceHandler(db, opts...)`、`Handler`/`Mount`、actor 解析、按请求 store 工厂、对象存储/URL accessor 注入 |
 | `upload_mapping.go` | `UploadStatus` / `Upload` / `UploadedPart` 映射、预签名 header 映射 |
 | `upload_handler_test.go` | 无 DB 校验：6 个 RPC actor 缺失 / 匿名 → `Unauthenticated`；缺参 / 负 size / 非法 multipart / limit / offset / status → `InvalidArgument`；nil DB → 通用 `Internal` |
@@ -1059,7 +1066,8 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
    KeyVaults 解析，错误与日志不含凭据。
 3. **不实现周期调度 / 配额 / 病毒扫描 / RAG**：LOBE-791 新增
    `wiring.SweepExpiredUploads`（`ClaimExpired` → 删除 multipart/object → `MarkExpired` →
-   `DeleteTerminal`，失败保留 `cleaning` 可重试），但周期任务调度与 edge/cmd 装配仍由后续任务
+   `DeleteTerminal`，失败保留 `cleaning` 可重试），LOBE-799 补充可调用 worker/tick
+   `UploadCleanupRunner`（见 §19），但周期任务调度（River/cron 守护）与 edge/cmd 装配仍由后续任务
    完成；上传配额与 `global_files` 去重不在本任务。上传 Complete → Document → parse-to-chunks
    的同步入库接线已由 LOBE-777 补齐（见 §13），但后台 River 调度/重试队列与 embedding 仍在范围外。
 4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
@@ -1279,10 +1287,10 @@ member/viewer/removed/non-member/personal + 全局 RBAC grant 生效/过期）�
 3. **存储配额检查未实现**：基线 `transferKnowledgeBase` / `copyKnowledgeBaseToWorkspace`
    在写入前调用 `businessFileTransferStorageCheck`（目标用户/workspace 配额）；native
    没有 billing/配额子系统，本层未调用，其余顺序与拒绝语义一致。
-4. **`deleteWithFiles` 文件对象清理仍未实现**：`DeleteKnowledgeBase` /
-   `DeleteAllKnowledgeBases` 只做数据库删除（`knowledge_base_files` 级联、
-   `documents.knowledge_base_id` 置 NULL），不删除 `files` 行或对象存储对象（沿用 §6
-   第 7 条）；`DeleteAllKnowledgeBases` 现已过滤受限库。
+4. **`deleteWithFiles` 文件对象清理已补齐（LOBE-799）**：`DeleteKnowledgeBase` /
+   `DeleteAllKnowledgeBases` 不再只做数据库删除，事务内级联 exclusive `files` 行与
+   released 对象（共享/软删/外作用域保留）；对象失败显式报错并回滚可重试。仍不实现
+   周期调度/真实 S3 集群，详见 §19。
 5. **`GetKnowledgeTreeHealth` 缺失/不可见错误差异**：基线在 personal 模式跳过
    `findById` 直接返回空树；本层先做 scoped `FindByID`（跨用户/跨 workspace →
    `NotFound`），再 `assertKnowledgeBaseBrowsable`（同 workspace 他人 private 也因
@@ -1370,3 +1378,44 @@ Document 与既有 `ChunkService` / `ContentChunk` / `ChunkContentWorker`（`Chu
 由装配注入）、embedding 生成/自动触发、向量索引/检索、后台 River 调度与重试队列、
 文档评论/分享、edge/cmd 装配；`file_chunks` 仍不由本链路写入（统一以 `document_chunks`
 桥接文档块）。
+
+
+## 19. LOBE-799：Document / KnowledgeBase 删除级联对象与过期上传清理
+
+- **Object storage 注入**：`KnowledgeBaseHandler` 新增 `objectStorage`（默认
+  `wiring.NewS3ObjectStorageFromEnv()`，`WithKnowledgeBaseObjectStorage` 可注入内存 fake /
+  fault fake / disabled adapter）。`requestStore` 将其包装为
+  `wiring.NewFileObjectDeleter` 传给 `KnowledgeBaseStoreOptions.DeleteOptions.ObjectDeleter`；
+  `newWriteContext` 通过 `wiring.WithDocumentObjectStorage` 传给 `DocumentDeleter`。
+- **Document 删除**：`DeleteDocument` / `DeleteDocuments` 复用 `app.DeleteDocumentFromInput` /
+  `DeleteDocumentsFromInput` 与 `app.DocumentDeleter` 端口；`wiring.DocumentDeleter` 调用
+  `store.DocumentStore.DeleteSubtree(ctx, id, DocumentDeleteOptions{ObjectDeleter})`，语义映射见
+  `../store/README.md` §17：删除文档 `file_id` 与文件夹 `files.parent_id` 的文件行/对象、
+  chunks/镜像文档/async task/global_files 级联；跨用户/跨 workspace、软删文件与外部 URL 不触碰。
+  普通删除仅 live 文档/文件；`DocumentStore.PurgeSubtree` 提供软删/回收站 purge 路径（尚未接
+  knowledge TrashService RPC）。
+- **KnowledgeBase 删除**：`DeleteKnowledgeBase` / `DeleteAllKnowledgeBases` 复用
+  `KnowledgeBaseStore.Delete` / `DeleteAll`（内部 `deleteWithFiles` 语义）：只删除
+  caller scope `knowledge_base_files` 中全部 link 都指向目标 KB 的 exclusive files，保留共享/
+  软删/他作用域文件；同事务删除 files 行/对象后再删 KB 与既有 FTS outbox。`Purge` 提供软删 KB
+  purge 钩子。
+- **错误与失败语义**：对象 deleter 失败由 store 回滚整笔 DB 事务并返回 `*store.ObjectCleanupError`；
+  API `mapStoreError` / `mapAppError` 将其映射为 `Unavailable`（禁存储/缺凭据
+  `FailedPrecondition`，取消/超时 `Canceled`/`DeadlineExceeded`），不泄露凭据/SQL/provider 内部消息。
+  已成功删除但 commit 失败的对象在重试时按缺失幂等跳过；部分对象失败时 DB 行完整回滚可重试，不静默
+  丢弃对象。响应仍为 `deleted` 计数，不新增 proto 字段/RPC，`make gen-check` 保持零生成差异。
+- **过期上传 runner**：新增 `wiring.UploadCleanupRunner`（`NewUploadCleanupRunner(db, objectStorage,
+  opts...)`、`Tick(ctx)` / `RunOnce(ctx)`、`WithUploadCleanupClock/BatchSize/SessionTTL/Lease/
+  TerminalRetention/MaxScopes/Logger/FailureHandler`）。每 tick 以同一注入时钟查询
+  `store.ListFileUploadCleanupScopes` 发现含过期/待清理/超保留 terminal 行的全部
+  `(user_id, workspace_id)` scope，逐 scope 执行既有 `SweepExpiredUploads`（`ClaimExpired` →
+  `DeleteUploadObject` → `MarkExpired` → `DeleteTerminal`）；单行失败计入 `Failed`、通知
+  failure handler/logger 并保留 `cleaning`，lease 过期后下轮重试；无对象存储 fail closed；重复
+  tick 幂等。周期调度（River/cron 守护）留给后续装配任务。
+- **测试**：`api/cleanup_closure_pg_test.go`（真实 PG + in-memory/fault object storage）覆盖
+  Document 多文件文件夹级联、对象删除、软删文件保留、共享/他人对象保留、对象失败
+  `Unavailable` 回滚重试、重复/跨用户 NotFound、批量去重、KB exclusive/共享/软删/他人、DeleteAll、
+  workspace KB；`store/cleanup_cascade_test.go` 覆盖 store 边界与 `PurgeSubtree`/`Purge`；
+  `wiring/upload_cleanup_runner_test.go` 覆盖多 scope tick、幂等重放、部分失败保留 cleaning 与
+  lease 后重试、failure handler/日志注入、取消/无存储/nil DB。仍不实现真实 S3 集群、周期调度
+  守护进程、病毒扫描或对象存储 GC。

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // FileObjectDeleter removes the stored object backing a released file row.
@@ -51,6 +52,11 @@ type FileHardDeleteOptions struct {
 	// returned wrapped in ObjectCleanupError, keeping the deletion retryable
 	// instead of orphaning the object.
 	ObjectDeleter FileObjectDeleter
+	// IncludeTrashed is reserved for recycle-bin purge callers: it also
+	// targets soft-deleted rows and their matching mirror documents. Ordinary
+	// deletes keep it false and only touch live rows, matching the baseline
+	// FileModel.delete / deleteMany ownership predicate.
+	IncludeTrashed bool
 }
 
 // FileHardDeleteResult reports the database work performed by a physical file
@@ -131,24 +137,58 @@ func (s *FileWriteStore) hardDeleteFiles(
 	ids []string,
 	options ...FileHardDeleteOptions,
 ) (FileHardDeleteResult, error) {
-	var opts FileHardDeleteOptions
-	if len(options) > 0 {
-		opts = options[0]
-	}
-	removeGlobalFile := true
-	if opts.RemoveGlobalFile != nil {
-		removeGlobalFile = *opts.RemoveGlobalFile
-	}
-
+	opts := firstFileHardDeleteOptions(options)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return FileHardDeleteResult{}, mapWriteError("hard delete files", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	targets, err := s.lockFilesForHardDelete(ctx, tx, ids, opts.RestrictToCreator)
+	result, err := hardDeleteFilesTx(ctx, tx, s.scope, ids, opts)
 	if err != nil {
+		var cleanupErr *ObjectCleanupError
+		if errors.As(err, &cleanupErr) {
+			return FileHardDeleteResult{}, err
+		}
 		return FileHardDeleteResult{}, mapWriteError("hard delete files", ctx, err)
+	}
+	if result.Deleted == 0 {
+		return result, nil
+	}
+	if err := tx.Commit(); err != nil {
+		return FileHardDeleteResult{}, mapWriteError("hard delete files", ctx, err)
+	}
+	return result, nil
+}
+
+func firstFileHardDeleteOptions(options []FileHardDeleteOptions) FileHardDeleteOptions {
+	if len(options) > 0 {
+		return options[0]
+	}
+	return FileHardDeleteOptions{}
+}
+
+// hardDeleteFilesTx performs the baseline physical file delete cascade inside
+// an existing transaction. Callers own commit/rollback and error mapping; a
+// FileObjectDeleter failure is returned wrapped in *ObjectCleanupError so the
+// transaction rolls back with the rows and objects still retryable.
+func hardDeleteFilesTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	scope readScope,
+	ids []string,
+	opts FileHardDeleteOptions,
+) (FileHardDeleteResult, error) {
+	removeGlobalFile := true
+	if opts.RemoveGlobalFile != nil {
+		removeGlobalFile = *opts.RemoveGlobalFile
+	}
+
+	targets, err := lockFilesForHardDelete(
+		ctx, tx, scope, ids, opts.RestrictToCreator, opts.IncludeTrashed,
+	)
+	if err != nil {
+		return FileHardDeleteResult{}, err
 	}
 	if len(targets) == 0 {
 		return emptyFileHardDeleteResult(), nil
@@ -159,19 +199,23 @@ func (s *FileWriteStore) hardDeleteFiles(
 		targetIDs = append(targetIDs, target.ID)
 	}
 
-	if err := s.deleteFileChunksTx(ctx, tx, targetIDs); err != nil {
-		return FileHardDeleteResult{}, mapWriteError("hard delete file chunks", ctx, err)
+	if err := deleteFileChunksTx(ctx, tx, targetIDs); err != nil {
+		return FileHardDeleteResult{}, err
 	}
-	if err := s.deleteMirrorDocumentsTx(ctx, tx, targetIDs); err != nil {
-		return FileHardDeleteResult{}, mapWriteError("hard delete mirror documents", ctx, err)
+	if err := deleteMirrorDocumentsTx(
+		ctx, tx, scope, targetIDs, opts.IncludeTrashed,
+	); err != nil {
+		return FileHardDeleteResult{}, err
 	}
 	if err := deleteFileAsyncTasksTx(ctx, tx, targets); err != nil {
-		return FileHardDeleteResult{}, mapWriteError("hard delete file tasks", ctx, err)
+		return FileHardDeleteResult{}, err
 	}
 
-	deleted, err := s.deleteFileRowsTx(ctx, tx, targetIDs)
+	deleted, err := deleteFileRowsTx(
+		ctx, tx, scope, targetIDs, opts.IncludeTrashed,
+	)
 	if err != nil {
-		return FileHardDeleteResult{}, mapWriteError("hard delete files", ctx, err)
+		return FileHardDeleteResult{}, err
 	}
 	if deleted == 0 {
 		return emptyFileHardDeleteResult(), nil
@@ -181,7 +225,7 @@ func (s *FileWriteStore) hardDeleteFiles(
 		ctx, tx, targets, removeGlobalFile,
 	)
 	if err != nil {
-		return FileHardDeleteResult{}, mapWriteError("hard delete global files", ctx, err)
+		return FileHardDeleteResult{}, err
 	}
 
 	if opts.ObjectDeleter != nil && len(released) > 0 {
@@ -190,9 +234,6 @@ func (s *FileWriteStore) hardDeleteFiles(
 		}
 	}
 
-	if err := tx.Commit(); err != nil {
-		return FileHardDeleteResult{}, mapWriteError("hard delete files", ctx, err)
-	}
 	return FileHardDeleteResult{
 		Deleted:            deleted,
 		GlobalFilesDeleted: globalDeleted,
@@ -228,30 +269,34 @@ func deleteReleasedFileObjects(
 	return nil
 }
 
-func (s *FileWriteStore) lockFilesForHardDelete(
+func lockFilesForHardDelete(
 	ctx context.Context,
 	tx *sql.Tx,
+	scope readScope,
 	ids []string,
 	restrictToCreator bool,
+	includeTrashed bool,
 ) ([]*FileRecord, error) {
 	args := stringArgs(ids)
-	scopeSQL, scopeArgs := s.scope.predicate(len(args) + 1)
+	scopeSQL, scopeArgs := scope.predicate(len(args) + 1)
 	args = append(args, scopeArgs...)
 
-	query := fmt.Sprintf(
-		`SELECT %s
-		 FROM files
-		 WHERE id IN (%s)
-			AND (%s)
-			AND is_deleted IS NOT TRUE
-			AND %s`,
-		fileColumns, placeholderList(1, len(ids)), scopeSQL, ordinaryFileAccessPredicate,
-	)
-	if restrictToCreator {
-		args = append(args, s.scope.userID)
-		query += fmt.Sprintf(" AND user_id = $%d", len(args))
+	conditions := []string{
+		fmt.Sprintf("id IN (%s)", placeholderList(1, len(ids))),
+		"(" + scopeSQL + ")",
+		ordinaryFileAccessPredicate,
 	}
-	query += " ORDER BY id ASC FOR UPDATE"
+	if !includeTrashed {
+		conditions = append(conditions, "is_deleted IS NOT TRUE")
+	}
+	if restrictToCreator {
+		args = append(args, scope.userID)
+		conditions = append(conditions, fmt.Sprintf("user_id = $%d", len(args)))
+	}
+	query := fmt.Sprintf(
+		"SELECT %s FROM files WHERE %s ORDER BY id ASC FOR UPDATE",
+		fileColumns, strings.Join(conditions, " AND "),
+	)
 
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -275,7 +320,7 @@ func (s *FileWriteStore) lockFilesForHardDelete(
 	return targets, nil
 }
 
-func (s *FileWriteStore) deleteFileChunksTx(
+func deleteFileChunksTx(
 	ctx context.Context,
 	tx *sql.Tx,
 	fileIDs []string,
@@ -331,22 +376,27 @@ func (s *FileWriteStore) deleteFileChunksTx(
 	return err
 }
 
-func (s *FileWriteStore) deleteMirrorDocumentsTx(
+func deleteMirrorDocumentsTx(
 	ctx context.Context,
 	tx *sql.Tx,
+	scope readScope,
 	fileIDs []string,
+	includeTrashed bool,
 ) error {
 	args := stringArgs(fileIDs)
-	scopeSQL, scopeArgs := s.scope.predicate(len(args) + 1)
+	scopeSQL, scopeArgs := scope.predicate(len(args) + 1)
 	args = append(args, scopeArgs...)
-	_, err := tx.ExecContext(ctx, fmt.Sprintf(
+	query := fmt.Sprintf(
 		`DELETE FROM documents
 		 WHERE file_id IN (%s)
 			AND source_type = 'file'
-			AND (%s)
-			AND is_deleted IS NOT TRUE`,
+			AND (%s)`,
 		placeholderList(1, len(fileIDs)), scopeSQL,
-	), args...)
+	)
+	if !includeTrashed {
+		query += ` AND is_deleted IS NOT TRUE`
+	}
+	_, err := tx.ExecContext(ctx, query, args...)
 	return err
 }
 
@@ -379,21 +429,26 @@ func deleteFileAsyncTasksTx(
 	return err
 }
 
-func (s *FileWriteStore) deleteFileRowsTx(
+func deleteFileRowsTx(
 	ctx context.Context,
 	tx *sql.Tx,
+	scope readScope,
 	fileIDs []string,
+	includeTrashed bool,
 ) (int64, error) {
 	args := stringArgs(fileIDs)
-	scopeSQL, scopeArgs := s.scope.predicate(len(args) + 1)
+	scopeSQL, scopeArgs := scope.predicate(len(args) + 1)
 	args = append(args, scopeArgs...)
-	result, err := tx.ExecContext(ctx, fmt.Sprintf(
+	query := fmt.Sprintf(
 		`DELETE FROM files
 		 WHERE id IN (%s)
-			AND (%s)
-			AND is_deleted IS NOT TRUE`,
+			AND (%s)`,
 		placeholderList(1, len(fileIDs)), scopeSQL,
-	), args...)
+	)
+	if !includeTrashed {
+		query += ` AND is_deleted IS NOT TRUE`
+	}
+	result, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return 0, err
 	}

@@ -105,6 +105,7 @@ type KnowledgeSearchResult struct {
 type KnowledgeFileContent struct {
 	FileID         string `json:"fileId"`
 	Filename       string `json:"filename"`
+	Content        string `json:"content,omitempty"`
 	Preview        string `json:"preview,omitempty"`
 	StartLine      int    `json:"startLine,omitempty"`
 	EndLine        int    `json:"endLine,omitempty"`

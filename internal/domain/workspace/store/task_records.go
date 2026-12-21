@@ -138,6 +138,7 @@ type TaskListParams struct {
 	Priorities      []int32
 	ProjectID       *string
 	ParentTaskID    Optional[*string]
+	LabelIDs        []string
 	AssigneeUserID  *string
 	AssigneeAgentID *string
 	CreatedByUserID *string

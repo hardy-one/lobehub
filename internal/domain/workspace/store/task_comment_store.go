@@ -295,6 +295,43 @@ func (s *TaskCommentStore) FindComment(
 	return rec, nil
 }
 
+// FindCommentByID resolves one visible comment without requiring the caller to
+// know its task id. The task-scoped FindComment call performs the visibility
+// and membership checks; an unknown comment id returns (nil, nil).
+func (s *TaskCommentStore) FindCommentByID(
+	ctx context.Context,
+	commentID string,
+) (*TaskCommentRecord, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	if err := contextError("find task comment by id", ctx); err != nil {
+		return nil, err
+	}
+	commentID = strings.TrimSpace(commentID)
+	if commentID == "" {
+		return nil, fmt.Errorf("%w: comment id is required", ErrInvalidInput)
+	}
+	if err := mapKnownError(
+		"authorize find task comment by id",
+		ctx,
+		s.tasks.authorize(ctx, s.db, false),
+	); err != nil {
+		return nil, err
+	}
+	var taskID string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT task_id FROM task_comments WHERE id = $1 LIMIT 1`, commentID,
+	).Scan(&taskID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, mapDBError("find task comment by id", ctx, err)
+	}
+	return s.FindComment(ctx, taskID, commentID)
+}
+
 // ListComments returns one visible task's comments oldest first with offset
 // pagination and the filtered total.
 func (s *TaskCommentStore) ListComments(

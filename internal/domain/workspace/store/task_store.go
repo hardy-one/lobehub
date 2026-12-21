@@ -801,6 +801,30 @@ func (s *TaskStore) buildTaskListConditions(b *taskSQLBuilder, params TaskListPa
 			conds = append(conds, fmt.Sprintf("parent_task_id = %s", b.bind(*params.ParentTaskID.Value)))
 		}
 	}
+	if len(params.LabelIDs) > 0 {
+		labelIDs := make([]string, 0, len(params.LabelIDs))
+		seen := make(map[string]struct{}, len(params.LabelIDs))
+		for _, raw := range params.LabelIDs {
+			id := strings.TrimSpace(raw)
+			if id == "" {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			labelIDs = append(labelIDs, id)
+		}
+		if len(labelIDs) > 0 {
+			conds = append(conds, fmt.Sprintf(`EXISTS (
+				SELECT 1
+				FROM task_label_links ll
+				INNER JOIN task_labels l ON l.id = ll.label_id
+				WHERE ll.task_id = tasks.id
+					AND (l.id::text = ANY(%s::text[]) OR l.parent_id::text = ANY(%s::text[]))
+			)`, b.bind(labelIDs), b.bind(labelIDs)))
+		}
+	}
 	if assignee := trimOptionalString(params.AssigneeUserID); assignee != nil {
 		conds = append(conds, fmt.Sprintf("assignee_user_id = %s", b.bind(*assignee)))
 	}

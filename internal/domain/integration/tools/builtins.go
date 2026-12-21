@@ -11,6 +11,9 @@ type BuiltinDependencies struct {
 	Message       MessagePort
 	Task          TaskPort
 	Goal          GoalPort
+	// ContentInteraction holds the ports for the content/interaction/verification
+	// Tier 1 batch. All fields are required by NewBuiltinTools.
+	ContentInteraction ContentInteractionDependencies
 }
 
 // NewBuiltinTools builds the six first-batch Tier 1 tools. It fails loudly
@@ -51,14 +54,19 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []Tool{
+	contentTools, err := NewContentInteractionTools(deps.ContentInteraction)
+	if err != nil {
+		return nil, err
+	}
+	base := []Tool{
 		NewCalculatorTool(),
 		knowledgeBaseTool,
 		memoryTool,
 		messageTool,
 		taskTool,
 		goalTool,
-	}, nil
+	}
+	return append(base, contentTools...), nil
 }
 
 // NewBuiltinRegistry creates a registry containing the six first-batch Tier 1
@@ -81,5 +89,14 @@ func BuiltinIdentifiers() []string {
 		MessageIdentifier,
 		TaskIdentifier,
 		MemoryIdentifier,
+		NotebookIdentifier,
+		PageAgentIdentifier,
+		BriefIdentifier,
+		VerifyIdentifier,
+		AcceptanceEvidenceIdentifier,
+		SelfIterationIdentifier,
+		ActivatorIdentifier,
+		CredsIdentifier,
+		UserInteractionIdentifier,
 	}
 }

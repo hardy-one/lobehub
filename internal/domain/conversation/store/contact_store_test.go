@@ -37,6 +37,8 @@ func TestContactStoreCRUDListScopeAndCascade(t *testing.T) {
 	insertUser(t, "carol")
 	insertWorkspace(t, "ws1", "alice")
 	insertWorkspace(t, "ws2", "alice")
+	insertWorkspaceMemberRole(t, "ws1", "alice", "owner")
+	insertWorkspaceMemberRole(t, "ws2", "alice", "owner")
 	insertAgent(t, "agt_personal", "alice", nil, "private")
 	insertAgent(t, "agt_ws", "alice", strRef("ws1"), "private")
 
@@ -159,11 +161,16 @@ func TestContactStoreCRUDListScopeAndCascade(t *testing.T) {
 		t.Fatalf("QueryContacts query = %#v, err=%v", filtered, err)
 	}
 
-	if deleted, err := bob.DeleteContact(ctx, contact.ID); err != nil || deleted != 0 {
+	if deleted, err := bob.DeleteContact(ctx, contact.ID); err == nil || deleted != 0 {
 		t.Fatalf("cross user delete = %d, err=%v", deleted, err)
+	} else {
+		requireStoreError(t, err, store.ErrContactNotFound)
 	}
-	if deleted, err := alice.DeleteContact(ctx, contact.ID); err != nil || deleted != 1 {
+	if deleted, err := alice.DeleteContact(ctx, contact.ID); err != nil || deleted != 2 {
 		t.Fatalf("delete contact = %d, err=%v", deleted, err)
+	}
+	if deleted, err := alice.DeleteContact(ctx, contact.ID); err != nil || deleted != 0 {
+		t.Fatalf("repeat delete contact = %d, err=%v", deleted, err)
 	}
 	if rec, err := alice.FindContact(ctx, contact.ID); err != nil || rec != nil {
 		t.Fatalf("FindContact after delete = %#v, err=%v", rec, err)
@@ -184,8 +191,10 @@ func TestContactStoreCRUDListScopeAndCascade(t *testing.T) {
 	if rec, err := aliceWS2.FindContact(ctx, wsUser.ID); err != nil || rec != nil {
 		t.Fatalf("other workspace read = %#v, err=%v", rec, err)
 	}
-	if deleted, err := aliceWS2.DeleteContact(ctx, wsUser.ID); err != nil || deleted != 0 {
+	if deleted, err := aliceWS2.DeleteContact(ctx, wsUser.ID); err == nil || deleted != 0 {
 		t.Fatalf("other workspace delete = %d, err=%v", deleted, err)
+	} else {
+		requireStoreError(t, err, store.ErrContactNotFound)
 	}
 	wsList, err := aliceWS1.QueryContacts(ctx, store.QueryContactsParams{})
 	if err != nil || wsList.Total != 2 || len(wsList.Items) != 2 {
@@ -216,6 +225,7 @@ func TestContactRequestStoreStateMachineScopeAndAcceptance(t *testing.T) {
 	insertUser(t, "bob")
 	insertUser(t, "carol")
 	insertWorkspace(t, "ws1", "alice")
+	insertWorkspaceMemberRole(t, "ws1", "alice", "owner")
 
 	ctx := testContext(t)
 	alice := newContactStoreFor("alice", nil)
@@ -349,7 +359,8 @@ func TestContactRequestStoreStateMachineScopeAndAcceptance(t *testing.T) {
 	_, err = bob.QueryContactRequests(ctx, store.QueryContactRequestsParams{Status: &badStatus})
 	requireStoreError(t, err, store.ErrInvalidInput)
 
-	// Workspace-scoped request stays isolated from personal scope.
+	// Workspace invitations are answered by the addressee from the personal
+	// space and create contacts in the request's workspace.
 	wsReq, err := aliceWS.SendContactRequest(ctx, store.SendContactRequestInput{AddresseeID: "bob", Message: ptr("join as external")})
 	if err != nil || wsReq.WorkspaceID == nil || *wsReq.WorkspaceID != "ws1" {
 		t.Fatalf("workspace send = %#v, err=%v", wsReq, err)
@@ -357,22 +368,30 @@ func TestContactRequestStoreStateMachineScopeAndAcceptance(t *testing.T) {
 	if rec, err := alice.FindContactRequest(ctx, wsReq.ID); err != nil || rec != nil {
 		t.Fatalf("personal alice read workspace request = %#v, err=%v", rec, err)
 	}
-	if rec, err := bob.FindContactRequest(ctx, wsReq.ID); err != nil || rec != nil {
+	if rec, err := bob.FindContactRequest(ctx, wsReq.ID); err != nil || rec == nil || rec.ID != wsReq.ID {
 		t.Fatalf("personal bob read workspace request = %#v, err=%v", rec, err)
 	}
-	if _, err := bob.AcceptContactRequest(ctx, wsReq.ID); err == nil {
-		t.Fatalf("personal bob accepted workspace request unexpectedly")
+	pendingStatus := "pending"
+	bobIncoming, err := bob.QueryContactRequests(ctx, store.QueryContactRequestsParams{
+		Direction: "incoming", Status: &pendingStatus,
+	})
+	if err != nil || bobIncoming.Total != 1 || bobIncoming.Items[0].ID != wsReq.ID {
+		t.Fatalf("bob personal incoming workspace invitation = %#v, err=%v", bobIncoming, err)
 	}
-	bobWSList, err := bobWS.QueryContactRequests(ctx, store.QueryContactRequestsParams{Direction: "incoming"})
-	if err != nil || bobWSList.Total != 1 || bobWSList.Items[0].ID != wsReq.ID {
-		t.Fatalf("bob workspace incoming = %#v, err=%v", bobWSList, err)
-	}
-	wsAccepted, err := bobWS.AcceptContactRequest(ctx, wsReq.ID)
+	wsAccepted, err := bob.AcceptContactRequest(ctx, wsReq.ID)
 	if err != nil || wsAccepted.Status != "accepted" {
-		t.Fatalf("workspace accept = %#v, err=%v", wsAccepted, err)
+		t.Fatalf("personal accept workspace invitation = %#v, err=%v", wsAccepted, err)
+	}
+	// Bob is now an external contact of ws1: he sees the paired member and no
+	// requests in the workspace scope.
+	if bobWSList, err := bobWS.QueryContactRequests(ctx, store.QueryContactRequestsParams{}); err != nil ||
+		bobWSList.Total != 0 || len(bobWSList.Items) != 0 {
+		t.Fatalf("external bob workspace requests = %#v, err=%v", bobWSList, err)
 	}
 	wsContacts, err := bobWS.QueryContacts(ctx, store.QueryContactsParams{})
-	if err != nil || wsContacts.Total != 1 || wsContacts.Items[0].WorkspaceID == nil || *wsContacts.Items[0].WorkspaceID != "ws1" {
+	if err != nil || wsContacts.Total != 1 || wsContacts.Items[0].WorkspaceID == nil ||
+		*wsContacts.Items[0].WorkspaceID != "ws1" || wsContacts.Items[0].ContactUserID == nil ||
+		*wsContacts.Items[0].ContactUserID != "alice" {
 		t.Fatalf("workspace contacts after accept = %#v, err=%v", wsContacts, err)
 	}
 	if personalBob, err := bob.QueryContacts(ctx, store.QueryContactsParams{}); err != nil || personalBob.Total != 2 {
@@ -389,7 +408,7 @@ func TestContactRequestStoreStateMachineScopeAndAcceptance(t *testing.T) {
 	if _, err := testDB.ExecContext(ctx, `DELETE FROM workspaces WHERE id = 'ws1'`); err != nil {
 		t.Fatalf("delete workspace: %v", err)
 	}
-	if rec, err := aliceWS.FindContactRequest(ctx, wsReq.ID); err != nil || rec != nil {
+	if rec, err := bob.FindContactRequest(ctx, wsReq.ID); err != nil || rec != nil {
 		t.Fatalf("workspace request after cascade = %#v, err=%v", rec, err)
 	}
 	if _, err := testDB.ExecContext(ctx, `DELETE FROM users WHERE id = 'carol'`); err != nil {
@@ -409,13 +428,14 @@ func TestContactTagStoreCRUDUniqueAssignmentsAndCascade(t *testing.T) {
 	resetDatabase(t)
 	insertUser(t, "alice")
 	insertUser(t, "bob")
+	insertUser(t, "carol")
 	insertWorkspace(t, "ws1", "alice")
+	insertWorkspaceMemberRole(t, "ws1", "alice", "owner")
 
 	ctx := testContext(t)
 	alice := newContactStoreFor("alice", nil)
 	bob := newContactStoreFor("bob", nil)
 	aliceWS := newContactStoreFor("alice", strRef("ws1"))
-
 	personalContact, err := alice.CreateContact(ctx, store.CreateContactInput{Type: "user", ContactUserID: ptr("bob"), Remark: ptr("Bob P")})
 	if err != nil {
 		t.Fatalf("create personal contact: %v", err)
@@ -424,7 +444,7 @@ func TestContactTagStoreCRUDUniqueAssignmentsAndCascade(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create workspace contact: %v", err)
 	}
-	bobContact, err := bob.CreateContact(ctx, store.CreateContactInput{Type: "user", ContactUserID: ptr("alice")})
+	bobContact, err := bob.CreateContact(ctx, store.CreateContactInput{Type: "user", ContactUserID: ptr("carol")})
 	if err != nil {
 		t.Fatalf("create bob contact: %v", err)
 	}
@@ -559,7 +579,7 @@ func TestContactTagStoreCRUDUniqueAssignmentsAndCascade(t *testing.T) {
 	if _, err := alice.AssignContactTag(ctx, secondTag.ID, personalContact.ID); err != nil {
 		t.Fatalf("assign second tag: %v", err)
 	}
-	if deleted, err := alice.DeleteContact(ctx, personalContact.ID); err != nil || deleted != 1 {
+	if deleted, err := alice.DeleteContact(ctx, personalContact.ID); err != nil || deleted != 2 {
 		t.Fatalf("delete contact = %d, err=%v", deleted, err)
 	}
 	if err := testDB.QueryRowContext(ctx, `SELECT count(*) FROM user_contact_tag_assignments WHERE contact_id::text = $1`, personalContact.ID).Scan(&assignmentCount); err != nil {

@@ -66,6 +66,86 @@ func (s *ContactService) DeleteContact(ctx context.Context, contactID string) (i
 	return repo.DeleteContact(ctx, contactID)
 }
 
+func (s *ContactService) ScopeRole(ctx context.Context) (string, string, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return "", "", err
+	}
+	return repo.ScopeRole(ctx)
+}
+
+func (s *ContactService) ListAddressBook(ctx context.Context) ([]*store.AddressBookItemRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	return repo.ListAddressBook(ctx)
+}
+
+func (s *ContactService) SearchContacts(ctx context.Context, query string) ([]*store.ContactSearchResultRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	return repo.SearchContacts(ctx, query)
+}
+
+func (s *ContactService) ContactRelation(ctx context.Context, userID string) (string, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return "", err
+	}
+	return repo.ContactRelation(ctx, userID)
+}
+
+func (s *ContactService) ListPeople(ctx context.Context, limit int, query *string) (store.ListPeopleResult, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return store.ListPeopleResult{}, err
+	}
+	return repo.ListPeople(ctx, limit, query)
+}
+
+func (s *ContactService) ContactProfile(ctx context.Context, userID string) (*store.ContactProfileRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	return repo.ContactProfile(ctx, userID)
+}
+
+func (s *ContactService) ResolveAgentShare(ctx context.Context, share string) (*store.ContactAgentProfileRecord, string, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, "", err
+	}
+	return repo.ResolveAgentShare(ctx, share)
+}
+
+func (s *ContactService) ListExternalWorkspaces(ctx context.Context) ([]*store.ContactWorkspaceRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	return repo.ListExternalWorkspaces(ctx)
+}
+
+func (s *ContactService) OpenToExternal(ctx context.Context, externalUserID string) error {
+	repo, err := s.repository()
+	if err != nil {
+		return err
+	}
+	return repo.OpenToExternal(ctx, externalUserID)
+}
+
+func (s *ContactService) RemoveExternal(ctx context.Context, externalUserID string) error {
+	repo, err := s.repository()
+	if err != nil {
+		return err
+	}
+	return repo.RemoveExternal(ctx, externalUserID)
+}
+
 func (s *ContactService) SendContactRequest(ctx context.Context, input store.SendContactRequestInput) (*store.ContactRequestRecord, error) {
 	repo, err := s.repository()
 	if err != nil {

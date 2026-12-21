@@ -1445,3 +1445,97 @@ func (s *TopicStore) BatchMoveToAgent(ctx context.Context, topicIDs []string, ta
   时做 `settleInFlight` 阻断（本层无 AgentRuntime 状态）。
 - 其余 LOBE-798 报告缺口（hetero importer、设备 worktree gateway、Redis 兜底、LLM
   摘要、legacy reasoning key 迁移、branch 其它子表复制）保持延后，见交付报告映射表。
+
+
+## 16. Contacts 关系聚合与 workspace external 收尾（LOBE-818）
+
+### 16.1 导出 API（`store/contact_relationship_store.go`）
+
+```go
+const (
+    ContactScopeRolePersonal = "personal"
+    ContactScopeRoleMember   = "member"
+    ContactScopeRoleExternal = "external"
+)
+type ContactUserProfileRecord struct { ID string; Username, FullName, Avatar *string }
+type ContactAgentProfileRecord struct { AgentID string; Avatar, BackgroundColor, Description, Name *string; Owner *ContactUserProfileRecord; ShareID string; Slug, Title *string }
+type ContactWorkspaceRecord struct { ID, Name string; Avatar *string }
+type AddressBookItemRecord struct { Type string; User *ContactUserProfileRecord; Agent *ContactAgentProfileRecord; Available, External, OpenedToMe bool; CreatedAt time.Time; Remark *string; ContactID string; WorkspaceID *string }
+type ContactSearchResultRecord struct { Type, Relation string; User *ContactUserProfileRecord; Agent *ContactAgentProfileRecord }
+type ContactProfileRecord struct { User *ContactUserProfileRecord; Relation string; SharedAgents []*ContactAgentProfileRecord }
+type ListPeopleResult struct { People []*ContactUserProfileRecord; HasMore bool }
+
+func (s *ContactStore) ScopeRole(ctx) (role, memberRole string, err error)
+func (s *ContactStore) ListAddressBook(ctx) ([]*AddressBookItemRecord, error)
+func (s *ContactStore) SearchContacts(ctx, query string) ([]*ContactSearchResultRecord, error)
+func (s *ContactStore) ContactRelation(ctx, userID string) (string, error)
+func (s *ContactStore) ListPeople(ctx, limit int, query *string) (ListPeopleResult, error)
+func (s *ContactStore) ContactProfile(ctx, userID string) (*ContactProfileRecord, error)
+func (s *ContactStore) ResolveAgentShare(ctx, share string) (*ContactAgentProfileRecord, string, error)
+func (s *ContactStore) ListExternalWorkspaces(ctx) ([]*ContactWorkspaceRecord, error)
+func (s *ContactStore) OpenToExternal(ctx, externalUserID string) error
+func (s *ContactStore) RemoveExternal(ctx, externalUserID string) error
+```
+
+`ContactRecord` 增加只读聚合字段 `UserProfile`/`AgentProfile`/`AgentAvailable`/
+`ExternalOpenedToMe`，由 `CreateContact`/`FindContact`/`UpdateContact`/`QueryContacts`
+hydration 填充；`CreateContactInput` 增加 `AgentShare`。新增 sentinel：
+`ErrContactForbidden`（包装 `ErrPermissionDenied`）、`ErrContactUserNotFound`、
+`ErrContactShareNotFound`、`ErrContactMemberConflict`（包装 `ErrContactAlreadyExists`/
+`ErrConflict`）。
+
+### 16.2 角色、聚合与写语义
+
+- **Scope role**：personal 直接返回 personal；workspace 先查 `workspace_members`
+  （`deleted_at IS NULL`）返回 member + 原始 role，否则查 `user_contacts` 中本人
+  `type='user'` 且 `workspace_id=ws` 的行返回 external；都没有返回
+  `ErrContactForbidden`。`requireMemberRole` 按 owner(4)/admin(3)/member(2)/viewer(1)
+  校验；`CreateContact`、`SendContactRequest`、`OpenToExternal` 至少 member，
+  `RemoveExternal` 至少 admin。
+- **外部联系人**：`isExternalUser` 要求非活跃成员且存在本人 workspace 用户行。
+  `OpenToExternal` 双向插入（`ON CONFLICT DO NOTHING`，幂等）；`RemoveExternal` 事务内
+  删除 `user_contacts` 中 `workspace_id=ws AND (user_id=external OR contact_user_id=external)`
+  并取消 `workspace_id=ws AND addressee_id=external AND status='pending'` 的请求。
+- **聚合读取**：`ListAddressBook` 按基线 `ContactModel.list`：member 的
+  `listExternals` 聚合所有非成员外部联系人（按 contact user 去重、`openedToMe` 取本人
+  是否有配对行、remark/contact_id 取本人行）并按 created_at 逆序；personal/external 的
+  `listOwnPeople`（external 额外要求目标仍是活跃成员）；agent 条目仅 personal/member
+  可见，`available` 计算 `share.visibility='link' OR (visibility='card' AND 存在未撤销
+  agent_share_grants 行)` 且 `agents.is_deleted IS NOT TRUE`。`SearchContacts` 解析
+  `@handle`、`/a/<slug>` 与 share UUID，仅查 `visibility='link'` 且未软删 Agent；external
+  返回空。`ListPeople` 成员合并其他活跃成员（ILIKE 查询）与已 opened 的 external，
+  external 仅返回已配对活跃成员；limit 1..100、默认 50，返回 hasMore。
+  `ContactProfile` 返回 user profile、relation 与 `agents.user_id=userID AND
+  share.visibility='link'` 的 Agent（按 share created_at desc）。`ListExternalWorkspaces`
+  独立于当前 scope：`user_contacts.user_id=caller AND type='user' AND workspace_id IS NOT
+  NULL`、配对对象仍是活跃成员、caller 自己不是活跃成员，按 workspace name/id 排序去重。
+- **请求**：`SendContactRequest` 拒绝 external/权限不足/workspace 成员目标；workspace
+  请求写入当前 workspace。`AcceptContactRequest`/`DeclineContactRequest`/
+  `CancelContactRequest` 按 id+当事人（不要求当前 scope 匹配），accept 时校验
+  requester 仍为活跃成员、addressee 非成员，按 `request.WorkspaceID`（nil 即 personal）
+  事务写双向联系人。`FindContactRequest` 允许 addressee 在个人空间读 workspace 邀请，
+  requester 仍须 scope 匹配。`QueryContactRequests`：personal 含本人双向 personal 请求 +
+  发给本人的 workspace 邀请；member 仅含本人从该 workspace 发出的请求；external 返回空。
+- **写/删**：`CreateContact` user 在 caller scope 检查双向 pair 冲突后写 caller 行
+  （保留 notes）与反向默认行；workspace 成员拒绝目标为活跃成员；agent 支持
+  `AgentShare` 或 `AgentID` 作为 link share handle 解析，拒绝自己 Agent。`DeleteContact`
+  user 删除当前 scope 内双向行（`user_contacts` FK 级联 tag assignments），agent 按 scope
+  删除共享条目；重复删除已删除 id 幂等返回 0，存在但跨用户/跨 scope 的行返回
+  `ErrContactNotFound`。`QueryContacts` 对 external 追加
+  `type='user' AND EXISTS(active member target)` 过滤。
+
+### 16.3 真实 PG 测试与缺口
+
+- `contact_relationship_store_test.go`：
+  `TestContactRelationshipStoreRolesAddressBookProfilesAndExternal` 覆盖 personal/member/
+  external/forbidden 角色、workspace 邀请接受、external 隔离、address book 聚合与
+  openedToMe、openToExternal 幂等/权限/失败、Agent link/card share 解析与 available
+  grant、search/relation/listPeople/profile/externalWorkspaces、removeExternal 清理配对与
+  取消 pending；`TestContactStoreBidirectionalDeleteAndWorkspaceInvitationSemantics` 覆盖
+  双向 Create/Delete 与 tag 级联、workspace 成员目标冲突、viewer/external 拒绝、requester
+  离组/已是成员/个人空间 decline+cancel+accept 邀请、共享 workspace agent 删除。
+- 既有 `contact_store_test.go`/`emoji_pack_store_test.go` 回归通过（workspace 场景补充
+  `workspace_members` fixture 并按新语义调整期望）。
+- 缺口（不在本轮范围）：通知/推送、实时好友状态、外部 IM 同步、`openContactConversation`、
+  contact card/Channel card 校验与 card grant 写入、emoji pack/custom emoji 写入/对象
+  存储、workspace RBAC 新体系、edge/`cmd/lobe-core` 装配与统一跨域 TrashService。

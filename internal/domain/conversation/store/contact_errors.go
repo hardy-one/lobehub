@@ -40,6 +40,18 @@ var (
 	ErrEmojiPackConflict = errors.New("conversation/store: emoji pack already added")
 	// ErrEmojiPackEntryNotFound marks a user_emoji_packs picker entry missing.
 	ErrEmojiPackEntryNotFound = errors.New("conversation/store: user emoji pack entry not found")
+	// ErrContactForbidden marks a workspace scope caller who is neither an
+	// active member nor an external contact paired there, or an operation
+	// denied to the caller's scope role.
+	ErrContactForbidden = errors.New("conversation/store: contact operation forbidden")
+	// ErrContactUserNotFound marks a user profile lookup with no matching user.
+	ErrContactUserNotFound = errors.New("conversation/store: user not found")
+	// ErrContactShareNotFound marks an Agent link share handle with no live
+	// link share.
+	ErrContactShareNotFound = errors.New("conversation/store: agent share not found")
+	// ErrContactMemberConflict marks an operation that would add an existing
+	// workspace member as an external contact.
+	ErrContactMemberConflict = errors.New("conversation/store: already a member of this workspace")
 )
 
 func contactNotFoundError(op string, sentinel error, detail string) error {
@@ -59,7 +71,23 @@ func contactConflictError(op string, sentinels []error, detail string) error {
 		cause:     errorString(detail),
 	}
 }
+func contactForbiddenError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindPermission,
+		Sentinels: []error{ErrPermissionDenied, ErrContactForbidden},
+		cause:     errorString(detail),
+	}
+}
 
+func contactMemberConflictError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindConflict,
+		Sentinels: []error{ErrConflict, ErrContactAlreadyExists, ErrContactMemberConflict},
+		cause:     errorString(detail),
+	}
+}
 func contactStateError(op string, sentinel error, detail string) error {
 	return &Error{
 		Op:        op,

@@ -103,6 +103,92 @@ proto3.util.setEnumType(ContactRequestDirection, "lobehub.v1.conversation.Contac
 ]);
 
 /**
+ * ContactScopeRole is the caller's role in the active scope.
+ *
+ * @generated from enum lobehub.v1.conversation.ContactScopeRole
+ */
+export enum ContactScopeRole {
+  /**
+   * @generated from enum value: CONTACT_SCOPE_ROLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CONTACT_SCOPE_ROLE_PERSONAL = 1;
+   */
+  PERSONAL = 1,
+
+  /**
+   * @generated from enum value: CONTACT_SCOPE_ROLE_MEMBER = 2;
+   */
+  MEMBER = 2,
+
+  /**
+   * @generated from enum value: CONTACT_SCOPE_ROLE_EXTERNAL = 3;
+   */
+  EXTERNAL = 3,
+}
+// Retrieve enum metadata with: proto3.getEnumType(ContactScopeRole)
+proto3.util.setEnumType(ContactScopeRole, "lobehub.v1.conversation.ContactScopeRole", [
+  { no: 0, name: "CONTACT_SCOPE_ROLE_UNSPECIFIED" },
+  { no: 1, name: "CONTACT_SCOPE_ROLE_PERSONAL" },
+  { no: 2, name: "CONTACT_SCOPE_ROLE_MEMBER" },
+  { no: 3, name: "CONTACT_SCOPE_ROLE_EXTERNAL" },
+]);
+
+/**
+ * ContactRelation mirrors ContactRelation in packages/types/src/contact.ts.
+ *
+ * @generated from enum lobehub.v1.conversation.ContactRelation
+ */
+export enum ContactRelation {
+  /**
+   * @generated from enum value: CONTACT_RELATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CONTACT_RELATION_SELF = 1;
+   */
+  SELF = 1,
+
+  /**
+   * @generated from enum value: CONTACT_RELATION_CONTACT = 2;
+   */
+  CONTACT = 2,
+
+  /**
+   * @generated from enum value: CONTACT_RELATION_MEMBER = 3;
+   */
+  MEMBER = 3,
+
+  /**
+   * @generated from enum value: CONTACT_RELATION_REQUEST_SENT = 4;
+   */
+  REQUEST_SENT = 4,
+
+  /**
+   * @generated from enum value: CONTACT_RELATION_REQUEST_RECEIVED = 5;
+   */
+  REQUEST_RECEIVED = 5,
+
+  /**
+   * @generated from enum value: CONTACT_RELATION_NONE = 6;
+   */
+  NONE = 6,
+}
+// Retrieve enum metadata with: proto3.getEnumType(ContactRelation)
+proto3.util.setEnumType(ContactRelation, "lobehub.v1.conversation.ContactRelation", [
+  { no: 0, name: "CONTACT_RELATION_UNSPECIFIED" },
+  { no: 1, name: "CONTACT_RELATION_SELF" },
+  { no: 2, name: "CONTACT_RELATION_CONTACT" },
+  { no: 3, name: "CONTACT_RELATION_MEMBER" },
+  { no: 4, name: "CONTACT_RELATION_REQUEST_SENT" },
+  { no: 5, name: "CONTACT_RELATION_REQUEST_RECEIVED" },
+  { no: 6, name: "CONTACT_RELATION_NONE" },
+]);
+
+/**
  * EmojiPackScope mirrors EmojiPackScope.
  *
  * @generated from enum lobehub.v1.conversation.EmojiPackScope
@@ -345,6 +431,352 @@ export class ContactStringList extends Message<ContactStringList> {
 }
 
 /**
+ * ContactUserProfile mirrors ContactUserProfile in packages/types/src/contact.ts.
+ *
+ * @generated from message lobehub.v1.conversation.ContactUserProfile
+ */
+export class ContactUserProfile extends Message<ContactUserProfile> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string username = 2;
+   */
+  username?: string;
+
+  /**
+   * @generated from field: optional string full_name = 3;
+   */
+  fullName?: string;
+
+  /**
+   * @generated from field: optional string avatar = 4;
+   */
+  avatar?: string;
+
+  constructor(data?: PartialMessage<ContactUserProfile>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ContactUserProfile";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "username", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "full_name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ContactUserProfile {
+    return new ContactUserProfile().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ContactUserProfile {
+    return new ContactUserProfile().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ContactUserProfile {
+    return new ContactUserProfile().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ContactUserProfile | PlainMessage<ContactUserProfile> | undefined, b: ContactUserProfile | PlainMessage<ContactUserProfile> | undefined): boolean {
+    return proto3.util.equals(ContactUserProfile, a, b);
+  }
+}
+
+/**
+ * ContactAgentProfile mirrors ContactAgentProfile; the share id authorizes
+ * every run and the profile is read-only aggregation over agents and shares.
+ *
+ * @generated from message lobehub.v1.conversation.ContactAgentProfile
+ */
+export class ContactAgentProfile extends Message<ContactAgentProfile> {
+  /**
+   * @generated from field: string agent_id = 1;
+   */
+  agentId = "";
+
+  /**
+   * @generated from field: optional string avatar = 2;
+   */
+  avatar?: string;
+
+  /**
+   * @generated from field: optional string background_color = 3;
+   */
+  backgroundColor?: string;
+
+  /**
+   * @generated from field: optional string description = 4;
+   */
+  description?: string;
+
+  /**
+   * @generated from field: optional string name = 5;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactUserProfile owner = 6;
+   */
+  owner?: ContactUserProfile;
+
+  /**
+   * @generated from field: string share_id = 7;
+   */
+  shareId = "";
+
+  /**
+   * @generated from field: optional string slug = 8;
+   */
+  slug?: string;
+
+  /**
+   * @generated from field: optional string title = 9;
+   */
+  title?: string;
+
+  constructor(data?: PartialMessage<ContactAgentProfile>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ContactAgentProfile";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "background_color", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "description", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "owner", kind: "message", T: ContactUserProfile },
+    { no: 7, name: "share_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "slug", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ContactAgentProfile {
+    return new ContactAgentProfile().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ContactAgentProfile {
+    return new ContactAgentProfile().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ContactAgentProfile {
+    return new ContactAgentProfile().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ContactAgentProfile | PlainMessage<ContactAgentProfile> | undefined, b: ContactAgentProfile | PlainMessage<ContactAgentProfile> | undefined): boolean {
+    return proto3.util.equals(ContactAgentProfile, a, b);
+  }
+}
+
+/**
+ * ContactWorkspace names a workspace as the address book shows it.
+ *
+ * @generated from message lobehub.v1.conversation.ContactWorkspace
+ */
+export class ContactWorkspace extends Message<ContactWorkspace> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name = "";
+
+  /**
+   * @generated from field: optional string avatar = 3;
+   */
+  avatar?: string;
+
+  constructor(data?: PartialMessage<ContactWorkspace>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ContactWorkspace";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "avatar", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ContactWorkspace {
+    return new ContactWorkspace().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ContactWorkspace {
+    return new ContactWorkspace().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ContactWorkspace {
+    return new ContactWorkspace().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ContactWorkspace | PlainMessage<ContactWorkspace> | undefined, b: ContactWorkspace | PlainMessage<ContactWorkspace> | undefined): boolean {
+    return proto3.util.equals(ContactWorkspace, a, b);
+  }
+}
+
+/**
+ * AddressBookItem mirrors ContactItem in packages/types/src/contact.ts.
+ *
+ * @generated from message lobehub.v1.conversation.AddressBookItem
+ */
+export class AddressBookItem extends Message<AddressBookItem> {
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactType type = 1;
+   */
+  type = ContactType.UNSPECIFIED;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactUserProfile user = 2;
+   */
+  user?: ContactUserProfile;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactAgentProfile agent = 3;
+   */
+  agent?: ContactAgentProfile;
+
+  /**
+   * @generated from field: bool available = 4;
+   */
+  available = false;
+
+  /**
+   * @generated from field: bool external = 5;
+   */
+  external = false;
+
+  /**
+   * @generated from field: bool opened_to_me = 6;
+   */
+  openedToMe = false;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 7;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: optional string remark = 8;
+   */
+  remark?: string;
+
+  /**
+   * @generated from field: string contact_id = 9;
+   */
+  contactId = "";
+
+  /**
+   * @generated from field: optional string workspace_id = 10;
+   */
+  workspaceId?: string;
+
+  constructor(data?: PartialMessage<AddressBookItem>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.AddressBookItem";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "enum", T: proto3.getEnumType(ContactType) },
+    { no: 2, name: "user", kind: "message", T: ContactUserProfile },
+    { no: 3, name: "agent", kind: "message", T: ContactAgentProfile },
+    { no: 4, name: "available", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "external", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "opened_to_me", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 7, name: "created_at", kind: "message", T: Timestamp },
+    { no: 8, name: "remark", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "contact_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AddressBookItem {
+    return new AddressBookItem().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AddressBookItem {
+    return new AddressBookItem().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AddressBookItem {
+    return new AddressBookItem().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AddressBookItem | PlainMessage<AddressBookItem> | undefined, b: AddressBookItem | PlainMessage<AddressBookItem> | undefined): boolean {
+    return proto3.util.equals(AddressBookItem, a, b);
+  }
+}
+
+/**
+ * ContactSearchResult mirrors ContactSearchResult in packages/types/src/contact.ts.
+ *
+ * @generated from message lobehub.v1.conversation.ContactSearchResult
+ */
+export class ContactSearchResult extends Message<ContactSearchResult> {
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactType type = 1;
+   */
+  type = ContactType.UNSPECIFIED;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactRelation relation = 2;
+   */
+  relation = ContactRelation.UNSPECIFIED;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactUserProfile user = 3;
+   */
+  user?: ContactUserProfile;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactAgentProfile agent = 4;
+   */
+  agent?: ContactAgentProfile;
+
+  constructor(data?: PartialMessage<ContactSearchResult>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ContactSearchResult";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "enum", T: proto3.getEnumType(ContactType) },
+    { no: 2, name: "relation", kind: "enum", T: proto3.getEnumType(ContactRelation) },
+    { no: 3, name: "user", kind: "message", T: ContactUserProfile },
+    { no: 4, name: "agent", kind: "message", T: ContactAgentProfile },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ContactSearchResult {
+    return new ContactSearchResult().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ContactSearchResult {
+    return new ContactSearchResult().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ContactSearchResult {
+    return new ContactSearchResult().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ContactSearchResult | PlainMessage<ContactSearchResult> | undefined, b: ContactSearchResult | PlainMessage<ContactSearchResult> | undefined): boolean {
+    return proto3.util.equals(ContactSearchResult, a, b);
+  }
+}
+
+/**
  * Contact mirrors one public.user_contacts row.
  *
  * @generated from message lobehub.v1.conversation.Contact
@@ -415,6 +847,26 @@ export class Contact extends Message<Contact> {
    */
   updatedAt?: Timestamp;
 
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactUserProfile user_profile = 14;
+   */
+  userProfile?: ContactUserProfile;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactAgentProfile agent_profile = 15;
+   */
+  agentProfile?: ContactAgentProfile;
+
+  /**
+   * @generated from field: bool agent_available = 16;
+   */
+  agentAvailable = false;
+
+  /**
+   * @generated from field: bool external_opened_to_me = 17;
+   */
+  externalOpenedToMe = false;
+
   constructor(data?: PartialMessage<Contact>) {
     super();
     proto3.util.initPartial(data, this);
@@ -436,6 +888,10 @@ export class Contact extends Message<Contact> {
     { no: 11, name: "accessed_at", kind: "message", T: Timestamp },
     { no: 12, name: "created_at", kind: "message", T: Timestamp },
     { no: 13, name: "updated_at", kind: "message", T: Timestamp },
+    { no: 14, name: "user_profile", kind: "message", T: ContactUserProfile },
+    { no: 15, name: "agent_profile", kind: "message", T: ContactAgentProfile },
+    { no: 16, name: "agent_available", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 17, name: "external_opened_to_me", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Contact {
@@ -494,6 +950,11 @@ export class CreateContactRequest extends Message<CreateContactRequest> {
    */
   metadata?: Struct;
 
+  /**
+   * @generated from field: optional string agent_share = 8;
+   */
+  agentShare?: string;
+
   constructor(data?: PartialMessage<CreateContactRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -509,6 +970,7 @@ export class CreateContactRequest extends Message<CreateContactRequest> {
     { no: 5, name: "description", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
     { no: 6, name: "phones", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
     { no: 7, name: "metadata", kind: "message", T: Struct },
+    { no: 8, name: "agent_share", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateContactRequest {
@@ -912,6 +1374,764 @@ export class DeleteContactResponse extends Message<DeleteContactResponse> {
 
   static equals(a: DeleteContactResponse | PlainMessage<DeleteContactResponse> | undefined, b: DeleteContactResponse | PlainMessage<DeleteContactResponse> | undefined): boolean {
     return proto3.util.equals(DeleteContactResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetContactScopeRoleRequest
+ */
+export class GetContactScopeRoleRequest extends Message<GetContactScopeRoleRequest> {
+  constructor(data?: PartialMessage<GetContactScopeRoleRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetContactScopeRoleRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetContactScopeRoleRequest {
+    return new GetContactScopeRoleRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetContactScopeRoleRequest {
+    return new GetContactScopeRoleRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetContactScopeRoleRequest {
+    return new GetContactScopeRoleRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetContactScopeRoleRequest | PlainMessage<GetContactScopeRoleRequest> | undefined, b: GetContactScopeRoleRequest | PlainMessage<GetContactScopeRoleRequest> | undefined): boolean {
+    return proto3.util.equals(GetContactScopeRoleRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetContactScopeRoleResponse
+ */
+export class GetContactScopeRoleResponse extends Message<GetContactScopeRoleResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactScopeRole role = 1;
+   */
+  role = ContactScopeRole.UNSPECIFIED;
+
+  /**
+   * @generated from field: string member_role = 2;
+   */
+  memberRole = "";
+
+  constructor(data?: PartialMessage<GetContactScopeRoleResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetContactScopeRoleResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "role", kind: "enum", T: proto3.getEnumType(ContactScopeRole) },
+    { no: 2, name: "member_role", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetContactScopeRoleResponse {
+    return new GetContactScopeRoleResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetContactScopeRoleResponse {
+    return new GetContactScopeRoleResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetContactScopeRoleResponse {
+    return new GetContactScopeRoleResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetContactScopeRoleResponse | PlainMessage<GetContactScopeRoleResponse> | undefined, b: GetContactScopeRoleResponse | PlainMessage<GetContactScopeRoleResponse> | undefined): boolean {
+    return proto3.util.equals(GetContactScopeRoleResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListAddressBookRequest
+ */
+export class ListAddressBookRequest extends Message<ListAddressBookRequest> {
+  constructor(data?: PartialMessage<ListAddressBookRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListAddressBookRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListAddressBookRequest {
+    return new ListAddressBookRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListAddressBookRequest {
+    return new ListAddressBookRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListAddressBookRequest {
+    return new ListAddressBookRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListAddressBookRequest | PlainMessage<ListAddressBookRequest> | undefined, b: ListAddressBookRequest | PlainMessage<ListAddressBookRequest> | undefined): boolean {
+    return proto3.util.equals(ListAddressBookRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListAddressBookResponse
+ */
+export class ListAddressBookResponse extends Message<ListAddressBookResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.AddressBookItem items = 1;
+   */
+  items: AddressBookItem[] = [];
+
+  constructor(data?: PartialMessage<ListAddressBookResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListAddressBookResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: AddressBookItem, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListAddressBookResponse {
+    return new ListAddressBookResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListAddressBookResponse {
+    return new ListAddressBookResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListAddressBookResponse {
+    return new ListAddressBookResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListAddressBookResponse | PlainMessage<ListAddressBookResponse> | undefined, b: ListAddressBookResponse | PlainMessage<ListAddressBookResponse> | undefined): boolean {
+    return proto3.util.equals(ListAddressBookResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.SearchContactsRequest
+ */
+export class SearchContactsRequest extends Message<SearchContactsRequest> {
+  /**
+   * @generated from field: string query = 1;
+   */
+  query = "";
+
+  constructor(data?: PartialMessage<SearchContactsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.SearchContactsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "query", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SearchContactsRequest {
+    return new SearchContactsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SearchContactsRequest {
+    return new SearchContactsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SearchContactsRequest {
+    return new SearchContactsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SearchContactsRequest | PlainMessage<SearchContactsRequest> | undefined, b: SearchContactsRequest | PlainMessage<SearchContactsRequest> | undefined): boolean {
+    return proto3.util.equals(SearchContactsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.SearchContactsResponse
+ */
+export class SearchContactsResponse extends Message<SearchContactsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.ContactSearchResult results = 1;
+   */
+  results: ContactSearchResult[] = [];
+
+  constructor(data?: PartialMessage<SearchContactsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.SearchContactsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "results", kind: "message", T: ContactSearchResult, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SearchContactsResponse {
+    return new SearchContactsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SearchContactsResponse {
+    return new SearchContactsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SearchContactsResponse {
+    return new SearchContactsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SearchContactsResponse | PlainMessage<SearchContactsResponse> | undefined, b: SearchContactsResponse | PlainMessage<SearchContactsResponse> | undefined): boolean {
+    return proto3.util.equals(SearchContactsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetContactRelationRequest
+ */
+export class GetContactRelationRequest extends Message<GetContactRelationRequest> {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId = "";
+
+  constructor(data?: PartialMessage<GetContactRelationRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetContactRelationRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetContactRelationRequest {
+    return new GetContactRelationRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetContactRelationRequest {
+    return new GetContactRelationRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetContactRelationRequest {
+    return new GetContactRelationRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetContactRelationRequest | PlainMessage<GetContactRelationRequest> | undefined, b: GetContactRelationRequest | PlainMessage<GetContactRelationRequest> | undefined): boolean {
+    return proto3.util.equals(GetContactRelationRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetContactRelationResponse
+ */
+export class GetContactRelationResponse extends Message<GetContactRelationResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactRelation relation = 1;
+   */
+  relation = ContactRelation.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<GetContactRelationResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetContactRelationResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "relation", kind: "enum", T: proto3.getEnumType(ContactRelation) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetContactRelationResponse {
+    return new GetContactRelationResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetContactRelationResponse {
+    return new GetContactRelationResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetContactRelationResponse {
+    return new GetContactRelationResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetContactRelationResponse | PlainMessage<GetContactRelationResponse> | undefined, b: GetContactRelationResponse | PlainMessage<GetContactRelationResponse> | undefined): boolean {
+    return proto3.util.equals(GetContactRelationResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListPeopleRequest
+ */
+export class ListPeopleRequest extends Message<ListPeopleRequest> {
+  /**
+   * @generated from field: optional int32 limit = 1;
+   */
+  limit?: number;
+
+  /**
+   * @generated from field: optional string query = 2;
+   */
+  query?: string;
+
+  constructor(data?: PartialMessage<ListPeopleRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListPeopleRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 2, name: "query", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListPeopleRequest {
+    return new ListPeopleRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListPeopleRequest {
+    return new ListPeopleRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListPeopleRequest {
+    return new ListPeopleRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListPeopleRequest | PlainMessage<ListPeopleRequest> | undefined, b: ListPeopleRequest | PlainMessage<ListPeopleRequest> | undefined): boolean {
+    return proto3.util.equals(ListPeopleRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListPeopleResponse
+ */
+export class ListPeopleResponse extends Message<ListPeopleResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.ContactUserProfile people = 1;
+   */
+  people: ContactUserProfile[] = [];
+
+  /**
+   * @generated from field: bool has_more = 2;
+   */
+  hasMore = false;
+
+  constructor(data?: PartialMessage<ListPeopleResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListPeopleResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "people", kind: "message", T: ContactUserProfile, repeated: true },
+    { no: 2, name: "has_more", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListPeopleResponse {
+    return new ListPeopleResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListPeopleResponse {
+    return new ListPeopleResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListPeopleResponse {
+    return new ListPeopleResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListPeopleResponse | PlainMessage<ListPeopleResponse> | undefined, b: ListPeopleResponse | PlainMessage<ListPeopleResponse> | undefined): boolean {
+    return proto3.util.equals(ListPeopleResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetContactProfileRequest
+ */
+export class GetContactProfileRequest extends Message<GetContactProfileRequest> {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId = "";
+
+  constructor(data?: PartialMessage<GetContactProfileRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetContactProfileRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetContactProfileRequest {
+    return new GetContactProfileRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetContactProfileRequest {
+    return new GetContactProfileRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetContactProfileRequest {
+    return new GetContactProfileRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetContactProfileRequest | PlainMessage<GetContactProfileRequest> | undefined, b: GetContactProfileRequest | PlainMessage<GetContactProfileRequest> | undefined): boolean {
+    return proto3.util.equals(GetContactProfileRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetContactProfileResponse
+ */
+export class GetContactProfileResponse extends Message<GetContactProfileResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactUserProfile user = 1;
+   */
+  user?: ContactUserProfile;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactRelation relation = 2;
+   */
+  relation = ContactRelation.UNSPECIFIED;
+
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.ContactAgentProfile shared_agents = 3;
+   */
+  sharedAgents: ContactAgentProfile[] = [];
+
+  constructor(data?: PartialMessage<GetContactProfileResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetContactProfileResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "user", kind: "message", T: ContactUserProfile },
+    { no: 2, name: "relation", kind: "enum", T: proto3.getEnumType(ContactRelation) },
+    { no: 3, name: "shared_agents", kind: "message", T: ContactAgentProfile, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetContactProfileResponse {
+    return new GetContactProfileResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetContactProfileResponse {
+    return new GetContactProfileResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetContactProfileResponse {
+    return new GetContactProfileResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetContactProfileResponse | PlainMessage<GetContactProfileResponse> | undefined, b: GetContactProfileResponse | PlainMessage<GetContactProfileResponse> | undefined): boolean {
+    return proto3.util.equals(GetContactProfileResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ResolveAgentShareRequest
+ */
+export class ResolveAgentShareRequest extends Message<ResolveAgentShareRequest> {
+  /**
+   * @generated from field: string share = 1;
+   */
+  share = "";
+
+  constructor(data?: PartialMessage<ResolveAgentShareRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ResolveAgentShareRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "share", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveAgentShareRequest {
+    return new ResolveAgentShareRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveAgentShareRequest {
+    return new ResolveAgentShareRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveAgentShareRequest {
+    return new ResolveAgentShareRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveAgentShareRequest | PlainMessage<ResolveAgentShareRequest> | undefined, b: ResolveAgentShareRequest | PlainMessage<ResolveAgentShareRequest> | undefined): boolean {
+    return proto3.util.equals(ResolveAgentShareRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ResolveAgentShareResponse
+ */
+export class ResolveAgentShareResponse extends Message<ResolveAgentShareResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactAgentProfile agent = 1;
+   */
+  agent?: ContactAgentProfile;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.ContactRelation relation = 2;
+   */
+  relation = ContactRelation.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<ResolveAgentShareResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ResolveAgentShareResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "agent", kind: "message", T: ContactAgentProfile },
+    { no: 2, name: "relation", kind: "enum", T: proto3.getEnumType(ContactRelation) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveAgentShareResponse {
+    return new ResolveAgentShareResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveAgentShareResponse {
+    return new ResolveAgentShareResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveAgentShareResponse {
+    return new ResolveAgentShareResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveAgentShareResponse | PlainMessage<ResolveAgentShareResponse> | undefined, b: ResolveAgentShareResponse | PlainMessage<ResolveAgentShareResponse> | undefined): boolean {
+    return proto3.util.equals(ResolveAgentShareResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListExternalWorkspacesRequest
+ */
+export class ListExternalWorkspacesRequest extends Message<ListExternalWorkspacesRequest> {
+  constructor(data?: PartialMessage<ListExternalWorkspacesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListExternalWorkspacesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListExternalWorkspacesRequest {
+    return new ListExternalWorkspacesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListExternalWorkspacesRequest {
+    return new ListExternalWorkspacesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListExternalWorkspacesRequest {
+    return new ListExternalWorkspacesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListExternalWorkspacesRequest | PlainMessage<ListExternalWorkspacesRequest> | undefined, b: ListExternalWorkspacesRequest | PlainMessage<ListExternalWorkspacesRequest> | undefined): boolean {
+    return proto3.util.equals(ListExternalWorkspacesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListExternalWorkspacesResponse
+ */
+export class ListExternalWorkspacesResponse extends Message<ListExternalWorkspacesResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.ContactWorkspace workspaces = 1;
+   */
+  workspaces: ContactWorkspace[] = [];
+
+  constructor(data?: PartialMessage<ListExternalWorkspacesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListExternalWorkspacesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "workspaces", kind: "message", T: ContactWorkspace, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListExternalWorkspacesResponse {
+    return new ListExternalWorkspacesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListExternalWorkspacesResponse {
+    return new ListExternalWorkspacesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListExternalWorkspacesResponse {
+    return new ListExternalWorkspacesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListExternalWorkspacesResponse | PlainMessage<ListExternalWorkspacesResponse> | undefined, b: ListExternalWorkspacesResponse | PlainMessage<ListExternalWorkspacesResponse> | undefined): boolean {
+    return proto3.util.equals(ListExternalWorkspacesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.OpenToExternalRequest
+ */
+export class OpenToExternalRequest extends Message<OpenToExternalRequest> {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId = "";
+
+  constructor(data?: PartialMessage<OpenToExternalRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.OpenToExternalRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): OpenToExternalRequest {
+    return new OpenToExternalRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): OpenToExternalRequest {
+    return new OpenToExternalRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): OpenToExternalRequest {
+    return new OpenToExternalRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: OpenToExternalRequest | PlainMessage<OpenToExternalRequest> | undefined, b: OpenToExternalRequest | PlainMessage<OpenToExternalRequest> | undefined): boolean {
+    return proto3.util.equals(OpenToExternalRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.OpenToExternalResponse
+ */
+export class OpenToExternalResponse extends Message<OpenToExternalResponse> {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success = false;
+
+  constructor(data?: PartialMessage<OpenToExternalResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.OpenToExternalResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "success", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): OpenToExternalResponse {
+    return new OpenToExternalResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): OpenToExternalResponse {
+    return new OpenToExternalResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): OpenToExternalResponse {
+    return new OpenToExternalResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: OpenToExternalResponse | PlainMessage<OpenToExternalResponse> | undefined, b: OpenToExternalResponse | PlainMessage<OpenToExternalResponse> | undefined): boolean {
+    return proto3.util.equals(OpenToExternalResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RemoveExternalRequest
+ */
+export class RemoveExternalRequest extends Message<RemoveExternalRequest> {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId = "";
+
+  constructor(data?: PartialMessage<RemoveExternalRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RemoveExternalRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveExternalRequest {
+    return new RemoveExternalRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveExternalRequest {
+    return new RemoveExternalRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveExternalRequest {
+    return new RemoveExternalRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveExternalRequest | PlainMessage<RemoveExternalRequest> | undefined, b: RemoveExternalRequest | PlainMessage<RemoveExternalRequest> | undefined): boolean {
+    return proto3.util.equals(RemoveExternalRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RemoveExternalResponse
+ */
+export class RemoveExternalResponse extends Message<RemoveExternalResponse> {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success = false;
+
+  constructor(data?: PartialMessage<RemoveExternalResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RemoveExternalResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "success", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveExternalResponse {
+    return new RemoveExternalResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveExternalResponse {
+    return new RemoveExternalResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveExternalResponse {
+    return new RemoveExternalResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveExternalResponse | PlainMessage<RemoveExternalResponse> | undefined, b: RemoveExternalResponse | PlainMessage<RemoveExternalResponse> | undefined): boolean {
+    return proto3.util.equals(RemoveExternalResponse, a, b);
   }
 }
 

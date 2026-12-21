@@ -25,6 +25,14 @@ func mapContactStoreError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrContactNotFound):
 		return notFoundError("contact not found")
+	case errors.Is(err, store.ErrContactUserNotFound):
+		return notFoundError("user not found")
+	case errors.Is(err, store.ErrContactShareNotFound):
+		return notFoundError("agent share not found")
+	case errors.Is(err, store.ErrContactMemberConflict):
+		return newConnectError(connect.CodeAlreadyExists, "already a member of this workspace")
+	case errors.Is(err, store.ErrContactForbidden), errors.Is(err, store.ErrPermissionDenied):
+		return newConnectError(connect.CodePermissionDenied, "contact operation forbidden")
 	case errors.Is(err, store.ErrContactRequestNotFound):
 		return notFoundError("contact request not found")
 	case errors.Is(err, store.ErrContactRequestNotPending):

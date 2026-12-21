@@ -67,6 +67,12 @@ type ContactRecord struct {
 	AccessedAt    time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+
+	// Read-only profile aggregation populated by hydration.
+	UserProfile        *ContactUserProfileRecord
+	AgentProfile       *ContactAgentProfileRecord
+	AgentAvailable     bool
+	ExternalOpenedToMe bool
 }
 
 // CreateContactInput is the writable payload for ContactStore.CreateContact.
@@ -79,6 +85,9 @@ type CreateContactInput struct {
 	Description   *string
 	Phones        []string
 	Metadata      map[string]any
+	// AgentShare optionally names an Agent link share (id, slug or pasted
+	// /a/<slug> URL) used when AgentID is empty or does not resolve directly.
+	AgentShare *string
 }
 
 // ContactUpdate is the partial update payload for ContactStore.UpdateContact.

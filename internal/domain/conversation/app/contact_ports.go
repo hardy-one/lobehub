@@ -16,6 +16,17 @@ type ContactRepository interface {
 	UpdateContact(ctx context.Context, contactID string, patch store.ContactUpdate) (*store.ContactRecord, error)
 	DeleteContact(ctx context.Context, contactID string) (int64, error)
 
+	ScopeRole(ctx context.Context) (string, string, error)
+	ListAddressBook(ctx context.Context) ([]*store.AddressBookItemRecord, error)
+	SearchContacts(ctx context.Context, query string) ([]*store.ContactSearchResultRecord, error)
+	ContactRelation(ctx context.Context, userID string) (string, error)
+	ListPeople(ctx context.Context, limit int, query *string) (store.ListPeopleResult, error)
+	ContactProfile(ctx context.Context, userID string) (*store.ContactProfileRecord, error)
+	ResolveAgentShare(ctx context.Context, share string) (*store.ContactAgentProfileRecord, string, error)
+	ListExternalWorkspaces(ctx context.Context) ([]*store.ContactWorkspaceRecord, error)
+	OpenToExternal(ctx context.Context, externalUserID string) error
+	RemoveExternal(ctx context.Context, externalUserID string) error
+
 	SendContactRequest(ctx context.Context, input store.SendContactRequestInput) (*store.ContactRequestRecord, error)
 	FindContactRequest(ctx context.Context, requestID string) (*store.ContactRequestRecord, error)
 	QueryContactRequests(ctx context.Context, params store.QueryContactRequestsParams) (store.QueryContactRequestsResult, error)

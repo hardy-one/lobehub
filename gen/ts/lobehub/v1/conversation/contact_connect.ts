@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AcceptContactRequestRequest, AcceptContactRequestResponse, AddUserEmojiPackRequest, AddUserEmojiPackResponse, AssignContactTagRequest, AssignContactTagResponse, CancelContactRequestRequest, CancelContactRequestResponse, CreateContactRequest, CreateContactResponse, CreateContactTagRequest, CreateContactTagResponse, DeclineContactRequestRequest, DeclineContactRequestResponse, DeleteContactRequest, DeleteContactResponse, DeleteContactTagRequest, DeleteContactTagResponse, GetContactRequest, GetContactRequestRequest, GetContactRequestResponse, GetContactResponse, GetContactTagRequest, GetContactTagResponse, GetEmojiPackRequest, GetEmojiPackResponse, ListContactRequestsRequest, ListContactRequestsResponse, ListContactsRequest, ListContactsResponse, ListContactTagsForContactRequest, ListContactTagsForContactResponse, ListContactTagsRequest, ListContactTagsResponse, ListEmojiPacksRequest, ListEmojiPacksResponse, ListTagContactsRequest, ListTagContactsResponse, RemoveUserEmojiPackRequest, RemoveUserEmojiPackResponse, SendContactRequestRequest, SendContactRequestResponse, UnassignContactTagRequest, UnassignContactTagResponse, UpdateContactRequest, UpdateContactResponse, UpdateContactTagRequest, UpdateContactTagResponse, UpdateUserEmojiPackRequest, UpdateUserEmojiPackResponse } from "./contact_pb.js";
+import { AcceptContactRequestRequest, AcceptContactRequestResponse, AddUserEmojiPackRequest, AddUserEmojiPackResponse, AssignContactTagRequest, AssignContactTagResponse, CancelContactRequestRequest, CancelContactRequestResponse, CreateContactRequest, CreateContactResponse, CreateContactTagRequest, CreateContactTagResponse, DeclineContactRequestRequest, DeclineContactRequestResponse, DeleteContactRequest, DeleteContactResponse, DeleteContactTagRequest, DeleteContactTagResponse, GetContactProfileRequest, GetContactProfileResponse, GetContactRelationRequest, GetContactRelationResponse, GetContactRequest, GetContactRequestRequest, GetContactRequestResponse, GetContactResponse, GetContactScopeRoleRequest, GetContactScopeRoleResponse, GetContactTagRequest, GetContactTagResponse, GetEmojiPackRequest, GetEmojiPackResponse, ListAddressBookRequest, ListAddressBookResponse, ListContactRequestsRequest, ListContactRequestsResponse, ListContactsRequest, ListContactsResponse, ListContactTagsForContactRequest, ListContactTagsForContactResponse, ListContactTagsRequest, ListContactTagsResponse, ListEmojiPacksRequest, ListEmojiPacksResponse, ListExternalWorkspacesRequest, ListExternalWorkspacesResponse, ListPeopleRequest, ListPeopleResponse, ListTagContactsRequest, ListTagContactsResponse, OpenToExternalRequest, OpenToExternalResponse, RemoveExternalRequest, RemoveExternalResponse, RemoveUserEmojiPackRequest, RemoveUserEmojiPackResponse, ResolveAgentShareRequest, ResolveAgentShareResponse, SearchContactsRequest, SearchContactsResponse, SendContactRequestRequest, SendContactRequestResponse, UnassignContactTagRequest, UnassignContactTagResponse, UpdateContactRequest, UpdateContactResponse, UpdateContactTagRequest, UpdateContactTagResponse, UpdateUserEmojiPackRequest, UpdateUserEmojiPackResponse } from "./contact_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -71,6 +71,124 @@ export const ContactService = {
       name: "DeleteContact",
       I: DeleteContactRequest,
       O: DeleteContactResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the caller's role in the active scope (personal, workspace member
+     * or workspace external contact) plus the raw workspace member role.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.GetContactScopeRole
+     */
+    getContactScopeRole: {
+      name: "GetContactScopeRole",
+      I: GetContactScopeRoleRequest,
+      O: GetContactScopeRoleResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the aggregated address book of the active scope: personal contacts
+     * or a workspace's external contacts for a member, the paired members for an
+     * external contact, and shared Agents for members.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.ListAddressBook
+     */
+    listAddressBook: {
+      name: "ListAddressBook",
+      I: ListAddressBookRequest,
+      O: ListAddressBookResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Exact handle lookup for a person username and an Agent link share (share
+     * id, slug or pasted /a/<slug> link). External contacts find nothing.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.SearchContacts
+     */
+    searchContacts: {
+      name: "SearchContacts",
+      I: SearchContactsRequest,
+      O: SearchContactsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the caller's relation to another person in the active scope.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.GetContactRelation
+     */
+    getContactRelation: {
+      name: "GetContactRelation",
+      I: GetContactRelationRequest,
+      O: GetContactRelationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists people the caller can talk to one-on-one in the active scope.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.ListPeople
+     */
+    listPeople: {
+      name: "ListPeople",
+      I: ListPeopleRequest,
+      O: ListPeopleResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns a person's public profile, relation to the caller and the Agents
+     * they share by link.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.GetContactProfile
+     */
+    getContactProfile: {
+      name: "GetContactProfile",
+      I: GetContactProfileRequest,
+      O: GetContactProfileResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves an Agent link share handle to its public profile and relation.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.ResolveAgentShare
+     */
+    resolveAgentShare: {
+      name: "ResolveAgentShare",
+      I: ResolveAgentShareRequest,
+      O: ResolveAgentShareResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists workspaces the caller is an external contact of, independent of the
+     * active scope.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.ListExternalWorkspaces
+     */
+    listExternalWorkspaces: {
+      name: "ListExternalWorkspaces",
+      I: ListExternalWorkspacesRequest,
+      O: ListExternalWorkspacesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * A workspace member opens themselves to one of the workspace's external
+     * contacts, pairing both directions.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.OpenToExternal
+     */
+    openToExternal: {
+      name: "OpenToExternal",
+      I: OpenToExternalRequest,
+      O: OpenToExternalResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * An owner or admin removes an external contact from the workspace, deleting
+     * every pairing and cancelling pending invitations for them.
+     *
+     * @generated from rpc lobehub.v1.conversation.ContactService.RemoveExternal
+     */
+    removeExternal: {
+      name: "RemoveExternal",
+      I: RemoveExternalRequest,
+      O: RemoveExternalResponse,
       kind: MethodKind.Unary,
     },
   }

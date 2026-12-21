@@ -65,13 +65,21 @@ func (s *ContactStore) contactRequestByID(
 }
 
 func (s *ContactStore) lockContactPair(ctx context.Context, q dbTX, op, otherUserID string) error {
+	return s.lockContactPairFor(ctx, q, op, otherUserID, s.workspaceID)
+}
+
+func (s *ContactStore) lockContactPairFor(
+	ctx context.Context,
+	q dbTX,
+	op, otherUserID, workspaceID string,
+) error {
 	a, b := s.userID, otherUserID
 	if a > b {
 		a, b = b, a
 	}
 	scope := "personal"
-	if s.workspaceID != "" {
-		scope = "workspace:" + s.workspaceID
+	if workspaceID != "" {
+		scope = "workspace:" + workspaceID
 	}
 	key := fmt.Sprintf("contact:%s:%s:%s", scope, a, b)
 	if _, err := q.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, key); err != nil {
@@ -99,9 +107,6 @@ func (s *ContactStore) acceptRequestTx(
 		return nil, mapDBError(op, ctx, err)
 	}
 	workspaceID := request.WorkspaceID
-	if workspaceID == nil {
-		workspaceID = s.workspaceIDOrNil()
-	}
 	for _, pair := range [][2]string{
 		{request.AddresseeID, request.RequesterID},
 		{request.RequesterID, request.AddresseeID},
@@ -143,6 +148,26 @@ func (s *ContactStore) SendContactRequest(ctx context.Context, input SendContact
 	sourceArg, err := encodeJSONObjectArg(input.Source)
 	if err != nil {
 		return nil, invalidInputError("send contact request", err.Error())
+	}
+	role, memberRole, roleErr := s.scopeRole(ctx)
+	if roleErr != nil {
+		return nil, roleErr
+	}
+	if role == ContactScopeRoleExternal {
+		return nil, contactForbiddenError("send contact request", "only members add contacts here")
+	}
+	if role == ContactScopeRoleMember &&
+		workspaceRoleRank(memberRole) < workspaceRoleRank("member") {
+		return nil, contactForbiddenError("send contact request", "workspace member role is insufficient")
+	}
+	if role == ContactScopeRoleMember {
+		isMember, memberErr := s.isActiveMember(ctx, s.db, s.workspaceID, addresseeID)
+		if memberErr != nil {
+			return nil, memberErr
+		}
+		if isMember {
+			return nil, contactMemberConflictError("send contact request", "already a member of this workspace")
+		}
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -241,19 +266,28 @@ func (s *ContactStore) FindContactRequest(ctx context.Context, requestID string)
 	if requestID == "" {
 		return nil, nil
 	}
-	b := &queryBuilder{}
-	idExpr := b.add(requestID)
-	party := s.requestPartyScopeSQL(b, "user_contact_requests")
-	query := fmt.Sprintf(
-		`SELECT %s FROM user_contact_requests WHERE user_contact_requests.id::text = %s AND %s LIMIT 1`,
-		contactRequestColumns, idExpr, party,
-	)
-	rec, err := scanContactRequest(s.db.QueryRowContext(ctx, query, b.args...))
+	rec, err := scanContactRequest(s.db.QueryRowContext(ctx, fmt.Sprintf(
+		`SELECT %s FROM user_contact_requests WHERE user_contact_requests.id::text = $1 LIMIT 1`,
+		contactRequestColumns), requestID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, mapDBError("find contact request", ctx, err)
+	}
+	if rec.RequesterID != s.userID && rec.AddresseeID != s.userID {
+		return nil, nil
+	}
+	scopeMatches := false
+	if s.workspaceID == "" {
+		scopeMatches = rec.WorkspaceID == nil
+	} else {
+		scopeMatches = rec.WorkspaceID != nil && *rec.WorkspaceID == s.workspaceID
+	}
+	// A workspace invitation is addressed to an outside person who answers it
+	// from their personal space before they can enter the workspace.
+	if !scopeMatches && !(rec.WorkspaceID != nil && rec.AddresseeID == s.userID) {
+		return nil, nil
 	}
 	return rec, nil
 }
@@ -261,10 +295,8 @@ func (s *ContactStore) FindContactRequest(ctx context.Context, requestID string)
 // QueryContactRequests lists requests the caller sent or received in caller
 // scope with optional direction/status filters and pagination.
 func (s *ContactStore) QueryContactRequests(ctx context.Context, params QueryContactRequestsParams) (QueryContactRequestsResult, error) {
-	if err := s.requireUser(); err != nil {
-		return QueryContactRequestsResult{}, err
-	}
-	if err := contextError("query contact requests", ctx); err != nil {
+	role, _, err := s.requireScopeRole(ctx, "query contact requests")
+	if err != nil {
 		return QueryContactRequestsResult{}, err
 	}
 	direction := strings.TrimSpace(params.Direction)
@@ -280,8 +312,27 @@ func (s *ContactStore) QueryContactRequests(ctx context.Context, params QueryCon
 	if err != nil {
 		return QueryContactRequestsResult{}, err
 	}
+	if role == ContactScopeRoleExternal {
+		return QueryContactRequestsResult{Items: []*ContactRequestRecord{}, Total: 0}, nil
+	}
 	b := &queryBuilder{}
-	conditions := []string{s.requestPartyScopeSQL(b, "user_contact_requests")}
+	conditions := make([]string, 0, 3)
+	switch {
+	case s.workspaceID == "":
+		callerExpr := b.add(s.userID)
+		conditions = append(conditions, fmt.Sprintf(`(
+			(user_contact_requests.workspace_id IS NULL AND (
+				user_contact_requests.requester_id = %s
+				OR user_contact_requests.addressee_id = %s
+			))
+			OR (user_contact_requests.workspace_id IS NOT NULL
+				AND user_contact_requests.addressee_id = %s)
+		)`, callerExpr, callerExpr, callerExpr))
+	case role == ContactScopeRoleMember:
+		conditions = append(conditions,
+			"user_contact_requests.workspace_id = "+b.add(s.workspaceID),
+			"user_contact_requests.requester_id = "+b.add(s.userID))
+	}
 	switch direction {
 	case "incoming":
 		conditions = append(conditions, "user_contact_requests.addressee_id = "+b.add(s.userID))
@@ -336,12 +387,15 @@ func (s *ContactStore) requirePendingRequestByParty(
 	if requestID == "" {
 		return nil, invalidInputError(op, "request id is required")
 	}
-	request, err := s.contactRequestByID(ctx, tx, op, requestID, true)
-	if err != nil {
-		return nil, err
-	}
-	if request == nil {
+	request, err := scanContactRequest(tx.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM user_contact_requests
+		WHERE user_contact_requests.id::text = $1
+		FOR UPDATE`, contactRequestColumns), requestID))
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, contactNotFoundError(op, ErrContactRequestNotFound, "contact request not found")
+	}
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
 	}
 	if partyField == "addressee" && request.AddresseeID != s.userID {
 		return nil, contactNotFoundError(op, ErrContactRequestNotFound, "contact request not found")
@@ -356,7 +410,8 @@ func (s *ContactStore) requirePendingRequestByParty(
 }
 
 // AcceptContactRequest accepts a pending incoming request and creates mutual
-// contact entries in the request's scope.
+// contact entries in the request's workspace scope (or personal when nil). A
+// workspace invitation is answered by its addressee from the personal space.
 func (s *ContactStore) AcceptContactRequest(ctx context.Context, requestID string) (*ContactRequestRecord, error) {
 	if err := s.requireUser(); err != nil {
 		return nil, err
@@ -373,6 +428,30 @@ func (s *ContactStore) AcceptContactRequest(ctx context.Context, requestID strin
 	if err != nil {
 		return nil, err
 	}
+	workspaceID := ""
+	if request.WorkspaceID != nil {
+		workspaceID = *request.WorkspaceID
+		requesterMember, memberErr := s.isActiveMember(ctx, tx, workspaceID, request.RequesterID)
+		if memberErr != nil {
+			return nil, memberErr
+		}
+		if !requesterMember {
+			return nil, contactNotFoundError(
+				"accept contact request", ErrContactRequestNotFound, "contact request not found")
+		}
+		addresseeMember, memberErr := s.isActiveMember(ctx, tx, workspaceID, s.userID)
+		if memberErr != nil {
+			return nil, memberErr
+		}
+		if addresseeMember {
+			return nil, contactMemberConflictError(
+				"accept contact request", "already a member of this workspace")
+		}
+	}
+	if err := s.lockContactPairFor(
+		ctx, tx, "accept contact request", request.RequesterID, workspaceID); err != nil {
+		return nil, err
+	}
 	updated, err := s.acceptRequestTx(ctx, tx, "accept contact request", request)
 	if err != nil {
 		return nil, err
@@ -383,7 +462,8 @@ func (s *ContactStore) AcceptContactRequest(ctx context.Context, requestID strin
 	return updated, nil
 }
 
-// DeclineContactRequest declines a pending incoming request.
+// DeclineContactRequest declines a pending incoming request. A workspace
+// invitation may be declined from the personal space.
 func (s *ContactStore) DeclineContactRequest(ctx context.Context, requestID string) (*ContactRequestRecord, error) {
 	if err := s.requireUser(); err != nil {
 		return nil, err
@@ -406,6 +486,9 @@ func (s *ContactStore) DeclineContactRequest(ctx context.Context, requestID stri
 		SET status = 'declined', responded_at = $1, updated_at = $1
 		WHERE id = $2::uuid AND status = 'pending'
 		RETURNING %s`, contactRequestColumns), now, request.ID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, contactStateError("decline contact request", ErrContactRequestNotPending, "contact request is not pending")
+	}
 	if err != nil {
 		return nil, mapDBError("decline contact request", ctx, err)
 	}
@@ -438,6 +521,9 @@ func (s *ContactStore) CancelContactRequest(ctx context.Context, requestID strin
 		SET status = 'cancelled', responded_at = $1, updated_at = $1
 		WHERE id = $2::uuid AND status = 'pending'
 		RETURNING %s`, contactRequestColumns), now, request.ID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, contactStateError("cancel contact request", ErrContactRequestNotPending, "contact request is not pending")
+	}
 	if err != nil {
 		return nil, mapDBError("cancel contact request", ctx, err)
 	}

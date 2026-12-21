@@ -27,6 +27,44 @@ service ContactService {
 
   // Deletes one caller-owned contact; tag assignments cascade.
   rpc DeleteContact(DeleteContactRequest) returns (DeleteContactResponse);
+
+  // Returns the caller's role in the active scope (personal, workspace member
+  // or workspace external contact) plus the raw workspace member role.
+  rpc GetContactScopeRole(GetContactScopeRoleRequest) returns (GetContactScopeRoleResponse);
+
+  // Lists the aggregated address book of the active scope: personal contacts
+  // or a workspace's external contacts for a member, the paired members for an
+  // external contact, and shared Agents for members.
+  rpc ListAddressBook(ListAddressBookRequest) returns (ListAddressBookResponse);
+
+  // Exact handle lookup for a person username and an Agent link share (share
+  // id, slug or pasted /a/<slug> link). External contacts find nothing.
+  rpc SearchContacts(SearchContactsRequest) returns (SearchContactsResponse);
+
+  // Returns the caller's relation to another person in the active scope.
+  rpc GetContactRelation(GetContactRelationRequest) returns (GetContactRelationResponse);
+
+  // Lists people the caller can talk to one-on-one in the active scope.
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse);
+
+  // Returns a person's public profile, relation to the caller and the Agents
+  // they share by link.
+  rpc GetContactProfile(GetContactProfileRequest) returns (GetContactProfileResponse);
+
+  // Resolves an Agent link share handle to its public profile and relation.
+  rpc ResolveAgentShare(ResolveAgentShareRequest) returns (ResolveAgentShareResponse);
+
+  // Lists workspaces the caller is an external contact of, independent of the
+  // active scope.
+  rpc ListExternalWorkspaces(ListExternalWorkspacesRequest) returns (ListExternalWorkspacesResponse);
+
+  // A workspace member opens themselves to one of the workspace's external
+  // contacts, pairing both directions.
+  rpc OpenToExternal(OpenToExternalRequest) returns (OpenToExternalResponse);
+
+  // An owner or admin removes an external contact from the workspace, deleting
+  // every pairing and cancelling pending invitations for them.
+  rpc RemoveExternal(RemoveExternalRequest) returns (RemoveExternalResponse);
 }
 
 // ContactRequestService manages public.user_contact_requests: the friend
@@ -129,6 +167,25 @@ enum ContactRequestDirection {
   CONTACT_REQUEST_DIRECTION_OUTGOING = 2;
 }
 
+// ContactScopeRole is the caller's role in the active scope.
+enum ContactScopeRole {
+  CONTACT_SCOPE_ROLE_UNSPECIFIED = 0;
+  CONTACT_SCOPE_ROLE_PERSONAL = 1;
+  CONTACT_SCOPE_ROLE_MEMBER = 2;
+  CONTACT_SCOPE_ROLE_EXTERNAL = 3;
+}
+
+// ContactRelation mirrors ContactRelation in packages/types/src/contact.ts.
+enum ContactRelation {
+  CONTACT_RELATION_UNSPECIFIED = 0;
+  CONTACT_RELATION_SELF = 1;
+  CONTACT_RELATION_CONTACT = 2;
+  CONTACT_RELATION_MEMBER = 3;
+  CONTACT_RELATION_REQUEST_SENT = 4;
+  CONTACT_RELATION_REQUEST_RECEIVED = 5;
+  CONTACT_RELATION_NONE = 6;
+}
+
 // EmojiPackScope mirrors EmojiPackScope.
 enum EmojiPackScope {
   EMOJI_PACK_SCOPE_UNSPECIFIED = 0;
@@ -172,6 +229,57 @@ message ContactStringList {
   repeated string values = 1;
 }
 
+// ContactUserProfile mirrors ContactUserProfile in packages/types/src/contact.ts.
+message ContactUserProfile {
+  string id = 1;
+  optional string username = 2;
+  optional string full_name = 3;
+  optional string avatar = 4;
+}
+
+// ContactAgentProfile mirrors ContactAgentProfile; the share id authorizes
+// every run and the profile is read-only aggregation over agents and shares.
+message ContactAgentProfile {
+  string agent_id = 1;
+  optional string avatar = 2;
+  optional string background_color = 3;
+  optional string description = 4;
+  optional string name = 5;
+  ContactUserProfile owner = 6;
+  string share_id = 7;
+  optional string slug = 8;
+  optional string title = 9;
+}
+
+// ContactWorkspace names a workspace as the address book shows it.
+message ContactWorkspace {
+  string id = 1;
+  string name = 2;
+  optional string avatar = 3;
+}
+
+// AddressBookItem mirrors ContactItem in packages/types/src/contact.ts.
+message AddressBookItem {
+  ContactType type = 1;
+  ContactUserProfile user = 2;
+  ContactAgentProfile agent = 3;
+  bool available = 4;
+  bool external = 5;
+  bool opened_to_me = 6;
+  google.protobuf.Timestamp created_at = 7;
+  optional string remark = 8;
+  string contact_id = 9;
+  optional string workspace_id = 10;
+}
+
+// ContactSearchResult mirrors ContactSearchResult in packages/types/src/contact.ts.
+message ContactSearchResult {
+  ContactType type = 1;
+  ContactRelation relation = 2;
+  ContactUserProfile user = 3;
+  ContactAgentProfile agent = 4;
+}
+
 // Contact mirrors one public.user_contacts row.
 message Contact {
   string id = 1;
@@ -187,6 +295,10 @@ message Contact {
   google.protobuf.Timestamp accessed_at = 11;
   google.protobuf.Timestamp created_at = 12;
   google.protobuf.Timestamp updated_at = 13;
+  ContactUserProfile user_profile = 14;
+  ContactAgentProfile agent_profile = 15;
+  bool agent_available = 16;
+  bool external_opened_to_me = 17;
 }
 
 message CreateContactRequest {
@@ -197,6 +309,7 @@ message CreateContactRequest {
   optional string description = 5;
   repeated string phones = 6;
   google.protobuf.Struct metadata = 7;
+  optional string agent_share = 8;
 }
 
 message CreateContactResponse {
@@ -242,6 +355,86 @@ message DeleteContactRequest {
 
 message DeleteContactResponse {
   int64 deleted = 1;
+}
+
+message GetContactScopeRoleRequest {}
+
+message GetContactScopeRoleResponse {
+  ContactScopeRole role = 1;
+  string member_role = 2;
+}
+
+message ListAddressBookRequest {}
+
+message ListAddressBookResponse {
+  repeated AddressBookItem items = 1;
+}
+
+message SearchContactsRequest {
+  string query = 1;
+}
+
+message SearchContactsResponse {
+  repeated ContactSearchResult results = 1;
+}
+
+message GetContactRelationRequest {
+  string user_id = 1;
+}
+
+message GetContactRelationResponse {
+  ContactRelation relation = 1;
+}
+
+message ListPeopleRequest {
+  optional int32 limit = 1;
+  optional string query = 2;
+}
+
+message ListPeopleResponse {
+  repeated ContactUserProfile people = 1;
+  bool has_more = 2;
+}
+
+message GetContactProfileRequest {
+  string user_id = 1;
+}
+
+message GetContactProfileResponse {
+  ContactUserProfile user = 1;
+  ContactRelation relation = 2;
+  repeated ContactAgentProfile shared_agents = 3;
+}
+
+message ResolveAgentShareRequest {
+  string share = 1;
+}
+
+message ResolveAgentShareResponse {
+  ContactAgentProfile agent = 1;
+  ContactRelation relation = 2;
+}
+
+message ListExternalWorkspacesRequest {}
+
+message ListExternalWorkspacesResponse {
+  repeated ContactWorkspace workspaces = 1;
+}
+
+message OpenToExternalRequest {
+  string user_id = 1;
+}
+
+message OpenToExternalResponse {
+  bool success = 1;
+}
+
+message RemoveExternalRequest {
+  string user_id = 1;
+}
+
+message RemoveExternalResponse {
+  bool success = 1;
 }
 
 // ContactRequest mirrors one public.user_contact_requests row.

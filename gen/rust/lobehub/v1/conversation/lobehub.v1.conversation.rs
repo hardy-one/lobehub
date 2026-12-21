@@ -4864,6 +4864,87 @@ pub struct ContactStringList {
     #[prost(string, repeated, tag="1")]
     pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+/// ContactUserProfile mirrors ContactUserProfile in packages/types/src/contact.ts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactUserProfile {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub username: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub full_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ContactAgentProfile mirrors ContactAgentProfile; the share id authorizes
+/// every run and the profile is read-only aggregation over agents and shares.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactAgentProfile {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub owner: ::core::option::Option<ContactUserProfile>,
+    #[prost(string, tag="7")]
+    pub share_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ContactWorkspace names a workspace as the address book shows it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactWorkspace {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// AddressBookItem mirrors ContactItem in packages/types/src/contact.ts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddressBookItem {
+    #[prost(enumeration="ContactType", tag="1")]
+    pub r#type: i32,
+    #[prost(message, optional, tag="2")]
+    pub user: ::core::option::Option<ContactUserProfile>,
+    #[prost(message, optional, tag="3")]
+    pub agent: ::core::option::Option<ContactAgentProfile>,
+    #[prost(bool, tag="4")]
+    pub available: bool,
+    #[prost(bool, tag="5")]
+    pub external: bool,
+    #[prost(bool, tag="6")]
+    pub opened_to_me: bool,
+    #[prost(message, optional, tag="7")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="8")]
+    pub remark: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="9")]
+    pub contact_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="10")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ContactSearchResult mirrors ContactSearchResult in packages/types/src/contact.ts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ContactSearchResult {
+    #[prost(enumeration="ContactType", tag="1")]
+    pub r#type: i32,
+    #[prost(enumeration="ContactRelation", tag="2")]
+    pub relation: i32,
+    #[prost(message, optional, tag="3")]
+    pub user: ::core::option::Option<ContactUserProfile>,
+    #[prost(message, optional, tag="4")]
+    pub agent: ::core::option::Option<ContactAgentProfile>,
+}
 /// Contact mirrors one public.user_contacts row.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Contact {
@@ -4893,6 +4974,14 @@ pub struct Contact {
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(message, optional, tag="13")]
     pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub user_profile: ::core::option::Option<ContactUserProfile>,
+    #[prost(message, optional, tag="15")]
+    pub agent_profile: ::core::option::Option<ContactAgentProfile>,
+    #[prost(bool, tag="16")]
+    pub agent_available: bool,
+    #[prost(bool, tag="17")]
+    pub external_opened_to_me: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateContactRequest {
@@ -4910,6 +4999,8 @@ pub struct CreateContactRequest {
     pub phones: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(message, optional, tag="7")]
     pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub agent_share: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateContactResponse {
@@ -4973,6 +5064,112 @@ pub struct DeleteContactRequest {
 pub struct DeleteContactResponse {
     #[prost(int64, tag="1")]
     pub deleted: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactScopeRoleRequest {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactScopeRoleResponse {
+    #[prost(enumeration="ContactScopeRole", tag="1")]
+    pub role: i32,
+    #[prost(string, tag="2")]
+    pub member_role: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAddressBookRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAddressBookResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AddressBookItem>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SearchContactsRequest {
+    #[prost(string, tag="1")]
+    pub query: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SearchContactsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub results: ::prost::alloc::vec::Vec<ContactSearchResult>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactRelationRequest {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactRelationResponse {
+    #[prost(enumeration="ContactRelation", tag="1")]
+    pub relation: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPeopleRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="2")]
+    pub query: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPeopleResponse {
+    #[prost(message, repeated, tag="1")]
+    pub people: ::prost::alloc::vec::Vec<ContactUserProfile>,
+    #[prost(bool, tag="2")]
+    pub has_more: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetContactProfileRequest {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetContactProfileResponse {
+    #[prost(message, optional, tag="1")]
+    pub user: ::core::option::Option<ContactUserProfile>,
+    #[prost(enumeration="ContactRelation", tag="2")]
+    pub relation: i32,
+    #[prost(message, repeated, tag="3")]
+    pub shared_agents: ::prost::alloc::vec::Vec<ContactAgentProfile>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveAgentShareRequest {
+    #[prost(string, tag="1")]
+    pub share: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveAgentShareResponse {
+    #[prost(message, optional, tag="1")]
+    pub agent: ::core::option::Option<ContactAgentProfile>,
+    #[prost(enumeration="ContactRelation", tag="2")]
+    pub relation: i32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListExternalWorkspacesRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListExternalWorkspacesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub workspaces: ::prost::alloc::vec::Vec<ContactWorkspace>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OpenToExternalRequest {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OpenToExternalResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveExternalRequest {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveExternalResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
 }
 /// ContactRequest mirrors one public.user_contact_requests row.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -5466,6 +5663,81 @@ impl ContactRequestDirection {
             "CONTACT_REQUEST_DIRECTION_UNSPECIFIED" => Some(Self::Unspecified),
             "CONTACT_REQUEST_DIRECTION_INCOMING" => Some(Self::Incoming),
             "CONTACT_REQUEST_DIRECTION_OUTGOING" => Some(Self::Outgoing),
+            _ => None,
+        }
+    }
+}
+/// ContactScopeRole is the caller's role in the active scope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ContactScopeRole {
+    Unspecified = 0,
+    Personal = 1,
+    Member = 2,
+    External = 3,
+}
+impl ContactScopeRole {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONTACT_SCOPE_ROLE_UNSPECIFIED",
+            Self::Personal => "CONTACT_SCOPE_ROLE_PERSONAL",
+            Self::Member => "CONTACT_SCOPE_ROLE_MEMBER",
+            Self::External => "CONTACT_SCOPE_ROLE_EXTERNAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONTACT_SCOPE_ROLE_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONTACT_SCOPE_ROLE_PERSONAL" => Some(Self::Personal),
+            "CONTACT_SCOPE_ROLE_MEMBER" => Some(Self::Member),
+            "CONTACT_SCOPE_ROLE_EXTERNAL" => Some(Self::External),
+            _ => None,
+        }
+    }
+}
+/// ContactRelation mirrors ContactRelation in packages/types/src/contact.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ContactRelation {
+    Unspecified = 0,
+    Self_ = 1,
+    Contact = 2,
+    Member = 3,
+    RequestSent = 4,
+    RequestReceived = 5,
+    None = 6,
+}
+impl ContactRelation {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONTACT_RELATION_UNSPECIFIED",
+            Self::Self_ => "CONTACT_RELATION_SELF",
+            Self::Contact => "CONTACT_RELATION_CONTACT",
+            Self::Member => "CONTACT_RELATION_MEMBER",
+            Self::RequestSent => "CONTACT_RELATION_REQUEST_SENT",
+            Self::RequestReceived => "CONTACT_RELATION_REQUEST_RECEIVED",
+            Self::None => "CONTACT_RELATION_NONE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONTACT_RELATION_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONTACT_RELATION_SELF" => Some(Self::Self_),
+            "CONTACT_RELATION_CONTACT" => Some(Self::Contact),
+            "CONTACT_RELATION_MEMBER" => Some(Self::Member),
+            "CONTACT_RELATION_REQUEST_SENT" => Some(Self::RequestSent),
+            "CONTACT_RELATION_REQUEST_RECEIVED" => Some(Self::RequestReceived),
+            "CONTACT_RELATION_NONE" => Some(Self::None),
             _ => None,
         }
     }

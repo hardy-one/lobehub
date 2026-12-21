@@ -179,6 +179,121 @@ func (ContactRequestDirection) EnumDescriptor() ([]byte, []int) {
 	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{2}
 }
 
+// ContactScopeRole is the caller's role in the active scope.
+type ContactScopeRole int32
+
+const (
+	ContactScopeRole_CONTACT_SCOPE_ROLE_UNSPECIFIED ContactScopeRole = 0
+	ContactScopeRole_CONTACT_SCOPE_ROLE_PERSONAL    ContactScopeRole = 1
+	ContactScopeRole_CONTACT_SCOPE_ROLE_MEMBER      ContactScopeRole = 2
+	ContactScopeRole_CONTACT_SCOPE_ROLE_EXTERNAL    ContactScopeRole = 3
+)
+
+// Enum value maps for ContactScopeRole.
+var (
+	ContactScopeRole_name = map[int32]string{
+		0: "CONTACT_SCOPE_ROLE_UNSPECIFIED",
+		1: "CONTACT_SCOPE_ROLE_PERSONAL",
+		2: "CONTACT_SCOPE_ROLE_MEMBER",
+		3: "CONTACT_SCOPE_ROLE_EXTERNAL",
+	}
+	ContactScopeRole_value = map[string]int32{
+		"CONTACT_SCOPE_ROLE_UNSPECIFIED": 0,
+		"CONTACT_SCOPE_ROLE_PERSONAL":    1,
+		"CONTACT_SCOPE_ROLE_MEMBER":      2,
+		"CONTACT_SCOPE_ROLE_EXTERNAL":    3,
+	}
+)
+
+func (x ContactScopeRole) Enum() *ContactScopeRole {
+	p := new(ContactScopeRole)
+	*p = x
+	return p
+}
+
+func (x ContactScopeRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContactScopeRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_conversation_contact_proto_enumTypes[3].Descriptor()
+}
+
+func (ContactScopeRole) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_conversation_contact_proto_enumTypes[3]
+}
+
+func (x ContactScopeRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContactScopeRole.Descriptor instead.
+func (ContactScopeRole) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{3}
+}
+
+// ContactRelation mirrors ContactRelation in packages/types/src/contact.ts.
+type ContactRelation int32
+
+const (
+	ContactRelation_CONTACT_RELATION_UNSPECIFIED      ContactRelation = 0
+	ContactRelation_CONTACT_RELATION_SELF             ContactRelation = 1
+	ContactRelation_CONTACT_RELATION_CONTACT          ContactRelation = 2
+	ContactRelation_CONTACT_RELATION_MEMBER           ContactRelation = 3
+	ContactRelation_CONTACT_RELATION_REQUEST_SENT     ContactRelation = 4
+	ContactRelation_CONTACT_RELATION_REQUEST_RECEIVED ContactRelation = 5
+	ContactRelation_CONTACT_RELATION_NONE             ContactRelation = 6
+)
+
+// Enum value maps for ContactRelation.
+var (
+	ContactRelation_name = map[int32]string{
+		0: "CONTACT_RELATION_UNSPECIFIED",
+		1: "CONTACT_RELATION_SELF",
+		2: "CONTACT_RELATION_CONTACT",
+		3: "CONTACT_RELATION_MEMBER",
+		4: "CONTACT_RELATION_REQUEST_SENT",
+		5: "CONTACT_RELATION_REQUEST_RECEIVED",
+		6: "CONTACT_RELATION_NONE",
+	}
+	ContactRelation_value = map[string]int32{
+		"CONTACT_RELATION_UNSPECIFIED":      0,
+		"CONTACT_RELATION_SELF":             1,
+		"CONTACT_RELATION_CONTACT":          2,
+		"CONTACT_RELATION_MEMBER":           3,
+		"CONTACT_RELATION_REQUEST_SENT":     4,
+		"CONTACT_RELATION_REQUEST_RECEIVED": 5,
+		"CONTACT_RELATION_NONE":             6,
+	}
+)
+
+func (x ContactRelation) Enum() *ContactRelation {
+	p := new(ContactRelation)
+	*p = x
+	return p
+}
+
+func (x ContactRelation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContactRelation) Descriptor() protoreflect.EnumDescriptor {
+	return file_lobehub_v1_conversation_contact_proto_enumTypes[4].Descriptor()
+}
+
+func (ContactRelation) Type() protoreflect.EnumType {
+	return &file_lobehub_v1_conversation_contact_proto_enumTypes[4]
+}
+
+func (x ContactRelation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContactRelation.Descriptor instead.
+func (ContactRelation) EnumDescriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{4}
+}
+
 // EmojiPackScope mirrors EmojiPackScope.
 type EmojiPackScope int32
 
@@ -213,11 +328,11 @@ func (x EmojiPackScope) String() string {
 }
 
 func (EmojiPackScope) Descriptor() protoreflect.EnumDescriptor {
-	return file_lobehub_v1_conversation_contact_proto_enumTypes[3].Descriptor()
+	return file_lobehub_v1_conversation_contact_proto_enumTypes[5].Descriptor()
 }
 
 func (EmojiPackScope) Type() protoreflect.EnumType {
-	return &file_lobehub_v1_conversation_contact_proto_enumTypes[3]
+	return &file_lobehub_v1_conversation_contact_proto_enumTypes[5]
 }
 
 func (x EmojiPackScope) Number() protoreflect.EnumNumber {
@@ -226,7 +341,7 @@ func (x EmojiPackScope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EmojiPackScope.Descriptor instead.
 func (EmojiPackScope) EnumDescriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{3}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{5}
 }
 
 // EmojiPackKind mirrors EmojiPackKind.
@@ -263,11 +378,11 @@ func (x EmojiPackKind) String() string {
 }
 
 func (EmojiPackKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_lobehub_v1_conversation_contact_proto_enumTypes[4].Descriptor()
+	return file_lobehub_v1_conversation_contact_proto_enumTypes[6].Descriptor()
 }
 
 func (EmojiPackKind) Type() protoreflect.EnumType {
-	return &file_lobehub_v1_conversation_contact_proto_enumTypes[4]
+	return &file_lobehub_v1_conversation_contact_proto_enumTypes[6]
 }
 
 func (x EmojiPackKind) Number() protoreflect.EnumNumber {
@@ -276,7 +391,7 @@ func (x EmojiPackKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EmojiPackKind.Descriptor instead.
 func (EmojiPackKind) EnumDescriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{4}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{6}
 }
 
 // EmojiPackVisibility mirrors EmojiPackVisibility.
@@ -313,11 +428,11 @@ func (x EmojiPackVisibility) String() string {
 }
 
 func (EmojiPackVisibility) Descriptor() protoreflect.EnumDescriptor {
-	return file_lobehub_v1_conversation_contact_proto_enumTypes[5].Descriptor()
+	return file_lobehub_v1_conversation_contact_proto_enumTypes[7].Descriptor()
 }
 
 func (EmojiPackVisibility) Type() protoreflect.EnumType {
-	return &file_lobehub_v1_conversation_contact_proto_enumTypes[5]
+	return &file_lobehub_v1_conversation_contact_proto_enumTypes[7]
 }
 
 func (x EmojiPackVisibility) Number() protoreflect.EnumNumber {
@@ -326,7 +441,7 @@ func (x EmojiPackVisibility) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EmojiPackVisibility.Descriptor instead.
 func (EmojiPackVisibility) EnumDescriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{5}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{7}
 }
 
 // ContactNullableString is the tri-state string counterpart; wrapper present
@@ -511,29 +626,459 @@ func (x *ContactStringList) GetValues() []string {
 	return nil
 }
 
-// Contact mirrors one public.user_contacts row.
-type Contact struct {
+// ContactUserProfile mirrors ContactUserProfile in packages/types/src/contact.ts.
+type ContactUserProfile struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	WorkspaceId   *string                `protobuf:"bytes,3,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
-	Type          ContactType            `protobuf:"varint,4,opt,name=type,proto3,enum=lobehub.v1.conversation.ContactType" json:"type,omitempty"`
-	ContactUserId *string                `protobuf:"bytes,5,opt,name=contact_user_id,json=contactUserId,proto3,oneof" json:"contact_user_id,omitempty"`
-	AgentId       *string                `protobuf:"bytes,6,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
-	Remark        *string                `protobuf:"bytes,7,opt,name=remark,proto3,oneof" json:"remark,omitempty"`
-	Description   *string                `protobuf:"bytes,8,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Phones        []string               `protobuf:"bytes,9,rep,name=phones,proto3" json:"phones,omitempty"`
-	Metadata      *structpb.Struct       `protobuf:"bytes,10,opt,name=metadata,proto3" json:"metadata,omitempty"`
-	AccessedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Username      *string                `protobuf:"bytes,2,opt,name=username,proto3,oneof" json:"username,omitempty"`
+	FullName      *string                `protobuf:"bytes,3,opt,name=full_name,json=fullName,proto3,oneof" json:"full_name,omitempty"`
+	Avatar        *string                `protobuf:"bytes,4,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *ContactUserProfile) Reset() {
+	*x = ContactUserProfile{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactUserProfile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactUserProfile) ProtoMessage() {}
+
+func (x *ContactUserProfile) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactUserProfile.ProtoReflect.Descriptor instead.
+func (*ContactUserProfile) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ContactUserProfile) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ContactUserProfile) GetUsername() string {
+	if x != nil && x.Username != nil {
+		return *x.Username
+	}
+	return ""
+}
+
+func (x *ContactUserProfile) GetFullName() string {
+	if x != nil && x.FullName != nil {
+		return *x.FullName
+	}
+	return ""
+}
+
+func (x *ContactUserProfile) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+// ContactAgentProfile mirrors ContactAgentProfile; the share id authorizes
+// every run and the profile is read-only aggregation over agents and shares.
+type ContactAgentProfile struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	AgentId         string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Avatar          *string                `protobuf:"bytes,2,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,3,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	Description     *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Name            *string                `protobuf:"bytes,5,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Owner           *ContactUserProfile    `protobuf:"bytes,6,opt,name=owner,proto3" json:"owner,omitempty"`
+	ShareId         string                 `protobuf:"bytes,7,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
+	Slug            *string                `protobuf:"bytes,8,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Title           *string                `protobuf:"bytes,9,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ContactAgentProfile) Reset() {
+	*x = ContactAgentProfile{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactAgentProfile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactAgentProfile) ProtoMessage() {}
+
+func (x *ContactAgentProfile) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactAgentProfile.ProtoReflect.Descriptor instead.
+func (*ContactAgentProfile) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ContactAgentProfile) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetOwner() *ContactUserProfile {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *ContactAgentProfile) GetShareId() string {
+	if x != nil {
+		return x.ShareId
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *ContactAgentProfile) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+// ContactWorkspace names a workspace as the address book shows it.
+type ContactWorkspace struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Avatar        *string                `protobuf:"bytes,3,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContactWorkspace) Reset() {
+	*x = ContactWorkspace{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactWorkspace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactWorkspace) ProtoMessage() {}
+
+func (x *ContactWorkspace) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactWorkspace.ProtoReflect.Descriptor instead.
+func (*ContactWorkspace) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ContactWorkspace) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ContactWorkspace) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContactWorkspace) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+// AddressBookItem mirrors ContactItem in packages/types/src/contact.ts.
+type AddressBookItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          ContactType            `protobuf:"varint,1,opt,name=type,proto3,enum=lobehub.v1.conversation.ContactType" json:"type,omitempty"`
+	User          *ContactUserProfile    `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	Agent         *ContactAgentProfile   `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
+	Available     bool                   `protobuf:"varint,4,opt,name=available,proto3" json:"available,omitempty"`
+	External      bool                   `protobuf:"varint,5,opt,name=external,proto3" json:"external,omitempty"`
+	OpenedToMe    bool                   `protobuf:"varint,6,opt,name=opened_to_me,json=openedToMe,proto3" json:"opened_to_me,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Remark        *string                `protobuf:"bytes,8,opt,name=remark,proto3,oneof" json:"remark,omitempty"`
+	ContactId     string                 `protobuf:"bytes,9,opt,name=contact_id,json=contactId,proto3" json:"contact_id,omitempty"`
+	WorkspaceId   *string                `protobuf:"bytes,10,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddressBookItem) Reset() {
+	*x = AddressBookItem{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddressBookItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddressBookItem) ProtoMessage() {}
+
+func (x *AddressBookItem) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddressBookItem.ProtoReflect.Descriptor instead.
+func (*AddressBookItem) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AddressBookItem) GetType() ContactType {
+	if x != nil {
+		return x.Type
+	}
+	return ContactType_CONTACT_TYPE_UNSPECIFIED
+}
+
+func (x *AddressBookItem) GetUser() *ContactUserProfile {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *AddressBookItem) GetAgent() *ContactAgentProfile {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *AddressBookItem) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *AddressBookItem) GetExternal() bool {
+	if x != nil {
+		return x.External
+	}
+	return false
+}
+
+func (x *AddressBookItem) GetOpenedToMe() bool {
+	if x != nil {
+		return x.OpenedToMe
+	}
+	return false
+}
+
+func (x *AddressBookItem) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *AddressBookItem) GetRemark() string {
+	if x != nil && x.Remark != nil {
+		return *x.Remark
+	}
+	return ""
+}
+
+func (x *AddressBookItem) GetContactId() string {
+	if x != nil {
+		return x.ContactId
+	}
+	return ""
+}
+
+func (x *AddressBookItem) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+// ContactSearchResult mirrors ContactSearchResult in packages/types/src/contact.ts.
+type ContactSearchResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          ContactType            `protobuf:"varint,1,opt,name=type,proto3,enum=lobehub.v1.conversation.ContactType" json:"type,omitempty"`
+	Relation      ContactRelation        `protobuf:"varint,2,opt,name=relation,proto3,enum=lobehub.v1.conversation.ContactRelation" json:"relation,omitempty"`
+	User          *ContactUserProfile    `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	Agent         *ContactAgentProfile   `protobuf:"bytes,4,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContactSearchResult) Reset() {
+	*x = ContactSearchResult{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactSearchResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactSearchResult) ProtoMessage() {}
+
+func (x *ContactSearchResult) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactSearchResult.ProtoReflect.Descriptor instead.
+func (*ContactSearchResult) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ContactSearchResult) GetType() ContactType {
+	if x != nil {
+		return x.Type
+	}
+	return ContactType_CONTACT_TYPE_UNSPECIFIED
+}
+
+func (x *ContactSearchResult) GetRelation() ContactRelation {
+	if x != nil {
+		return x.Relation
+	}
+	return ContactRelation_CONTACT_RELATION_UNSPECIFIED
+}
+
+func (x *ContactSearchResult) GetUser() *ContactUserProfile {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *ContactSearchResult) GetAgent() *ContactAgentProfile {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+// Contact mirrors one public.user_contacts row.
+type Contact struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	UserId             string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	WorkspaceId        *string                `protobuf:"bytes,3,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Type               ContactType            `protobuf:"varint,4,opt,name=type,proto3,enum=lobehub.v1.conversation.ContactType" json:"type,omitempty"`
+	ContactUserId      *string                `protobuf:"bytes,5,opt,name=contact_user_id,json=contactUserId,proto3,oneof" json:"contact_user_id,omitempty"`
+	AgentId            *string                `protobuf:"bytes,6,opt,name=agent_id,json=agentId,proto3,oneof" json:"agent_id,omitempty"`
+	Remark             *string                `protobuf:"bytes,7,opt,name=remark,proto3,oneof" json:"remark,omitempty"`
+	Description        *string                `protobuf:"bytes,8,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Phones             []string               `protobuf:"bytes,9,rep,name=phones,proto3" json:"phones,omitempty"`
+	Metadata           *structpb.Struct       `protobuf:"bytes,10,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	AccessedAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UserProfile        *ContactUserProfile    `protobuf:"bytes,14,opt,name=user_profile,json=userProfile,proto3" json:"user_profile,omitempty"`
+	AgentProfile       *ContactAgentProfile   `protobuf:"bytes,15,opt,name=agent_profile,json=agentProfile,proto3" json:"agent_profile,omitempty"`
+	AgentAvailable     bool                   `protobuf:"varint,16,opt,name=agent_available,json=agentAvailable,proto3" json:"agent_available,omitempty"`
+	ExternalOpenedToMe bool                   `protobuf:"varint,17,opt,name=external_opened_to_me,json=externalOpenedToMe,proto3" json:"external_opened_to_me,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
 func (x *Contact) Reset() {
 	*x = Contact{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[4]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -545,7 +1090,7 @@ func (x *Contact) String() string {
 func (*Contact) ProtoMessage() {}
 
 func (x *Contact) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[4]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +1103,7 @@ func (x *Contact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Contact.ProtoReflect.Descriptor instead.
 func (*Contact) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{4}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Contact) GetId() string {
@@ -652,6 +1197,34 @@ func (x *Contact) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Contact) GetUserProfile() *ContactUserProfile {
+	if x != nil {
+		return x.UserProfile
+	}
+	return nil
+}
+
+func (x *Contact) GetAgentProfile() *ContactAgentProfile {
+	if x != nil {
+		return x.AgentProfile
+	}
+	return nil
+}
+
+func (x *Contact) GetAgentAvailable() bool {
+	if x != nil {
+		return x.AgentAvailable
+	}
+	return false
+}
+
+func (x *Contact) GetExternalOpenedToMe() bool {
+	if x != nil {
+		return x.ExternalOpenedToMe
+	}
+	return false
+}
+
 type CreateContactRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Type          ContactType            `protobuf:"varint,1,opt,name=type,proto3,enum=lobehub.v1.conversation.ContactType" json:"type,omitempty"`
@@ -661,13 +1234,14 @@ type CreateContactRequest struct {
 	Description   *string                `protobuf:"bytes,5,opt,name=description,proto3,oneof" json:"description,omitempty"`
 	Phones        []string               `protobuf:"bytes,6,rep,name=phones,proto3" json:"phones,omitempty"`
 	Metadata      *structpb.Struct       `protobuf:"bytes,7,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	AgentShare    *string                `protobuf:"bytes,8,opt,name=agent_share,json=agentShare,proto3,oneof" json:"agent_share,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateContactRequest) Reset() {
 	*x = CreateContactRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[5]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +1253,7 @@ func (x *CreateContactRequest) String() string {
 func (*CreateContactRequest) ProtoMessage() {}
 
 func (x *CreateContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[5]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +1266,7 @@ func (x *CreateContactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContactRequest.ProtoReflect.Descriptor instead.
 func (*CreateContactRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{5}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateContactRequest) GetType() ContactType {
@@ -744,6 +1318,13 @@ func (x *CreateContactRequest) GetMetadata() *structpb.Struct {
 	return nil
 }
 
+func (x *CreateContactRequest) GetAgentShare() string {
+	if x != nil && x.AgentShare != nil {
+		return *x.AgentShare
+	}
+	return ""
+}
+
 type CreateContactResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Contact       *Contact               `protobuf:"bytes,1,opt,name=contact,proto3" json:"contact,omitempty"`
@@ -753,7 +1334,7 @@ type CreateContactResponse struct {
 
 func (x *CreateContactResponse) Reset() {
 	*x = CreateContactResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[6]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -765,7 +1346,7 @@ func (x *CreateContactResponse) String() string {
 func (*CreateContactResponse) ProtoMessage() {}
 
 func (x *CreateContactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[6]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -778,7 +1359,7 @@ func (x *CreateContactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContactResponse.ProtoReflect.Descriptor instead.
 func (*CreateContactResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{6}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateContactResponse) GetContact() *Contact {
@@ -797,7 +1378,7 @@ type GetContactRequest struct {
 
 func (x *GetContactRequest) Reset() {
 	*x = GetContactRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[7]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +1390,7 @@ func (x *GetContactRequest) String() string {
 func (*GetContactRequest) ProtoMessage() {}
 
 func (x *GetContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[7]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +1403,7 @@ func (x *GetContactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactRequest.ProtoReflect.Descriptor instead.
 func (*GetContactRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{7}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetContactRequest) GetId() string {
@@ -841,7 +1422,7 @@ type GetContactResponse struct {
 
 func (x *GetContactResponse) Reset() {
 	*x = GetContactResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[8]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -853,7 +1434,7 @@ func (x *GetContactResponse) String() string {
 func (*GetContactResponse) ProtoMessage() {}
 
 func (x *GetContactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[8]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -866,7 +1447,7 @@ func (x *GetContactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactResponse.ProtoReflect.Descriptor instead.
 func (*GetContactResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{8}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetContactResponse) GetContact() *Contact {
@@ -889,7 +1470,7 @@ type ListContactsRequest struct {
 
 func (x *ListContactsRequest) Reset() {
 	*x = ListContactsRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[9]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -901,7 +1482,7 @@ func (x *ListContactsRequest) String() string {
 func (*ListContactsRequest) ProtoMessage() {}
 
 func (x *ListContactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[9]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -914,7 +1495,7 @@ func (x *ListContactsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactsRequest.ProtoReflect.Descriptor instead.
 func (*ListContactsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{9}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListContactsRequest) GetType() ContactType {
@@ -962,7 +1543,7 @@ type ListContactsResponse struct {
 
 func (x *ListContactsResponse) Reset() {
 	*x = ListContactsResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[10]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -974,7 +1555,7 @@ func (x *ListContactsResponse) String() string {
 func (*ListContactsResponse) ProtoMessage() {}
 
 func (x *ListContactsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[10]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -987,7 +1568,7 @@ func (x *ListContactsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactsResponse.ProtoReflect.Descriptor instead.
 func (*ListContactsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{10}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListContactsResponse) GetItems() []*Contact {
@@ -1017,7 +1598,7 @@ type UpdateContactRequest struct {
 
 func (x *UpdateContactRequest) Reset() {
 	*x = UpdateContactRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[11]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1610,7 @@ func (x *UpdateContactRequest) String() string {
 func (*UpdateContactRequest) ProtoMessage() {}
 
 func (x *UpdateContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[11]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1623,7 @@ func (x *UpdateContactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContactRequest.ProtoReflect.Descriptor instead.
 func (*UpdateContactRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{11}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateContactRequest) GetId() string {
@@ -1089,7 +1670,7 @@ type UpdateContactResponse struct {
 
 func (x *UpdateContactResponse) Reset() {
 	*x = UpdateContactResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[12]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1682,7 @@ func (x *UpdateContactResponse) String() string {
 func (*UpdateContactResponse) ProtoMessage() {}
 
 func (x *UpdateContactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[12]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1695,7 @@ func (x *UpdateContactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContactResponse.ProtoReflect.Descriptor instead.
 func (*UpdateContactResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{12}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateContactResponse) GetContact() *Contact {
@@ -1133,7 +1714,7 @@ type DeleteContactRequest struct {
 
 func (x *DeleteContactRequest) Reset() {
 	*x = DeleteContactRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[13]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1145,7 +1726,7 @@ func (x *DeleteContactRequest) String() string {
 func (*DeleteContactRequest) ProtoMessage() {}
 
 func (x *DeleteContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[13]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1158,7 +1739,7 @@ func (x *DeleteContactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactRequest.ProtoReflect.Descriptor instead.
 func (*DeleteContactRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{13}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeleteContactRequest) GetId() string {
@@ -1177,7 +1758,7 @@ type DeleteContactResponse struct {
 
 func (x *DeleteContactResponse) Reset() {
 	*x = DeleteContactResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[14]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1189,7 +1770,7 @@ func (x *DeleteContactResponse) String() string {
 func (*DeleteContactResponse) ProtoMessage() {}
 
 func (x *DeleteContactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[14]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1202,7 +1783,7 @@ func (x *DeleteContactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactResponse.ProtoReflect.Descriptor instead.
 func (*DeleteContactResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{14}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteContactResponse) GetDeleted() int64 {
@@ -1210,6 +1791,910 @@ func (x *DeleteContactResponse) GetDeleted() int64 {
 		return x.Deleted
 	}
 	return 0
+}
+
+type GetContactScopeRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContactScopeRoleRequest) Reset() {
+	*x = GetContactScopeRoleRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContactScopeRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContactScopeRoleRequest) ProtoMessage() {}
+
+func (x *GetContactScopeRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContactScopeRoleRequest.ProtoReflect.Descriptor instead.
+func (*GetContactScopeRoleRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{20}
+}
+
+type GetContactScopeRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          ContactScopeRole       `protobuf:"varint,1,opt,name=role,proto3,enum=lobehub.v1.conversation.ContactScopeRole" json:"role,omitempty"`
+	MemberRole    string                 `protobuf:"bytes,2,opt,name=member_role,json=memberRole,proto3" json:"member_role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContactScopeRoleResponse) Reset() {
+	*x = GetContactScopeRoleResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContactScopeRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContactScopeRoleResponse) ProtoMessage() {}
+
+func (x *GetContactScopeRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContactScopeRoleResponse.ProtoReflect.Descriptor instead.
+func (*GetContactScopeRoleResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetContactScopeRoleResponse) GetRole() ContactScopeRole {
+	if x != nil {
+		return x.Role
+	}
+	return ContactScopeRole_CONTACT_SCOPE_ROLE_UNSPECIFIED
+}
+
+func (x *GetContactScopeRoleResponse) GetMemberRole() string {
+	if x != nil {
+		return x.MemberRole
+	}
+	return ""
+}
+
+type ListAddressBookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAddressBookRequest) Reset() {
+	*x = ListAddressBookRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAddressBookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAddressBookRequest) ProtoMessage() {}
+
+func (x *ListAddressBookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAddressBookRequest.ProtoReflect.Descriptor instead.
+func (*ListAddressBookRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{22}
+}
+
+type ListAddressBookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*AddressBookItem     `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAddressBookResponse) Reset() {
+	*x = ListAddressBookResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAddressBookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAddressBookResponse) ProtoMessage() {}
+
+func (x *ListAddressBookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAddressBookResponse.ProtoReflect.Descriptor instead.
+func (*ListAddressBookResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListAddressBookResponse) GetItems() []*AddressBookItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type SearchContactsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchContactsRequest) Reset() {
+	*x = SearchContactsRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchContactsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchContactsRequest) ProtoMessage() {}
+
+func (x *SearchContactsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchContactsRequest.ProtoReflect.Descriptor instead.
+func (*SearchContactsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SearchContactsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+type SearchContactsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*ContactSearchResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchContactsResponse) Reset() {
+	*x = SearchContactsResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchContactsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchContactsResponse) ProtoMessage() {}
+
+func (x *SearchContactsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchContactsResponse.ProtoReflect.Descriptor instead.
+func (*SearchContactsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SearchContactsResponse) GetResults() []*ContactSearchResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type GetContactRelationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContactRelationRequest) Reset() {
+	*x = GetContactRelationRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContactRelationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContactRelationRequest) ProtoMessage() {}
+
+func (x *GetContactRelationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContactRelationRequest.ProtoReflect.Descriptor instead.
+func (*GetContactRelationRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetContactRelationRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type GetContactRelationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Relation      ContactRelation        `protobuf:"varint,1,opt,name=relation,proto3,enum=lobehub.v1.conversation.ContactRelation" json:"relation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContactRelationResponse) Reset() {
+	*x = GetContactRelationResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContactRelationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContactRelationResponse) ProtoMessage() {}
+
+func (x *GetContactRelationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContactRelationResponse.ProtoReflect.Descriptor instead.
+func (*GetContactRelationResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GetContactRelationResponse) GetRelation() ContactRelation {
+	if x != nil {
+		return x.Relation
+	}
+	return ContactRelation_CONTACT_RELATION_UNSPECIFIED
+}
+
+type ListPeopleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         *int32                 `protobuf:"varint,1,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	Query         *string                `protobuf:"bytes,2,opt,name=query,proto3,oneof" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPeopleRequest) Reset() {
+	*x = ListPeopleRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPeopleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPeopleRequest) ProtoMessage() {}
+
+func (x *ListPeopleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPeopleRequest.ProtoReflect.Descriptor instead.
+func (*ListPeopleRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListPeopleRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ListPeopleRequest) GetQuery() string {
+	if x != nil && x.Query != nil {
+		return *x.Query
+	}
+	return ""
+}
+
+type ListPeopleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	People        []*ContactUserProfile  `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
+	HasMore       bool                   `protobuf:"varint,2,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPeopleResponse) Reset() {
+	*x = ListPeopleResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPeopleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPeopleResponse) ProtoMessage() {}
+
+func (x *ListPeopleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPeopleResponse.ProtoReflect.Descriptor instead.
+func (*ListPeopleResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ListPeopleResponse) GetPeople() []*ContactUserProfile {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+func (x *ListPeopleResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+type GetContactProfileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContactProfileRequest) Reset() {
+	*x = GetContactProfileRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContactProfileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContactProfileRequest) ProtoMessage() {}
+
+func (x *GetContactProfileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContactProfileRequest.ProtoReflect.Descriptor instead.
+func (*GetContactProfileRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetContactProfileRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type GetContactProfileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *ContactUserProfile    `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Relation      ContactRelation        `protobuf:"varint,2,opt,name=relation,proto3,enum=lobehub.v1.conversation.ContactRelation" json:"relation,omitempty"`
+	SharedAgents  []*ContactAgentProfile `protobuf:"bytes,3,rep,name=shared_agents,json=sharedAgents,proto3" json:"shared_agents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContactProfileResponse) Reset() {
+	*x = GetContactProfileResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContactProfileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContactProfileResponse) ProtoMessage() {}
+
+func (x *GetContactProfileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContactProfileResponse.ProtoReflect.Descriptor instead.
+func (*GetContactProfileResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetContactProfileResponse) GetUser() *ContactUserProfile {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *GetContactProfileResponse) GetRelation() ContactRelation {
+	if x != nil {
+		return x.Relation
+	}
+	return ContactRelation_CONTACT_RELATION_UNSPECIFIED
+}
+
+func (x *GetContactProfileResponse) GetSharedAgents() []*ContactAgentProfile {
+	if x != nil {
+		return x.SharedAgents
+	}
+	return nil
+}
+
+type ResolveAgentShareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Share         string                 `protobuf:"bytes,1,opt,name=share,proto3" json:"share,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveAgentShareRequest) Reset() {
+	*x = ResolveAgentShareRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveAgentShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveAgentShareRequest) ProtoMessage() {}
+
+func (x *ResolveAgentShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveAgentShareRequest.ProtoReflect.Descriptor instead.
+func (*ResolveAgentShareRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ResolveAgentShareRequest) GetShare() string {
+	if x != nil {
+		return x.Share
+	}
+	return ""
+}
+
+type ResolveAgentShareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         *ContactAgentProfile   `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	Relation      ContactRelation        `protobuf:"varint,2,opt,name=relation,proto3,enum=lobehub.v1.conversation.ContactRelation" json:"relation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveAgentShareResponse) Reset() {
+	*x = ResolveAgentShareResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveAgentShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveAgentShareResponse) ProtoMessage() {}
+
+func (x *ResolveAgentShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveAgentShareResponse.ProtoReflect.Descriptor instead.
+func (*ResolveAgentShareResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ResolveAgentShareResponse) GetAgent() *ContactAgentProfile {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *ResolveAgentShareResponse) GetRelation() ContactRelation {
+	if x != nil {
+		return x.Relation
+	}
+	return ContactRelation_CONTACT_RELATION_UNSPECIFIED
+}
+
+type ListExternalWorkspacesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExternalWorkspacesRequest) Reset() {
+	*x = ListExternalWorkspacesRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExternalWorkspacesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExternalWorkspacesRequest) ProtoMessage() {}
+
+func (x *ListExternalWorkspacesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExternalWorkspacesRequest.ProtoReflect.Descriptor instead.
+func (*ListExternalWorkspacesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{34}
+}
+
+type ListExternalWorkspacesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workspaces    []*ContactWorkspace    `protobuf:"bytes,1,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExternalWorkspacesResponse) Reset() {
+	*x = ListExternalWorkspacesResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExternalWorkspacesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExternalWorkspacesResponse) ProtoMessage() {}
+
+func (x *ListExternalWorkspacesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExternalWorkspacesResponse.ProtoReflect.Descriptor instead.
+func (*ListExternalWorkspacesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListExternalWorkspacesResponse) GetWorkspaces() []*ContactWorkspace {
+	if x != nil {
+		return x.Workspaces
+	}
+	return nil
+}
+
+type OpenToExternalRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenToExternalRequest) Reset() {
+	*x = OpenToExternalRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenToExternalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenToExternalRequest) ProtoMessage() {}
+
+func (x *OpenToExternalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenToExternalRequest.ProtoReflect.Descriptor instead.
+func (*OpenToExternalRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *OpenToExternalRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type OpenToExternalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenToExternalResponse) Reset() {
+	*x = OpenToExternalResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenToExternalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenToExternalResponse) ProtoMessage() {}
+
+func (x *OpenToExternalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenToExternalResponse.ProtoReflect.Descriptor instead.
+func (*OpenToExternalResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *OpenToExternalResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+type RemoveExternalRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveExternalRequest) Reset() {
+	*x = RemoveExternalRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveExternalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveExternalRequest) ProtoMessage() {}
+
+func (x *RemoveExternalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveExternalRequest.ProtoReflect.Descriptor instead.
+func (*RemoveExternalRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *RemoveExternalRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RemoveExternalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveExternalResponse) Reset() {
+	*x = RemoveExternalResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveExternalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveExternalResponse) ProtoMessage() {}
+
+func (x *RemoveExternalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveExternalResponse.ProtoReflect.Descriptor instead.
+func (*RemoveExternalResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *RemoveExternalResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
 }
 
 // ContactRequest mirrors one public.user_contact_requests row.
@@ -1232,7 +2717,7 @@ type ContactRequest struct {
 
 func (x *ContactRequest) Reset() {
 	*x = ContactRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[15]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +2729,7 @@ func (x *ContactRequest) String() string {
 func (*ContactRequest) ProtoMessage() {}
 
 func (x *ContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[15]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +2742,7 @@ func (x *ContactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactRequest.ProtoReflect.Descriptor instead.
 func (*ContactRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{15}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ContactRequest) GetId() string {
@@ -1348,7 +2833,7 @@ type SendContactRequestRequest struct {
 
 func (x *SendContactRequestRequest) Reset() {
 	*x = SendContactRequestRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[16]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +2845,7 @@ func (x *SendContactRequestRequest) String() string {
 func (*SendContactRequestRequest) ProtoMessage() {}
 
 func (x *SendContactRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[16]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +2858,7 @@ func (x *SendContactRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendContactRequestRequest.ProtoReflect.Descriptor instead.
 func (*SendContactRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{16}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SendContactRequestRequest) GetAddresseeId() string {
@@ -1406,7 +2891,7 @@ type SendContactRequestResponse struct {
 
 func (x *SendContactRequestResponse) Reset() {
 	*x = SendContactRequestResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[17]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1418,7 +2903,7 @@ func (x *SendContactRequestResponse) String() string {
 func (*SendContactRequestResponse) ProtoMessage() {}
 
 func (x *SendContactRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[17]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1431,7 +2916,7 @@ func (x *SendContactRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendContactRequestResponse.ProtoReflect.Descriptor instead.
 func (*SendContactRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{17}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SendContactRequestResponse) GetRequest() *ContactRequest {
@@ -1450,7 +2935,7 @@ type GetContactRequestRequest struct {
 
 func (x *GetContactRequestRequest) Reset() {
 	*x = GetContactRequestRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[18]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1462,7 +2947,7 @@ func (x *GetContactRequestRequest) String() string {
 func (*GetContactRequestRequest) ProtoMessage() {}
 
 func (x *GetContactRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[18]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1475,7 +2960,7 @@ func (x *GetContactRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactRequestRequest.ProtoReflect.Descriptor instead.
 func (*GetContactRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{18}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetContactRequestRequest) GetId() string {
@@ -1494,7 +2979,7 @@ type GetContactRequestResponse struct {
 
 func (x *GetContactRequestResponse) Reset() {
 	*x = GetContactRequestResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[19]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +2991,7 @@ func (x *GetContactRequestResponse) String() string {
 func (*GetContactRequestResponse) ProtoMessage() {}
 
 func (x *GetContactRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[19]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +3004,7 @@ func (x *GetContactRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactRequestResponse.ProtoReflect.Descriptor instead.
 func (*GetContactRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{19}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetContactRequestResponse) GetRequest() *ContactRequest {
@@ -1541,7 +3026,7 @@ type ListContactRequestsRequest struct {
 
 func (x *ListContactRequestsRequest) Reset() {
 	*x = ListContactRequestsRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[20]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1553,7 +3038,7 @@ func (x *ListContactRequestsRequest) String() string {
 func (*ListContactRequestsRequest) ProtoMessage() {}
 
 func (x *ListContactRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[20]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1566,7 +3051,7 @@ func (x *ListContactRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListContactRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{20}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListContactRequestsRequest) GetDirection() ContactRequestDirection {
@@ -1607,7 +3092,7 @@ type ListContactRequestsResponse struct {
 
 func (x *ListContactRequestsResponse) Reset() {
 	*x = ListContactRequestsResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[21]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1619,7 +3104,7 @@ func (x *ListContactRequestsResponse) String() string {
 func (*ListContactRequestsResponse) ProtoMessage() {}
 
 func (x *ListContactRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[21]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1632,7 +3117,7 @@ func (x *ListContactRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListContactRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{21}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListContactRequestsResponse) GetItems() []*ContactRequest {
@@ -1658,7 +3143,7 @@ type AcceptContactRequestRequest struct {
 
 func (x *AcceptContactRequestRequest) Reset() {
 	*x = AcceptContactRequestRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[22]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +3155,7 @@ func (x *AcceptContactRequestRequest) String() string {
 func (*AcceptContactRequestRequest) ProtoMessage() {}
 
 func (x *AcceptContactRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[22]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +3168,7 @@ func (x *AcceptContactRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptContactRequestRequest.ProtoReflect.Descriptor instead.
 func (*AcceptContactRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{22}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AcceptContactRequestRequest) GetId() string {
@@ -1702,7 +3187,7 @@ type AcceptContactRequestResponse struct {
 
 func (x *AcceptContactRequestResponse) Reset() {
 	*x = AcceptContactRequestResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[23]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1714,7 +3199,7 @@ func (x *AcceptContactRequestResponse) String() string {
 func (*AcceptContactRequestResponse) ProtoMessage() {}
 
 func (x *AcceptContactRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[23]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1727,7 +3212,7 @@ func (x *AcceptContactRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptContactRequestResponse.ProtoReflect.Descriptor instead.
 func (*AcceptContactRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{23}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AcceptContactRequestResponse) GetRequest() *ContactRequest {
@@ -1746,7 +3231,7 @@ type DeclineContactRequestRequest struct {
 
 func (x *DeclineContactRequestRequest) Reset() {
 	*x = DeclineContactRequestRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[24]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1758,7 +3243,7 @@ func (x *DeclineContactRequestRequest) String() string {
 func (*DeclineContactRequestRequest) ProtoMessage() {}
 
 func (x *DeclineContactRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[24]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1771,7 +3256,7 @@ func (x *DeclineContactRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineContactRequestRequest.ProtoReflect.Descriptor instead.
 func (*DeclineContactRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{24}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeclineContactRequestRequest) GetId() string {
@@ -1790,7 +3275,7 @@ type DeclineContactRequestResponse struct {
 
 func (x *DeclineContactRequestResponse) Reset() {
 	*x = DeclineContactRequestResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[25]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +3287,7 @@ func (x *DeclineContactRequestResponse) String() string {
 func (*DeclineContactRequestResponse) ProtoMessage() {}
 
 func (x *DeclineContactRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[25]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +3300,7 @@ func (x *DeclineContactRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineContactRequestResponse.ProtoReflect.Descriptor instead.
 func (*DeclineContactRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{25}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DeclineContactRequestResponse) GetRequest() *ContactRequest {
@@ -1834,7 +3319,7 @@ type CancelContactRequestRequest struct {
 
 func (x *CancelContactRequestRequest) Reset() {
 	*x = CancelContactRequestRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[26]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1846,7 +3331,7 @@ func (x *CancelContactRequestRequest) String() string {
 func (*CancelContactRequestRequest) ProtoMessage() {}
 
 func (x *CancelContactRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[26]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1859,7 +3344,7 @@ func (x *CancelContactRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelContactRequestRequest.ProtoReflect.Descriptor instead.
 func (*CancelContactRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{26}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *CancelContactRequestRequest) GetId() string {
@@ -1878,7 +3363,7 @@ type CancelContactRequestResponse struct {
 
 func (x *CancelContactRequestResponse) Reset() {
 	*x = CancelContactRequestResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[27]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1890,7 +3375,7 @@ func (x *CancelContactRequestResponse) String() string {
 func (*CancelContactRequestResponse) ProtoMessage() {}
 
 func (x *CancelContactRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[27]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1903,7 +3388,7 @@ func (x *CancelContactRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelContactRequestResponse.ProtoReflect.Descriptor instead.
 func (*CancelContactRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{27}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CancelContactRequestResponse) GetRequest() *ContactRequest {
@@ -1930,7 +3415,7 @@ type ContactTag struct {
 
 func (x *ContactTag) Reset() {
 	*x = ContactTag{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[28]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1942,7 +3427,7 @@ func (x *ContactTag) String() string {
 func (*ContactTag) ProtoMessage() {}
 
 func (x *ContactTag) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[28]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1955,7 +3440,7 @@ func (x *ContactTag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactTag.ProtoReflect.Descriptor instead.
 func (*ContactTag) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{28}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ContactTag) GetId() string {
@@ -2025,7 +3510,7 @@ type CreateContactTagRequest struct {
 
 func (x *CreateContactTagRequest) Reset() {
 	*x = CreateContactTagRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[29]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2037,7 +3522,7 @@ func (x *CreateContactTagRequest) String() string {
 func (*CreateContactTagRequest) ProtoMessage() {}
 
 func (x *CreateContactTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[29]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2050,7 +3535,7 @@ func (x *CreateContactTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContactTagRequest.ProtoReflect.Descriptor instead.
 func (*CreateContactTagRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{29}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CreateContactTagRequest) GetName() string {
@@ -2083,7 +3568,7 @@ type CreateContactTagResponse struct {
 
 func (x *CreateContactTagResponse) Reset() {
 	*x = CreateContactTagResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[30]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2095,7 +3580,7 @@ func (x *CreateContactTagResponse) String() string {
 func (*CreateContactTagResponse) ProtoMessage() {}
 
 func (x *CreateContactTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[30]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2108,7 +3593,7 @@ func (x *CreateContactTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContactTagResponse.ProtoReflect.Descriptor instead.
 func (*CreateContactTagResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{30}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CreateContactTagResponse) GetTag() *ContactTag {
@@ -2127,7 +3612,7 @@ type GetContactTagRequest struct {
 
 func (x *GetContactTagRequest) Reset() {
 	*x = GetContactTagRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[31]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2139,7 +3624,7 @@ func (x *GetContactTagRequest) String() string {
 func (*GetContactTagRequest) ProtoMessage() {}
 
 func (x *GetContactTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[31]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2152,7 +3637,7 @@ func (x *GetContactTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactTagRequest.ProtoReflect.Descriptor instead.
 func (*GetContactTagRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{31}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GetContactTagRequest) GetId() string {
@@ -2171,7 +3656,7 @@ type GetContactTagResponse struct {
 
 func (x *GetContactTagResponse) Reset() {
 	*x = GetContactTagResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[32]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2183,7 +3668,7 @@ func (x *GetContactTagResponse) String() string {
 func (*GetContactTagResponse) ProtoMessage() {}
 
 func (x *GetContactTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[32]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2196,7 +3681,7 @@ func (x *GetContactTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContactTagResponse.ProtoReflect.Descriptor instead.
 func (*GetContactTagResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{32}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetContactTagResponse) GetTag() *ContactTag {
@@ -2216,7 +3701,7 @@ type ListContactTagsRequest struct {
 
 func (x *ListContactTagsRequest) Reset() {
 	*x = ListContactTagsRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[33]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2228,7 +3713,7 @@ func (x *ListContactTagsRequest) String() string {
 func (*ListContactTagsRequest) ProtoMessage() {}
 
 func (x *ListContactTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[33]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2241,7 +3726,7 @@ func (x *ListContactTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactTagsRequest.ProtoReflect.Descriptor instead.
 func (*ListContactTagsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{33}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListContactTagsRequest) GetCurrent() int32 {
@@ -2268,7 +3753,7 @@ type ListContactTagsResponse struct {
 
 func (x *ListContactTagsResponse) Reset() {
 	*x = ListContactTagsResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[34]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2280,7 +3765,7 @@ func (x *ListContactTagsResponse) String() string {
 func (*ListContactTagsResponse) ProtoMessage() {}
 
 func (x *ListContactTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[34]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2293,7 +3778,7 @@ func (x *ListContactTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactTagsResponse.ProtoReflect.Descriptor instead.
 func (*ListContactTagsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{34}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListContactTagsResponse) GetItems() []*ContactTag {
@@ -2322,7 +3807,7 @@ type UpdateContactTagRequest struct {
 
 func (x *UpdateContactTagRequest) Reset() {
 	*x = UpdateContactTagRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[35]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2334,7 +3819,7 @@ func (x *UpdateContactTagRequest) String() string {
 func (*UpdateContactTagRequest) ProtoMessage() {}
 
 func (x *UpdateContactTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[35]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2347,7 +3832,7 @@ func (x *UpdateContactTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContactTagRequest.ProtoReflect.Descriptor instead.
 func (*UpdateContactTagRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{35}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *UpdateContactTagRequest) GetId() string {
@@ -2387,7 +3872,7 @@ type UpdateContactTagResponse struct {
 
 func (x *UpdateContactTagResponse) Reset() {
 	*x = UpdateContactTagResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[36]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2399,7 +3884,7 @@ func (x *UpdateContactTagResponse) String() string {
 func (*UpdateContactTagResponse) ProtoMessage() {}
 
 func (x *UpdateContactTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[36]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2412,7 +3897,7 @@ func (x *UpdateContactTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContactTagResponse.ProtoReflect.Descriptor instead.
 func (*UpdateContactTagResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{36}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *UpdateContactTagResponse) GetTag() *ContactTag {
@@ -2431,7 +3916,7 @@ type DeleteContactTagRequest struct {
 
 func (x *DeleteContactTagRequest) Reset() {
 	*x = DeleteContactTagRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[37]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2443,7 +3928,7 @@ func (x *DeleteContactTagRequest) String() string {
 func (*DeleteContactTagRequest) ProtoMessage() {}
 
 func (x *DeleteContactTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[37]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2456,7 +3941,7 @@ func (x *DeleteContactTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactTagRequest.ProtoReflect.Descriptor instead.
 func (*DeleteContactTagRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{37}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *DeleteContactTagRequest) GetId() string {
@@ -2475,7 +3960,7 @@ type DeleteContactTagResponse struct {
 
 func (x *DeleteContactTagResponse) Reset() {
 	*x = DeleteContactTagResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[38]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +3972,7 @@ func (x *DeleteContactTagResponse) String() string {
 func (*DeleteContactTagResponse) ProtoMessage() {}
 
 func (x *DeleteContactTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[38]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +3985,7 @@ func (x *DeleteContactTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactTagResponse.ProtoReflect.Descriptor instead.
 func (*DeleteContactTagResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{38}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DeleteContactTagResponse) GetDeleted() int64 {
@@ -2526,7 +4011,7 @@ type ContactTagAssignment struct {
 
 func (x *ContactTagAssignment) Reset() {
 	*x = ContactTagAssignment{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[39]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2538,7 +4023,7 @@ func (x *ContactTagAssignment) String() string {
 func (*ContactTagAssignment) ProtoMessage() {}
 
 func (x *ContactTagAssignment) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[39]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2551,7 +4036,7 @@ func (x *ContactTagAssignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactTagAssignment.ProtoReflect.Descriptor instead.
 func (*ContactTagAssignment) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{39}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ContactTagAssignment) GetId() string {
@@ -2613,7 +4098,7 @@ type AssignContactTagRequest struct {
 
 func (x *AssignContactTagRequest) Reset() {
 	*x = AssignContactTagRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[40]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2625,7 +4110,7 @@ func (x *AssignContactTagRequest) String() string {
 func (*AssignContactTagRequest) ProtoMessage() {}
 
 func (x *AssignContactTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[40]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2638,7 +4123,7 @@ func (x *AssignContactTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignContactTagRequest.ProtoReflect.Descriptor instead.
 func (*AssignContactTagRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{40}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *AssignContactTagRequest) GetTagId() string {
@@ -2664,7 +4149,7 @@ type AssignContactTagResponse struct {
 
 func (x *AssignContactTagResponse) Reset() {
 	*x = AssignContactTagResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[41]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2676,7 +4161,7 @@ func (x *AssignContactTagResponse) String() string {
 func (*AssignContactTagResponse) ProtoMessage() {}
 
 func (x *AssignContactTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[41]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2689,7 +4174,7 @@ func (x *AssignContactTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignContactTagResponse.ProtoReflect.Descriptor instead.
 func (*AssignContactTagResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{41}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *AssignContactTagResponse) GetAssignment() *ContactTagAssignment {
@@ -2709,7 +4194,7 @@ type UnassignContactTagRequest struct {
 
 func (x *UnassignContactTagRequest) Reset() {
 	*x = UnassignContactTagRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[42]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2721,7 +4206,7 @@ func (x *UnassignContactTagRequest) String() string {
 func (*UnassignContactTagRequest) ProtoMessage() {}
 
 func (x *UnassignContactTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[42]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2734,7 +4219,7 @@ func (x *UnassignContactTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnassignContactTagRequest.ProtoReflect.Descriptor instead.
 func (*UnassignContactTagRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{42}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *UnassignContactTagRequest) GetTagId() string {
@@ -2760,7 +4245,7 @@ type UnassignContactTagResponse struct {
 
 func (x *UnassignContactTagResponse) Reset() {
 	*x = UnassignContactTagResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[43]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2772,7 +4257,7 @@ func (x *UnassignContactTagResponse) String() string {
 func (*UnassignContactTagResponse) ProtoMessage() {}
 
 func (x *UnassignContactTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[43]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2785,7 +4270,7 @@ func (x *UnassignContactTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnassignContactTagResponse.ProtoReflect.Descriptor instead.
 func (*UnassignContactTagResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{43}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *UnassignContactTagResponse) GetDeleted() int64 {
@@ -2804,7 +4289,7 @@ type ListContactTagsForContactRequest struct {
 
 func (x *ListContactTagsForContactRequest) Reset() {
 	*x = ListContactTagsForContactRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[44]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2816,7 +4301,7 @@ func (x *ListContactTagsForContactRequest) String() string {
 func (*ListContactTagsForContactRequest) ProtoMessage() {}
 
 func (x *ListContactTagsForContactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[44]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2829,7 +4314,7 @@ func (x *ListContactTagsForContactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactTagsForContactRequest.ProtoReflect.Descriptor instead.
 func (*ListContactTagsForContactRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{44}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListContactTagsForContactRequest) GetContactId() string {
@@ -2848,7 +4333,7 @@ type ListContactTagsForContactResponse struct {
 
 func (x *ListContactTagsForContactResponse) Reset() {
 	*x = ListContactTagsForContactResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[45]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2860,7 +4345,7 @@ func (x *ListContactTagsForContactResponse) String() string {
 func (*ListContactTagsForContactResponse) ProtoMessage() {}
 
 func (x *ListContactTagsForContactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[45]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2873,7 +4358,7 @@ func (x *ListContactTagsForContactResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListContactTagsForContactResponse.ProtoReflect.Descriptor instead.
 func (*ListContactTagsForContactResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{45}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListContactTagsForContactResponse) GetItems() []*ContactTag {
@@ -2894,7 +4379,7 @@ type ListTagContactsRequest struct {
 
 func (x *ListTagContactsRequest) Reset() {
 	*x = ListTagContactsRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[46]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2906,7 +4391,7 @@ func (x *ListTagContactsRequest) String() string {
 func (*ListTagContactsRequest) ProtoMessage() {}
 
 func (x *ListTagContactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[46]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2919,7 +4404,7 @@ func (x *ListTagContactsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTagContactsRequest.ProtoReflect.Descriptor instead.
 func (*ListTagContactsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{46}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListTagContactsRequest) GetTagId() string {
@@ -2953,7 +4438,7 @@ type ListTagContactsResponse struct {
 
 func (x *ListTagContactsResponse) Reset() {
 	*x = ListTagContactsResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[47]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2965,7 +4450,7 @@ func (x *ListTagContactsResponse) String() string {
 func (*ListTagContactsResponse) ProtoMessage() {}
 
 func (x *ListTagContactsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[47]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2978,7 +4463,7 @@ func (x *ListTagContactsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTagContactsResponse.ProtoReflect.Descriptor instead.
 func (*ListTagContactsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{47}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListTagContactsResponse) GetItems() []*Contact {
@@ -3015,7 +4500,7 @@ type EmojiPack struct {
 
 func (x *EmojiPack) Reset() {
 	*x = EmojiPack{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[48]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3027,7 +4512,7 @@ func (x *EmojiPack) String() string {
 func (*EmojiPack) ProtoMessage() {}
 
 func (x *EmojiPack) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[48]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3040,7 +4525,7 @@ func (x *EmojiPack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmojiPack.ProtoReflect.Descriptor instead.
 func (*EmojiPack) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{48}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *EmojiPack) GetId() string {
@@ -3145,7 +4630,7 @@ type CustomEmoji struct {
 
 func (x *CustomEmoji) Reset() {
 	*x = CustomEmoji{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[49]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3157,7 +4642,7 @@ func (x *CustomEmoji) String() string {
 func (*CustomEmoji) ProtoMessage() {}
 
 func (x *CustomEmoji) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[49]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3170,7 +4655,7 @@ func (x *CustomEmoji) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomEmoji.ProtoReflect.Descriptor instead.
 func (*CustomEmoji) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{49}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *CustomEmoji) GetId() string {
@@ -3294,7 +4779,7 @@ type UserEmojiPack struct {
 
 func (x *UserEmojiPack) Reset() {
 	*x = UserEmojiPack{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[50]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3306,7 +4791,7 @@ func (x *UserEmojiPack) String() string {
 func (*UserEmojiPack) ProtoMessage() {}
 
 func (x *UserEmojiPack) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[50]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3319,7 +4804,7 @@ func (x *UserEmojiPack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserEmojiPack.ProtoReflect.Descriptor instead.
 func (*UserEmojiPack) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{50}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UserEmojiPack) GetId() string {
@@ -3377,7 +4862,7 @@ type ListEmojiPacksRequest struct {
 
 func (x *ListEmojiPacksRequest) Reset() {
 	*x = ListEmojiPacksRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[51]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3389,7 +4874,7 @@ func (x *ListEmojiPacksRequest) String() string {
 func (*ListEmojiPacksRequest) ProtoMessage() {}
 
 func (x *ListEmojiPacksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[51]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3402,7 +4887,7 @@ func (x *ListEmojiPacksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEmojiPacksRequest.ProtoReflect.Descriptor instead.
 func (*ListEmojiPacksRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{51}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ListEmojiPacksRequest) GetScope() EmojiPackScope {
@@ -3450,7 +4935,7 @@ type ListEmojiPacksResponse struct {
 
 func (x *ListEmojiPacksResponse) Reset() {
 	*x = ListEmojiPacksResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[52]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3462,7 +4947,7 @@ func (x *ListEmojiPacksResponse) String() string {
 func (*ListEmojiPacksResponse) ProtoMessage() {}
 
 func (x *ListEmojiPacksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[52]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3475,7 +4960,7 @@ func (x *ListEmojiPacksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEmojiPacksResponse.ProtoReflect.Descriptor instead.
 func (*ListEmojiPacksResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{52}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ListEmojiPacksResponse) GetItems() []*UserEmojiPack {
@@ -3501,7 +4986,7 @@ type GetEmojiPackRequest struct {
 
 func (x *GetEmojiPackRequest) Reset() {
 	*x = GetEmojiPackRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[53]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3513,7 +4998,7 @@ func (x *GetEmojiPackRequest) String() string {
 func (*GetEmojiPackRequest) ProtoMessage() {}
 
 func (x *GetEmojiPackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[53]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3526,7 +5011,7 @@ func (x *GetEmojiPackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEmojiPackRequest.ProtoReflect.Descriptor instead.
 func (*GetEmojiPackRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{53}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *GetEmojiPackRequest) GetPackId() string {
@@ -3549,7 +5034,7 @@ type GetEmojiPackResponse struct {
 
 func (x *GetEmojiPackResponse) Reset() {
 	*x = GetEmojiPackResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[54]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3561,7 +5046,7 @@ func (x *GetEmojiPackResponse) String() string {
 func (*GetEmojiPackResponse) ProtoMessage() {}
 
 func (x *GetEmojiPackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[54]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3574,7 +5059,7 @@ func (x *GetEmojiPackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEmojiPackResponse.ProtoReflect.Descriptor instead.
 func (*GetEmojiPackResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{54}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *GetEmojiPackResponse) GetPack() *EmojiPack {
@@ -3622,7 +5107,7 @@ type AddUserEmojiPackRequest struct {
 
 func (x *AddUserEmojiPackRequest) Reset() {
 	*x = AddUserEmojiPackRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[55]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3634,7 +5119,7 @@ func (x *AddUserEmojiPackRequest) String() string {
 func (*AddUserEmojiPackRequest) ProtoMessage() {}
 
 func (x *AddUserEmojiPackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[55]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3647,7 +5132,7 @@ func (x *AddUserEmojiPackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddUserEmojiPackRequest.ProtoReflect.Descriptor instead.
 func (*AddUserEmojiPackRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{55}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *AddUserEmojiPackRequest) GetPackId() string {
@@ -3673,7 +5158,7 @@ type AddUserEmojiPackResponse struct {
 
 func (x *AddUserEmojiPackResponse) Reset() {
 	*x = AddUserEmojiPackResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[56]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3685,7 +5170,7 @@ func (x *AddUserEmojiPackResponse) String() string {
 func (*AddUserEmojiPackResponse) ProtoMessage() {}
 
 func (x *AddUserEmojiPackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[56]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3698,7 +5183,7 @@ func (x *AddUserEmojiPackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddUserEmojiPackResponse.ProtoReflect.Descriptor instead.
 func (*AddUserEmojiPackResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{56}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *AddUserEmojiPackResponse) GetItem() *UserEmojiPack {
@@ -3718,7 +5203,7 @@ type UpdateUserEmojiPackRequest struct {
 
 func (x *UpdateUserEmojiPackRequest) Reset() {
 	*x = UpdateUserEmojiPackRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[57]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3730,7 +5215,7 @@ func (x *UpdateUserEmojiPackRequest) String() string {
 func (*UpdateUserEmojiPackRequest) ProtoMessage() {}
 
 func (x *UpdateUserEmojiPackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[57]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3743,7 +5228,7 @@ func (x *UpdateUserEmojiPackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserEmojiPackRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserEmojiPackRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{57}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *UpdateUserEmojiPackRequest) GetPackId() string {
@@ -3769,7 +5254,7 @@ type UpdateUserEmojiPackResponse struct {
 
 func (x *UpdateUserEmojiPackResponse) Reset() {
 	*x = UpdateUserEmojiPackResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[58]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3781,7 +5266,7 @@ func (x *UpdateUserEmojiPackResponse) String() string {
 func (*UpdateUserEmojiPackResponse) ProtoMessage() {}
 
 func (x *UpdateUserEmojiPackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[58]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3794,7 +5279,7 @@ func (x *UpdateUserEmojiPackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserEmojiPackResponse.ProtoReflect.Descriptor instead.
 func (*UpdateUserEmojiPackResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{58}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *UpdateUserEmojiPackResponse) GetItem() *UserEmojiPack {
@@ -3813,7 +5298,7 @@ type RemoveUserEmojiPackRequest struct {
 
 func (x *RemoveUserEmojiPackRequest) Reset() {
 	*x = RemoveUserEmojiPackRequest{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[59]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3825,7 +5310,7 @@ func (x *RemoveUserEmojiPackRequest) String() string {
 func (*RemoveUserEmojiPackRequest) ProtoMessage() {}
 
 func (x *RemoveUserEmojiPackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[59]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3838,7 +5323,7 @@ func (x *RemoveUserEmojiPackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveUserEmojiPackRequest.ProtoReflect.Descriptor instead.
 func (*RemoveUserEmojiPackRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{59}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *RemoveUserEmojiPackRequest) GetPackId() string {
@@ -3857,7 +5342,7 @@ type RemoveUserEmojiPackResponse struct {
 
 func (x *RemoveUserEmojiPackResponse) Reset() {
 	*x = RemoveUserEmojiPackResponse{}
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[60]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3869,7 +5354,7 @@ func (x *RemoveUserEmojiPackResponse) String() string {
 func (*RemoveUserEmojiPackResponse) ProtoMessage() {}
 
 func (x *RemoveUserEmojiPackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[60]
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3882,7 +5367,7 @@ func (x *RemoveUserEmojiPackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveUserEmojiPackResponse.ProtoReflect.Descriptor instead.
 func (*RemoveUserEmojiPackResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{60}
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *RemoveUserEmojiPackResponse) GetDeleted() int64 {
@@ -3906,7 +5391,59 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x15ContactNullableStruct\x12-\n" +
 	"\x05value\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x05value\"+\n" +
 	"\x11ContactStringList\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\tR\x06values\"\xf2\x04\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"\xaa\x01\n" +
+	"\x12ContactUserProfile\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\busername\x18\x02 \x01(\tH\x00R\busername\x88\x01\x01\x12 \n" +
+	"\tfull_name\x18\x03 \x01(\tH\x01R\bfullName\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x04 \x01(\tH\x02R\x06avatar\x88\x01\x01B\v\n" +
+	"\t_usernameB\f\n" +
+	"\n" +
+	"_full_nameB\t\n" +
+	"\a_avatar\"\x9b\x03\n" +
+	"\x13ContactAgentProfile\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1b\n" +
+	"\x06avatar\x18\x02 \x01(\tH\x00R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x03 \x01(\tH\x01R\x0fbackgroundColor\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x02R\vdescription\x88\x01\x01\x12\x17\n" +
+	"\x04name\x18\x05 \x01(\tH\x03R\x04name\x88\x01\x01\x12A\n" +
+	"\x05owner\x18\x06 \x01(\v2+.lobehub.v1.conversation.ContactUserProfileR\x05owner\x12\x19\n" +
+	"\bshare_id\x18\a \x01(\tR\ashareId\x12\x17\n" +
+	"\x04slug\x18\b \x01(\tH\x04R\x04slug\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\t \x01(\tH\x05R\x05title\x88\x01\x01B\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_colorB\x0e\n" +
+	"\f_descriptionB\a\n" +
+	"\x05_nameB\a\n" +
+	"\x05_slugB\b\n" +
+	"\x06_title\"^\n" +
+	"\x10ContactWorkspace\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\x06avatar\x18\x03 \x01(\tH\x00R\x06avatar\x88\x01\x01B\t\n" +
+	"\a_avatar\"\xe7\x03\n" +
+	"\x0fAddressBookItem\x128\n" +
+	"\x04type\x18\x01 \x01(\x0e2$.lobehub.v1.conversation.ContactTypeR\x04type\x12?\n" +
+	"\x04user\x18\x02 \x01(\v2+.lobehub.v1.conversation.ContactUserProfileR\x04user\x12B\n" +
+	"\x05agent\x18\x03 \x01(\v2,.lobehub.v1.conversation.ContactAgentProfileR\x05agent\x12\x1c\n" +
+	"\tavailable\x18\x04 \x01(\bR\tavailable\x12\x1a\n" +
+	"\bexternal\x18\x05 \x01(\bR\bexternal\x12 \n" +
+	"\fopened_to_me\x18\x06 \x01(\bR\n" +
+	"openedToMe\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
+	"\x06remark\x18\b \x01(\tH\x00R\x06remark\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"contact_id\x18\t \x01(\tR\tcontactId\x12&\n" +
+	"\fworkspace_id\x18\n" +
+	" \x01(\tH\x01R\vworkspaceId\x88\x01\x01B\t\n" +
+	"\a_remarkB\x0f\n" +
+	"\r_workspace_id\"\x9a\x02\n" +
+	"\x13ContactSearchResult\x128\n" +
+	"\x04type\x18\x01 \x01(\x0e2$.lobehub.v1.conversation.ContactTypeR\x04type\x12D\n" +
+	"\brelation\x18\x02 \x01(\x0e2(.lobehub.v1.conversation.ContactRelationR\brelation\x12?\n" +
+	"\x04user\x18\x03 \x01(\v2+.lobehub.v1.conversation.ContactUserProfileR\x04user\x12B\n" +
+	"\x05agent\x18\x04 \x01(\v2,.lobehub.v1.conversation.ContactAgentProfileR\x05agent\"\xf1\x06\n" +
 	"\aContact\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12&\n" +
@@ -3924,12 +5461,16 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0f\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12N\n" +
+	"\fuser_profile\x18\x0e \x01(\v2+.lobehub.v1.conversation.ContactUserProfileR\vuserProfile\x12Q\n" +
+	"\ragent_profile\x18\x0f \x01(\v2,.lobehub.v1.conversation.ContactAgentProfileR\fagentProfile\x12'\n" +
+	"\x0fagent_available\x18\x10 \x01(\bR\x0eagentAvailable\x121\n" +
+	"\x15external_opened_to_me\x18\x11 \x01(\bR\x12externalOpenedToMeB\x0f\n" +
 	"\r_workspace_idB\x12\n" +
 	"\x10_contact_user_idB\v\n" +
 	"\t_agent_idB\t\n" +
 	"\a_remarkB\x0e\n" +
-	"\f_description\"\xea\x02\n" +
+	"\f_description\"\xa0\x03\n" +
 	"\x14CreateContactRequest\x128\n" +
 	"\x04type\x18\x01 \x01(\x0e2$.lobehub.v1.conversation.ContactTypeR\x04type\x12+\n" +
 	"\x0fcontact_user_id\x18\x02 \x01(\tH\x00R\rcontactUserId\x88\x01\x01\x12\x1e\n" +
@@ -3937,11 +5478,14 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x06remark\x18\x04 \x01(\tH\x02R\x06remark\x88\x01\x01\x12%\n" +
 	"\vdescription\x18\x05 \x01(\tH\x03R\vdescription\x88\x01\x01\x12\x16\n" +
 	"\x06phones\x18\x06 \x03(\tR\x06phones\x123\n" +
-	"\bmetadata\x18\a \x01(\v2\x17.google.protobuf.StructR\bmetadataB\x12\n" +
+	"\bmetadata\x18\a \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12$\n" +
+	"\vagent_share\x18\b \x01(\tH\x04R\n" +
+	"agentShare\x88\x01\x01B\x12\n" +
 	"\x10_contact_user_idB\v\n" +
 	"\t_agent_idB\t\n" +
 	"\a_remarkB\x0e\n" +
-	"\f_description\"S\n" +
+	"\f_descriptionB\x0e\n" +
+	"\f_agent_share\"S\n" +
 	"\x15CreateContactResponse\x12:\n" +
 	"\acontact\x18\x01 \x01(\v2 .lobehub.v1.conversation.ContactR\acontact\"#\n" +
 	"\x11GetContactRequest\x12\x0e\n" +
@@ -3975,7 +5519,55 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x14DeleteContactRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"1\n" +
 	"\x15DeleteContactResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\xb4\x04\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x1c\n" +
+	"\x1aGetContactScopeRoleRequest\"}\n" +
+	"\x1bGetContactScopeRoleResponse\x12=\n" +
+	"\x04role\x18\x01 \x01(\x0e2).lobehub.v1.conversation.ContactScopeRoleR\x04role\x12\x1f\n" +
+	"\vmember_role\x18\x02 \x01(\tR\n" +
+	"memberRole\"\x18\n" +
+	"\x16ListAddressBookRequest\"Y\n" +
+	"\x17ListAddressBookResponse\x12>\n" +
+	"\x05items\x18\x01 \x03(\v2(.lobehub.v1.conversation.AddressBookItemR\x05items\"-\n" +
+	"\x15SearchContactsRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\"`\n" +
+	"\x16SearchContactsResponse\x12F\n" +
+	"\aresults\x18\x01 \x03(\v2,.lobehub.v1.conversation.ContactSearchResultR\aresults\"4\n" +
+	"\x19GetContactRelationRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"b\n" +
+	"\x1aGetContactRelationResponse\x12D\n" +
+	"\brelation\x18\x01 \x01(\x0e2(.lobehub.v1.conversation.ContactRelationR\brelation\"]\n" +
+	"\x11ListPeopleRequest\x12\x19\n" +
+	"\x05limit\x18\x01 \x01(\x05H\x00R\x05limit\x88\x01\x01\x12\x19\n" +
+	"\x05query\x18\x02 \x01(\tH\x01R\x05query\x88\x01\x01B\b\n" +
+	"\x06_limitB\b\n" +
+	"\x06_query\"t\n" +
+	"\x12ListPeopleResponse\x12C\n" +
+	"\x06people\x18\x01 \x03(\v2+.lobehub.v1.conversation.ContactUserProfileR\x06people\x12\x19\n" +
+	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"3\n" +
+	"\x18GetContactProfileRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"\xf5\x01\n" +
+	"\x19GetContactProfileResponse\x12?\n" +
+	"\x04user\x18\x01 \x01(\v2+.lobehub.v1.conversation.ContactUserProfileR\x04user\x12D\n" +
+	"\brelation\x18\x02 \x01(\x0e2(.lobehub.v1.conversation.ContactRelationR\brelation\x12Q\n" +
+	"\rshared_agents\x18\x03 \x03(\v2,.lobehub.v1.conversation.ContactAgentProfileR\fsharedAgents\"0\n" +
+	"\x18ResolveAgentShareRequest\x12\x14\n" +
+	"\x05share\x18\x01 \x01(\tR\x05share\"\xa5\x01\n" +
+	"\x19ResolveAgentShareResponse\x12B\n" +
+	"\x05agent\x18\x01 \x01(\v2,.lobehub.v1.conversation.ContactAgentProfileR\x05agent\x12D\n" +
+	"\brelation\x18\x02 \x01(\x0e2(.lobehub.v1.conversation.ContactRelationR\brelation\"\x1f\n" +
+	"\x1dListExternalWorkspacesRequest\"k\n" +
+	"\x1eListExternalWorkspacesResponse\x12I\n" +
+	"\n" +
+	"workspaces\x18\x01 \x03(\v2).lobehub.v1.conversation.ContactWorkspaceR\n" +
+	"workspaces\"0\n" +
+	"\x15OpenToExternalRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"2\n" +
+	"\x16OpenToExternalResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"0\n" +
+	"\x15RemoveExternalRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"2\n" +
+	"\x16RemoveExternalResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"\xb4\x04\n" +
 	"\x0eContactRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\frequester_id\x18\x02 \x01(\tR\vrequesterId\x12!\n" +
@@ -4239,7 +5831,20 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x17ContactRequestDirection\x12)\n" +
 	"%CONTACT_REQUEST_DIRECTION_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"CONTACT_REQUEST_DIRECTION_INCOMING\x10\x01\x12&\n" +
-	"\"CONTACT_REQUEST_DIRECTION_OUTGOING\x10\x02*m\n" +
+	"\"CONTACT_REQUEST_DIRECTION_OUTGOING\x10\x02*\x97\x01\n" +
+	"\x10ContactScopeRole\x12\"\n" +
+	"\x1eCONTACT_SCOPE_ROLE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCONTACT_SCOPE_ROLE_PERSONAL\x10\x01\x12\x1d\n" +
+	"\x19CONTACT_SCOPE_ROLE_MEMBER\x10\x02\x12\x1f\n" +
+	"\x1bCONTACT_SCOPE_ROLE_EXTERNAL\x10\x03*\xee\x01\n" +
+	"\x0fContactRelation\x12 \n" +
+	"\x1cCONTACT_RELATION_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15CONTACT_RELATION_SELF\x10\x01\x12\x1c\n" +
+	"\x18CONTACT_RELATION_CONTACT\x10\x02\x12\x1b\n" +
+	"\x17CONTACT_RELATION_MEMBER\x10\x03\x12!\n" +
+	"\x1dCONTACT_RELATION_REQUEST_SENT\x10\x04\x12%\n" +
+	"!CONTACT_RELATION_REQUEST_RECEIVED\x10\x05\x12\x19\n" +
+	"\x15CONTACT_RELATION_NONE\x10\x06*m\n" +
 	"\x0eEmojiPackScope\x12 \n" +
 	"\x1cEMOJI_PACK_SCOPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15EMOJI_PACK_SCOPE_USER\x10\x01\x12\x1e\n" +
@@ -4251,14 +5856,25 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x13EmojiPackVisibility\x12%\n" +
 	"!EMOJI_PACK_VISIBILITY_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dEMOJI_PACK_VISIBILITY_PRIVATE\x10\x01\x12 \n" +
-	"\x1cEMOJI_PACK_VISIBILITY_PUBLIC\x10\x022\xb4\x04\n" +
+	"\x1cEMOJI_PACK_VISIBILITY_PUBLIC\x10\x022\xf0\r\n" +
 	"\x0eContactService\x12n\n" +
 	"\rCreateContact\x12-.lobehub.v1.conversation.CreateContactRequest\x1a..lobehub.v1.conversation.CreateContactResponse\x12e\n" +
 	"\n" +
 	"GetContact\x12*.lobehub.v1.conversation.GetContactRequest\x1a+.lobehub.v1.conversation.GetContactResponse\x12k\n" +
 	"\fListContacts\x12,.lobehub.v1.conversation.ListContactsRequest\x1a-.lobehub.v1.conversation.ListContactsResponse\x12n\n" +
 	"\rUpdateContact\x12-.lobehub.v1.conversation.UpdateContactRequest\x1a..lobehub.v1.conversation.UpdateContactResponse\x12n\n" +
-	"\rDeleteContact\x12-.lobehub.v1.conversation.DeleteContactRequest\x1a..lobehub.v1.conversation.DeleteContactResponse2\xaa\x06\n" +
+	"\rDeleteContact\x12-.lobehub.v1.conversation.DeleteContactRequest\x1a..lobehub.v1.conversation.DeleteContactResponse\x12\x80\x01\n" +
+	"\x13GetContactScopeRole\x123.lobehub.v1.conversation.GetContactScopeRoleRequest\x1a4.lobehub.v1.conversation.GetContactScopeRoleResponse\x12t\n" +
+	"\x0fListAddressBook\x12/.lobehub.v1.conversation.ListAddressBookRequest\x1a0.lobehub.v1.conversation.ListAddressBookResponse\x12q\n" +
+	"\x0eSearchContacts\x12..lobehub.v1.conversation.SearchContactsRequest\x1a/.lobehub.v1.conversation.SearchContactsResponse\x12}\n" +
+	"\x12GetContactRelation\x122.lobehub.v1.conversation.GetContactRelationRequest\x1a3.lobehub.v1.conversation.GetContactRelationResponse\x12e\n" +
+	"\n" +
+	"ListPeople\x12*.lobehub.v1.conversation.ListPeopleRequest\x1a+.lobehub.v1.conversation.ListPeopleResponse\x12z\n" +
+	"\x11GetContactProfile\x121.lobehub.v1.conversation.GetContactProfileRequest\x1a2.lobehub.v1.conversation.GetContactProfileResponse\x12z\n" +
+	"\x11ResolveAgentShare\x121.lobehub.v1.conversation.ResolveAgentShareRequest\x1a2.lobehub.v1.conversation.ResolveAgentShareResponse\x12\x89\x01\n" +
+	"\x16ListExternalWorkspaces\x126.lobehub.v1.conversation.ListExternalWorkspacesRequest\x1a7.lobehub.v1.conversation.ListExternalWorkspacesResponse\x12q\n" +
+	"\x0eOpenToExternal\x12..lobehub.v1.conversation.OpenToExternalRequest\x1a/.lobehub.v1.conversation.OpenToExternalResponse\x12q\n" +
+	"\x0eRemoveExternal\x12..lobehub.v1.conversation.RemoveExternalRequest\x1a/.lobehub.v1.conversation.RemoveExternalResponse2\xaa\x06\n" +
 	"\x15ContactRequestService\x12}\n" +
 	"\x12SendContactRequest\x122.lobehub.v1.conversation.SendContactRequestRequest\x1a3.lobehub.v1.conversation.SendContactRequestResponse\x12z\n" +
 	"\x11GetContactRequest\x121.lobehub.v1.conversation.GetContactRequestRequest\x1a2.lobehub.v1.conversation.GetContactRequestResponse\x12\x80\x01\n" +
@@ -4295,203 +5911,272 @@ func file_lobehub_v1_conversation_contact_proto_rawDescGZIP() []byte {
 	return file_lobehub_v1_conversation_contact_proto_rawDescData
 }
 
-var file_lobehub_v1_conversation_contact_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_lobehub_v1_conversation_contact_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
+var file_lobehub_v1_conversation_contact_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_lobehub_v1_conversation_contact_proto_msgTypes = make([]protoimpl.MessageInfo, 86)
 var file_lobehub_v1_conversation_contact_proto_goTypes = []any{
 	(ContactType)(0),                          // 0: lobehub.v1.conversation.ContactType
 	(ContactRequestStatus)(0),                 // 1: lobehub.v1.conversation.ContactRequestStatus
 	(ContactRequestDirection)(0),              // 2: lobehub.v1.conversation.ContactRequestDirection
-	(EmojiPackScope)(0),                       // 3: lobehub.v1.conversation.EmojiPackScope
-	(EmojiPackKind)(0),                        // 4: lobehub.v1.conversation.EmojiPackKind
-	(EmojiPackVisibility)(0),                  // 5: lobehub.v1.conversation.EmojiPackVisibility
-	(*ContactNullableString)(nil),             // 6: lobehub.v1.conversation.ContactNullableString
-	(*ContactNullableInt32)(nil),              // 7: lobehub.v1.conversation.ContactNullableInt32
-	(*ContactNullableStruct)(nil),             // 8: lobehub.v1.conversation.ContactNullableStruct
-	(*ContactStringList)(nil),                 // 9: lobehub.v1.conversation.ContactStringList
-	(*Contact)(nil),                           // 10: lobehub.v1.conversation.Contact
-	(*CreateContactRequest)(nil),              // 11: lobehub.v1.conversation.CreateContactRequest
-	(*CreateContactResponse)(nil),             // 12: lobehub.v1.conversation.CreateContactResponse
-	(*GetContactRequest)(nil),                 // 13: lobehub.v1.conversation.GetContactRequest
-	(*GetContactResponse)(nil),                // 14: lobehub.v1.conversation.GetContactResponse
-	(*ListContactsRequest)(nil),               // 15: lobehub.v1.conversation.ListContactsRequest
-	(*ListContactsResponse)(nil),              // 16: lobehub.v1.conversation.ListContactsResponse
-	(*UpdateContactRequest)(nil),              // 17: lobehub.v1.conversation.UpdateContactRequest
-	(*UpdateContactResponse)(nil),             // 18: lobehub.v1.conversation.UpdateContactResponse
-	(*DeleteContactRequest)(nil),              // 19: lobehub.v1.conversation.DeleteContactRequest
-	(*DeleteContactResponse)(nil),             // 20: lobehub.v1.conversation.DeleteContactResponse
-	(*ContactRequest)(nil),                    // 21: lobehub.v1.conversation.ContactRequest
-	(*SendContactRequestRequest)(nil),         // 22: lobehub.v1.conversation.SendContactRequestRequest
-	(*SendContactRequestResponse)(nil),        // 23: lobehub.v1.conversation.SendContactRequestResponse
-	(*GetContactRequestRequest)(nil),          // 24: lobehub.v1.conversation.GetContactRequestRequest
-	(*GetContactRequestResponse)(nil),         // 25: lobehub.v1.conversation.GetContactRequestResponse
-	(*ListContactRequestsRequest)(nil),        // 26: lobehub.v1.conversation.ListContactRequestsRequest
-	(*ListContactRequestsResponse)(nil),       // 27: lobehub.v1.conversation.ListContactRequestsResponse
-	(*AcceptContactRequestRequest)(nil),       // 28: lobehub.v1.conversation.AcceptContactRequestRequest
-	(*AcceptContactRequestResponse)(nil),      // 29: lobehub.v1.conversation.AcceptContactRequestResponse
-	(*DeclineContactRequestRequest)(nil),      // 30: lobehub.v1.conversation.DeclineContactRequestRequest
-	(*DeclineContactRequestResponse)(nil),     // 31: lobehub.v1.conversation.DeclineContactRequestResponse
-	(*CancelContactRequestRequest)(nil),       // 32: lobehub.v1.conversation.CancelContactRequestRequest
-	(*CancelContactRequestResponse)(nil),      // 33: lobehub.v1.conversation.CancelContactRequestResponse
-	(*ContactTag)(nil),                        // 34: lobehub.v1.conversation.ContactTag
-	(*CreateContactTagRequest)(nil),           // 35: lobehub.v1.conversation.CreateContactTagRequest
-	(*CreateContactTagResponse)(nil),          // 36: lobehub.v1.conversation.CreateContactTagResponse
-	(*GetContactTagRequest)(nil),              // 37: lobehub.v1.conversation.GetContactTagRequest
-	(*GetContactTagResponse)(nil),             // 38: lobehub.v1.conversation.GetContactTagResponse
-	(*ListContactTagsRequest)(nil),            // 39: lobehub.v1.conversation.ListContactTagsRequest
-	(*ListContactTagsResponse)(nil),           // 40: lobehub.v1.conversation.ListContactTagsResponse
-	(*UpdateContactTagRequest)(nil),           // 41: lobehub.v1.conversation.UpdateContactTagRequest
-	(*UpdateContactTagResponse)(nil),          // 42: lobehub.v1.conversation.UpdateContactTagResponse
-	(*DeleteContactTagRequest)(nil),           // 43: lobehub.v1.conversation.DeleteContactTagRequest
-	(*DeleteContactTagResponse)(nil),          // 44: lobehub.v1.conversation.DeleteContactTagResponse
-	(*ContactTagAssignment)(nil),              // 45: lobehub.v1.conversation.ContactTagAssignment
-	(*AssignContactTagRequest)(nil),           // 46: lobehub.v1.conversation.AssignContactTagRequest
-	(*AssignContactTagResponse)(nil),          // 47: lobehub.v1.conversation.AssignContactTagResponse
-	(*UnassignContactTagRequest)(nil),         // 48: lobehub.v1.conversation.UnassignContactTagRequest
-	(*UnassignContactTagResponse)(nil),        // 49: lobehub.v1.conversation.UnassignContactTagResponse
-	(*ListContactTagsForContactRequest)(nil),  // 50: lobehub.v1.conversation.ListContactTagsForContactRequest
-	(*ListContactTagsForContactResponse)(nil), // 51: lobehub.v1.conversation.ListContactTagsForContactResponse
-	(*ListTagContactsRequest)(nil),            // 52: lobehub.v1.conversation.ListTagContactsRequest
-	(*ListTagContactsResponse)(nil),           // 53: lobehub.v1.conversation.ListTagContactsResponse
-	(*EmojiPack)(nil),                         // 54: lobehub.v1.conversation.EmojiPack
-	(*CustomEmoji)(nil),                       // 55: lobehub.v1.conversation.CustomEmoji
-	(*UserEmojiPack)(nil),                     // 56: lobehub.v1.conversation.UserEmojiPack
-	(*ListEmojiPacksRequest)(nil),             // 57: lobehub.v1.conversation.ListEmojiPacksRequest
-	(*ListEmojiPacksResponse)(nil),            // 58: lobehub.v1.conversation.ListEmojiPacksResponse
-	(*GetEmojiPackRequest)(nil),               // 59: lobehub.v1.conversation.GetEmojiPackRequest
-	(*GetEmojiPackResponse)(nil),              // 60: lobehub.v1.conversation.GetEmojiPackResponse
-	(*AddUserEmojiPackRequest)(nil),           // 61: lobehub.v1.conversation.AddUserEmojiPackRequest
-	(*AddUserEmojiPackResponse)(nil),          // 62: lobehub.v1.conversation.AddUserEmojiPackResponse
-	(*UpdateUserEmojiPackRequest)(nil),        // 63: lobehub.v1.conversation.UpdateUserEmojiPackRequest
-	(*UpdateUserEmojiPackResponse)(nil),       // 64: lobehub.v1.conversation.UpdateUserEmojiPackResponse
-	(*RemoveUserEmojiPackRequest)(nil),        // 65: lobehub.v1.conversation.RemoveUserEmojiPackRequest
-	(*RemoveUserEmojiPackResponse)(nil),       // 66: lobehub.v1.conversation.RemoveUserEmojiPackResponse
-	(*structpb.Struct)(nil),                   // 67: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),             // 68: google.protobuf.Timestamp
+	(ContactScopeRole)(0),                     // 3: lobehub.v1.conversation.ContactScopeRole
+	(ContactRelation)(0),                      // 4: lobehub.v1.conversation.ContactRelation
+	(EmojiPackScope)(0),                       // 5: lobehub.v1.conversation.EmojiPackScope
+	(EmojiPackKind)(0),                        // 6: lobehub.v1.conversation.EmojiPackKind
+	(EmojiPackVisibility)(0),                  // 7: lobehub.v1.conversation.EmojiPackVisibility
+	(*ContactNullableString)(nil),             // 8: lobehub.v1.conversation.ContactNullableString
+	(*ContactNullableInt32)(nil),              // 9: lobehub.v1.conversation.ContactNullableInt32
+	(*ContactNullableStruct)(nil),             // 10: lobehub.v1.conversation.ContactNullableStruct
+	(*ContactStringList)(nil),                 // 11: lobehub.v1.conversation.ContactStringList
+	(*ContactUserProfile)(nil),                // 12: lobehub.v1.conversation.ContactUserProfile
+	(*ContactAgentProfile)(nil),               // 13: lobehub.v1.conversation.ContactAgentProfile
+	(*ContactWorkspace)(nil),                  // 14: lobehub.v1.conversation.ContactWorkspace
+	(*AddressBookItem)(nil),                   // 15: lobehub.v1.conversation.AddressBookItem
+	(*ContactSearchResult)(nil),               // 16: lobehub.v1.conversation.ContactSearchResult
+	(*Contact)(nil),                           // 17: lobehub.v1.conversation.Contact
+	(*CreateContactRequest)(nil),              // 18: lobehub.v1.conversation.CreateContactRequest
+	(*CreateContactResponse)(nil),             // 19: lobehub.v1.conversation.CreateContactResponse
+	(*GetContactRequest)(nil),                 // 20: lobehub.v1.conversation.GetContactRequest
+	(*GetContactResponse)(nil),                // 21: lobehub.v1.conversation.GetContactResponse
+	(*ListContactsRequest)(nil),               // 22: lobehub.v1.conversation.ListContactsRequest
+	(*ListContactsResponse)(nil),              // 23: lobehub.v1.conversation.ListContactsResponse
+	(*UpdateContactRequest)(nil),              // 24: lobehub.v1.conversation.UpdateContactRequest
+	(*UpdateContactResponse)(nil),             // 25: lobehub.v1.conversation.UpdateContactResponse
+	(*DeleteContactRequest)(nil),              // 26: lobehub.v1.conversation.DeleteContactRequest
+	(*DeleteContactResponse)(nil),             // 27: lobehub.v1.conversation.DeleteContactResponse
+	(*GetContactScopeRoleRequest)(nil),        // 28: lobehub.v1.conversation.GetContactScopeRoleRequest
+	(*GetContactScopeRoleResponse)(nil),       // 29: lobehub.v1.conversation.GetContactScopeRoleResponse
+	(*ListAddressBookRequest)(nil),            // 30: lobehub.v1.conversation.ListAddressBookRequest
+	(*ListAddressBookResponse)(nil),           // 31: lobehub.v1.conversation.ListAddressBookResponse
+	(*SearchContactsRequest)(nil),             // 32: lobehub.v1.conversation.SearchContactsRequest
+	(*SearchContactsResponse)(nil),            // 33: lobehub.v1.conversation.SearchContactsResponse
+	(*GetContactRelationRequest)(nil),         // 34: lobehub.v1.conversation.GetContactRelationRequest
+	(*GetContactRelationResponse)(nil),        // 35: lobehub.v1.conversation.GetContactRelationResponse
+	(*ListPeopleRequest)(nil),                 // 36: lobehub.v1.conversation.ListPeopleRequest
+	(*ListPeopleResponse)(nil),                // 37: lobehub.v1.conversation.ListPeopleResponse
+	(*GetContactProfileRequest)(nil),          // 38: lobehub.v1.conversation.GetContactProfileRequest
+	(*GetContactProfileResponse)(nil),         // 39: lobehub.v1.conversation.GetContactProfileResponse
+	(*ResolveAgentShareRequest)(nil),          // 40: lobehub.v1.conversation.ResolveAgentShareRequest
+	(*ResolveAgentShareResponse)(nil),         // 41: lobehub.v1.conversation.ResolveAgentShareResponse
+	(*ListExternalWorkspacesRequest)(nil),     // 42: lobehub.v1.conversation.ListExternalWorkspacesRequest
+	(*ListExternalWorkspacesResponse)(nil),    // 43: lobehub.v1.conversation.ListExternalWorkspacesResponse
+	(*OpenToExternalRequest)(nil),             // 44: lobehub.v1.conversation.OpenToExternalRequest
+	(*OpenToExternalResponse)(nil),            // 45: lobehub.v1.conversation.OpenToExternalResponse
+	(*RemoveExternalRequest)(nil),             // 46: lobehub.v1.conversation.RemoveExternalRequest
+	(*RemoveExternalResponse)(nil),            // 47: lobehub.v1.conversation.RemoveExternalResponse
+	(*ContactRequest)(nil),                    // 48: lobehub.v1.conversation.ContactRequest
+	(*SendContactRequestRequest)(nil),         // 49: lobehub.v1.conversation.SendContactRequestRequest
+	(*SendContactRequestResponse)(nil),        // 50: lobehub.v1.conversation.SendContactRequestResponse
+	(*GetContactRequestRequest)(nil),          // 51: lobehub.v1.conversation.GetContactRequestRequest
+	(*GetContactRequestResponse)(nil),         // 52: lobehub.v1.conversation.GetContactRequestResponse
+	(*ListContactRequestsRequest)(nil),        // 53: lobehub.v1.conversation.ListContactRequestsRequest
+	(*ListContactRequestsResponse)(nil),       // 54: lobehub.v1.conversation.ListContactRequestsResponse
+	(*AcceptContactRequestRequest)(nil),       // 55: lobehub.v1.conversation.AcceptContactRequestRequest
+	(*AcceptContactRequestResponse)(nil),      // 56: lobehub.v1.conversation.AcceptContactRequestResponse
+	(*DeclineContactRequestRequest)(nil),      // 57: lobehub.v1.conversation.DeclineContactRequestRequest
+	(*DeclineContactRequestResponse)(nil),     // 58: lobehub.v1.conversation.DeclineContactRequestResponse
+	(*CancelContactRequestRequest)(nil),       // 59: lobehub.v1.conversation.CancelContactRequestRequest
+	(*CancelContactRequestResponse)(nil),      // 60: lobehub.v1.conversation.CancelContactRequestResponse
+	(*ContactTag)(nil),                        // 61: lobehub.v1.conversation.ContactTag
+	(*CreateContactTagRequest)(nil),           // 62: lobehub.v1.conversation.CreateContactTagRequest
+	(*CreateContactTagResponse)(nil),          // 63: lobehub.v1.conversation.CreateContactTagResponse
+	(*GetContactTagRequest)(nil),              // 64: lobehub.v1.conversation.GetContactTagRequest
+	(*GetContactTagResponse)(nil),             // 65: lobehub.v1.conversation.GetContactTagResponse
+	(*ListContactTagsRequest)(nil),            // 66: lobehub.v1.conversation.ListContactTagsRequest
+	(*ListContactTagsResponse)(nil),           // 67: lobehub.v1.conversation.ListContactTagsResponse
+	(*UpdateContactTagRequest)(nil),           // 68: lobehub.v1.conversation.UpdateContactTagRequest
+	(*UpdateContactTagResponse)(nil),          // 69: lobehub.v1.conversation.UpdateContactTagResponse
+	(*DeleteContactTagRequest)(nil),           // 70: lobehub.v1.conversation.DeleteContactTagRequest
+	(*DeleteContactTagResponse)(nil),          // 71: lobehub.v1.conversation.DeleteContactTagResponse
+	(*ContactTagAssignment)(nil),              // 72: lobehub.v1.conversation.ContactTagAssignment
+	(*AssignContactTagRequest)(nil),           // 73: lobehub.v1.conversation.AssignContactTagRequest
+	(*AssignContactTagResponse)(nil),          // 74: lobehub.v1.conversation.AssignContactTagResponse
+	(*UnassignContactTagRequest)(nil),         // 75: lobehub.v1.conversation.UnassignContactTagRequest
+	(*UnassignContactTagResponse)(nil),        // 76: lobehub.v1.conversation.UnassignContactTagResponse
+	(*ListContactTagsForContactRequest)(nil),  // 77: lobehub.v1.conversation.ListContactTagsForContactRequest
+	(*ListContactTagsForContactResponse)(nil), // 78: lobehub.v1.conversation.ListContactTagsForContactResponse
+	(*ListTagContactsRequest)(nil),            // 79: lobehub.v1.conversation.ListTagContactsRequest
+	(*ListTagContactsResponse)(nil),           // 80: lobehub.v1.conversation.ListTagContactsResponse
+	(*EmojiPack)(nil),                         // 81: lobehub.v1.conversation.EmojiPack
+	(*CustomEmoji)(nil),                       // 82: lobehub.v1.conversation.CustomEmoji
+	(*UserEmojiPack)(nil),                     // 83: lobehub.v1.conversation.UserEmojiPack
+	(*ListEmojiPacksRequest)(nil),             // 84: lobehub.v1.conversation.ListEmojiPacksRequest
+	(*ListEmojiPacksResponse)(nil),            // 85: lobehub.v1.conversation.ListEmojiPacksResponse
+	(*GetEmojiPackRequest)(nil),               // 86: lobehub.v1.conversation.GetEmojiPackRequest
+	(*GetEmojiPackResponse)(nil),              // 87: lobehub.v1.conversation.GetEmojiPackResponse
+	(*AddUserEmojiPackRequest)(nil),           // 88: lobehub.v1.conversation.AddUserEmojiPackRequest
+	(*AddUserEmojiPackResponse)(nil),          // 89: lobehub.v1.conversation.AddUserEmojiPackResponse
+	(*UpdateUserEmojiPackRequest)(nil),        // 90: lobehub.v1.conversation.UpdateUserEmojiPackRequest
+	(*UpdateUserEmojiPackResponse)(nil),       // 91: lobehub.v1.conversation.UpdateUserEmojiPackResponse
+	(*RemoveUserEmojiPackRequest)(nil),        // 92: lobehub.v1.conversation.RemoveUserEmojiPackRequest
+	(*RemoveUserEmojiPackResponse)(nil),       // 93: lobehub.v1.conversation.RemoveUserEmojiPackResponse
+	(*structpb.Struct)(nil),                   // 94: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),             // 95: google.protobuf.Timestamp
 }
 var file_lobehub_v1_conversation_contact_proto_depIdxs = []int32{
-	67, // 0: lobehub.v1.conversation.ContactNullableStruct.value:type_name -> google.protobuf.Struct
-	0,  // 1: lobehub.v1.conversation.Contact.type:type_name -> lobehub.v1.conversation.ContactType
-	67, // 2: lobehub.v1.conversation.Contact.metadata:type_name -> google.protobuf.Struct
-	68, // 3: lobehub.v1.conversation.Contact.accessed_at:type_name -> google.protobuf.Timestamp
-	68, // 4: lobehub.v1.conversation.Contact.created_at:type_name -> google.protobuf.Timestamp
-	68, // 5: lobehub.v1.conversation.Contact.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: lobehub.v1.conversation.CreateContactRequest.type:type_name -> lobehub.v1.conversation.ContactType
-	67, // 7: lobehub.v1.conversation.CreateContactRequest.metadata:type_name -> google.protobuf.Struct
-	10, // 8: lobehub.v1.conversation.CreateContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
-	10, // 9: lobehub.v1.conversation.GetContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
-	0,  // 10: lobehub.v1.conversation.ListContactsRequest.type:type_name -> lobehub.v1.conversation.ContactType
-	10, // 11: lobehub.v1.conversation.ListContactsResponse.items:type_name -> lobehub.v1.conversation.Contact
-	6,  // 12: lobehub.v1.conversation.UpdateContactRequest.remark:type_name -> lobehub.v1.conversation.ContactNullableString
-	6,  // 13: lobehub.v1.conversation.UpdateContactRequest.description:type_name -> lobehub.v1.conversation.ContactNullableString
-	9,  // 14: lobehub.v1.conversation.UpdateContactRequest.phones:type_name -> lobehub.v1.conversation.ContactStringList
-	8,  // 15: lobehub.v1.conversation.UpdateContactRequest.metadata:type_name -> lobehub.v1.conversation.ContactNullableStruct
-	10, // 16: lobehub.v1.conversation.UpdateContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
-	67, // 17: lobehub.v1.conversation.ContactRequest.source:type_name -> google.protobuf.Struct
-	1,  // 18: lobehub.v1.conversation.ContactRequest.status:type_name -> lobehub.v1.conversation.ContactRequestStatus
-	68, // 19: lobehub.v1.conversation.ContactRequest.responded_at:type_name -> google.protobuf.Timestamp
-	68, // 20: lobehub.v1.conversation.ContactRequest.accessed_at:type_name -> google.protobuf.Timestamp
-	68, // 21: lobehub.v1.conversation.ContactRequest.created_at:type_name -> google.protobuf.Timestamp
-	68, // 22: lobehub.v1.conversation.ContactRequest.updated_at:type_name -> google.protobuf.Timestamp
-	67, // 23: lobehub.v1.conversation.SendContactRequestRequest.source:type_name -> google.protobuf.Struct
-	21, // 24: lobehub.v1.conversation.SendContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
-	21, // 25: lobehub.v1.conversation.GetContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
-	2,  // 26: lobehub.v1.conversation.ListContactRequestsRequest.direction:type_name -> lobehub.v1.conversation.ContactRequestDirection
-	1,  // 27: lobehub.v1.conversation.ListContactRequestsRequest.status:type_name -> lobehub.v1.conversation.ContactRequestStatus
-	21, // 28: lobehub.v1.conversation.ListContactRequestsResponse.items:type_name -> lobehub.v1.conversation.ContactRequest
-	21, // 29: lobehub.v1.conversation.AcceptContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
-	21, // 30: lobehub.v1.conversation.DeclineContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
-	21, // 31: lobehub.v1.conversation.CancelContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
-	68, // 32: lobehub.v1.conversation.ContactTag.accessed_at:type_name -> google.protobuf.Timestamp
-	68, // 33: lobehub.v1.conversation.ContactTag.created_at:type_name -> google.protobuf.Timestamp
-	68, // 34: lobehub.v1.conversation.ContactTag.updated_at:type_name -> google.protobuf.Timestamp
-	34, // 35: lobehub.v1.conversation.CreateContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
-	34, // 36: lobehub.v1.conversation.GetContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
-	34, // 37: lobehub.v1.conversation.ListContactTagsResponse.items:type_name -> lobehub.v1.conversation.ContactTag
-	6,  // 38: lobehub.v1.conversation.UpdateContactTagRequest.name:type_name -> lobehub.v1.conversation.ContactNullableString
-	6,  // 39: lobehub.v1.conversation.UpdateContactTagRequest.color:type_name -> lobehub.v1.conversation.ContactNullableString
-	7,  // 40: lobehub.v1.conversation.UpdateContactTagRequest.sort_order:type_name -> lobehub.v1.conversation.ContactNullableInt32
-	34, // 41: lobehub.v1.conversation.UpdateContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
-	68, // 42: lobehub.v1.conversation.ContactTagAssignment.accessed_at:type_name -> google.protobuf.Timestamp
-	68, // 43: lobehub.v1.conversation.ContactTagAssignment.created_at:type_name -> google.protobuf.Timestamp
-	68, // 44: lobehub.v1.conversation.ContactTagAssignment.updated_at:type_name -> google.protobuf.Timestamp
-	45, // 45: lobehub.v1.conversation.AssignContactTagResponse.assignment:type_name -> lobehub.v1.conversation.ContactTagAssignment
-	34, // 46: lobehub.v1.conversation.ListContactTagsForContactResponse.items:type_name -> lobehub.v1.conversation.ContactTag
-	10, // 47: lobehub.v1.conversation.ListTagContactsResponse.items:type_name -> lobehub.v1.conversation.Contact
-	3,  // 48: lobehub.v1.conversation.EmojiPack.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
-	4,  // 49: lobehub.v1.conversation.EmojiPack.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
-	68, // 50: lobehub.v1.conversation.EmojiPack.removed_at:type_name -> google.protobuf.Timestamp
-	5,  // 51: lobehub.v1.conversation.EmojiPack.visibility:type_name -> lobehub.v1.conversation.EmojiPackVisibility
-	68, // 52: lobehub.v1.conversation.EmojiPack.accessed_at:type_name -> google.protobuf.Timestamp
-	68, // 53: lobehub.v1.conversation.EmojiPack.created_at:type_name -> google.protobuf.Timestamp
-	68, // 54: lobehub.v1.conversation.EmojiPack.updated_at:type_name -> google.protobuf.Timestamp
-	68, // 55: lobehub.v1.conversation.CustomEmoji.removed_at:type_name -> google.protobuf.Timestamp
-	68, // 56: lobehub.v1.conversation.CustomEmoji.accessed_at:type_name -> google.protobuf.Timestamp
-	68, // 57: lobehub.v1.conversation.CustomEmoji.created_at:type_name -> google.protobuf.Timestamp
-	68, // 58: lobehub.v1.conversation.CustomEmoji.updated_at:type_name -> google.protobuf.Timestamp
-	68, // 59: lobehub.v1.conversation.UserEmojiPack.created_at:type_name -> google.protobuf.Timestamp
-	54, // 60: lobehub.v1.conversation.UserEmojiPack.pack:type_name -> lobehub.v1.conversation.EmojiPack
-	3,  // 61: lobehub.v1.conversation.ListEmojiPacksRequest.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
-	4,  // 62: lobehub.v1.conversation.ListEmojiPacksRequest.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
-	56, // 63: lobehub.v1.conversation.ListEmojiPacksResponse.items:type_name -> lobehub.v1.conversation.UserEmojiPack
-	54, // 64: lobehub.v1.conversation.GetEmojiPackResponse.pack:type_name -> lobehub.v1.conversation.EmojiPack
-	55, // 65: lobehub.v1.conversation.GetEmojiPackResponse.emojis:type_name -> lobehub.v1.conversation.CustomEmoji
-	56, // 66: lobehub.v1.conversation.AddUserEmojiPackResponse.item:type_name -> lobehub.v1.conversation.UserEmojiPack
-	56, // 67: lobehub.v1.conversation.UpdateUserEmojiPackResponse.item:type_name -> lobehub.v1.conversation.UserEmojiPack
-	11, // 68: lobehub.v1.conversation.ContactService.CreateContact:input_type -> lobehub.v1.conversation.CreateContactRequest
-	13, // 69: lobehub.v1.conversation.ContactService.GetContact:input_type -> lobehub.v1.conversation.GetContactRequest
-	15, // 70: lobehub.v1.conversation.ContactService.ListContacts:input_type -> lobehub.v1.conversation.ListContactsRequest
-	17, // 71: lobehub.v1.conversation.ContactService.UpdateContact:input_type -> lobehub.v1.conversation.UpdateContactRequest
-	19, // 72: lobehub.v1.conversation.ContactService.DeleteContact:input_type -> lobehub.v1.conversation.DeleteContactRequest
-	22, // 73: lobehub.v1.conversation.ContactRequestService.SendContactRequest:input_type -> lobehub.v1.conversation.SendContactRequestRequest
-	24, // 74: lobehub.v1.conversation.ContactRequestService.GetContactRequest:input_type -> lobehub.v1.conversation.GetContactRequestRequest
-	26, // 75: lobehub.v1.conversation.ContactRequestService.ListContactRequests:input_type -> lobehub.v1.conversation.ListContactRequestsRequest
-	28, // 76: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:input_type -> lobehub.v1.conversation.AcceptContactRequestRequest
-	30, // 77: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:input_type -> lobehub.v1.conversation.DeclineContactRequestRequest
-	32, // 78: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:input_type -> lobehub.v1.conversation.CancelContactRequestRequest
-	35, // 79: lobehub.v1.conversation.ContactTagService.CreateContactTag:input_type -> lobehub.v1.conversation.CreateContactTagRequest
-	37, // 80: lobehub.v1.conversation.ContactTagService.GetContactTag:input_type -> lobehub.v1.conversation.GetContactTagRequest
-	39, // 81: lobehub.v1.conversation.ContactTagService.ListContactTags:input_type -> lobehub.v1.conversation.ListContactTagsRequest
-	41, // 82: lobehub.v1.conversation.ContactTagService.UpdateContactTag:input_type -> lobehub.v1.conversation.UpdateContactTagRequest
-	43, // 83: lobehub.v1.conversation.ContactTagService.DeleteContactTag:input_type -> lobehub.v1.conversation.DeleteContactTagRequest
-	46, // 84: lobehub.v1.conversation.ContactTagService.AssignContactTag:input_type -> lobehub.v1.conversation.AssignContactTagRequest
-	48, // 85: lobehub.v1.conversation.ContactTagService.UnassignContactTag:input_type -> lobehub.v1.conversation.UnassignContactTagRequest
-	50, // 86: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:input_type -> lobehub.v1.conversation.ListContactTagsForContactRequest
-	52, // 87: lobehub.v1.conversation.ContactTagService.ListTagContacts:input_type -> lobehub.v1.conversation.ListTagContactsRequest
-	57, // 88: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:input_type -> lobehub.v1.conversation.ListEmojiPacksRequest
-	59, // 89: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:input_type -> lobehub.v1.conversation.GetEmojiPackRequest
-	61, // 90: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:input_type -> lobehub.v1.conversation.AddUserEmojiPackRequest
-	63, // 91: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:input_type -> lobehub.v1.conversation.UpdateUserEmojiPackRequest
-	65, // 92: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:input_type -> lobehub.v1.conversation.RemoveUserEmojiPackRequest
-	12, // 93: lobehub.v1.conversation.ContactService.CreateContact:output_type -> lobehub.v1.conversation.CreateContactResponse
-	14, // 94: lobehub.v1.conversation.ContactService.GetContact:output_type -> lobehub.v1.conversation.GetContactResponse
-	16, // 95: lobehub.v1.conversation.ContactService.ListContacts:output_type -> lobehub.v1.conversation.ListContactsResponse
-	18, // 96: lobehub.v1.conversation.ContactService.UpdateContact:output_type -> lobehub.v1.conversation.UpdateContactResponse
-	20, // 97: lobehub.v1.conversation.ContactService.DeleteContact:output_type -> lobehub.v1.conversation.DeleteContactResponse
-	23, // 98: lobehub.v1.conversation.ContactRequestService.SendContactRequest:output_type -> lobehub.v1.conversation.SendContactRequestResponse
-	25, // 99: lobehub.v1.conversation.ContactRequestService.GetContactRequest:output_type -> lobehub.v1.conversation.GetContactRequestResponse
-	27, // 100: lobehub.v1.conversation.ContactRequestService.ListContactRequests:output_type -> lobehub.v1.conversation.ListContactRequestsResponse
-	29, // 101: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:output_type -> lobehub.v1.conversation.AcceptContactRequestResponse
-	31, // 102: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:output_type -> lobehub.v1.conversation.DeclineContactRequestResponse
-	33, // 103: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:output_type -> lobehub.v1.conversation.CancelContactRequestResponse
-	36, // 104: lobehub.v1.conversation.ContactTagService.CreateContactTag:output_type -> lobehub.v1.conversation.CreateContactTagResponse
-	38, // 105: lobehub.v1.conversation.ContactTagService.GetContactTag:output_type -> lobehub.v1.conversation.GetContactTagResponse
-	40, // 106: lobehub.v1.conversation.ContactTagService.ListContactTags:output_type -> lobehub.v1.conversation.ListContactTagsResponse
-	42, // 107: lobehub.v1.conversation.ContactTagService.UpdateContactTag:output_type -> lobehub.v1.conversation.UpdateContactTagResponse
-	44, // 108: lobehub.v1.conversation.ContactTagService.DeleteContactTag:output_type -> lobehub.v1.conversation.DeleteContactTagResponse
-	47, // 109: lobehub.v1.conversation.ContactTagService.AssignContactTag:output_type -> lobehub.v1.conversation.AssignContactTagResponse
-	49, // 110: lobehub.v1.conversation.ContactTagService.UnassignContactTag:output_type -> lobehub.v1.conversation.UnassignContactTagResponse
-	51, // 111: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:output_type -> lobehub.v1.conversation.ListContactTagsForContactResponse
-	53, // 112: lobehub.v1.conversation.ContactTagService.ListTagContacts:output_type -> lobehub.v1.conversation.ListTagContactsResponse
-	58, // 113: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:output_type -> lobehub.v1.conversation.ListEmojiPacksResponse
-	60, // 114: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:output_type -> lobehub.v1.conversation.GetEmojiPackResponse
-	62, // 115: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:output_type -> lobehub.v1.conversation.AddUserEmojiPackResponse
-	64, // 116: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:output_type -> lobehub.v1.conversation.UpdateUserEmojiPackResponse
-	66, // 117: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:output_type -> lobehub.v1.conversation.RemoveUserEmojiPackResponse
-	93, // [93:118] is the sub-list for method output_type
-	68, // [68:93] is the sub-list for method input_type
-	68, // [68:68] is the sub-list for extension type_name
-	68, // [68:68] is the sub-list for extension extendee
-	0,  // [0:68] is the sub-list for field type_name
+	94,  // 0: lobehub.v1.conversation.ContactNullableStruct.value:type_name -> google.protobuf.Struct
+	12,  // 1: lobehub.v1.conversation.ContactAgentProfile.owner:type_name -> lobehub.v1.conversation.ContactUserProfile
+	0,   // 2: lobehub.v1.conversation.AddressBookItem.type:type_name -> lobehub.v1.conversation.ContactType
+	12,  // 3: lobehub.v1.conversation.AddressBookItem.user:type_name -> lobehub.v1.conversation.ContactUserProfile
+	13,  // 4: lobehub.v1.conversation.AddressBookItem.agent:type_name -> lobehub.v1.conversation.ContactAgentProfile
+	95,  // 5: lobehub.v1.conversation.AddressBookItem.created_at:type_name -> google.protobuf.Timestamp
+	0,   // 6: lobehub.v1.conversation.ContactSearchResult.type:type_name -> lobehub.v1.conversation.ContactType
+	4,   // 7: lobehub.v1.conversation.ContactSearchResult.relation:type_name -> lobehub.v1.conversation.ContactRelation
+	12,  // 8: lobehub.v1.conversation.ContactSearchResult.user:type_name -> lobehub.v1.conversation.ContactUserProfile
+	13,  // 9: lobehub.v1.conversation.ContactSearchResult.agent:type_name -> lobehub.v1.conversation.ContactAgentProfile
+	0,   // 10: lobehub.v1.conversation.Contact.type:type_name -> lobehub.v1.conversation.ContactType
+	94,  // 11: lobehub.v1.conversation.Contact.metadata:type_name -> google.protobuf.Struct
+	95,  // 12: lobehub.v1.conversation.Contact.accessed_at:type_name -> google.protobuf.Timestamp
+	95,  // 13: lobehub.v1.conversation.Contact.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 14: lobehub.v1.conversation.Contact.updated_at:type_name -> google.protobuf.Timestamp
+	12,  // 15: lobehub.v1.conversation.Contact.user_profile:type_name -> lobehub.v1.conversation.ContactUserProfile
+	13,  // 16: lobehub.v1.conversation.Contact.agent_profile:type_name -> lobehub.v1.conversation.ContactAgentProfile
+	0,   // 17: lobehub.v1.conversation.CreateContactRequest.type:type_name -> lobehub.v1.conversation.ContactType
+	94,  // 18: lobehub.v1.conversation.CreateContactRequest.metadata:type_name -> google.protobuf.Struct
+	17,  // 19: lobehub.v1.conversation.CreateContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
+	17,  // 20: lobehub.v1.conversation.GetContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
+	0,   // 21: lobehub.v1.conversation.ListContactsRequest.type:type_name -> lobehub.v1.conversation.ContactType
+	17,  // 22: lobehub.v1.conversation.ListContactsResponse.items:type_name -> lobehub.v1.conversation.Contact
+	8,   // 23: lobehub.v1.conversation.UpdateContactRequest.remark:type_name -> lobehub.v1.conversation.ContactNullableString
+	8,   // 24: lobehub.v1.conversation.UpdateContactRequest.description:type_name -> lobehub.v1.conversation.ContactNullableString
+	11,  // 25: lobehub.v1.conversation.UpdateContactRequest.phones:type_name -> lobehub.v1.conversation.ContactStringList
+	10,  // 26: lobehub.v1.conversation.UpdateContactRequest.metadata:type_name -> lobehub.v1.conversation.ContactNullableStruct
+	17,  // 27: lobehub.v1.conversation.UpdateContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
+	3,   // 28: lobehub.v1.conversation.GetContactScopeRoleResponse.role:type_name -> lobehub.v1.conversation.ContactScopeRole
+	15,  // 29: lobehub.v1.conversation.ListAddressBookResponse.items:type_name -> lobehub.v1.conversation.AddressBookItem
+	16,  // 30: lobehub.v1.conversation.SearchContactsResponse.results:type_name -> lobehub.v1.conversation.ContactSearchResult
+	4,   // 31: lobehub.v1.conversation.GetContactRelationResponse.relation:type_name -> lobehub.v1.conversation.ContactRelation
+	12,  // 32: lobehub.v1.conversation.ListPeopleResponse.people:type_name -> lobehub.v1.conversation.ContactUserProfile
+	12,  // 33: lobehub.v1.conversation.GetContactProfileResponse.user:type_name -> lobehub.v1.conversation.ContactUserProfile
+	4,   // 34: lobehub.v1.conversation.GetContactProfileResponse.relation:type_name -> lobehub.v1.conversation.ContactRelation
+	13,  // 35: lobehub.v1.conversation.GetContactProfileResponse.shared_agents:type_name -> lobehub.v1.conversation.ContactAgentProfile
+	13,  // 36: lobehub.v1.conversation.ResolveAgentShareResponse.agent:type_name -> lobehub.v1.conversation.ContactAgentProfile
+	4,   // 37: lobehub.v1.conversation.ResolveAgentShareResponse.relation:type_name -> lobehub.v1.conversation.ContactRelation
+	14,  // 38: lobehub.v1.conversation.ListExternalWorkspacesResponse.workspaces:type_name -> lobehub.v1.conversation.ContactWorkspace
+	94,  // 39: lobehub.v1.conversation.ContactRequest.source:type_name -> google.protobuf.Struct
+	1,   // 40: lobehub.v1.conversation.ContactRequest.status:type_name -> lobehub.v1.conversation.ContactRequestStatus
+	95,  // 41: lobehub.v1.conversation.ContactRequest.responded_at:type_name -> google.protobuf.Timestamp
+	95,  // 42: lobehub.v1.conversation.ContactRequest.accessed_at:type_name -> google.protobuf.Timestamp
+	95,  // 43: lobehub.v1.conversation.ContactRequest.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 44: lobehub.v1.conversation.ContactRequest.updated_at:type_name -> google.protobuf.Timestamp
+	94,  // 45: lobehub.v1.conversation.SendContactRequestRequest.source:type_name -> google.protobuf.Struct
+	48,  // 46: lobehub.v1.conversation.SendContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
+	48,  // 47: lobehub.v1.conversation.GetContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
+	2,   // 48: lobehub.v1.conversation.ListContactRequestsRequest.direction:type_name -> lobehub.v1.conversation.ContactRequestDirection
+	1,   // 49: lobehub.v1.conversation.ListContactRequestsRequest.status:type_name -> lobehub.v1.conversation.ContactRequestStatus
+	48,  // 50: lobehub.v1.conversation.ListContactRequestsResponse.items:type_name -> lobehub.v1.conversation.ContactRequest
+	48,  // 51: lobehub.v1.conversation.AcceptContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
+	48,  // 52: lobehub.v1.conversation.DeclineContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
+	48,  // 53: lobehub.v1.conversation.CancelContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
+	95,  // 54: lobehub.v1.conversation.ContactTag.accessed_at:type_name -> google.protobuf.Timestamp
+	95,  // 55: lobehub.v1.conversation.ContactTag.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 56: lobehub.v1.conversation.ContactTag.updated_at:type_name -> google.protobuf.Timestamp
+	61,  // 57: lobehub.v1.conversation.CreateContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
+	61,  // 58: lobehub.v1.conversation.GetContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
+	61,  // 59: lobehub.v1.conversation.ListContactTagsResponse.items:type_name -> lobehub.v1.conversation.ContactTag
+	8,   // 60: lobehub.v1.conversation.UpdateContactTagRequest.name:type_name -> lobehub.v1.conversation.ContactNullableString
+	8,   // 61: lobehub.v1.conversation.UpdateContactTagRequest.color:type_name -> lobehub.v1.conversation.ContactNullableString
+	9,   // 62: lobehub.v1.conversation.UpdateContactTagRequest.sort_order:type_name -> lobehub.v1.conversation.ContactNullableInt32
+	61,  // 63: lobehub.v1.conversation.UpdateContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
+	95,  // 64: lobehub.v1.conversation.ContactTagAssignment.accessed_at:type_name -> google.protobuf.Timestamp
+	95,  // 65: lobehub.v1.conversation.ContactTagAssignment.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 66: lobehub.v1.conversation.ContactTagAssignment.updated_at:type_name -> google.protobuf.Timestamp
+	72,  // 67: lobehub.v1.conversation.AssignContactTagResponse.assignment:type_name -> lobehub.v1.conversation.ContactTagAssignment
+	61,  // 68: lobehub.v1.conversation.ListContactTagsForContactResponse.items:type_name -> lobehub.v1.conversation.ContactTag
+	17,  // 69: lobehub.v1.conversation.ListTagContactsResponse.items:type_name -> lobehub.v1.conversation.Contact
+	5,   // 70: lobehub.v1.conversation.EmojiPack.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
+	6,   // 71: lobehub.v1.conversation.EmojiPack.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
+	95,  // 72: lobehub.v1.conversation.EmojiPack.removed_at:type_name -> google.protobuf.Timestamp
+	7,   // 73: lobehub.v1.conversation.EmojiPack.visibility:type_name -> lobehub.v1.conversation.EmojiPackVisibility
+	95,  // 74: lobehub.v1.conversation.EmojiPack.accessed_at:type_name -> google.protobuf.Timestamp
+	95,  // 75: lobehub.v1.conversation.EmojiPack.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 76: lobehub.v1.conversation.EmojiPack.updated_at:type_name -> google.protobuf.Timestamp
+	95,  // 77: lobehub.v1.conversation.CustomEmoji.removed_at:type_name -> google.protobuf.Timestamp
+	95,  // 78: lobehub.v1.conversation.CustomEmoji.accessed_at:type_name -> google.protobuf.Timestamp
+	95,  // 79: lobehub.v1.conversation.CustomEmoji.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 80: lobehub.v1.conversation.CustomEmoji.updated_at:type_name -> google.protobuf.Timestamp
+	95,  // 81: lobehub.v1.conversation.UserEmojiPack.created_at:type_name -> google.protobuf.Timestamp
+	81,  // 82: lobehub.v1.conversation.UserEmojiPack.pack:type_name -> lobehub.v1.conversation.EmojiPack
+	5,   // 83: lobehub.v1.conversation.ListEmojiPacksRequest.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
+	6,   // 84: lobehub.v1.conversation.ListEmojiPacksRequest.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
+	83,  // 85: lobehub.v1.conversation.ListEmojiPacksResponse.items:type_name -> lobehub.v1.conversation.UserEmojiPack
+	81,  // 86: lobehub.v1.conversation.GetEmojiPackResponse.pack:type_name -> lobehub.v1.conversation.EmojiPack
+	82,  // 87: lobehub.v1.conversation.GetEmojiPackResponse.emojis:type_name -> lobehub.v1.conversation.CustomEmoji
+	83,  // 88: lobehub.v1.conversation.AddUserEmojiPackResponse.item:type_name -> lobehub.v1.conversation.UserEmojiPack
+	83,  // 89: lobehub.v1.conversation.UpdateUserEmojiPackResponse.item:type_name -> lobehub.v1.conversation.UserEmojiPack
+	18,  // 90: lobehub.v1.conversation.ContactService.CreateContact:input_type -> lobehub.v1.conversation.CreateContactRequest
+	20,  // 91: lobehub.v1.conversation.ContactService.GetContact:input_type -> lobehub.v1.conversation.GetContactRequest
+	22,  // 92: lobehub.v1.conversation.ContactService.ListContacts:input_type -> lobehub.v1.conversation.ListContactsRequest
+	24,  // 93: lobehub.v1.conversation.ContactService.UpdateContact:input_type -> lobehub.v1.conversation.UpdateContactRequest
+	26,  // 94: lobehub.v1.conversation.ContactService.DeleteContact:input_type -> lobehub.v1.conversation.DeleteContactRequest
+	28,  // 95: lobehub.v1.conversation.ContactService.GetContactScopeRole:input_type -> lobehub.v1.conversation.GetContactScopeRoleRequest
+	30,  // 96: lobehub.v1.conversation.ContactService.ListAddressBook:input_type -> lobehub.v1.conversation.ListAddressBookRequest
+	32,  // 97: lobehub.v1.conversation.ContactService.SearchContacts:input_type -> lobehub.v1.conversation.SearchContactsRequest
+	34,  // 98: lobehub.v1.conversation.ContactService.GetContactRelation:input_type -> lobehub.v1.conversation.GetContactRelationRequest
+	36,  // 99: lobehub.v1.conversation.ContactService.ListPeople:input_type -> lobehub.v1.conversation.ListPeopleRequest
+	38,  // 100: lobehub.v1.conversation.ContactService.GetContactProfile:input_type -> lobehub.v1.conversation.GetContactProfileRequest
+	40,  // 101: lobehub.v1.conversation.ContactService.ResolveAgentShare:input_type -> lobehub.v1.conversation.ResolveAgentShareRequest
+	42,  // 102: lobehub.v1.conversation.ContactService.ListExternalWorkspaces:input_type -> lobehub.v1.conversation.ListExternalWorkspacesRequest
+	44,  // 103: lobehub.v1.conversation.ContactService.OpenToExternal:input_type -> lobehub.v1.conversation.OpenToExternalRequest
+	46,  // 104: lobehub.v1.conversation.ContactService.RemoveExternal:input_type -> lobehub.v1.conversation.RemoveExternalRequest
+	49,  // 105: lobehub.v1.conversation.ContactRequestService.SendContactRequest:input_type -> lobehub.v1.conversation.SendContactRequestRequest
+	51,  // 106: lobehub.v1.conversation.ContactRequestService.GetContactRequest:input_type -> lobehub.v1.conversation.GetContactRequestRequest
+	53,  // 107: lobehub.v1.conversation.ContactRequestService.ListContactRequests:input_type -> lobehub.v1.conversation.ListContactRequestsRequest
+	55,  // 108: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:input_type -> lobehub.v1.conversation.AcceptContactRequestRequest
+	57,  // 109: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:input_type -> lobehub.v1.conversation.DeclineContactRequestRequest
+	59,  // 110: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:input_type -> lobehub.v1.conversation.CancelContactRequestRequest
+	62,  // 111: lobehub.v1.conversation.ContactTagService.CreateContactTag:input_type -> lobehub.v1.conversation.CreateContactTagRequest
+	64,  // 112: lobehub.v1.conversation.ContactTagService.GetContactTag:input_type -> lobehub.v1.conversation.GetContactTagRequest
+	66,  // 113: lobehub.v1.conversation.ContactTagService.ListContactTags:input_type -> lobehub.v1.conversation.ListContactTagsRequest
+	68,  // 114: lobehub.v1.conversation.ContactTagService.UpdateContactTag:input_type -> lobehub.v1.conversation.UpdateContactTagRequest
+	70,  // 115: lobehub.v1.conversation.ContactTagService.DeleteContactTag:input_type -> lobehub.v1.conversation.DeleteContactTagRequest
+	73,  // 116: lobehub.v1.conversation.ContactTagService.AssignContactTag:input_type -> lobehub.v1.conversation.AssignContactTagRequest
+	75,  // 117: lobehub.v1.conversation.ContactTagService.UnassignContactTag:input_type -> lobehub.v1.conversation.UnassignContactTagRequest
+	77,  // 118: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:input_type -> lobehub.v1.conversation.ListContactTagsForContactRequest
+	79,  // 119: lobehub.v1.conversation.ContactTagService.ListTagContacts:input_type -> lobehub.v1.conversation.ListTagContactsRequest
+	84,  // 120: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:input_type -> lobehub.v1.conversation.ListEmojiPacksRequest
+	86,  // 121: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:input_type -> lobehub.v1.conversation.GetEmojiPackRequest
+	88,  // 122: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:input_type -> lobehub.v1.conversation.AddUserEmojiPackRequest
+	90,  // 123: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:input_type -> lobehub.v1.conversation.UpdateUserEmojiPackRequest
+	92,  // 124: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:input_type -> lobehub.v1.conversation.RemoveUserEmojiPackRequest
+	19,  // 125: lobehub.v1.conversation.ContactService.CreateContact:output_type -> lobehub.v1.conversation.CreateContactResponse
+	21,  // 126: lobehub.v1.conversation.ContactService.GetContact:output_type -> lobehub.v1.conversation.GetContactResponse
+	23,  // 127: lobehub.v1.conversation.ContactService.ListContacts:output_type -> lobehub.v1.conversation.ListContactsResponse
+	25,  // 128: lobehub.v1.conversation.ContactService.UpdateContact:output_type -> lobehub.v1.conversation.UpdateContactResponse
+	27,  // 129: lobehub.v1.conversation.ContactService.DeleteContact:output_type -> lobehub.v1.conversation.DeleteContactResponse
+	29,  // 130: lobehub.v1.conversation.ContactService.GetContactScopeRole:output_type -> lobehub.v1.conversation.GetContactScopeRoleResponse
+	31,  // 131: lobehub.v1.conversation.ContactService.ListAddressBook:output_type -> lobehub.v1.conversation.ListAddressBookResponse
+	33,  // 132: lobehub.v1.conversation.ContactService.SearchContacts:output_type -> lobehub.v1.conversation.SearchContactsResponse
+	35,  // 133: lobehub.v1.conversation.ContactService.GetContactRelation:output_type -> lobehub.v1.conversation.GetContactRelationResponse
+	37,  // 134: lobehub.v1.conversation.ContactService.ListPeople:output_type -> lobehub.v1.conversation.ListPeopleResponse
+	39,  // 135: lobehub.v1.conversation.ContactService.GetContactProfile:output_type -> lobehub.v1.conversation.GetContactProfileResponse
+	41,  // 136: lobehub.v1.conversation.ContactService.ResolveAgentShare:output_type -> lobehub.v1.conversation.ResolveAgentShareResponse
+	43,  // 137: lobehub.v1.conversation.ContactService.ListExternalWorkspaces:output_type -> lobehub.v1.conversation.ListExternalWorkspacesResponse
+	45,  // 138: lobehub.v1.conversation.ContactService.OpenToExternal:output_type -> lobehub.v1.conversation.OpenToExternalResponse
+	47,  // 139: lobehub.v1.conversation.ContactService.RemoveExternal:output_type -> lobehub.v1.conversation.RemoveExternalResponse
+	50,  // 140: lobehub.v1.conversation.ContactRequestService.SendContactRequest:output_type -> lobehub.v1.conversation.SendContactRequestResponse
+	52,  // 141: lobehub.v1.conversation.ContactRequestService.GetContactRequest:output_type -> lobehub.v1.conversation.GetContactRequestResponse
+	54,  // 142: lobehub.v1.conversation.ContactRequestService.ListContactRequests:output_type -> lobehub.v1.conversation.ListContactRequestsResponse
+	56,  // 143: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:output_type -> lobehub.v1.conversation.AcceptContactRequestResponse
+	58,  // 144: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:output_type -> lobehub.v1.conversation.DeclineContactRequestResponse
+	60,  // 145: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:output_type -> lobehub.v1.conversation.CancelContactRequestResponse
+	63,  // 146: lobehub.v1.conversation.ContactTagService.CreateContactTag:output_type -> lobehub.v1.conversation.CreateContactTagResponse
+	65,  // 147: lobehub.v1.conversation.ContactTagService.GetContactTag:output_type -> lobehub.v1.conversation.GetContactTagResponse
+	67,  // 148: lobehub.v1.conversation.ContactTagService.ListContactTags:output_type -> lobehub.v1.conversation.ListContactTagsResponse
+	69,  // 149: lobehub.v1.conversation.ContactTagService.UpdateContactTag:output_type -> lobehub.v1.conversation.UpdateContactTagResponse
+	71,  // 150: lobehub.v1.conversation.ContactTagService.DeleteContactTag:output_type -> lobehub.v1.conversation.DeleteContactTagResponse
+	74,  // 151: lobehub.v1.conversation.ContactTagService.AssignContactTag:output_type -> lobehub.v1.conversation.AssignContactTagResponse
+	76,  // 152: lobehub.v1.conversation.ContactTagService.UnassignContactTag:output_type -> lobehub.v1.conversation.UnassignContactTagResponse
+	78,  // 153: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:output_type -> lobehub.v1.conversation.ListContactTagsForContactResponse
+	80,  // 154: lobehub.v1.conversation.ContactTagService.ListTagContacts:output_type -> lobehub.v1.conversation.ListTagContactsResponse
+	85,  // 155: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:output_type -> lobehub.v1.conversation.ListEmojiPacksResponse
+	87,  // 156: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:output_type -> lobehub.v1.conversation.GetEmojiPackResponse
+	89,  // 157: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:output_type -> lobehub.v1.conversation.AddUserEmojiPackResponse
+	91,  // 158: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:output_type -> lobehub.v1.conversation.UpdateUserEmojiPackResponse
+	93,  // 159: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:output_type -> lobehub.v1.conversation.RemoveUserEmojiPackResponse
+	125, // [125:160] is the sub-list for method output_type
+	90,  // [90:125] is the sub-list for method input_type
+	90,  // [90:90] is the sub-list for extension type_name
+	90,  // [90:90] is the sub-list for extension extendee
+	0,   // [0:90] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_conversation_contact_proto_init() }
@@ -4503,26 +6188,31 @@ func file_lobehub_v1_conversation_contact_proto_init() {
 	file_lobehub_v1_conversation_contact_proto_msgTypes[1].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[4].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[5].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[6].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[7].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[9].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[15].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[16].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[20].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[10].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[14].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[28].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[29].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[33].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[46].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[48].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[49].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[51].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[40].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[41].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[45].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[53].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[54].OneofWrappers = []any{}
-	file_lobehub_v1_conversation_contact_proto_msgTypes[55].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[58].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[71].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[73].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[74].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[76].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[79].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[80].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_conversation_contact_proto_rawDesc), len(file_lobehub_v1_conversation_contact_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   61,
+			NumEnums:      8,
+			NumMessages:   86,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

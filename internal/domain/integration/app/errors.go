@@ -149,6 +149,14 @@ func mapStoreError(operation string, err error) error {
 		return conflict("webhook dedupe key already exists")
 	case errors.Is(err, store.ErrConnectorConflict):
 		return conflict("connector already exists")
+	case errors.Is(err, store.ErrConnectorLinkNotFound):
+		return notFound("connector account not found")
+	case errors.Is(err, store.ErrConnectorLinkNameTaken):
+		return conflict("an account with this name already exists")
+	case errors.Is(err, store.ErrConnectorToolConflict):
+		return conflict("connector tool already exists")
+	case errors.Is(err, store.ErrCipherUnavailable):
+		return failedPrecondition("secure secret storage is unavailable")
 	case errors.Is(err, store.ErrBotProviderApplicationConflict):
 		return conflict("application id is already bound")
 	case errors.Is(err, store.ErrSystemBotProviderConflict):

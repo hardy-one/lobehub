@@ -1,6 +1,6 @@
-# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill（L3 integration 域 A/B/C）
+# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope（L3 integration 域 A/B/C/D）
 
-本目录交付 native integration 限界上下文的三批基础能力：
+本目录交付 native integration 限界上下文的四批基础能力：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -8,6 +8,10 @@
 - 第三批（域 C）：`PluginService`（legacy `user_installed_plugins` 元数据/安装/启停/卸载）与
   `SkillService`（`agent_skills` / `agent_skill_versions` / `agent_skill_bindings` 库、
   agent 自有技能、不可变版本与绑定）。
+- 第四批（域 D）：`ConnectorOAuthService`（`user_connectors.credentials` 内加密 OAuth 账户、
+  令牌更新/撤销/过期与账户重命名）、`ConnectorToolService`（`user_connector_tools` 工具元数据
+  同步/查询/权限）、`ConnectorScopeService`（私有绑定计数、base identifier claim、运行期
+  connector/tool-set 解析、configurable connectors 与 metadata guard）。
 
 ## 基线与范围
 
@@ -31,6 +35,17 @@
   `db/schema.sql`（`user_installed_plugins` / `agent_skills` / `agent_skill_versions` /
   `agent_skill_bindings`）。历史 `public.plugins` / `public.plugins_tags` 不在冻结 schema 中，
   目录/标签不造本地表，留给外部 MarketService。
+- 域 D worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-connector-d`，
+  分支 `refactor/native-layer3-integration-connector-d`，从主线 `refactor/native-backend`
+  基线 SHA `321af90f25b8e93e7a64a8478eba362706484077` 创建；未 push。交付报告见
+  `CONNECTOR_OAUTH_D_DELIVERY.md`。
+- 域 D 对照：
+  `packages/database/src/models/{connectorLink.ts,connectorPrivateBindings.ts,connectorScope.ts,connectorToolSets.ts,connectorTool.ts,connectorIdentifierClaim.ts,connectorMetadataGuard.ts}`、
+  `packages/types/src/{connector.ts,connectorToolIdentifier.ts}`、`packages/database/src/schemas/connector.ts`、
+  `apps/server/src/routers/lambda/connector/{accounts.ts,run.ts,procedures.ts,index.ts}`、`db/schema.sql`
+  （`user_connectors` 的 `credentials` / `token_expires_at` / `metadata` / `visibility` 与
+  `user_connector_tools`）。OAuth 账户复用 `user_connectors.credentials` 加密 JSON
+  `{type:'oauth2', accounts:[...]}`，工具集元数据复用现有两表；不新建表/字段。
 - 域 B 对照：
   `packages/database/src/models/{agentBotProvider.ts,systemBotProvider.ts,messengerInstallation.ts,messengerAccountLink.ts,agentInbox.ts}`、
   `apps/server/src/routers/lambda/{agentBotProvider.ts,messenger/**,agentInbox.ts,agentAccount.ts}`、
@@ -45,15 +60,19 @@
   - 域 C 表：`public.user_installed_plugins`、`public.agent_skills`、
     `public.agent_skill_versions`、`public.agent_skill_bindings`，并校验 `public.agents`、
     `public.users`、`public.workspaces`。
+  - 域 D 表：`public.user_connectors`（OAuth accounts + base identifier claim/visibility）、
+    `public.user_connector_tools`（工具元数据/权限）、`public.users`（授权者展示）、
+    `public.agents` / `public.topics` / `public.topic_shares` / `public.chat_groups`
+    （agent/topic 运行期作用域）。
 
 ## 目录结构
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验。 |
-| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`MembershipStore`；作用域谓词与错误分类。 |
-| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
-| `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避。 |
+| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`MembershipStore`；作用域谓词与错误分类。 |
+| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
+| `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
@@ -96,6 +115,19 @@
     `UpdateSkill`、`DeleteSkill`、`PublishSkillVersion`、`ListSkillVersions`、
     `GetSkillVersion`、`BindAgentSkill`、`UnbindAgentSkill`、
     `ListAgentSkillBindings`）。
+- 域 D（新增独立 proto，未修改既有 `connector.proto` 的 `ConnectorService` 行为）：
+  - `connector_oauth.proto`：`ConnectorOAuthService` 8 个 RPC（`ListConnectorLinks`、
+    `GetConnectorLink`、`ApplyConnectorAuthorization`、`UpdateConnectorLinkCredentials`、
+    `UpdateConnectorLinkStatus`、`RenameConnectorLink`、`RemoveConnectorLink`、
+    `RevokeConnectorOAuth`）。
+  - `connector_tool.proto`：`ConnectorToolService` 7 个 RPC（`ListConnectorTools`、
+    `QueryConnectorTools`、`GetConnectorTool`、`SyncConnectorTools`、
+    `DeleteConnectorToolsNotIn`、`UpdateConnectorToolPermission`、
+    `ResetConnectorToolPermissions`）。
+  - `connector_scope.proto`：`ConnectorScopeService` 9 个 RPC（`CountPrivateConnectorBindings`、
+    `ListConnectorBaseHolders`、`MoveConnectorToBase`、`ChangeConnectorVisibility`、
+    `ResolveConnectors`、`ResolveConnectorToolSets`、`ListConfigurableConnectors`、
+    `UpdateConnectorMetadataIfContains`、`DeleteConnectorIfMetadataContains`）。
 - 生成物：`gen/go`、`gen/ts`、`gen/rust` 一并提交；`make gen-check` 验证不漂移。
 
 ## 作用域与访问规则
@@ -127,6 +159,34 @@
   admin 不能修改他成员 private 行或凭据。credentials 经 keyvault 加密入库，
   所有响应只返回 `has_credentials`；`oidc_config` 返回前移除 `clientSecret` /
   `client_secret`。
+- **ConnectorOAuth（域 D）**：账户以 `{type:'oauth2', accounts:[...]}` 加密存于
+  `user_connectors.credentials`；单值 legacy `oauth2` 读取为 `lnk_default/Default`，
+  静态 bearer/apikey/header 凭证读取为无账户且不被 link 写路径改动。所有变更在事务内
+  `SELECT ... FOR UPDATE` 锁行、严格解密并整表重写；响应仅含账户元数据、授权者展示
+  字段与从 `credentials.expiresAt` 推导的 `token_expires_at`/`expired`，永不返回 token
+  或密文。`ApplyConnectorAuthorization` 按 external account identity 去重、支持指定
+  existing link 重新授权、沿用/派生唯一显示名并剥离 `idToken`；删除最后一个账户时清空
+  `credentials`/`token_expires_at` 且把 connector 置为 `disconnected`；`RevokeConnectorOAuth`
+  一次性清空全部 OAuth 账户。workspace 视图仍只对创建者显示 private 行；写操作要求
+  非 viewer 成员且 creator/owner/admin 可维护（与既有 connector 策略一致）。
+- **ConnectorTool（域 D）**：工具按所属 connector 的 visibility/用户/workspace 作用域隔离；
+  写操作使用严格作用域，`AgentRun` 读模型额外允许读取调用者自己的 personal connector
+  工具。`SyncConnectorTools` 对 manifest 字段 upsert 并保留用户字段（permission /
+  is_work_artifact / work_artifact_config / limit_config）；`replace_catalog` 删除未列出的
+  `auto` 普通工具、把带用户设置/审批标记的未列出工具标记为 `unavailable` tombstone，
+  并同步 connector 状态为 `connected`。查询默认隐藏 unavailable；`QueryConnectorTools`
+  默认隐藏 disabled。所有写操作在事务内锁 connector 行，失败回滚完整目录。
+- **ConnectorScope（域 D）**：`ResolveConnectorToolSets`/`ResolveConnectors` 实现
+  personal/workspace/agent 运行期作用域：workspace 仅共享行为基线；私有 agent 的 owner
+  在其 own direct topic（非 group/channel/bot/agent-share/share-visitor、无链路分享）才
+  额外看到自己的 private + personal 行；agent-owned > mounted > free base，owner 的
+  workspace private > personal > shared；私有/personal tool set 使用带 row id 后缀的
+  `toolIdentifier`，与字面 identifier 冲突时退化为完整 row id。base identifier 操作通过
+  `pg_advisory_xact_lock(hashtext(lockKey))` 串行化 `ClaimBaseIdentifier`/
+  `MoveToBaseUnlessIdentifierHeld`/`ChangeBaseVisibilityUnlessHeld`；`ChangeConnectorVisibility`
+  仅创建者可改可见性。`CountPrivateConnectorBindings` 校验 agent 在调用者作用域可用；
+  metadata guard 仅当 `metadata @> match` 时更新/删除，更新还排除 `agentEval` 行与
+  `agentEval` 标记。
 - **InboundWebhook**：personal 按创建者隔离；workspace 成员可读整个 workspace
   的行。修改“运行内容”（name / instructions / config / topic）与轮换 secret 仅限
   创建者；暂停/状态更新与删除允许创建者或 workspace owner/admin。secret 只出现
@@ -239,9 +299,19 @@ make gen-check
   （store 提供 `Touch`）。
 - 不实现 inbound webhook HTTP receiver、gateway 投递、测试调用、维护调度、投递
   日志、清理任务与 workspace audit log；仅交付行生命周期与 secret 轮换。
-- 不实现 OAuth/OIDC 回调 HTTP 路由、token refresh 调度、Composio 账号、
-  connector tool 同步、agent 绑定/挂载（`agent_id` 始终 NULL）与运行期
-  connector 解析优先级。
+- 不实现 OAuth/OIDC 授权与回调 HTTP 路由、真实外部 token exchange/refresh 调度与
+  外部 MCP 工具列表拉取：域 D 只接收“已完成授权/刷新”的结果并持久化加密账户与工具
+  元数据，不做远端网络调用或后台同步 worker。
+- 不实现 Composio 账号/工具执行、MCP 远程连接/工具调用；也不实现
+  `connectorEval`（数据集隔离与 eval tool 模型）与 agent 绑定/挂载写路径
+  （`bindAgent` / `copyToAgent` / `mountToAgent` 的复制工具行、解绑与 agent 编辑权限）。
+  agent-owned/mounted 行只参与只读运行期解析、私有绑定计数、move-to-base 与 metadata
+  guard；既有 `ConnectorService` RPC 仍只操作 base 行（`agent_id IS NULL`），域 D 的
+  `ConnectorOAuthService` / `ConnectorToolService` / `ConnectorScopeService` 提供
+  agent-aware 读与受控写路径。
+- 不实现完整 cloud RBAC `PermissionEvaluator` 对 connector 的 `admins_only` member
+  policy、workspace audit log 或完整 agent 编辑权限矩阵；当前沿用 workspace 角色 +
+  creator/owner/public 行维护规则。
 - 不实现真实 Discord/Telegram/Slack/微信/Lark 平台连接、消息投递、webhook
   回调、OAuth 回调、bot 运行/连接状态探测、owner binding code、credential
   masking/格式校验、平台 feature access、Slack `auth.test` reconcile、

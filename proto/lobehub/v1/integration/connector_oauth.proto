@@ -1,0 +1,188 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// ConnectorOAuthService exposes the OAuth account lifecycle stored encrypted
+// inside public.user_connectors.credentials as ConnectorOAuthAccounts JSON.
+// Every account list is read and rewritten under a row lock; token credentials
+// are encrypted through the platform keyvault and are never returned by any
+// RPC. Authorization/refresh HTTP routes and token-refresh scheduling are out
+// of scope: ApplyConnectorAuthorization accepts the result of a completed
+// exchange.
+service ConnectorOAuthService {
+  // Lists every OAuth account of one visible connector in creation order,
+  // enriched with the authorizer's display fields. Expired is derived from the
+  // server clock and token_expires_at.
+  rpc ListConnectorLinks(ListConnectorLinksRequest) returns (ListConnectorLinksResponse);
+
+  // Returns one OAuth account of one visible connector.
+  rpc GetConnectorLink(GetConnectorLinkRequest) returns (GetConnectorLinkResponse);
+
+  // Stores one completed OAuth authorization. An already-connected provider
+  // identity is refreshed in place even when another account was targeted;
+  // otherwise the targeted account is reauthorized, or a new account appended.
+  rpc ApplyConnectorAuthorization(ApplyConnectorAuthorizationRequest) returns (ApplyConnectorAuthorizationResponse);
+
+  // Replaces one account's tokens (and status, default connected) under the
+  // connector row lock and recomputes the earliest token expiry.
+  rpc UpdateConnectorLinkCredentials(UpdateConnectorLinkCredentialsRequest) returns (UpdateConnectorLinkCredentialsResponse);
+
+  // Updates one account's connection status (connected / error).
+  rpc UpdateConnectorLinkStatus(UpdateConnectorLinkStatusRequest) returns (UpdateConnectorLinkStatusResponse);
+
+  // Renames one account. Names are trimmed, 1-64 characters and unique per
+  // connector; a duplicate returns AlreadyExists.
+  rpc RenameConnectorLink(RenameConnectorLinkRequest) returns (RenameConnectorLinkResponse);
+
+  // Removes one account. Removing the last account clears credentials and
+  // token_expires_at and resets the connector status to disconnected.
+  rpc RemoveConnectorLink(RemoveConnectorLinkRequest) returns (RemoveConnectorLinkResponse);
+
+  // Revokes every OAuth account of one connector at once. Static (non-OAuth)
+  // credentials read as no accounts and are left untouched.
+  rpc RevokeConnectorOAuth(RevokeConnectorOAuthRequest) returns (RevokeConnectorOAuthResponse);
+}
+
+// ConnectorLinkStatus mirrors ConnectorLinkStatus in the baseline.
+enum ConnectorLinkStatus {
+  CONNECTOR_LINK_STATUS_UNSPECIFIED = 0;
+  CONNECTOR_LINK_STATUS_CONNECTED = 1;
+  CONNECTOR_LINK_STATUS_ERROR = 2;
+}
+
+// ConnectorLinkTargetMode selects which account a completed authorization
+// creates or replaces.
+enum ConnectorLinkTargetMode {
+  CONNECTOR_LINK_TARGET_MODE_UNSPECIFIED = 0;
+  CONNECTOR_LINK_TARGET_MODE_NEW = 1;
+  CONNECTOR_LINK_TARGET_MODE_EXISTING = 2;
+}
+
+// ConnectorLinkAuthorizationOutcome mirrors the baseline result outcome.
+enum ConnectorLinkAuthorizationOutcome {
+  CONNECTOR_LINK_AUTHORIZATION_OUTCOME_UNSPECIFIED = 0;
+  CONNECTOR_LINK_AUTHORIZATION_OUTCOME_CREATED = 1;
+  CONNECTOR_LINK_AUTHORIZATION_OUTCOME_REAUTHORIZED = 2;
+  CONNECTOR_LINK_AUTHORIZATION_OUTCOME_MATCHED_EXISTING = 3;
+}
+
+// ConnectorOAuthCredentials is the writable OAuth2 token payload. The server
+// strips any transient id token before persisting, encrypts the credentials
+// through the keyvault port and only exposes token_expires_at afterwards.
+message ConnectorOAuthCredentials {
+  string access_token = 1;
+  optional string refresh_token = 2;
+  optional string client_secret = 3;
+  optional string registration_access_token = 4;
+  // Epoch milliseconds at which the access token expires.
+  optional int64 expires_at = 5;
+  optional string scope = 6;
+  google.protobuf.Struct refresh_state = 7;
+}
+
+// ConnectorLink is the safe projection of one OAuth account. Credentials are
+// intentionally absent; token_expires_at and expired report only liveness.
+message ConnectorLink {
+  string id = 1;
+  string connector_id = 2;
+  string user_id = 3;
+  string name = 4;
+  ConnectorLinkStatus status = 5;
+  optional string external_account_id = 6;
+  google.protobuf.Struct profile = 7;
+  google.protobuf.Timestamp token_expires_at = 8;
+  bool expired = 9;
+  google.protobuf.Timestamp created_at = 10;
+  optional string authorized_by_avatar = 11;
+  optional string authorized_by_name = 12;
+}
+
+message ListConnectorLinksRequest {
+  string connector_id = 1;
+}
+
+message ListConnectorLinksResponse {
+  repeated ConnectorLink items = 1;
+}
+
+message GetConnectorLinkRequest {
+  string connector_id = 1;
+  string link_id = 2;
+}
+
+message GetConnectorLinkResponse {
+  ConnectorLink link = 1;
+}
+
+message ApplyConnectorAuthorizationRequest {
+  string connector_id = 1;
+  // UNSPECIFIED behaves as NEW.
+  ConnectorLinkTargetMode target = 2;
+  // Required when target is EXISTING.
+  optional string target_link_id = 3;
+  // Provider identity used to recognise the same account again.
+  optional string external_account_id = 4;
+  google.protobuf.Struct profile = 5;
+  ConnectorOAuthCredentials credentials = 6;
+}
+
+message ApplyConnectorAuthorizationResponse {
+  string link_id = 1;
+  ConnectorLinkAuthorizationOutcome outcome = 2;
+  ConnectorLink link = 3;
+}
+
+message UpdateConnectorLinkCredentialsRequest {
+  string connector_id = 1;
+  string link_id = 2;
+  ConnectorOAuthCredentials credentials = 3;
+  // UNSPECIFIED defaults to CONNECTED.
+  ConnectorLinkStatus status = 4;
+}
+
+message UpdateConnectorLinkCredentialsResponse {
+  ConnectorLink link = 1;
+}
+
+message UpdateConnectorLinkStatusRequest {
+  string connector_id = 1;
+  string link_id = 2;
+  ConnectorLinkStatus status = 3;
+}
+
+message UpdateConnectorLinkStatusResponse {
+  ConnectorLink link = 1;
+}
+
+message RenameConnectorLinkRequest {
+  string connector_id = 1;
+  string link_id = 2;
+  string name = 3;
+}
+
+message RenameConnectorLinkResponse {
+  ConnectorLink link = 1;
+}
+
+message RemoveConnectorLinkRequest {
+  string connector_id = 1;
+  string link_id = 2;
+}
+
+message RemoveConnectorLinkResponse {
+  int32 remaining = 1;
+  bool removed = 2;
+}
+
+message RevokeConnectorOAuthRequest {
+  string connector_id = 1;
+}
+
+message RevokeConnectorOAuthResponse {
+  int32 removed_count = 1;
+}

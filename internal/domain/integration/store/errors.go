@@ -40,6 +40,18 @@ var (
 	ErrDeviceConflict = errors.New("integration/store: device already exists in scope")
 	// ErrConnectorConflict matches user_connectors_pkey.
 	ErrConnectorConflict = errors.New("integration/store: connector id already exists")
+	// ErrConnectorLinkNotFound marks a connector account lookup that matched
+	// no OAuth account on the scoped connector row.
+	ErrConnectorLinkNotFound = errors.New("integration/store: connector link not found")
+	// ErrConnectorLinkNameTaken marks a link rename colliding with another
+	// account's display name on the same connector.
+	ErrConnectorLinkNameTaken = errors.New("integration/store: connector link name already exists")
+	// ErrConnectorToolConflict matches user_connector_tools_connector_tool_unique
+	// or user_connector_tools_pkey.
+	ErrConnectorToolConflict = errors.New("integration/store: connector tool already exists")
+	// ErrCipherUnavailable marks a store operation that must read or write
+	// encrypted connector credentials without a configured keyvault cipher.
+	ErrCipherUnavailable = errors.New("integration/store: secret cipher is unavailable")
 	// ErrWebhookDedupeConflict matches inbound_webhooks_user_kind_dedupe_unique.
 	ErrWebhookDedupeConflict = errors.New("integration/store: webhook dedupe key already exists")
 	// ErrBotProviderApplicationConflict matches
@@ -205,6 +217,8 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrDeviceConflict)
 	case "user_connectors_pkey":
 		sentinels = append(sentinels, ErrConnectorConflict)
+	case "user_connector_tools_connector_tool_unique", "user_connector_tools_pkey":
+		sentinels = append(sentinels, ErrConnectorToolConflict)
 	case "inbound_webhooks_user_kind_dedupe_unique":
 		sentinels = append(sentinels, ErrWebhookDedupeConflict)
 	case "agent_bot_providers_platform_app_id_unique":

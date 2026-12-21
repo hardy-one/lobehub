@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/internal/pgtest"
@@ -27,6 +28,9 @@ func resetDatabase(t *testing.T) {
 		system_bot_providers,
 		agent_bot_providers,
 		agent_accounts,
+		user_connector_tools,
+		topic_shares,
+		chat_groups,
 		device_exec_grants,
 		devices,
 		inbound_webhooks,
@@ -94,6 +98,44 @@ func insertConnectorRow(t *testing.T, id, userID string, workspaceID *string, vi
 		id, userID, workspaceID, "ident-"+id, "Connector "+id, visibility)
 }
 
+func insertConnectorRecord(
+	t *testing.T,
+	id, userID string,
+	workspaceID, agentID *string,
+	identifier, visibility, status string,
+	metadata map[string]any,
+) {
+	t.Helper()
+	var metadataArg any
+	if metadata != nil {
+		raw, err := json.Marshal(metadata)
+		if err != nil {
+			t.Fatalf("encode connector metadata: %v", err)
+		}
+		metadataArg = string(raw)
+	}
+	execSQL(t, `INSERT INTO user_connectors (
+			id, user_id, workspace_id, agent_id, identifier, name, source_type,
+			mcp_server_url, mcp_connection_type, status, visibility, metadata
+		) VALUES ($1::uuid, $2, $3, $4, $5, $6, 'custom',
+			'https://mcp.example/sse', 'http', $7, $8, $9::jsonb)`,
+		id, userID, workspaceID, agentID, identifier, "Connector "+identifier,
+		status, visibility, metadataArg)
+}
+
+func insertConnectorToolRow(
+	t *testing.T,
+	id, connectorID, userID string,
+	workspaceID *string,
+	toolName, permission string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO user_connector_tools (
+			id, user_connector_id, user_id, workspace_id, tool_name, crud_type, permission
+		) VALUES ($1::uuid, $2::uuid, $3, $4, $5, 'read', $6)`,
+		id, connectorID, userID, workspaceID, toolName, permission)
+}
+
 func insertManagedDevice(t *testing.T, userID, deviceID string, workspaceID *string) {
 	t.Helper()
 	execSQL(t, `INSERT INTO devices (user_id, device_id, identity_source, workspace_id, visibility)
@@ -115,6 +157,15 @@ func queryString(t *testing.T, query string, args ...any) string {
 	var value string
 	if err := pgtest.DB.QueryRowContext(context.Background(), query, args...).Scan(&value); err != nil {
 		t.Fatalf("query string: %v\nquery: %s", err, query)
+	}
+	return value
+}
+
+func queryNullableString(t *testing.T, query string, args ...any) *string {
+	t.Helper()
+	var value *string
+	if err := pgtest.DB.QueryRowContext(context.Background(), query, args...).Scan(&value); err != nil {
+		t.Fatalf("query nullable string: %v\nquery: %s", err, query)
 	}
 	return value
 }

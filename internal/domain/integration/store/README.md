@@ -27,6 +27,52 @@
     private）；
   - 投影使用 `(credentials IS NOT NULL) AS has_credentials`，不选择密文列；
     `GetCredentialsCiphertext` 是唯一显式读取入口，供未来运行期/回调使用。
+- `connector_link_store.go`：`public.user_connectors.credentials` 内的加密 OAuth 账户
+  （`{type:'oauth2', accounts:[...]}`）
+  - 所有变更在事务内 `SELECT ... FOR UPDATE` 锁 connector 行，严格解密并重写整份账户
+    列表；单值 legacy `oauth2` 读取为 `lnk_default/Default`，静态凭证读取为无账户且保持
+    原样；
+  - `ApplyAuthorization` 按 `externalAccountId` 去重、按 target new/existing 创建或重新
+    授权、派生/沿用唯一名称（≤64 字符）并剥离 `idToken`；`UpdateCredentials` 替换 token
+    与状态；`UpdateStatus` 仅在变化时写入；`Rename` 校验 1–64 字符与同 connector 唯一名；
+    `Remove` 删除单个账户，删空时清空 `credentials` / `token_expires_at` 并把 connector
+    置 `disconnected`；`RemoveAll` 一次性撤销全部 OAuth 账户；
+  - `token_expires_at` 始终写为所有账户 `credentials.expiresAt`（epoch ms）最小值；
+    `ConnectorLinkRecord` 不含 credentials，仅暴露 `TokenExpiresAt`/状态/profile/授权者
+    展示字段；`ListByConnectorIDs` 批量读取并按输入 connector 顺序 + `createdAt` 排序，
+    从 `users` 补 `authorizedByName`（`COALESCE(full_name, username)`）与 avatar；
+  - 缺少 `SecretCodec` 返回 `ErrCipherUnavailable`；损坏密文读取时返回空账户、写入变更
+    严格失败以防覆盖不可读凭据。
+- `connector_tool_store.go`：`public.user_connector_tools`
+  - 作用域 = 工具行 personal/workspace 归属 + 所属 connector 的 visibility-aware
+    `connectorAccessScope`（隐藏 agentEval 行）；`AgentRun` 读模型额外允许读取调用者自己
+    personal connector 的工具；
+  - `ListByConnector`（`queryByConnector` 语义，含 disabled、可选 unavailable tombstone）、
+    `QueryByConnectorIDs`（default 排除 disabled 与 unavailable）、`FindByID`、
+    `FindByToolName`、`UpsertMany`、`ReplaceCatalog`、`DeleteToolsNotIn`、
+    `UpdatePermission`、`ResetPermissions`；
+  - `syncTools` 事务内 `SELECT ... FOR UPDATE` 锁 connector 行；upsert 覆盖 manifest 列并
+    保留 permission / is_work_artifact / work_artifact_config / limit_config；replace 删除
+    未列出的 auto 普通行、给剩余未列出行写 `{"unavailable":true}` tombstone；
+    失败整体回滚；排序固定 `(user_connector_id, tool_name)`。
+- `connector_scope_store.go`：connector 作用域谓词、运行期解析与 identifier claim
+  - `ConnectorAccessScope`（personal / workspace visibility-aware + 排除 agentEval）、
+    `ConnectorRunScope`（shared；owner 私有 agent 仅在其 own direct topic 且无
+    channel/bot/agent-share/visitor/link-share 时可达 private + personal）、
+    `ConnectorAgentConfigScope` 与 agent 归属/挂载 narrowing；
+  - `CountPrivateConnectorBindings`（workspace private，`agent_id` 或
+    `metadata.mountedByAgentId` 命中）、`ValidateAgentUsable`；
+  - `QueryBaseHolders`、`ClaimBaseIdentifier`、`MoveToBaseUnlessIdentifierHeld`、
+    `ChangeBaseVisibilityUnlessHeld`：同类操作统一通过
+    `pg_advisory_xact_lock(hashtext(baseIdentifierLockKey))` 串行化，base holder 按
+    visibility + scope 判定，锁内 `FOR UPDATE`；
+  - `ResolveToolSets` / `ResolveByIdentifiers` / `QueryAvailableForAgent`：按
+    agent binding > mounted > base 与 owner workspace-private > personal > shared 排序；
+    reserved identifier 检测避免 tool prefix 与字面 identifier 冲突，重复 shared 行按
+    prefix 去重保留最低 id；
+  - `DeleteIfMetadataContains` / `UpdateMetadataIfContains`：`metadata @> match` 条件写入，
+    update 排除 agentEval 行并剥离 `agentEval` 标记；`GetVisibleByID` /
+    `UpdateVisibleStatus` 供新服务复用。
 - `inbound_webhook_store.go`：`public.inbound_webhooks`
   - personal：`user_id = caller AND workspace_id IS NULL`；workspace：
     `workspace_id = ws`；
@@ -131,6 +177,9 @@
 | `DeviceExecGrantStore.Grant` / `Revoke` / `FindActive` / `ListActive` / `Touch` | `DeviceExecGrantModel` 同名方法 |
 | `DeviceExecGrantStore.ListActiveWithContext` | `DeviceExecGrantModel.listActiveWithContext` |
 | `ConnectorStore.Create` / `GetByID` / `List` / `Update` / `UpdateStatus` / `Delete` | `ConnectorModel` base scope（`ownership` / `baseScope`，无 `agentId`） |
+| `ConnectorLinkStore` 全部方法 | `ConnectorLinkModel`（`connectorLink.ts`：applyAuthorization / updateCredentials / updateStatus / rename / remove / listByConnectorIds / findById） |
+| `ConnectorToolStore` 全部方法 | `ConnectorToolModel`（`connectorTool.ts`：findById / upsertMany / replaceCatalog / deleteToolsNotIn / updatePermission / queryByConnector / queryByConnectorIds / queryAllByConnectorIds / findByToolName） |
+| `ConnectorScopeStore` 全部方法 | `connectorScope.ts`（connectorAccessScope / connectorRunScope / connectorAgentConfigScope）、`connectorToolSets.ts`、`connectorPrivateBindings.ts`、`connectorIdentifierClaim.ts`、`connectorMetadataGuard.ts` |
 | `InboundWebhookStore.Create` / `Query` / `FindByID` / `Update` / `Delete` / `RotateSecret` | `InboundWebhookModel` 同名方法 |
 | `AgentBotProviderStore` 方法 | `AgentBotProviderModel`（create/query/findById/update/delete/markActive） |
 | `SystemBotProviderStore` 方法 | `SystemBotProviderModel`（findById/listAll/upsertByPlatform/update/setEnabled/delete） |
@@ -157,6 +206,8 @@
   `ErrLinkApplicationConflict`；
   `agent_inbox_messages_source_unique` → `ErrInboxSourceConflict`；
   `user_installed_plugins_user_id_identifier_pk` → `ErrPluginConflict`；
+  `user_connector_tools_connector_tool_unique` / `user_connector_tools_pkey` →
+  `ErrConnectorToolConflict`；`user_connector_tools` 外键 → `ErrReferenceViolation`；
   `agent_skills_pkey` → `ErrSkillIDConflict`；
   `agent_skills_{user_id,workspace_id,owner_agent_id}_name_unique` →
   `ErrSkillNameConflict`；
@@ -203,13 +254,33 @@
   visibility 镜像/库列表排除/带 agent 列表与 owned-only；版本发布/递增/陈旧冲突/
   description 保留/跨用户隐藏；绑定 latest↔pinned/版本校验/agent-owned 拒绝/跨域
   冲突/解绑幂等/workspace 共享绑定与删除级联。
+- `connector_link_store_test.go`：加密存储（fake keyvault base64 密文不泄露 token、
+  `idToken` 不落盘）、`token_expires_at` 最早过期、legacy 单值读取/刷新、静态凭证不改写、
+  apply/去重/重授权/冲突命名/身份清除/重命名冲突、删除最后一个账户清空凭证并置
+  disconnected、`RemoveAll`、跨用户/跨 workspace/private 隔离、并发刷新保留所有轮换
+  token、nil DB/缺 cipher。
+- `connector_tool_store_test.go`：upsert/replace catalog 与用户字段保留、auto 删除与
+  tombstone/恢复、disabled/unavailable 过滤、稳定排序、按 id/名称查询、权限更新与 reset、
+  deleteToolsNotIn、事务回滚与非法输入、personal/workspace/private 隔离、`AgentRun`
+  读 personal 工具但写/按 id 读仍严格、跨 workspace 隔离、nil DB。
+- `connector_scope_store_test.go`：私有绑定计数（owned/mounted/public/personal）、base
+  holders 可见性、`ClaimBaseIdentifier` canReplace 删除、move-to-base 成功/冲突/已 base、
+  visibility 变更阻塞与两成员并发仅一人成功、metadata guard match/mismatch/agentEval、
+  tool-set 解析排序/工具前缀冲突/重复 shared 保留低 id/owner 私有 topic 限制（group/
+  channel/bot/agent-share/visitor/link-share）、agent-owned/mounted 解析与优先级、
+  configurable connectors 变更标记与跨成员隔离。
 
 ## 缺口
 
 - 未实现 `DeviceModel` 的 fixed agent binding 查询、managed device 事件回调、
   sharedFrom/workingDirs 锁内合并与 `markSeen` 批量更新。
-- 未实现 connector tool 表、OAuth links/accounts、Composio metadata、`agent_id`
-  范围绑定与运行期解析优先级。
+- `ConnectorLinkStore` 不实现 OAuth HTTP 回调、真实 token exchange/refresh 与后台刷新
+  调度，仅存储已完成授权/刷新结果并维护本地过期元数据。
+- `ConnectorToolStore` 不实现外部 MCP manifest 拉取、Composio 投影、工具执行与
+  `ConnectorToolModel` 的 eval dataset 作用域；仅交付本地元数据同步/查询/权限。
+- `ConnectorScopeStore` 不实现 agent 绑定/挂载写路径（`bindAgent` / `copyToAgent` /
+  `mountToAgent` 的复制工具行与解绑）、Composio account holder 查询与
+  `getDeviceMcpManifest` 等运行期设备能力；`connectorEval` 数据集隔离未实现。
 - 未实现 inbound webhook 配额/限额、wake 计数原子更新、maintenance 扫描、
   delivery 记录与 per-kind JSON schema 校验。
 - `AgentBotProvider` 未实现按 platform/applicationId 的全局 runtime lookup

@@ -70,6 +70,34 @@ func (f *fakeDocumentStore) FolderBreadcrumb(
 	return f.breadcrumbs, f.breadcrumbErr
 }
 
+func (f *fakeDocumentStore) SetVisibility(_ context.Context, id string, visibility string) ([]string, error) {
+	f.calls++
+	f.gotID = id
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.record != nil {
+		f.record.Visibility = visibility
+	}
+	return []string{id}, nil
+}
+
+func (f *fakeDocumentStore) TransferTo(
+	_ context.Context,
+	documentID string,
+	_ *string,
+	_ string,
+	_ *string,
+	_ bool,
+) ([]string, error) {
+	f.calls++
+	f.gotID = documentID
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []string{documentID}, nil
+}
+
 type fakeDocumentHistoryStore struct {
 	opts store.DocumentHistoryStoreOptions
 

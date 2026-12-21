@@ -630,9 +630,11 @@ CGO_ENABLED=0 go build ./...
    ('document:update')` API-key scope 中间件；`DocumentViewAccessResolver` 的 general access
    使用基线 `effectiveAccessLevel='view'` 快捷路径（不读取 `resource_permissions` 行，但
    private 与 RBAC/成员仍由 evaluator 拒绝）。
-4. **其余 Document 基线能力不在范围**：`parseDocument`、`parseFileContent`、
-   文档锁（acquire/get/release）、文档分享 / transfer / visibility 切换仍未暴露 RPC；
-   Domain 写入自身的差异见第 16–22 条。
+4. **其余 Document 基线能力（LOBE-816 已补齐，见 §20）**：`parseDocument`、`parseFileContent`、
+   文档锁（acquire/get/release）、`setDocumentVisibility`、`publishDocumentToWorkspace`、
+   `transferDocument` 已通过 `KnowledgeService` 新增 RPC 暴露；文档分享
+   （DocumentShareService）已由 §11 LOBE-769 交付；`copyDocumentToWorkspace` 与
+   file publish/setVisibility 未在本次范围（见 §20 映射）。Domain 写入自身的差异见第 16–22 条。
 5. **KnowledgeBase 高级 procedures（LOBE-770 已补齐，见 §12）**：
    `setKnowledgeBaseVisibility`、`publishKnowledgeBaseToWorkspace`、
    `transferKnowledgeBase`、`copyKnowledgeBaseToWorkspace`、`reorderKnowledgeItems`、
@@ -945,7 +947,7 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 | `CreateFile` | `file/upload.ts:96-370` `createFile` → `FileModel.create` + `knowledgeBaseFiles` insert | `FileWriteStore.CreateFile`；`knowledge_base_id` 非空同事务写 `knowledge_base_files`；不支持 multipart，只接受已存对象 key/URL |
 | `GetFile` | `file/queries.ts:16-49` `findById` → `FileModel.findById` | `FileStore.FindByID`；缺失 / 软删 / 跨 scope / `agentShare` → `NotFound`；访问 URL 由独立 RPC 获取（与基线把 signed url 内联返回不同，见差异） |
 | `ListFiles` | `file/queries.ts:99-130` `getFiles` → `FileModel.query` + `QueryFileListSchema` 默认 limit 50 / max 100 | `FileWriteStore.QueryFiles`；默认 limit 50、最大 100、offset 默认 0；`parent_id` 未设置 / 空串 root / 非空子节点；其余过滤 / 分类 / 排序 / 分页一致 |
-| `UpdateFile` | `file/update.ts:16-70` `updateFile` → `FileModel.update` + `DocumentModel.syncFromFile` | `FileWriteStore.UpdateFile`；空串可空字段清为 SQL NULL，空 patch 也推进 `updated_at`；不自动同步 mirror document（缺口） |
+| `UpdateFile` | `file/update.ts:16-70` `updateFile` → `FileModel.update` + `DocumentModel.syncFromFile` | `FileWriteStore.UpdateFile`；空串可空字段清为 SQL NULL，空 patch 也推进 `updated_at`；`name` / `parent_id` 同事务同步 mirror document（`syncDocumentsFromFileTx`，agent import copy 排除，写 FTS outbox）；handler 增加 `file:update` scoped 权限、受限 KB 文件/父文档守卫、parent slug/id 解析与 `DOCUMENT_PARENT_SELF`/`DOCUMENT_PARENT_CYCLE` 校验（LOBE-816） |
 | `DeleteFile` | `file/remove.ts:57-78` `removeFile` → `FileModel.delete`（默认硬删；本 API 可显式 `SOFT`） | `FileWriteStore.HardDeleteFile`（默认）或 `DeleteFile`（软删）；`Deleted` / `GlobalFilesDeleted` / `ReleasedObjects`；对象存储已配置时通过 `wiring.FileObjectDeleter` 在硬删事务提交前删除 released 对象（失败回滚并返回 `Unavailable` / `FailedPrecondition`，可重试）；未配置/禁用时仅 DB 删除并返回 `ReleasedObjects` |
 | `DeleteFiles` | `file/remove.ts:120-145` `removeFiles` → `findByIds` 预检 + `FileModel.deleteMany` | 先去重并校验空 id；`FindByIDs` 预检要求全部可见（否则 `NotFound`）；`HardDeleteFiles`（默认，支持 `restrict_to_creator` / `remove_global_file`，同事务边界删除 released 对象）或 `DeleteFiles` 软删 |
 | `GetFileAccessURL` | `services/file/index.ts:216-223` `getFileAccessUrl` + `S3StaticFileImpl.getFullFileUrl`（`:189-220`） | `FileStore.FindByID` → 注入的 `core.FileURLAccessor`；非 development 且 file id 存在返回 `/f/{id}` 代理 URL；development 或直接 `GetFullFileURL` 走公共域名 / SigV4 预签名（过期时间由 `S3_PREVIEW_URL_EXPIRE_IN` 控制） |
@@ -991,9 +993,10 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
    可重试；对象存储禁用/未配置时退化为仅 DB 删除并返回 `released_objects`。S3 删除成功但 DB commit
    失败时，重试会按幂等删除（缺失对象视为成功）并完成落库。`FileWriteStore.CreateFile` 仍不实现
    `global_files` 去重（`insertToGlobalFiles`）。
-3. **权限 B 不在本任务**：未接 restricted knowledge-base 守卫、`withScopedPermission` RBAC
-   / `file:update` / `file:delete` 动作校验；只实现 personal / workspace visibility 与 ordinary
-   `agentShare` provenance 作用域。`UpdateFile` 不调用 `DocumentModel.syncFromFile`。
+3. **权限 B 部分补齐（LOBE-816）**：`UpdateFile` 已接 restricted knowledge-base 文件/父文档守卫、
+   `file:update` scoped 权限、parent slug/id 解析、自引用/环校验与 mirror document 同事务同步；
+   `CreateFile` / `DeleteFile(s)` 的 scoped 权限与受限 KB 守卫仍由后续权限任务补齐（基础 scope、
+   personal / workspace visibility 与 ordinary `agentShare` provenance 已实现）。
 4. **与基线 router 的响应形状**：基线 `findById` / `getFiles` 内联返回 `url`（签名/代理）；
    本服务让 `File.url` 保留存储 key/URL，并新增独立 `GetFileAccessURL` RPC；`source` 原样存储
    不做 `toFileSource` 丢弃未知值；`UpdateFile` 返回完整 `File` 而非 `{success:true}`。
@@ -1419,3 +1422,123 @@ Document 与既有 `ChunkService` / `ContentChunk` / `ChunkContentWorker`（`Chu
   `wiring/upload_cleanup_runner_test.go` 覆盖多 scope tick、幂等重放、部分失败保留 cleaning 与
   lease 后重试、failure handler/日志注入、取消/无存储/nil DB。仍不实现真实 S3 集群、周期调度
   守护进程、病毒扫描或对象存储 GC。
+
+## 20. LOBE-816：Document 解析 / 锁 / 可见性 / transfer RPC 与 UpdateFile 镜像同步
+
+本任务在 `knowledge.proto` 的 `KnowledgeService` 末尾追加 8 个 unary RPC（仅追加字段与新消息，
+不改既有字段/编号）：`ParseDocument`、`ParseFileContent`、`AcquireDocumentLock`、`GetDocumentLock`、
+`ReleaseDocumentLock`、`SetDocumentVisibility`、`PublishDocumentToWorkspace`、`TransferDocument`。
+`AcquireDocumentLock` 与 `GetDocumentLock` 分别使用独立响应类型 `AcquireDocumentLockResponse` /
+`GetDocumentLockResponse`（各自持有 `DocumentLock lock = 1`），满足 `buf lint` 的 RPC 响应命名规则
+且保持字段编号兼容。生成物覆盖 Go / Rust / TS（`make gen && make gen-check` 零差异）。
+
+文件：
+
+| 文件 | 职责 |
+| --- | --- |
+| `document_parse_handler.go` | ParseDocument / ParseFileContent handler、参数校验、解析错误映射（worker/core parse error → Connect code，固定安全文案） |
+| `document_lock_handler.go` | 文档锁 acquire/get/release handler：个人/私有文档恒 unlocked、协作文档走 `DocumentEditLockStore`、Redis 错误 fail-open、ownerId 语义与 `lockedByOther` 计算 |
+| `document_visibility_handler.go` | SetDocumentVisibility / PublishDocumentToWorkspace、`DocumentResourceAccess` 动作判定、general access 读写/清理、`DocumentPermissionState` 映射 |
+| `document_transfer_handler.go` | TransferDocument：transfer 动作/同 workspace/目标写权限/非 owner 外链检查/源权限清理/目标 public 权限种子 |
+| `file_update_guards.go` | UpdateFile 的 `file:update` scoped 权限、受限 KB、parent slug/id 解析与自引用/环守卫 |
+| `../store/document_visibility.go` | `DocumentStore.SetVisibility`：文档 + 配对 files + works 可见性镜像、FTS outbox |
+| `../store/document_transfer.go` | `DocumentStore.TransferTo`：子树锁/外链检查、slug 冲突 `-1..-99`/时间戳 fallback、docs/comments/mentions/likes/files/histories 迁移与 personal 清理、FTS outbox |
+| `../store/document_sync_from_file.go` | `syncDocumentsFromFileTx`：与 `DocumentStore.SyncFromFile` 同谓词的文档标题/文件名/parent 同步，供 `FileWriteStore.UpdateFile` 与文件更新同事务调用 |
+| `../wiring/document_parse_service.go` | `DocumentParseService`：FileContentReader + DocumentContentParser 编排；`NewDefaultDocumentParseService`（S3_* 与 LOBE_WORKER_*）；`ParseDocument` 每次新建并 strip `<page>`/cap；`ParseFileContent` 幂等 + advisory lock |
+| `../wiring/document_resource_access.go` | `DocumentResourceAccess`：`getResourceMeta` + `canPerformResourceAction` 等价判定（含 primary owner transfer） |
+| `../wiring/edit_lock_store.go` + `internal/platform/redis/editlock/store.go` | `EditLockStore` / Redis adapter：`editlock:<type>:<id>`、30s TTL、SET NX、同用户 takeover/heartbeat、ownerId+userId 绑定 compare-and-delete、legacy 裸 userId 兼容、disabled/错误 fail-open |
+| `../app/document_lock.go` | `DocumentEditLockStore` 端口与锁结果类型 |
+| `../wiring/resource_permission_writer_read.go` | `ResourcePermissionWriter.GetAccessLevel`（显式 general access 行读取） |
+
+### 20.1 基线能力 → 实现 / 延后映射
+
+| 基线能力（router / service / model） | 本层实现 | 备注 |
+| --- | --- | --- |
+| `document.parseDocument` → `DocumentService.parseDocument` | `ParseDocument` + `DocumentParseService.ParseDocument` | 文件字节走 `FileContentReader`，解析走 `DocumentContentParser`（默认 `DocumentParseWorker` 调 WorkerService.ParseDocument，可注入 fake worker）；每次新建 custom/document，strip `<page>` + cap，落 FTS outbox；缺文件/空内容/超大/worker 错误映射 |
+| `document.parseFileContent` → `DocumentService.parseFile` | `ParseFileContent` + `DocumentParseService.ParseFileContent` | 幂等：先 `FindByFileID`，未命中解析后走 `FindOrCreateByFileID`（advisory lock + 复查）；`skip_exist` 仅协议对齐（始终幂等）；pages 保留 |
+| `document.acquireDocumentLock` / `getDocumentLock` / `releaseDocumentLock` | 三个锁 RPC + `EditLockStore` | workspace 协作文档（public/NULL）走 Redis lease；personal/private 恒 unlocked；personal/未配置 Redis/错误 fail-open；restricted KB 与 `document:update` 守卫一致；get 的 ownerId 语义与基线一致 |
+| `document.setDocumentVisibility` | `SetDocumentVisibility` + `DocumentStore.SetVisibility` | workspace-only；creator-only（evaluator ActionChangeVisibility）；镜像 documents/files/works + 权限行 staged 保留/private 清理/同可见性更新；`DocumentPermissionState` 含 generalAccess/documentIds |
+| `document.publishDocumentToWorkspace` | `PublishDocumentToWorkspace` | workspace creator-only changeVisibility；staged 行保留；personal 允许翻转 visibility（不写权限行）；返回 documentIds |
+| `document.transferDocument` | `TransferDocument` + `DocumentStore.TransferTo` | transfer 动作判定（creator / primary owner）；同 workspace BadRequest；目标 `document:create`；非 owner 子树含 foreign docs/comments（含已删作者）/likes/files 拒绝；owner override；slug 冲突；评论/点赞个人清空；histories/files 迁移；源权限清理；目标 public 权限种子（view/edit） |
+| 文档分享（`DocumentShareModel` / share RPC） | 已由 §11 LOBE-769 `DocumentShareService` / `FileShareService` 交付 | 本任务复核覆盖并保留，不重复实现 |
+| `DocumentModel.syncFromFile`（`file.updateFile` 调用） | `FileWriteStore.UpdateFile` 同事务调用 `syncDocumentsFromFileTx` | 仅 `name`/`parent_id` patch 触发；`title`/`filename`/`parent_id` + updated_at 单调；排除同 created_at 的 agent_documents 导入副本；docs/files FTS outbox；失败整体回滚 |
+| `file.updateFile` 前置守卫 | `FileServiceHandler.UpdateFile` `guardUpdateFile` | scoped `file:update`；受限 KB 文件/父文档；parent slug/id 解析；`DOCUMENT_PARENT_SELF`/`DOCUMENT_PARENT_CYCLE`；缺失文件 NotFound `file not found` |
+| `document.copyDocumentToWorkspace` | **延后** | 未在本次任务列出的实现范围（transfer/visibility 已覆盖）；且基线依赖 transfer storage quota；后续可复用 `TransferTo` 的子树/权限模式实现 |
+| `file.publishFileToWorkspace` / `setFileVisibility` | **延后** | `file.proto` 未定义对应 RPC（不在本次追加范围）；现有 `UpdateFile.visibility` 仅修补元数据，后续如需补齐可在 FileService 增加 RPC |
+| `businessFileTransferStorageCheck` | **延后** | native 无 billing/存储配额子系统（与 §12.5 KB transfer 一致）；其余顺序与拒绝语义保持一致 |
+| 资源事件 / 协同 room / WebSocket / mention 通知 | 不在范围 | lock.changed/doc.updated 事件无事件总线；`dropPageRooms` 无 room 子系统；不实现真实外部解析服务/对象存储上传/前端 |
+
+### 20.2 请求 / 响应 / 错误约定
+
+- 所有 RPC 身份来自 `kernel.ActorContext`；缺失/匿名 → `Unauthenticated`。personal/workspace
+  scope 由 actor 决定；id 空串 → `InvalidArgument`。
+- 写类 RPC（Parse / Lock / Visibility / Publish / Transfer）在 workspace 下校验
+  `document:update:all|owner`（`You do not have permission to perform this action`），
+  并对受限知识库内容/文件返回 `PermissionDenied` 基线文案（`...this document` /
+  `...this file`）。
+- 解析错误：缺失文件/对象缺失 → `InvalidArgument "File not found"`；空内容 →
+  `InvalidArgument "File content is empty"`；超过 `MAX_FILE_PARSE_SIZE` / `INPUT_TOO_LARGE` /
+  budget / worker ResourceExhausted → `ResourceExhausted` 固定安全文案；worker
+  `Unavailable`/`Closed` → `Unavailable "file parse service unavailable"`；`InvalidArgument` →
+  `InvalidArgument "invalid file parse input"`；`Unimplemented` → `Unimplemented`；
+  Cancel/Deadline 原样映射；其余内部错误固定 `Internal "internal error"`，不泄露 worker/provider 细节。
+- 锁响应：`DocumentLock{expires_at?, holder_id?, owner_id?, locked_by_other}`；unlocked 时所有
+  optional 字段 unset、`locked_by_other=false`。get 判定与基线一致：`holder.ownerId` 非空时
+  `lockedByOther = ownerId(请求未传或不同)`；legacy ownerId 为空时按 `holder.userId != caller`。
+  Redis 不可用/命令失败 fail-open 返回 unlocked；release 只 compare-and-delete，重复/错 owner 释放为 no-op。
+- 可见性/转移错误：缺失/跨 scope → `NotFound "Document not found"`；role 无能力被
+  `assertScopedPermission` 拦截；动作拒绝 → `PermissionDenied "You do not have permission to
+  {changeVisibility|transfer} this resource"`；transfer foreign rows → 固定文案
+  `"Only workspace owners can transfer a document tree containing others' content"`；
+  同 workspace / 同 personal → `InvalidArgument "Cannot transfer document to the same workspace"`；
+  目标无写权限 → `PermissionDenied "No write access to target workspace"`。
+- `DocumentVisibility` 为 required（UNSPECIFIED → `InvalidArgument "visibility must be private or public"`）；
+  `DocumentAccessLevel` 未设置 = 不覆盖，显式 UNSPECIFIED → `InvalidArgument "accessLevel must be view or edit"`；
+  `target_workspace_id` 未设置/空串 = personal scope。
+
+### 20.3 真实 PG / API 测试
+
+- `document_parse_lock_pg_test.go`：全部 8 个新 RPC 缺失/匿名 actor → `Unauthenticated`；
+  fake gRPC worker（`WorkerService.ParseDocument`）+ 真实 PG：ParseDocument 新建两行/标题/内容/计数/
+  metadata/父与文件字段、ParseFileContent 幂等（`skip_exist` 复用不重解析）、受限 KB 与 viewer 拒绝、
+  缺失/空/大文件/对象缺失/worker Unavailable/InvalidArgument/Internal 错误映射、personal scope；
+  page wrapper strip 与 pages 保留；内存锁 store：个人/私有 unlocked、acquire/refresh/冲突、
+  get ownerId 语义、foreign/wrong-owner release、幂等 release、restricted KB/viewer/non-member 守卫、
+  Redis 错误 fail-open。
+- `document_visibility_pg_test.go`：SetDocumentVisibility 校验/权限/creator-only、private↔public
+  镜像 documents/files/works、默认 edit 行、同可见性显式 view 更新且不重复、private 清空权限、
+  staged 行保留；PublishDocumentToWorkspace 默认/staged/explicit、personal、已 public 幂等、
+  权限与缺失/非法错误。
+- `document_transfer_pg_test.go`：workspace→workspace 全图迁移（子树、slug 冲突、comment/mention/
+  like/history/file、源权限清理、目标 view 权限种子）、目标 private 不种子、workspace→personal
+  清评论/点赞并迁移 history/file/清理权限、personal→workspace、同 scope/no write access/
+  非 creator/viewer/跨 scope/缺失错误、非 owner foreign docs/comments 拒绝、owner override、
+  目标 workspace 作用域调用方可再次转移。
+- `file_update_sync_pg_test.go`：UpdateFile rename 同步多个 mirror doc 的 title/filename+updated_at
+  与 FTS outbox、parent slug/id 解析与 detach、metadata-only 不动 mirror、missing parent /
+  `DOCUMENT_PARENT_SELF` / `DOCUMENT_PARENT_CYCLE`、FK 失败回滚 mirror 同步、缺失文件、
+  workspace 他人 public mirror 同步、受限 KB 文件/父文档与 viewer 守卫。
+- `internal/platform/redis/editlock/store_test.go`：真实 Redis（redistest 隔离前缀）验证 key/JSON/TTL、
+  冲突读取、同用户 refresh/takeover、owner+user compare-and-delete、legacy 裸 userId 兼容、
+  缺失/disabled fail-open；独立运行 `go test ./internal/platform/redis/editlock`。
+
+### 20.4 已知差异 / 缺口
+
+1. `ParseDocument` / `ParseFileContent` 使用 native `WorkerService.ParseDocument`（block 拼接为
+   空行分隔文本），不传递基线 worker 的 `mode: document|file` 参数；`document` 模式的 `<page>`
+   strip 与 cap 在 Go 侧执行，`file` 模式保留 pages；Rust worker 无法返回 pages，pages 仅在注入
+   自定义 parser 时出现。
+2. 解析失败时基线 `downloadFileToLocal` 在对象 NoSuchKey 时删除 `files` 行并抛 BAD_REQUEST；
+   native 仅映射 `InvalidArgument "File not found"`，不删除文件元数据行；真实 S3 字节读取由
+   `NewS3FileContentReaderFromEnv` 提供默认实现，未接真实对象存储集群测试。
+3. 文档锁是 Redis 端口（`platform/redis/editlock`），无冻结 PG 表；真实部署需配置 `REDIS_URL`，
+   否则按基线降级 unlocked；未接 edge/cmd 的共享 Redis 生命周期管理（默认 handler 构造独立 Manager，
+   disabled/缺失时 fail-open），未发布 `lock.changed` 事件。
+4. transfer 未接 `businessFileTransferStorageCheck` 配额；未接 source `dropPageRooms`（无 room）；
+   目标 workspace 不存在由 FK 失败映射 Internal（与 §12.5 一致）；未接 `copyDocumentToWorkspace`、
+   file publish/setFileVisibility（见映射表）。
+5. workspace scoped 权限中间件以 handler 内 `AssertWorkspaceScopedPermission` 实现（personal no-op），
+   未接 edge API-key scope 中间件；文档分享能力沿用 §11 既有实现与已知差异。
+6. `UpdateFile` 的 parent 解析与受限 KB 守卫按基线顺序执行（先存在性/权限，再父解析/子校验），
+   但 `UpdateFile` 仍返回完整 `File`（基线 `{success:true}`）并允许空 patch 刷新 `updated_at`（既有差异）。
+

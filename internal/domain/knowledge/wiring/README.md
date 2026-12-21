@@ -1405,3 +1405,41 @@ func WithUploadSweepFailureHandler(handler func(upload *store.FileUploadRecord, 
   terminal retention 清理、非过期保留、重复 tick 幂等；对象删除失败保留 cleaning、failure handler 捕获、
   lease 前不重领、lease 后恢复清理；nil storage/nil DB/canceled context。Document/KB 删除级联对象测试见
   `../store/README.md` §17 与 `../api/README.md` §19。
+
+## 20. LOBE-816：Document 解析 / 编辑锁 / 资源动作判定适配
+
+### 20.1 新增文件与端口
+
+| 文件 | 基线位置 | 职责 |
+| --- | --- | --- |
+| `document_parse_service.go` | `apps/server/src/services/document/index.ts` `parseDocument` / `parseFile` | `DocumentParseService`：`ParseDocument`（每次新建 custom/document，strip `<page>` + cap，metadata/title/counts，写 FTS outbox）与 `ParseFileContent`（`FindByFileID` 缓存命中直接返回，否则读字节/解析/`FindOrCreateByFileID` advisory-lock 幂等）；`FileContentReader` / `DocumentContentParser` 端口；默认 `NewDefaultDocumentParseService(db)` 组装 S3_* 读取器与 `DocumentParseWorker`（LOBE_WORKER_*）；`NewS3FileContentReaderFromEnv` 解析 `files.url` 为对象 key 并限流 64MiB |
+| `edit_lock_store.go` + `internal/platform/redis/editlock/store.go` | `apps/server/src/services/editLock/index.ts` | `app.DocumentEditLockStore` 端口与 Redis adapter：key `editlock:<type>:<id>` 走 AgentRuntime Redis 客户端；30s TTL；SET NX 抢占、同 userId takeover/heartbeat、异用户返回 lockedByOther；release Lua compare-and-delete（绑定 userId+ownerId，兼容 legacy 裸 userId）；disabled/错误由 handler fail-open |
+| `document_resource_access.go` | `services/resourcePermission/index.ts` `getResourceMeta` + `canPerformResourceAction` | `DocumentResourceAccess.CheckDocumentAction`：加载 document meta（live，无 scope）、active membership/RBAC codes、general access、collaborator grant，调用 identity.PermissionEvaluator（含 primary owner transfer 语义）；返回 Exists/Allowed |
+| `resource_permission_writer_read.go` | `ResourcePermissionModel.getAccessLevel` | `ResourcePermissionWriter.GetAccessLevel(ctx, workspaceID, resourceType, resourceID)` 读取 workspace-wide (`user_id IS NULL`) general access 行，缺失返回 `(nil, nil)` |
+
+### 20.2 语义与错误
+
+- Parse 错误在 API 层统一映射：缺失 file/对象 → `InvalidArgument "File not found"`；空字节 →
+  `InvalidArgument "File content is empty"`；超过 64MiB/INPUT_TOO_LARGE/budget → `ResourceExhausted`；
+  worker `Unavailable`/closed → `Unavailable "file parse service unavailable"`；InvalidArgument →
+  `"invalid file parse input"`；Unimplemented/Canceled/Deadline 保留；未知内部错误固定 `Internal`。
+- 锁 handler 仅对 workspace + 非 private 文档取 lease；personal/private/缺失文档报告 unlocked。
+  `GetDocumentLock` 的 `lockedByOther` 与基线一致（有 ownerId 比 ownerId，legacy 比 userId）。
+  Redis 错误不阻断编辑（fail-open），release 始终 no-op 失败。
+- `DocumentResourceAccess` 在 workspace 下用 `workspaces.primary_owner_id` 填充
+  `Membership.IsPrimaryOwner`，使 `ActionTransfer` 的 creator / primary owner 规则与基线一致；
+  `ActionChangeVisibility` 保持 creator-only。
+- 默认 handler 注入 `NewDefaultDocumentParseService` 与 `NewEditLockStoreFromEnv`（未配置
+  `REDIS_URL`/`LOBE_WORKER_ADDR` 时分别 fail-open 解锁 / 解析返回 `FailedPrecondition` 或
+  `Unavailable`，不阻塞其他能力）；测试可通过 `WithKnowledgeBaseDocumentParseService`、
+  `WithKnowledgeBaseEditLockStore`、`WithKnowledgeBaseDocumentResourceAccess` 注入 fake/服务。
+
+### 20.3 测试与缺口
+
+- 真实 PG + API：`api/document_parse_lock_pg_test.go`（fake gRPC ParseDocument worker + 内存锁 store）、
+  `api/document_visibility_pg_test.go`、`api/document_transfer_pg_test.go`；
+  真实 Redis adapter：`platform/redis/editlock/store_test.go`（redistest 隔离前缀）。
+- 缺口：真实外部解析/对象存储集群不接入（默认 adapter 从 env 构造）；不实现 `copyDocumentToWorkspace`、
+  file publish/setFileVisibility、存储配额、资源事件、协同 room/WebSocket、`lock.changed` 广播；
+  默认 handler 的 Redis Manager 未接 edge/cmd 生命周期统一关闭（进程退出释放）。
+

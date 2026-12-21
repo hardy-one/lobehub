@@ -42,12 +42,13 @@ type fileWriteStore interface {
 // PostgreSQL FileStore and FileWriteStore. Actor and workspace come only from
 // kernel.ActorContext; request messages never carry identity.
 type FileServiceHandler struct {
-	db            *sql.DB
-	newReadStore  func(*sql.DB, store.FileStoreOptions) fileReadStore
-	newWriteStore func(*sql.DB, store.FileWriteStoreOptions) fileWriteStore
-	objectStorage wiring.ObjectStorage
-	urlAccessor   core.FileURLAccessor
-	now           func() time.Time
+	db                  *sql.DB
+	newReadStore        func(*sql.DB, store.FileStoreOptions) fileReadStore
+	newWriteStore       func(*sql.DB, store.FileWriteStoreOptions) fileWriteStore
+	objectStorage       wiring.ObjectStorage
+	urlAccessor         core.FileURLAccessor
+	knowledgeBaseAccess *wiring.KnowledgeBaseAccess
+	now                 func() time.Time
 }
 
 var _ knowledgev1connect.FileServiceHandler = (*FileServiceHandler)(nil)
@@ -85,8 +86,9 @@ func NewFileServiceHandler(
 	options ...FileServiceHandlerOption,
 ) *FileServiceHandler {
 	h := &FileServiceHandler{
-		db:  db,
-		now: time.Now,
+		db:                  db,
+		now:                 time.Now,
+		knowledgeBaseAccess: wiring.NewKnowledgeBaseAccess(db),
 	}
 	h.newReadStore = func(db *sql.DB, opts store.FileStoreOptions) fileReadStore {
 		return store.NewFileStore(db, opts)
@@ -400,6 +402,13 @@ func (h *FileServiceHandler) UpdateFile(
 		patch.Visibility = store.SetOptional(visibility)
 	}
 
+	resolvedParentID, guardErr := h.guardUpdateFile(ctx, actor, msg.GetId(), value)
+	if guardErr != nil {
+		return nil, guardErr
+	}
+	if resolvedParentID != nil {
+		patch.ParentID = store.SetOptional(resolvedParentID)
+	}
 	record, err := h.writeStore(actor).UpdateFile(ctx, msg.GetId(), patch)
 	if err != nil {
 		return nil, mapStoreError(err)

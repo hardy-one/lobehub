@@ -81,6 +81,30 @@ const (
 	// KnowledgeServiceSnapshotPageVersionProcedure is the fully-qualified name of the
 	// KnowledgeService's SnapshotPageVersion RPC.
 	KnowledgeServiceSnapshotPageVersionProcedure = "/lobehub.v1.knowledge.KnowledgeService/SnapshotPageVersion"
+	// KnowledgeServiceParseDocumentProcedure is the fully-qualified name of the KnowledgeService's
+	// ParseDocument RPC.
+	KnowledgeServiceParseDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/ParseDocument"
+	// KnowledgeServiceParseFileContentProcedure is the fully-qualified name of the KnowledgeService's
+	// ParseFileContent RPC.
+	KnowledgeServiceParseFileContentProcedure = "/lobehub.v1.knowledge.KnowledgeService/ParseFileContent"
+	// KnowledgeServiceAcquireDocumentLockProcedure is the fully-qualified name of the
+	// KnowledgeService's AcquireDocumentLock RPC.
+	KnowledgeServiceAcquireDocumentLockProcedure = "/lobehub.v1.knowledge.KnowledgeService/AcquireDocumentLock"
+	// KnowledgeServiceGetDocumentLockProcedure is the fully-qualified name of the KnowledgeService's
+	// GetDocumentLock RPC.
+	KnowledgeServiceGetDocumentLockProcedure = "/lobehub.v1.knowledge.KnowledgeService/GetDocumentLock"
+	// KnowledgeServiceReleaseDocumentLockProcedure is the fully-qualified name of the
+	// KnowledgeService's ReleaseDocumentLock RPC.
+	KnowledgeServiceReleaseDocumentLockProcedure = "/lobehub.v1.knowledge.KnowledgeService/ReleaseDocumentLock"
+	// KnowledgeServiceSetDocumentVisibilityProcedure is the fully-qualified name of the
+	// KnowledgeService's SetDocumentVisibility RPC.
+	KnowledgeServiceSetDocumentVisibilityProcedure = "/lobehub.v1.knowledge.KnowledgeService/SetDocumentVisibility"
+	// KnowledgeServicePublishDocumentToWorkspaceProcedure is the fully-qualified name of the
+	// KnowledgeService's PublishDocumentToWorkspace RPC.
+	KnowledgeServicePublishDocumentToWorkspaceProcedure = "/lobehub.v1.knowledge.KnowledgeService/PublishDocumentToWorkspace"
+	// KnowledgeServiceTransferDocumentProcedure is the fully-qualified name of the KnowledgeService's
+	// TransferDocument RPC.
+	KnowledgeServiceTransferDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/TransferDocument"
 	// KnowledgeServiceCreateDocumentProcedure is the fully-qualified name of the KnowledgeService's
 	// CreateDocument RPC.
 	KnowledgeServiceCreateDocumentProcedure = "/lobehub.v1.knowledge.KnowledgeService/CreateDocument"
@@ -167,6 +191,37 @@ type KnowledgeServiceClient interface {
 	// document. Without a live collaboration room this returns recorded=false,
 	// matching the baseline fallback; native rooms are not wired yet.
 	SnapshotPageVersion(context.Context, *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error)
+	// Parses a file into a fresh page-editor document (baseline parseDocument
+	// via DocumentService.parseDocument). The request id is the file id. Each
+	// call creates a new custom/document row backed by the file.
+	ParseDocument(context.Context, *connect.Request[knowledge.ParseDocumentRequest]) (*connect.Response[knowledge.ParseDocumentResponse], error)
+	// Parses a file into its idempotent parse-cache document (baseline
+	// parseFileContent -> DocumentService.parseFile). A visible document already
+	// backed by the file is returned without parsing again. The request id is
+	// the file id.
+	ParseFileContent(context.Context, *connect.Request[knowledge.ParseFileContentRequest]) (*connect.Response[knowledge.ParseFileContentResponse], error)
+	// Acquires or refreshes the collaborative edit lease for a workspace
+	// document (baseline acquireDocumentLock). Personal and private documents
+	// always report unlocked.
+	AcquireDocumentLock(context.Context, *connect.Request[knowledge.AcquireDocumentLockRequest]) (*connect.Response[knowledge.AcquireDocumentLockResponse], error)
+	// Reads the active collaborative edit lease without acquiring it (baseline
+	// getDocumentLock).
+	GetDocumentLock(context.Context, *connect.Request[knowledge.GetDocumentLockRequest]) (*connect.Response[knowledge.GetDocumentLockResponse], error)
+	// Releases the caller's edit lease (baseline releaseDocumentLock). A no-op
+	// in personal scope and when the caller no longer holds the lease.
+	ReleaseDocumentLock(context.Context, *connect.Request[knowledge.ReleaseDocumentLockRequest]) (*connect.Response[knowledge.ReleaseDocumentLockResponse], error)
+	// Toggles one workspace document's visibility (baseline
+	// setDocumentVisibility). Creator-only; returns the resulting permission
+	// state and document ids.
+	SetDocumentVisibility(context.Context, *connect.Request[knowledge.SetDocumentVisibilityRequest]) (*connect.Response[knowledge.SetDocumentVisibilityResponse], error)
+	// Publishes one document into its workspace (baseline
+	// publishDocumentToWorkspace). Thin wrapper around the public visibility
+	// transition, preserving any staged workspace permission level.
+	PublishDocumentToWorkspace(context.Context, *connect.Request[knowledge.PublishDocumentToWorkspaceRequest]) (*connect.Response[knowledge.PublishDocumentToWorkspaceResponse], error)
+	// Transfers a document subtree to another workspace or personal scope
+	// (baseline transferDocument), rehoming descendants, anchored files,
+	// comments, likes and history, and syncing workspace permission rows.
+	TransferDocument(context.Context, *connect.Request[knowledge.TransferDocumentRequest]) (*connect.Response[knowledge.TransferDocumentResponse], error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -303,6 +358,54 @@ func NewKnowledgeServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(knowledgeServiceMethods.ByName("SnapshotPageVersion")),
 			connect.WithClientOptions(opts...),
 		),
+		parseDocument: connect.NewClient[knowledge.ParseDocumentRequest, knowledge.ParseDocumentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceParseDocumentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("ParseDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		parseFileContent: connect.NewClient[knowledge.ParseFileContentRequest, knowledge.ParseFileContentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceParseFileContentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("ParseFileContent")),
+			connect.WithClientOptions(opts...),
+		),
+		acquireDocumentLock: connect.NewClient[knowledge.AcquireDocumentLockRequest, knowledge.AcquireDocumentLockResponse](
+			httpClient,
+			baseURL+KnowledgeServiceAcquireDocumentLockProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("AcquireDocumentLock")),
+			connect.WithClientOptions(opts...),
+		),
+		getDocumentLock: connect.NewClient[knowledge.GetDocumentLockRequest, knowledge.GetDocumentLockResponse](
+			httpClient,
+			baseURL+KnowledgeServiceGetDocumentLockProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("GetDocumentLock")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseDocumentLock: connect.NewClient[knowledge.ReleaseDocumentLockRequest, knowledge.ReleaseDocumentLockResponse](
+			httpClient,
+			baseURL+KnowledgeServiceReleaseDocumentLockProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("ReleaseDocumentLock")),
+			connect.WithClientOptions(opts...),
+		),
+		setDocumentVisibility: connect.NewClient[knowledge.SetDocumentVisibilityRequest, knowledge.SetDocumentVisibilityResponse](
+			httpClient,
+			baseURL+KnowledgeServiceSetDocumentVisibilityProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("SetDocumentVisibility")),
+			connect.WithClientOptions(opts...),
+		),
+		publishDocumentToWorkspace: connect.NewClient[knowledge.PublishDocumentToWorkspaceRequest, knowledge.PublishDocumentToWorkspaceResponse](
+			httpClient,
+			baseURL+KnowledgeServicePublishDocumentToWorkspaceProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("PublishDocumentToWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		transferDocument: connect.NewClient[knowledge.TransferDocumentRequest, knowledge.TransferDocumentResponse](
+			httpClient,
+			baseURL+KnowledgeServiceTransferDocumentProcedure,
+			connect.WithSchema(knowledgeServiceMethods.ByName("TransferDocument")),
+			connect.WithClientOptions(opts...),
+		),
 		createDocument: connect.NewClient[knowledge.CreateDocumentRequest, knowledge.CreateDocumentResponse](
 			httpClient,
 			baseURL+KnowledgeServiceCreateDocumentProcedure,
@@ -354,6 +457,14 @@ type knowledgeServiceClient struct {
 	getFolderBreadcrumb          *connect.Client[knowledge.GetFolderBreadcrumbRequest, knowledge.GetFolderBreadcrumbResponse]
 	saveDocumentHistory          *connect.Client[knowledge.SaveDocumentHistoryRequest, knowledge.SaveDocumentHistoryResponse]
 	snapshotPageVersion          *connect.Client[knowledge.SnapshotPageVersionRequest, knowledge.SnapshotPageVersionResponse]
+	parseDocument                *connect.Client[knowledge.ParseDocumentRequest, knowledge.ParseDocumentResponse]
+	parseFileContent             *connect.Client[knowledge.ParseFileContentRequest, knowledge.ParseFileContentResponse]
+	acquireDocumentLock          *connect.Client[knowledge.AcquireDocumentLockRequest, knowledge.AcquireDocumentLockResponse]
+	getDocumentLock              *connect.Client[knowledge.GetDocumentLockRequest, knowledge.GetDocumentLockResponse]
+	releaseDocumentLock          *connect.Client[knowledge.ReleaseDocumentLockRequest, knowledge.ReleaseDocumentLockResponse]
+	setDocumentVisibility        *connect.Client[knowledge.SetDocumentVisibilityRequest, knowledge.SetDocumentVisibilityResponse]
+	publishDocumentToWorkspace   *connect.Client[knowledge.PublishDocumentToWorkspaceRequest, knowledge.PublishDocumentToWorkspaceResponse]
+	transferDocument             *connect.Client[knowledge.TransferDocumentRequest, knowledge.TransferDocumentResponse]
 	createDocument               *connect.Client[knowledge.CreateDocumentRequest, knowledge.CreateDocumentResponse]
 	createDocuments              *connect.Client[knowledge.CreateDocumentsRequest, knowledge.CreateDocumentsResponse]
 	updateDocument               *connect.Client[knowledge.UpdateDocumentRequest, knowledge.UpdateDocumentResponse]
@@ -441,6 +552,47 @@ func (c *knowledgeServiceClient) SaveDocumentHistory(ctx context.Context, req *c
 // SnapshotPageVersion calls lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion.
 func (c *knowledgeServiceClient) SnapshotPageVersion(ctx context.Context, req *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error) {
 	return c.snapshotPageVersion.CallUnary(ctx, req)
+}
+
+// ParseDocument calls lobehub.v1.knowledge.KnowledgeService.ParseDocument.
+func (c *knowledgeServiceClient) ParseDocument(ctx context.Context, req *connect.Request[knowledge.ParseDocumentRequest]) (*connect.Response[knowledge.ParseDocumentResponse], error) {
+	return c.parseDocument.CallUnary(ctx, req)
+}
+
+// ParseFileContent calls lobehub.v1.knowledge.KnowledgeService.ParseFileContent.
+func (c *knowledgeServiceClient) ParseFileContent(ctx context.Context, req *connect.Request[knowledge.ParseFileContentRequest]) (*connect.Response[knowledge.ParseFileContentResponse], error) {
+	return c.parseFileContent.CallUnary(ctx, req)
+}
+
+// AcquireDocumentLock calls lobehub.v1.knowledge.KnowledgeService.AcquireDocumentLock.
+func (c *knowledgeServiceClient) AcquireDocumentLock(ctx context.Context, req *connect.Request[knowledge.AcquireDocumentLockRequest]) (*connect.Response[knowledge.AcquireDocumentLockResponse], error) {
+	return c.acquireDocumentLock.CallUnary(ctx, req)
+}
+
+// GetDocumentLock calls lobehub.v1.knowledge.KnowledgeService.GetDocumentLock.
+func (c *knowledgeServiceClient) GetDocumentLock(ctx context.Context, req *connect.Request[knowledge.GetDocumentLockRequest]) (*connect.Response[knowledge.GetDocumentLockResponse], error) {
+	return c.getDocumentLock.CallUnary(ctx, req)
+}
+
+// ReleaseDocumentLock calls lobehub.v1.knowledge.KnowledgeService.ReleaseDocumentLock.
+func (c *knowledgeServiceClient) ReleaseDocumentLock(ctx context.Context, req *connect.Request[knowledge.ReleaseDocumentLockRequest]) (*connect.Response[knowledge.ReleaseDocumentLockResponse], error) {
+	return c.releaseDocumentLock.CallUnary(ctx, req)
+}
+
+// SetDocumentVisibility calls lobehub.v1.knowledge.KnowledgeService.SetDocumentVisibility.
+func (c *knowledgeServiceClient) SetDocumentVisibility(ctx context.Context, req *connect.Request[knowledge.SetDocumentVisibilityRequest]) (*connect.Response[knowledge.SetDocumentVisibilityResponse], error) {
+	return c.setDocumentVisibility.CallUnary(ctx, req)
+}
+
+// PublishDocumentToWorkspace calls
+// lobehub.v1.knowledge.KnowledgeService.PublishDocumentToWorkspace.
+func (c *knowledgeServiceClient) PublishDocumentToWorkspace(ctx context.Context, req *connect.Request[knowledge.PublishDocumentToWorkspaceRequest]) (*connect.Response[knowledge.PublishDocumentToWorkspaceResponse], error) {
+	return c.publishDocumentToWorkspace.CallUnary(ctx, req)
+}
+
+// TransferDocument calls lobehub.v1.knowledge.KnowledgeService.TransferDocument.
+func (c *knowledgeServiceClient) TransferDocument(ctx context.Context, req *connect.Request[knowledge.TransferDocumentRequest]) (*connect.Response[knowledge.TransferDocumentResponse], error) {
+	return c.transferDocument.CallUnary(ctx, req)
 }
 
 // CreateDocument calls lobehub.v1.knowledge.KnowledgeService.CreateDocument.
@@ -538,6 +690,37 @@ type KnowledgeServiceHandler interface {
 	// document. Without a live collaboration room this returns recorded=false,
 	// matching the baseline fallback; native rooms are not wired yet.
 	SnapshotPageVersion(context.Context, *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error)
+	// Parses a file into a fresh page-editor document (baseline parseDocument
+	// via DocumentService.parseDocument). The request id is the file id. Each
+	// call creates a new custom/document row backed by the file.
+	ParseDocument(context.Context, *connect.Request[knowledge.ParseDocumentRequest]) (*connect.Response[knowledge.ParseDocumentResponse], error)
+	// Parses a file into its idempotent parse-cache document (baseline
+	// parseFileContent -> DocumentService.parseFile). A visible document already
+	// backed by the file is returned without parsing again. The request id is
+	// the file id.
+	ParseFileContent(context.Context, *connect.Request[knowledge.ParseFileContentRequest]) (*connect.Response[knowledge.ParseFileContentResponse], error)
+	// Acquires or refreshes the collaborative edit lease for a workspace
+	// document (baseline acquireDocumentLock). Personal and private documents
+	// always report unlocked.
+	AcquireDocumentLock(context.Context, *connect.Request[knowledge.AcquireDocumentLockRequest]) (*connect.Response[knowledge.AcquireDocumentLockResponse], error)
+	// Reads the active collaborative edit lease without acquiring it (baseline
+	// getDocumentLock).
+	GetDocumentLock(context.Context, *connect.Request[knowledge.GetDocumentLockRequest]) (*connect.Response[knowledge.GetDocumentLockResponse], error)
+	// Releases the caller's edit lease (baseline releaseDocumentLock). A no-op
+	// in personal scope and when the caller no longer holds the lease.
+	ReleaseDocumentLock(context.Context, *connect.Request[knowledge.ReleaseDocumentLockRequest]) (*connect.Response[knowledge.ReleaseDocumentLockResponse], error)
+	// Toggles one workspace document's visibility (baseline
+	// setDocumentVisibility). Creator-only; returns the resulting permission
+	// state and document ids.
+	SetDocumentVisibility(context.Context, *connect.Request[knowledge.SetDocumentVisibilityRequest]) (*connect.Response[knowledge.SetDocumentVisibilityResponse], error)
+	// Publishes one document into its workspace (baseline
+	// publishDocumentToWorkspace). Thin wrapper around the public visibility
+	// transition, preserving any staged workspace permission level.
+	PublishDocumentToWorkspace(context.Context, *connect.Request[knowledge.PublishDocumentToWorkspaceRequest]) (*connect.Response[knowledge.PublishDocumentToWorkspaceResponse], error)
+	// Transfers a document subtree to another workspace or personal scope
+	// (baseline transferDocument), rehoming descendants, anchored files,
+	// comments, likes and history, and syncing workspace permission rows.
+	TransferDocument(context.Context, *connect.Request[knowledge.TransferDocumentRequest]) (*connect.Response[knowledge.TransferDocumentResponse], error)
 	// Creates one document through the shared write flow (baseline
 	// createDocument): slug parent resolution, parent/KB guards, Markdown ->
 	// editorData resolution, character-limit check, knowledge-base visibility
@@ -670,6 +853,54 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 		connect.WithSchema(knowledgeServiceMethods.ByName("SnapshotPageVersion")),
 		connect.WithHandlerOptions(opts...),
 	)
+	knowledgeServiceParseDocumentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceParseDocumentProcedure,
+		svc.ParseDocument,
+		connect.WithSchema(knowledgeServiceMethods.ByName("ParseDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceParseFileContentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceParseFileContentProcedure,
+		svc.ParseFileContent,
+		connect.WithSchema(knowledgeServiceMethods.ByName("ParseFileContent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceAcquireDocumentLockHandler := connect.NewUnaryHandler(
+		KnowledgeServiceAcquireDocumentLockProcedure,
+		svc.AcquireDocumentLock,
+		connect.WithSchema(knowledgeServiceMethods.ByName("AcquireDocumentLock")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceGetDocumentLockHandler := connect.NewUnaryHandler(
+		KnowledgeServiceGetDocumentLockProcedure,
+		svc.GetDocumentLock,
+		connect.WithSchema(knowledgeServiceMethods.ByName("GetDocumentLock")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceReleaseDocumentLockHandler := connect.NewUnaryHandler(
+		KnowledgeServiceReleaseDocumentLockProcedure,
+		svc.ReleaseDocumentLock,
+		connect.WithSchema(knowledgeServiceMethods.ByName("ReleaseDocumentLock")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceSetDocumentVisibilityHandler := connect.NewUnaryHandler(
+		KnowledgeServiceSetDocumentVisibilityProcedure,
+		svc.SetDocumentVisibility,
+		connect.WithSchema(knowledgeServiceMethods.ByName("SetDocumentVisibility")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServicePublishDocumentToWorkspaceHandler := connect.NewUnaryHandler(
+		KnowledgeServicePublishDocumentToWorkspaceProcedure,
+		svc.PublishDocumentToWorkspace,
+		connect.WithSchema(knowledgeServiceMethods.ByName("PublishDocumentToWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	knowledgeServiceTransferDocumentHandler := connect.NewUnaryHandler(
+		KnowledgeServiceTransferDocumentProcedure,
+		svc.TransferDocument,
+		connect.WithSchema(knowledgeServiceMethods.ByName("TransferDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
 	knowledgeServiceCreateDocumentHandler := connect.NewUnaryHandler(
 		KnowledgeServiceCreateDocumentProcedure,
 		svc.CreateDocument,
@@ -734,6 +965,22 @@ func NewKnowledgeServiceHandler(svc KnowledgeServiceHandler, opts ...connect.Han
 			knowledgeServiceSaveDocumentHistoryHandler.ServeHTTP(w, r)
 		case KnowledgeServiceSnapshotPageVersionProcedure:
 			knowledgeServiceSnapshotPageVersionHandler.ServeHTTP(w, r)
+		case KnowledgeServiceParseDocumentProcedure:
+			knowledgeServiceParseDocumentHandler.ServeHTTP(w, r)
+		case KnowledgeServiceParseFileContentProcedure:
+			knowledgeServiceParseFileContentHandler.ServeHTTP(w, r)
+		case KnowledgeServiceAcquireDocumentLockProcedure:
+			knowledgeServiceAcquireDocumentLockHandler.ServeHTTP(w, r)
+		case KnowledgeServiceGetDocumentLockProcedure:
+			knowledgeServiceGetDocumentLockHandler.ServeHTTP(w, r)
+		case KnowledgeServiceReleaseDocumentLockProcedure:
+			knowledgeServiceReleaseDocumentLockHandler.ServeHTTP(w, r)
+		case KnowledgeServiceSetDocumentVisibilityProcedure:
+			knowledgeServiceSetDocumentVisibilityHandler.ServeHTTP(w, r)
+		case KnowledgeServicePublishDocumentToWorkspaceProcedure:
+			knowledgeServicePublishDocumentToWorkspaceHandler.ServeHTTP(w, r)
+		case KnowledgeServiceTransferDocumentProcedure:
+			knowledgeServiceTransferDocumentHandler.ServeHTTP(w, r)
 		case KnowledgeServiceCreateDocumentProcedure:
 			knowledgeServiceCreateDocumentHandler.ServeHTTP(w, r)
 		case KnowledgeServiceCreateDocumentsProcedure:
@@ -815,6 +1062,38 @@ func (UnimplementedKnowledgeServiceHandler) SaveDocumentHistory(context.Context,
 
 func (UnimplementedKnowledgeServiceHandler) SnapshotPageVersion(context.Context, *connect.Request[knowledge.SnapshotPageVersionRequest]) (*connect.Response[knowledge.SnapshotPageVersionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.SnapshotPageVersion is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) ParseDocument(context.Context, *connect.Request[knowledge.ParseDocumentRequest]) (*connect.Response[knowledge.ParseDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.ParseDocument is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) ParseFileContent(context.Context, *connect.Request[knowledge.ParseFileContentRequest]) (*connect.Response[knowledge.ParseFileContentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.ParseFileContent is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) AcquireDocumentLock(context.Context, *connect.Request[knowledge.AcquireDocumentLockRequest]) (*connect.Response[knowledge.AcquireDocumentLockResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.AcquireDocumentLock is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) GetDocumentLock(context.Context, *connect.Request[knowledge.GetDocumentLockRequest]) (*connect.Response[knowledge.GetDocumentLockResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.GetDocumentLock is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) ReleaseDocumentLock(context.Context, *connect.Request[knowledge.ReleaseDocumentLockRequest]) (*connect.Response[knowledge.ReleaseDocumentLockResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.ReleaseDocumentLock is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) SetDocumentVisibility(context.Context, *connect.Request[knowledge.SetDocumentVisibilityRequest]) (*connect.Response[knowledge.SetDocumentVisibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.SetDocumentVisibility is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) PublishDocumentToWorkspace(context.Context, *connect.Request[knowledge.PublishDocumentToWorkspaceRequest]) (*connect.Response[knowledge.PublishDocumentToWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.PublishDocumentToWorkspace is not implemented"))
+}
+
+func (UnimplementedKnowledgeServiceHandler) TransferDocument(context.Context, *connect.Request[knowledge.TransferDocumentRequest]) (*connect.Response[knowledge.TransferDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.knowledge.KnowledgeService.TransferDocument is not implemented"))
 }
 
 func (UnimplementedKnowledgeServiceHandler) CreateDocument(context.Context, *connect.Request[knowledge.CreateDocumentRequest]) (*connect.Response[knowledge.CreateDocumentResponse], error) {

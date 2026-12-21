@@ -512,6 +512,17 @@ func (s *FileWriteStore) UpdateFile(
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var syncedDocumentIDs []string
+	if patch.Name.Set || patch.ParentID.Set {
+		syncedDocumentIDs, err = syncDocumentsFromFileTx(ctx, tx, s.scope, id, SyncFromFilePatch{
+			Name:     patch.Name,
+			ParentID: patch.ParentID,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	lockScopeSQL, lockScopeArgs := s.scope.predicate(2)
 	lockAccessSQL, lockAccessArgs := fileAccessPredicate(2+len(lockScopeArgs), s.accessScope)
 	lockArgs := make([]any, 0, len(lockScopeArgs)+len(lockAccessArgs)+1)
@@ -550,6 +561,13 @@ func (s *FileWriteStore) UpdateFile(
 		ctx, tx, FileFtsOutboxEntity, []string{id}, priority,
 	); err != nil {
 		return nil, err
+	}
+	if len(syncedDocumentIDs) > 0 {
+		if err := enqueueDocumentFtsOutboxTx(
+			ctx, tx, syncedDocumentIDs, queue.OutboxPriorityDefault,
+		); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, mapWriteError("update file", ctx, err)

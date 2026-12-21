@@ -653,6 +653,10 @@ func (s *FileWriteStore) QueryFiles(ctx context.Context, params QueryFilesParams
 - `UpdateFile` 只允许上列内容字段；`id` / `user_id` / `workspace_id` / `created_at` / `accessed_at` /
   `is_deleted` / `deleted_at` 不可 patch。每次更新都用 `Clock` 刷新 `updated_at`（空 patch 也推进），
   返回完整更新后记录；缺失 / 不可见 / 已软删 / `agentShare` provenance 返回 `(nil, nil)`。
+  LOBE-816 起当 patch 含 `Name` 或 `ParentID` 时，事务内先执行 `syncDocumentsFromFileTx` 同步
+  `documents.file_id = id` 的 mirror 行（`title`/`filename`/`parent_id` + 单调 `updated_at`，排除
+  同 `created_at` 的 `agent_documents` 副本），随后更新 `files` 并同时写 files/documents FTS outbox；
+  任一 SQL 失败整体回滚（含 mirror 更新）。
 - `DeleteFile` / `DeleteFiles` 软删：写 `is_deleted = true`、`deleted_at = Clock`，不改 `updated_at`，
   不物理删除、不级联 chunk / 镜像文档 / async task / `global_files` / S3。`DeleteFile` 返回受影响行数
   （0/1）；`DeleteFiles` 空输入不查库直接返回 `0, nil`，重复 id 去重，支持
@@ -2623,3 +2627,25 @@ DeleteAll 与 Purge、对象失败回滚重试。
 
 已知缺口：不实现真实 S3 集群、周期调度守护进程、对象存储 GC 或文档协同 room 清理；`DeleteAll`
 仍按 live scope KB 集合预聚合，极端并发下与基线一样由行锁/重试兜底。
+
+## 18. LOBE-816：Document 可见性 / transfer / FileUpdate 镜像同步
+
+### 18.1 新增方法
+
+| 方法 | 基线位置 | 语义 |
+| --- | --- | --- |
+| `DocumentStore.SetVisibility(ctx, id, visibility)` (`document_visibility.go`) | `DocumentModel.setVisibility` (`document.ts:618-690`) | 事务内 `UPDATE documents SET visibility, updated_at=nextDocumentUpdatedAtExpr` 限定 `id + user_id=caller + readScope + is_deleted IS NOT TRUE`，未命中返回 `ErrDocumentNotFound`；配对 `files` 行按 caller+scope（不筛 visibility）镜像 visibility/updated_at；`works` 行按 `resource_type='document' + resource_id + scope + is_deleted IS NOT TRUE` 镜像 visibility/updated_at；documents/files 各写 destructive FTS outbox；返回 `[id]` |
+| `DocumentStore.TransferTo(ctx, documentID, targetWorkspaceID, targetUserID, targetVisibility, forbidForeignRows)` (`document_transfer.go`) | `DocumentModel.transferTo` (`document.ts:805-935`) | 事务 BFS collectSubtree（ownership scope+not trashed）→ 锁全部子树行 FOR UPDATE → 可选 foreign 检查（他人 doc / comment author 为 NULL 或他人 / 他人 like / 他人 anchored file，返回 `ErrDocumentTransferForeignRows`）→ target scope slug 冲突 `-1..-99` 再 `UnixMilli` fallback → 迁移 documents ownership/visibility（`updated_at` 单调）；target workspace 时迁移 comments（保留 `updated_at`）、comment mentions、likes、histories workspace；target personal 时删除 comments（mentions 级联）与 likes、histories 改 `user_id=target, workspace_id=NULL`；anchored files 迁移 ownership/visibility/updated_at；documents/files 写 destructive FTS outbox；返回子树 ids |
+| `syncDocumentsFromFileTx` (`document_sync_from_file.go`) | `DocumentModel.syncFromFile` (`document.ts:577-611`) | 与 `DocumentStore.SyncFromFile` 相同谓词（readScope + ordinary document/file provenance + NOT EXISTS agent import copy），`Name` 同写 title/filename、`ParentID` set/clear parent_id、`updated_at` 单调；不自行入队/提交，由 `FileWriteStore.UpdateFile` 在同一事务收尾（files/documents outbox） |
+
+### 18.2 测试与差异
+
+- API 真实 PG 测试覆盖 `SetVisibility`（documents/files/works 镜像、权限行 staged/清理、幂等）、
+  `TransferTo`（workspace/workspace、personal、slug 冲突、comments/mentions/likes/histories/files、
+  source/target permissions、foreign docs/comments、owner override、目标 private）、
+  `UpdateFile` mirror sync（多 mirror、slug/id parent、detach、metadata-only、self/cycle、FK 回滚、
+  workspace public 同步）；见 `../api/README.md` §20.3。
+- 差异：transfer 不调用 `businessFileTransferStorageCheck`（无配额子系统）、不触发资源事件/room；
+  target workspace 不存在由 FK 错误映射为 Internal（与 KB ops 一致）；`SetVisibility` 的 works 更新
+  使用数据库 `now()` 而非应用时钟（基线 Drizzle `$onUpdate new Date()` 为应用时钟近似）。
+

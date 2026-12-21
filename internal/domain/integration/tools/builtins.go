@@ -31,9 +31,15 @@ type BuiltinDependencies struct {
 	// ContentInteraction holds the ports for the content/interaction/verification
 	// Tier 1 batch. All fields are required by NewBuiltinTools.
 	ContentInteraction ContentInteractionDependencies
+
+	// UI enables the fourth Tier 1 batch (UI/artifact protocol tools). It is
+	// optional so the first-batch contract stays intact; when non-nil every
+	// port inside it is required.
+	UI *BuiltinUIDependencies
 }
 
-// NewBuiltinTools builds all registered Tier 1 tools. It fails loudly when a
+// NewBuiltinTools builds all registered Tier 1 tools, plus the six UI/artifact
+// protocol tools when deps.UI is set. It fails loudly when a
 // required port is missing instead of registering an unusable shell.
 func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if deps.KnowledgeBase == nil {
@@ -180,11 +186,18 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	}
 	tools = append(tools, agentSignalTools...)
 	tools = append(tools, contentTools...)
+	if deps.UI != nil {
+		uiTools, err := NewUIBuiltinTools(*deps.UI)
+		if err != nil {
+			return nil, err
+		}
+		tools = append(tools, uiTools...)
+	}
 	return tools, nil
 }
 
 // NewBuiltinRegistry creates a registry containing every registered Tier 1
-// tool wired to deps.
+// tool wired to deps, plus the UI/artifact tools when deps.UI is set.
 func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	tools, err := NewBuiltinTools(deps)
 	if err != nil {
@@ -193,8 +206,9 @@ func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	return NewRegistry(tools...)
 }
 
-// BuiltinIdentifiers lists the canonical identifiers of all registered tools
-// in sorted order.
+// BuiltinIdentifiers lists the canonical identifiers of the first three
+// required Tier 1 batches in sorted order. UI/artifact tools are listed by
+// UIBuiltinIdentifiers.
 func BuiltinIdentifiers() []string {
 	identifiers := []string{
 		CalculatorIdentifier,

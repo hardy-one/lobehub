@@ -2,6 +2,7 @@ package wiring_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -123,6 +124,7 @@ type chunkTaskRow struct {
 	ErrorRaw    []byte
 	MetadataRaw []byte
 	ParentID    string
+	Duration    sql.NullInt64
 }
 
 func loadChunkTestTask(t *testing.T, id string) *chunkTaskRow {
@@ -130,7 +132,7 @@ func loadChunkTestTask(t *testing.T, id string) *chunkTaskRow {
 	var row chunkTaskRow
 	err := testDB.QueryRowContext(context.Background(), `SELECT
 		id::text, user_id, COALESCE(workspace_id, ''), COALESCE(type, ''),
-		COALESCE(status, ''), error, metadata, COALESCE(parent_id::text, '')
+		COALESCE(status, ''), error, metadata, COALESCE(parent_id::text, ''), duration
 		FROM async_tasks WHERE id = $1`, id).Scan(
 		&row.ID,
 		&row.UserID,
@@ -140,6 +142,7 @@ func loadChunkTestTask(t *testing.T, id string) *chunkTaskRow {
 		&row.ErrorRaw,
 		&row.MetadataRaw,
 		&row.ParentID,
+		&row.Duration,
 	)
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("load task %s: %v", id, err)

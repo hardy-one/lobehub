@@ -68,14 +68,18 @@ type KnowledgeBaseDocumentSearcher interface {
 //	runtime.embeddings({dimensions: 1024, input: query.slice(0, 8000), model},
 //	  {metadata: {trigger: RequestTrigger.SemanticSearch}, user: userId})
 //
-// Dimensions, Trigger and Input are precomputed by the orchestration; the
-// adapter selects the runtime/provider and returns the embedding vectors.
+// Dimensions, Trigger and Input/Inputs are precomputed by the orchestration;
+// the adapter selects the runtime/provider and returns the embedding vectors.
+// Input is the single-text form used by semantic search. Inputs is the batch
+// form used by file chunk embedding and takes precedence over Input when it is
+// non-empty.
 type EmbeddingParams struct {
 	UserID      string
 	WorkspaceID string
 	Provider    string
 	Model       string
 	Input       string
+	Inputs      []string
 	Dimensions  int
 	Trigger     string
 }

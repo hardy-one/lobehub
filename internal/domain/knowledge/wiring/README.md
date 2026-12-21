@@ -1190,5 +1190,119 @@ file-backed Document，不建任务（真实 worker 装配属于后续 cmd/edge 
   预取消直接 ingest 返回 `context.Canceled` 且不新增任务。
 
 范围外（不作为缺口）：真实 Rust worker 进程/外网、真正 S3 字节读取（`FileContentReader`
-端口留待装配注入）、embedding 生成与自动 embedding 触发、检索/向量索引、后台 River
-调度与重试队列、文档评论/分享、edge/cmd 装配。
+端口留待装配注入）、embedding 生成与自动 embedding 触发（已由 §17 LOBE-784 补齐自动
+embedding；真实外部 provider 仍为范围外）、检索/向量索引、后台 River 调度与重试队列、
+文档评论/分享、edge/cmd 装配。
+
+## 17. LOBE-784 knowledge 向量入库 D：chunks 自动 embedding 与 embedding 落库
+
+在 §16 的 parse-to-chunks 成功后补齐向量写入：注入可替换的
+`app.SearchEmbeddingGenerator` 时，自动创建 `embedding` async task、解析模型/provider、
+按基线批量生成 embeddings，并把通过维度校验的向量经既有 `store.EmbeddingStore`（新增
+`BulkUpsert`）写入 `embeddings`。未注入 generator 或显式关闭时保持 §16 行为。
+
+### 17.1 导出 API 与配置
+
+```go
+func WithIngestEmbeddingGenerator(app.SearchEmbeddingGenerator) KnowledgeIngestOption
+func WithIngestAutoEmbedding(enabled bool) KnowledgeIngestOption
+func WithIngestEmbeddingWriter(app.ChunkEmbeddingWriter) KnowledgeIngestOption
+func WithIngestEmbeddingBatchSize(size int) KnowledgeIngestOption
+func WithIngestEmbeddingConcurrency(concurrency int) KnowledgeIngestOption
+func WithIngestUserSettingsReader(app.UserSettingsReader) KnowledgeIngestOption
+func WithIngestDeploymentFilesConfigReader(app.DeploymentFilesConfigReader) KnowledgeIngestOption
+
+func (s *KnowledgeIngestService) EmbedFileChunks(
+    ctx context.Context, actor app.Actor, fileID string,
+) (*string, error)
+```
+
+`IngestResult` 新增 `EmbeddingTaskID *string` 与 `EmbeddingTaskStatus app.AsyncTaskStatus`。
+`app.SearchEmbeddingGenerator` 的 `EmbeddingParams` 新增 `Inputs []string`（批量输入；非空时
+优先于单文本 `Input`），`OpenAICompatibleEmbeddingProvider` 在 `Inputs` 非空时发送 JSON 数组
+`input`，搜索路径的 `Input` 语义不变。`app.AsyncTaskUpdateParams` 新增 `Duration *int`，
+`wiring.AsyncTaskStore.Update` 写入 `async_tasks.duration`。
+
+配置语义：
+
+- `WithIngestEmbeddingGenerator(gen)` 注入 generator；未显式设置开关时等同于开启自动
+  embedding。
+- `WithIngestAutoEmbedding(false)` 显式关闭；关闭时 ingest 不创建 embedding task / 不调用
+  generator，`EmbedFileChunks` 与直接 trigger 返回 `ErrIngestEmbeddingTriggerUnavailable`，
+  保持 §16 现状。
+- 未注入 generator 且未显式开启时同样保持现状（关闭）。
+- `WithIngestAutoEmbedding(true)` 但未注入 generator 时，embedding task 落
+  `TaskTriggerError`（`ingest embedding generator is required`），不静默成功。
+- 默认 batch size 50、concurrency 10、dimensions 1024、trigger `file_embedding`（对应基线
+  `EMBEDDING_BATCH_SIZE` / `EMBEDDING_CONCURRENCY` 默认与 `RequestTrigger.FileEmbedding`）。
+
+### 17.2 基线映射
+
+| 本包实现 | 基线位置 | 语义 / 差异 |
+| --- | --- | --- |
+| `ingestParseTrigger.TriggerParseFileToChunks` 成功分支 | `apps/server/src/routers/async/file.ts:473-489` `parseFileToChunks` | chunks + `document_chunks` 落库、chunk task 置 `success` 后，若 `CHUNKS_AUTO_EMBEDDING` 开启则经 `ChunkService.AsyncEmbeddingFileChunks` 创建 `embedding` task、写 `files.embedding_task_id` 并执行；本实现以 `WithIngestAutoEmbedding` 配置替代 env 开关 |
+| `app.ChunkEmbeddingService.EmbedChunks` | `apps/server/src/routers/async/file.ts:160-245` `embeddingChunks` | 按 batch size 分批、concurrency 有界并发；每批把 chunk 文本数组交给 generator；任一 batch 失败即停止后续/取消 in-flight 并让 task 失败；`stopped` 语义以 derived context + 首错记录实现 |
+| `wiring/knowledge_ingest_embedding.go` 向量校验 | 基线依赖 provider/model 返回与 `vector(1024)` 落库 | 写库前显式校验：返回向量数 == 批大小、每维 1024、全有限；违规返回 typed error（`EmbeddingCountMismatchError` / `EmbeddingDimensionMismatchError` / `EmbeddingInvalidValueError`），该批不写 |
+| `embeddingStoreWriter` → `EmbeddingStore.BulkUpsert` | `packages/database/src/models/embedding.ts:31-44` `bulkCreate`（`ON CONFLICT (chunk_id) DO NOTHING`） | 基线重复运行不重复插入但不更新既有行；本实现新增 `BulkUpsert`（`DO UPDATE SET embeddings, model`，带 scope 条件），满足「重复运行不重复插入、内容/模型变更时更新」，`BulkCreate` 原语义不变 |
+| `ingestParseTrigger.embeddingChunkTexts` → `ChunkStore.GetChunksTextByDocumentID`（回退 `GetChunksTextByFileID`） | `packages/database/src/models/chunk.ts:127-138` `getChunksTextByFileId` | ingest 写 `document_chunks` 而非 `file_chunks`，故新增文档版文本读取（排序、空文本过滤、Table `text_as_html` 拼接一致），文档无 chunks 时回退文件关联 |
+| `app.ResolveFileEmbeddingModel` + `UserSettingsStore` / `EnvDeploymentFilesConfigReader` | `apps/server/src/services/knowledgeBase/fileEmbeddingModel.ts`、`DEFAULT_FILES_CONFIG`、`user_settings.system_agent.fileEmbedding` | personal 完整 pick 优先；workspace/缺 pick 走部署 `embedding_model`；缺失回退 `text-embedding-3-small/openai`；与 LOBE-740 共用同一解析逻辑 |
+| `TriggerEmbeddingChunks` 状态机 | `file.ts:160-270` + `AsyncTaskModel` | `pending → processing → success/error`；成功写 `duration` 与任务 metadata（model/provider/dimensions/chunkCount/batchCount/batchSize/concurrency/trigger）；失败写 `{name,body:{detail}}`（provider/校验/DB 为 `EmbeddingError`/`ServerError`，取消/超时为 `TaskCancelled`/`Timeout`） |
+| `KnowledgeIngestService.EmbedFileChunks` | `ChunkService.asyncEmbeddingFileChunks` + `file.embeddingChunks` 手动重试 | 不重新分块即可重跑/重试 embedding；重复运行 upsert 不重复插入；结果返回 embedding task id，失败态在 task 上可见 |
+
+### 17.3 幂等、失败、回滚与取消
+
+- **幂等**：同一 chunk 重复 embedding 走 `BulkUpsert`，行数不变、保留原 `embeddings.id` 与
+  `client_id`，只更新 `embeddings`/`model`；重跑生成新的 embedding async task，不重复插入。
+- **内容变更**：同 chunk id 的文本/模型变化经 upsert 原地更新；真实 re-chunk 经
+  `ChunkStore.ReplaceByDocumentID` 删除旧 chunks，FK `ON DELETE CASCADE` 清理旧 embeddings，
+  再为新 chunks 写入新向量，不遗留陈旧行。
+- **维度/批失败**：每批先完成全部向量校验，任一向量的数量/维度/有限值不符则该批不写；
+  `BulkUpsert` 单事务写一批，后续语句失败会回滚本批。批失败后 task 置
+  `EmbeddingError`（读输入 DB 失败为 `ServerError`），不写失败批的数据，已成功的有效批次
+  保留；`EmbedFileChunks` 重试可补齐缺失批且不产生重复。
+- **取消/超时**：batch 失败或调用方取消通过 derived context 取消 in-flight provider；
+  调用方 `ctx` 取消/超时用 detached 超时上下文把 task 记为 `TaskCancelled`/`Timeout` 并
+  传播原始 `ctx.Err()`；取消后不再写 embedding。chunk task 保持 `success`（分块已完成），
+  与基线「chunk 成功、embedding 失败」的状态分离一致。
+- **配置关闭**：`WithIngestAutoEmbedding(false)` 或未注入 generator 时不建 embedding
+  task、不写 `embeddings`、不调用 provider；显式 `EmbedFileChunks`/trigger 返回
+  `ErrIngestEmbeddingTriggerUnavailable`。
+
+### 17.4 测试与范围外
+
+真实 PG + fake embedding（无外网）测试位于
+`wiring/knowledge_ingest_embedding_integration_test.go`（`lobe_native_knowledge_wiring_*`
+临时库，测试结束 DROP 并校验前缀无残留，不触碰 `lobechat_test_hl`，`-p 1`）：
+
+- `TestKnowledgeIngestAutoEmbeddingPersistsAndIsIdempotentWithRealPG`：ingest 后 chunks +
+  embeddings 落库（向量/模型/1024 维/user/workspace）、batch 内容与参数、chunk/embedding
+  task 状态与 `files.embedding_task_id`、成功 duration/metadata；重跑 `EmbedFileChunks`
+  行 id 不变无重复；同 chunk 文本变更原地更新；re-chunk 替换旧 chunk/embeddings 且新向量
+  对应新内容。
+- `TestKnowledgeIngestEmbeddingModelResolutionWithRealPG`：personal
+  `user_settings.system_agent.fileEmbedding` 覆盖部署默认；workspace 忽略个人设置使用部署
+  `embedding_model`；缺配置回退 `text-embedding-3-small/openai`；workspace embedding 隔离。
+- `TestKnowledgeIngestAutoEmbeddingDisabledPreservesBehavior`：`WithIngestAutoEmbedding(false)`
+  不建 embedding task/不写库/不调用 generator，`EmbedFileChunks` 返回 unavailable；未注入
+  generator 保持旧行为；显式开启但缺 generator 落明确 task error。
+- `TestKnowledgeIngestEmbeddingDimensionMismatchAndRetryWithRealPG`：返回 1023 维向量时
+  task 落 `EmbeddingError`（`dimension 1023, want 1024`），零 embedding 写入，chunks 保留；
+  修正后重试补齐。
+- `TestKnowledgeIngestEmbeddingBatchFailureAndRetryWithRealPG`：3 chunks / batch 2，第二批
+  provider 失败时只保留第一批有效向量、失败批零写入、task 落 `EmbeddingError`；重试后 3 行
+  无重复。
+- `TestKnowledgeIngestEmbeddingCancellationPropagatesWithRealPG` /
+  `TestKnowledgeIngestEmbeddingTimeoutPropagatesWithRealPG`：provider 阻塞时取消/超时返回
+  原始 `context.Canceled`/`DeadlineExceeded`，chunk task `success`、embedding task
+  `TaskCancelled`/`TaskTimeout`，零 embedding 写入。
+- 其他：`app/chunk_embedding_test.go`（分批/参数/校验/并发上界/失败停止/取消/缺端口）；
+  `store/embedding_store_test.go`（`BulkUpsert` 幂等/更新/scope/回滚）；
+  `store/chunk_store_test.go`（`GetChunksTextByDocumentID`）；`wiring/embedding_provider_test.go`
+  （批量 `input` 数组）。
+
+范围外 / 缺口（不作为本任务缺口）：真实外部 embedding provider 与凭据/网络调用（测试使用
+fake generator；OpenAI-compatible adapter 仅补充批量协议支持）、向量 ANN 索引重建/混合检索
+调优、后台 River embedding 调度与重试队列（当前在 ingest 内同步执行）、embedding quota
+中间件（`checkEmbeddingUsage`）、用户记忆/Expertise 自动抽取、edge/cmd 装配；`file_chunks`
+仍不由 ingest 写入（embedding 源为 `document_chunks`，缺失时回退 `file_chunks`）；取消的
+in-flight DB 写入依赖 PostgreSQL 事务回滚，未额外实现 30s in-flight grace 等待。

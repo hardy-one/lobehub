@@ -314,6 +314,88 @@ func TestChunkStoreBulkCreateBatchingAndRollback(t *testing.T) {
 	}
 }
 
+func TestChunkStoreGetChunksTextByDocumentID(t *testing.T) {
+	resetDatabase(t)
+	insertUser(t, "alice")
+	insertUser(t, "bob")
+	insertDocument(t, documentFixture{ID: "docs_live", UserID: "alice"})
+	insertDocument(t, documentFixture{
+		ID: "docs_deleted", UserID: "alice", IsDeleted: boolPtr(true),
+	})
+	insertDocument(t, documentFixture{ID: "docs_bob", UserID: "bob"})
+
+	alice := store.NewChunkStore(testDB, store.ChunkStoreOptions{UserID: "alice"})
+	tableMetadata := map[string]any{
+		"text_as_html": "<table><tr><td>1</td></tr></table>",
+	}
+	created, err := alice.ReplaceByDocumentID(testContext(t), "docs_live", []store.DocumentChunkInput{
+		{Chunk: store.ChunkInput{Text: ptr("second"), Index: intPtr(2)}},
+		{Chunk: store.ChunkInput{Text: ptr(""), Index: intPtr(1)}},
+		{Chunk: store.ChunkInput{Text: ptr("first"), Index: intPtr(0)}},
+		{Chunk: store.ChunkInput{
+			Text:     ptr("Table text"),
+			Metadata: tableMetadata,
+			Index:    intPtr(3),
+			Type:     ptr("Table"),
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ReplaceByDocumentID: %v", err)
+	}
+	if len(created) != 4 {
+		t.Fatalf("created chunks = %d, want 4", len(created))
+	}
+
+	if _, err := alice.ReplaceByDocumentID(
+		testContext(t), "docs_deleted",
+		[]store.DocumentChunkInput{{Chunk: store.ChunkInput{Text: ptr("gone")}}},
+	); err != nil {
+		t.Fatalf("ReplaceByDocumentID deleted: %v", err)
+	}
+
+	texts, err := alice.GetChunksTextByDocumentID(testContext(t), "docs_live")
+	if err != nil {
+		t.Fatalf("GetChunksTextByDocumentID: %v", err)
+	}
+	want := []string{
+		"first",
+		"second",
+		"Table text\n\ncontent in Table html is below:\n<table><tr><td>1</td></tr></table>\n",
+	}
+	if len(texts) != len(want) {
+		t.Fatalf("chunk texts = %#v, want %d items", texts, len(want))
+	}
+	for index, text := range want {
+		if texts[index].Text != text {
+			t.Fatalf("chunk text[%d] = %q, want %q", index, texts[index].Text, text)
+		}
+	}
+
+	if deleted, err := alice.GetChunksTextByDocumentID(
+		testContext(t), "docs_deleted",
+	); err != nil || len(deleted) != 0 {
+		t.Fatalf("deleted document chunks = (%#v, %v), want empty", deleted, err)
+	}
+	bob := store.NewChunkStore(testDB, store.ChunkStoreOptions{UserID: "bob"})
+	if crossUser, err := bob.GetChunksTextByDocumentID(
+		testContext(t), "docs_live",
+	); err != nil || len(crossUser) != 0 {
+		t.Fatalf("cross-user document chunks = (%#v, %v), want empty", crossUser, err)
+	}
+	if bobChunks, err := bob.GetChunksTextByDocumentID(
+		testContext(t), "docs_bob",
+	); err != nil || len(bobChunks) != 0 {
+		t.Fatalf("bob empty document chunks = (%#v, %v), want empty", bobChunks, err)
+	}
+
+	nilDB := store.NewChunkStore(nil, store.ChunkStoreOptions{UserID: "alice"})
+	if _, err := nilDB.GetChunksTextByDocumentID(
+		context.Background(), "docs_live",
+	); !errors.Is(err, store.ErrNilDB) {
+		t.Fatalf("nil DB GetChunksTextByDocumentID error = %v, want ErrNilDB", err)
+	}
+}
+
 func TestChunkStoreScopeIsolationConstraintsAndErrors(t *testing.T) {
 	resetDatabase(t)
 	insertUser(t, "alice")

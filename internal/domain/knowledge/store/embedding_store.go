@@ -118,11 +118,64 @@ func (s *EmbeddingStore) BulkCreate(
 	ctx context.Context,
 	inputs []EmbeddingInput,
 ) (int64, error) {
+	return s.bulkWrite(ctx, inputs, embeddingBulkConflictDoNothing)
+}
+
+// BulkUpsert inserts embeddings and updates the existing row when the chunk
+// already has an embedding in the caller's scope. It is a native extension used
+// by file chunk embedding so repeated runs keep one row per chunk and a changed
+// vector or model replaces the stored value.
+//
+// The conflict update is scoped: an existing embedding owned by another user or
+// workspace is left untouched. Empty input returns zero without querying the
+// database. Every statement batch and the whole operation run inside one
+// transaction, so a later batch failure rolls back earlier batches. The
+// returned count includes both inserted and updated rows.
+func (s *EmbeddingStore) BulkUpsert(
+	ctx context.Context,
+	inputs []EmbeddingInput,
+) (int64, error) {
+	return s.bulkWrite(ctx, inputs, embeddingBulkUpsert)
+}
+
+const (
+	embeddingBulkConflictDoNothing = iota
+	embeddingBulkUpsert
+)
+
+func (s *EmbeddingStore) bulkWrite(
+	ctx context.Context,
+	inputs []EmbeddingInput,
+	conflictMode int,
+) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
 	if len(inputs) == 0 {
 		return 0, nil
+	}
+	op := "bulk create embeddings"
+	conflictClause := ` ON CONFLICT (chunk_id) DO NOTHING`
+	if conflictMode == embeddingBulkUpsert {
+		op = "bulk upsert embeddings"
+		conflictClause = ` ON CONFLICT (chunk_id) DO UPDATE SET
+			embeddings = EXCLUDED.embeddings,
+			model = EXCLUDED.model
+		 WHERE embeddings.user_id = EXCLUDED.user_id
+			AND embeddings.workspace_id IS NOT DISTINCT FROM EXCLUDED.workspace_id`
+		seen := make(map[string]struct{}, len(inputs))
+		for _, input := range inputs {
+			if input.ChunkID == nil {
+				continue
+			}
+			if _, exists := seen[*input.ChunkID]; exists {
+				return 0, &WriteError{
+					Op:   "bulk upsert embeddings",
+					Kind: WriteErrorInvalidInput,
+				}
+			}
+			seen[*input.ChunkID] = struct{}{}
+		}
 	}
 
 	type preparedEmbedding struct {
@@ -157,11 +210,11 @@ func (s *EmbeddingStore) BulkCreate(
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, mapWriteError("bulk create embeddings", ctx, err)
+		return 0, mapWriteError(op, ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var inserted int64
+	var affectedTotal int64
 	for start := 0; start < len(rows); start += EmbeddingInsertBatchSize {
 		end := start + EmbeddingInsertBatchSize
 		if end > len(rows) {
@@ -191,22 +244,22 @@ func (s *EmbeddingStore) BulkCreate(
 			`INSERT INTO embeddings
 				(id, chunk_id, embeddings, model, user_id, client_id, workspace_id)
 			 VALUES `+strings.Join(placeholders, ", ")+
-				` ON CONFLICT (chunk_id) DO NOTHING`,
+				conflictClause,
 			args...,
 		)
 		if err != nil {
-			return 0, mapWriteError("bulk create embeddings", ctx, err)
+			return 0, mapWriteError(op, ctx, err)
 		}
 		affected, err := result.RowsAffected()
 		if err != nil {
-			return 0, fmt.Errorf("knowledge/store: bulk create embeddings rows: %w", err)
+			return 0, fmt.Errorf("knowledge/store: %s rows: %w", op, err)
 		}
-		inserted += affected
+		affectedTotal += affected
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, mapWriteError("bulk create embeddings", ctx, err)
+		return 0, mapWriteError(op, ctx, err)
 	}
-	return inserted, nil
+	return affectedTotal, nil
 }
 
 // Delete removes an embedding in the caller's ownership scope. A missing or

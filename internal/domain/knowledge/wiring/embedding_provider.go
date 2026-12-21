@@ -343,9 +343,13 @@ func (p *OpenAICompatibleEmbeddingProvider) Embed(
 		})
 	}
 
+	var input any = params.Input
+	if len(params.Inputs) > 0 {
+		input = params.Inputs
+	}
 	requestBody := map[string]any{
 		"encoding_format": "float",
-		"input":           params.Input,
+		"input":           input,
 		"model":           model,
 	}
 	if params.Dimensions > 0 {

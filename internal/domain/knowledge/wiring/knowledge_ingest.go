@@ -99,6 +99,14 @@ type knowledgeIngestConfig struct {
 	fileReader     FileContentReader
 	chunkingRules  string
 	now            func() time.Time
+
+	embedding             app.SearchEmbeddingGenerator
+	autoEmbedding         *bool
+	embeddingWriter       app.ChunkEmbeddingWriter
+	embeddingBatchSize    int
+	embeddingConcurrency  int
+	userSettings          app.UserSettingsReader
+	deploymentFilesConfig app.DeploymentFilesConfigReader
 }
 
 // KnowledgeIngestOption customizes KnowledgeIngestService.
@@ -161,6 +169,81 @@ func WithIngestClock(clock func() time.Time) KnowledgeIngestOption {
 	}
 }
 
+// WithIngestEmbeddingGenerator injects the chunk embedding generator used
+// after parse-to-chunks succeeds. Injecting a generator enables auto-embedding
+// unless WithIngestAutoEmbedding(false) also disables it.
+func WithIngestEmbeddingGenerator(
+	generator app.SearchEmbeddingGenerator,
+) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		config.embedding = generator
+	}
+}
+
+// WithIngestAutoEmbedding explicitly enables or disables automatic chunk
+// embedding after parse-to-chunks. With auto-embedding disabled (or without an
+// injected generator) the ingest pipeline keeps the previous behavior: no
+// embedding task is created and TriggerEmbeddingChunks reports
+// ErrIngestEmbeddingTriggerUnavailable.
+func WithIngestAutoEmbedding(enabled bool) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		value := enabled
+		config.autoEmbedding = &value
+	}
+}
+
+// WithIngestEmbeddingWriter injects the embedding persistence port. The
+// default writes to the request-scoped store.EmbeddingStore.
+func WithIngestEmbeddingWriter(writer app.ChunkEmbeddingWriter) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		if writer != nil {
+			config.embeddingWriter = writer
+		}
+	}
+}
+
+// WithIngestEmbeddingBatchSize overrides EMBEDDING_BATCH_SIZE for chunk
+// embedding. Non-positive values keep the default (50).
+func WithIngestEmbeddingBatchSize(size int) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		if size > 0 {
+			config.embeddingBatchSize = size
+		}
+	}
+}
+
+// WithIngestEmbeddingConcurrency overrides EMBEDDING_CONCURRENCY for chunk
+// embedding. Non-positive values keep the default (10).
+func WithIngestEmbeddingConcurrency(concurrency int) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		if concurrency > 0 {
+			config.embeddingConcurrency = concurrency
+		}
+	}
+}
+
+// WithIngestUserSettingsReader overrides the personal
+// user_settings.system_agent reader used to resolve the file embedding model.
+func WithIngestUserSettingsReader(reader app.UserSettingsReader) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		if reader != nil {
+			config.userSettings = reader
+		}
+	}
+}
+
+// WithIngestDeploymentFilesConfigReader overrides the deployment
+// DEFAULT_FILES_CONFIG reader used to resolve the file embedding model.
+func WithIngestDeploymentFilesConfigReader(
+	reader app.DeploymentFilesConfigReader,
+) KnowledgeIngestOption {
+	return func(config *knowledgeIngestConfig) {
+		if reader != nil {
+			config.deploymentFilesConfig = reader
+		}
+	}
+}
+
 // KnowledgeIngestService connects settled file uploads to file-backed
 // documents and the parse-to-chunks pipeline.
 //
@@ -174,7 +257,9 @@ func WithIngestClock(clock func() time.Time) KnowledgeIngestOption {
 // existing app.ChunkService.AsyncParseFileToChunks flow and persists the
 // worker's mapped chunks through ChunkStore.ReplaceByDocumentID, which writes
 // chunks and the document_chunks bridge in one transaction and replaces any
-// previous chunks on retry.
+// previous chunks on retry. When a SearchEmbeddingGenerator is injected (and
+// auto-embedding is not disabled), a successful chunk run also executes the
+// embedding task and upserts validated vectors into the embedding store.
 type KnowledgeIngestService struct {
 	db             *sql.DB
 	chunkWorker    app.ContentChunkWorker
@@ -182,6 +267,14 @@ type KnowledgeIngestService struct {
 	fileReader     FileContentReader
 	chunkingRules  string
 	now            func() time.Time
+
+	embedding             app.SearchEmbeddingGenerator
+	autoEmbedding         *bool
+	embeddingWriter       app.ChunkEmbeddingWriter
+	embeddingBatchSize    int
+	embeddingConcurrency  int
+	userSettings          app.UserSettingsReader
+	deploymentFilesConfig app.DeploymentFilesConfigReader
 }
 
 // IngestFileOptions controls one ingest call.
@@ -193,11 +286,16 @@ type IngestFileOptions struct {
 }
 
 // IngestResult summarizes the document/task state produced for a file.
+// EmbeddingTaskID/EmbeddingTaskStatus are populated when auto-embedding ran;
+// embedding failures are reported on that task while the chunk task remains
+// successful.
 type IngestResult struct {
-	Document   *store.DocumentRecord
-	TaskID     *string
-	TaskStatus app.AsyncTaskStatus
-	Skipped    bool
+	Document            *store.DocumentRecord
+	TaskID              *string
+	TaskStatus          app.AsyncTaskStatus
+	EmbeddingTaskID     *string
+	EmbeddingTaskStatus app.AsyncTaskStatus
+	Skipped             bool
 }
 
 // NewKnowledgeIngestService builds an ingest service over db.
@@ -205,19 +303,36 @@ func NewKnowledgeIngestService(
 	db *sql.DB,
 	options ...KnowledgeIngestOption,
 ) *KnowledgeIngestService {
-	config := knowledgeIngestConfig{now: time.Now}
+	config := knowledgeIngestConfig{
+		now:                  time.Now,
+		embeddingBatchSize:   app.DefaultEmbeddingBatchSize,
+		embeddingConcurrency: app.DefaultEmbeddingConcurrency,
+	}
 	for _, option := range options {
 		if option != nil {
 			option(&config)
 		}
 	}
+	if config.userSettings == nil {
+		config.userSettings = NewUserSettingsStore(db)
+	}
+	if config.deploymentFilesConfig == nil {
+		config.deploymentFilesConfig = NewEnvDeploymentFilesConfigReader()
+	}
 	return &KnowledgeIngestService{
-		db:             db,
-		chunkWorker:    config.chunkWorker,
-		documentParser: config.documentParser,
-		fileReader:     config.fileReader,
-		chunkingRules:  config.chunkingRules,
-		now:            config.now,
+		db:                    db,
+		chunkWorker:           config.chunkWorker,
+		documentParser:        config.documentParser,
+		fileReader:            config.fileReader,
+		chunkingRules:         config.chunkingRules,
+		now:                   config.now,
+		embedding:             config.embedding,
+		autoEmbedding:         config.autoEmbedding,
+		embeddingWriter:       config.embeddingWriter,
+		embeddingBatchSize:    config.embeddingBatchSize,
+		embeddingConcurrency:  config.embeddingConcurrency,
+		userSettings:          config.userSettings,
+		deploymentFilesConfig: config.deploymentFilesConfig,
 	}
 }
 
@@ -289,6 +404,7 @@ func (s *KnowledgeIngestService) IngestUploadedFile(
 		Chunker:     chunker,
 		Trigger:     trigger,
 	})
+	trigger.chunkService = service
 
 	taskID, err := service.AsyncParseFileToChunks(ctx, file.ID, !options.Retry)
 	if err != nil {
@@ -308,6 +424,17 @@ func (s *KnowledgeIngestService) IngestUploadedFile(
 			result.TaskStatus = task.Status
 		}
 	}
+	if trigger.embeddingTaskID != nil {
+		embeddingTaskID := *trigger.embeddingTaskID
+		result.EmbeddingTaskID = &embeddingTaskID
+		task, findErr := asyncTasks.FindByID(ctx, embeddingTaskID)
+		if findErr != nil {
+			return result, findErr
+		}
+		if task != nil {
+			result.EmbeddingTaskStatus = task.Status
+		}
+	}
 	return result, nil
 }
 
@@ -319,6 +446,62 @@ func (s *KnowledgeIngestService) RetryParseFileToChunks(
 	fileID string,
 ) (*IngestResult, error) {
 	return s.IngestUploadedFile(ctx, actor, fileID, IngestFileOptions{Retry: true})
+}
+
+// EmbedFileChunks runs the baseline file.embeddingChunks stage for fileID: it
+// creates a new embedding async task, links files.embedding_task_id and
+// executes it synchronously with the configured generator. It can retry a
+// failed embedding run without re-chunking; repeated runs upsert by chunk id.
+// Embedding failures are recorded on the returned task (status error) while
+// DB/trigger failures return an error; a canceled context propagates the
+// context error. When auto-embedding is disabled it returns
+// ErrIngestEmbeddingTriggerUnavailable.
+func (s *KnowledgeIngestService) EmbedFileChunks(
+	ctx context.Context,
+	actor app.Actor,
+	fileID string,
+) (*string, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s == nil || s.db == nil {
+		return nil, store.ErrNilDB
+	}
+	if strings.TrimSpace(actor.UserID) == "" {
+		return nil, ErrIngestActorRequired
+	}
+	if !s.embeddingEnabled() {
+		return nil, ErrIngestEmbeddingTriggerUnavailable
+	}
+	fileID = strings.TrimSpace(fileID)
+	if fileID == "" {
+		return nil, store.ErrFileNotFound
+	}
+	files := s.fileStore(actor)
+	file, err := files.FindByID(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if file == nil {
+		return nil, store.ErrFileNotFound
+	}
+	asyncTasks := NewAsyncTaskStore(s.db, actor)
+	trigger := &ingestParseTrigger{
+		service: s,
+		actor:   actor,
+		files:   files,
+		tasks:   asyncTasks,
+		chunks:  s.chunkStore(actor),
+	}
+	service := app.NewChunkService(app.ChunkServiceConfig{
+		UserID:      actor.UserID,
+		WorkspaceID: actor.WorkspaceID,
+		Files:       NewChunkFileStore(s.db, actor),
+		AsyncTasks:  asyncTasks,
+		Trigger:     trigger,
+	})
+	return service.AsyncEmbeddingFileChunks(ctx, file.ID)
 }
 
 func (s *KnowledgeIngestService) fileStore(actor app.Actor) *store.FileStore {
@@ -394,27 +577,19 @@ func ingestDocumentTitle(file *store.FileRecord) string {
 }
 
 type ingestParseTrigger struct {
-	service    *KnowledgeIngestService
-	actor      app.Actor
-	documentID string
-	chunker    app.ContentChunker
-	chunks     *store.ChunkStore
-	tasks      *AsyncTaskStore
-	files      *store.FileStore
-	documents  *store.DocumentStore
+	service         *KnowledgeIngestService
+	actor           app.Actor
+	documentID      string
+	chunker         app.ContentChunker
+	chunks          *store.ChunkStore
+	tasks           *AsyncTaskStore
+	files           *store.FileStore
+	documents       *store.DocumentStore
+	chunkService    *app.ChunkService
+	embeddingTaskID *string
 }
 
 var _ app.AsyncTaskTrigger = (*ingestParseTrigger)(nil)
-
-// TriggerEmbeddingChunks is intentionally unavailable: auto-embedding after
-// chunking is outside this ingest wiring. Callers that force embedding through
-// this service receive a typed error instead of silent success.
-func (t *ingestParseTrigger) TriggerEmbeddingChunks(
-	_ context.Context,
-	_ app.EmbeddingChunksTriggerParams,
-) error {
-	return ErrIngestEmbeddingTriggerUnavailable
-}
 
 // TriggerParseFileToChunks executes the baseline parseFileToChunks flow
 // synchronously: read file bytes, optionally parse the document body, run
@@ -588,7 +763,22 @@ func (t *ingestParseTrigger) TriggerParseFileToChunks(
 	if len(taskMetadata) > 0 {
 		update.Metadata = taskMetadata
 	}
-	return t.tasks.Update(ctx, params.TaskID, update)
+	if err := t.tasks.Update(ctx, params.TaskID, update); err != nil {
+		return err
+	}
+
+	// Mirror parseFileToChunks: once chunks are persisted and the chunk task is
+	// successful, auto-embedding (when enabled) creates and runs the embedding
+	// task. Embedding failures stay on the embedding task; caller cancellation
+	// propagates to the caller.
+	if t.service.embeddingEnabled() && t.chunkService != nil {
+		embeddingTaskID, err := t.chunkService.AsyncEmbeddingFileChunks(ctx, params.FileID)
+		if err != nil {
+			return err
+		}
+		t.embeddingTaskID = embeddingTaskID
+	}
+	return nil
 }
 
 func (t *ingestParseTrigger) updateDocument(

@@ -143,6 +143,53 @@ func TestOpenAICompatibleEmbeddingProviderRequestAndResponse(t *testing.T) {
 	}
 }
 
+func TestOpenAICompatibleEmbeddingProviderBatchInput(t *testing.T) {
+	var (
+		captured capturedEmbeddingRequest
+		mu       sync.Mutex
+	)
+	server := httptest.NewServer(captureEmbeddingHandler(
+		t,
+		http.StatusOK,
+		`{"data":[{"embedding":[0.5,0.25]},{"embedding":[-1,2]}]}`,
+		&captured,
+		nil,
+		&mu,
+	))
+	defer server.Close()
+
+	provider := wiring.NewOpenAICompatibleEmbeddingProvider(nil, wiring.EmbeddingProviderConfig{
+		BaseURL:    server.URL + "/v1",
+		APIKey:     "sk-test-key",
+		HTTPClient: server.Client(),
+	})
+	response, err := provider.Embed(context.Background(), app.EmbeddingParams{
+		UserID:     "alice",
+		Provider:   "openai",
+		Model:      "text-embedding-3-small",
+		Input:      "first",
+		Inputs:     []string{"first", "second"},
+		Dimensions: 2,
+		Trigger:    app.RequestTriggerFileEmbedding,
+	})
+	if err != nil {
+		t.Fatalf("Embed batch: %v", err)
+	}
+	mu.Lock()
+	gotCaptured := captured
+	mu.Unlock()
+	inputs, ok := gotCaptured.Body["input"].([]any)
+	if !ok || len(inputs) != 2 ||
+		inputs[0] != "first" || inputs[1] != "second" {
+		t.Fatalf("batch input = %#v, want [first second]", gotCaptured.Body["input"])
+	}
+	if len(response.Embeddings) != 2 ||
+		len(response.Embeddings[0]) != 2 || len(response.Embeddings[1]) != 2 ||
+		response.Embeddings[0][0] != 0.5 || response.Embeddings[1][1] != 2 {
+		t.Fatalf("batch embeddings = %#v", response.Embeddings)
+	}
+}
+
 func TestOpenAICompatibleEmbeddingProviderEnvAndCustomKeyVaults(t *testing.T) {
 	var (
 		captured capturedEmbeddingRequest

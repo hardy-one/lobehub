@@ -859,7 +859,7 @@ func (s *ProjectEnvironmentStore) Remove(ctx, projectID, linkID string) (bool, e
   viewer/editor 与 project viewer/member 守卫、label 唯一/分组替换、依赖环/重复/跨 project、
   外链唯一/URL、document/topic 作用域与幂等、删除级联。
 - 未新增表、字段、迁移或后台任务；未实现回收站软删/恢复、task comments/activities/
-  chat group/share、异步调度与 edge 挂载（由后续装配任务完成）。
+  chat group/share、异步调度；服务已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## 9. Goal / GoalGraph / Share / Subscription / Trace 持久化（LOBE-766）
 
@@ -970,7 +970,7 @@ revision、trace upsert/list 与删除级联。
 - 缺口：未实现基线中的 Work 类型注册表/opt-in 读门禁（`includeFileWorks` 等）、资源实时
   存在性过滤（`resourceLiveFilter`）、provider tool-result 归一化与 registration 编排、
   canvas/artboard 发布副作用、goal/delivery 引用守卫、trash 回收站登记/恢复期、审计与
-  edge/cmd 挂载；`PublishVersion` 只切换本地 current 投影，不触发远端发布。持久化层不
+  edge/cmd 装配状态已由后续 LOBE-763/771 补齐挂载；`PublishVersion` 只切换本地 current 投影，不触发远端发布。持久化层不
   截断 description/content（保留完整快照，preview 截断留给展示层）。
 
 ## 11. Project Completion Review / Site / Agent / ChatGroup 持久化（LOBE-774）
@@ -1026,7 +1026,7 @@ schema，无新表/迁移：
   upsert/coordinator/共享项目/角色/冲突/级联、跨 workspace/personal、nil DB 与 context
   cancel。
 - 缺口：不自动创建 acceptance/verify run 或站点部署；不执行自动评审/发布工作流；不写
-  audit log；不改既有 Project/Task/Goal/Work RPC；未挂载 edge/cmd 装配。
+  audit log；不改既有 Project/Task/Goal/Work RPC；服务已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## 12. WorkspaceAuditLog 追加只读持久化（LOBE-781）
 
@@ -1070,7 +1070,7 @@ schema，无新表/迁移：
   重复 id/非法 action/cycle/缺失 scope/nil DB，以及反射无 update/delete 方法、直接
   UPDATE/DELETE 以 55000 被拒且内容不变、workspace 删除级联日志。
 - 缺口：不接入全库各域自动审计埋点；不实现导出、归档、保留清理 worker、外部 SIEM、
-  合规报表与 edge/cmd 装配。
+  合规报表；服务已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## 13. TaskComment / TaskActivity 持久化（LOBE-789）
 

@@ -91,7 +91,7 @@
 - embedding 生成、自动 embedding 触发（`TriggerEmbeddingChunks` 显式返回
   `ErrIngestEmbeddingTriggerUnavailable`，不静默成功）、向量索引、语义检索/RAG。
 - 后台 River 调度/重试队列；当前在 CompleteUpload 内同步执行 parse-to-chunks。
-- 文档评论/分享、edge/cmd 装配（仍由后续装配任务注入 worker/reader 并挂载）。
+- 文档评论/分享（后续 LOBE-769 已交付）；edge/cmd 装配（后续 LOBE-763 等已挂载；真实 worker/reader 注入仍由装配层提供）。
 - `ChunkDocumentResponse.metadata` 汇总字段（chunk 数量/总字符/字节）仍未消费；
   `file_chunks` 未由本链路写入。
 

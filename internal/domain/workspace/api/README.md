@@ -137,7 +137,7 @@ proto3 `optional` / 可空 Timestamp 保留 SQL NULL；未设置的 Timestamp �
     严格按 workspace 作用域与 Admin/Owner 权限校验。
 - `GetWorkspace` / `GetWorkspaceBySlug` 额外检查 `HasActiveMembership`，防止 store 的
   `FindByID`（本身不校验成员）对非成员泄露 workspace；不可见统一 `NotFound`。
-- edge 路由尚未挂载本服务；后续按 identity 的挂载方式：
+- 本服务已由 `internal/edge/assembly/runtime.go` 挂载到 edge ConnectRPC 路由；独立挂载方式示例：
 
 ```go
 mux := http.NewServeMux()
@@ -218,7 +218,7 @@ make gen-check
   的 users/audit 归因未暴露：store 只返回 membership 行，proto 不发明 user 对象字段。
 - 仅暴露 store 支撑的 `GetWorkspaceMember` / `ListWorkspaceMembers` 等核心成员操作；
   `GetRolesInWorkspaces`、`GetNicknames`、`HasOwnerAccess` 等内部 helper 未单独开 RPC。
-- 本服务已由 `internal/edge/assembly` 挂载到 Connect 路由；仍未实现 API key scope/限流/tracing 中间件。
+- 本服务已由 `internal/edge/assembly` 挂载到 Connect 路由；API key scope/限流/tracing 中间件由 `internal/edge/middleware` 与 assembly 统一提供。
 
 ## 7. L3 workspace 域 E：ProjectService / ProjectWorkingDirectoryService（LOBE-759）
 
@@ -296,8 +296,7 @@ public、角色 UNSPECIFIED 取默认 member、目录 permission UNSPECIFIED 取
 
 ### 7.3 差异与缺口
 
-- 未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（超出本任务范围，装配由后续任务完成；
-  当前 `ProjectHandler.Mount` 可供挂载）。
+- 当前已由 `internal/edge/assembly/runtime.go` 挂载（workspace 域 13/13 服务），`ProjectHandler.Mount` 仍可供独立使用。
 - 契约映射中的 24 + 20 个基线 procedure 只实现上述可落地 22 个 RPC；`AcceptCompletion` /
   `RejectCompletion` / `RequestCompletion` / `Reopen` / `ListCompletionReviews` / `Move` /
   `MoveTask` / `Add/Update/RemoveAgent` / `Add/Update/RemoveKnowledgeBase` / `Add/RemoveWork` /
@@ -337,7 +336,7 @@ caller user/workspace id。每请求构造 `app.TaskService`，由 app 执行 wo
 viewer → `PermissionDenied`；`context` 取消/超时映射 `Canceled`/`DeadlineExceeded`；其余
 数据库/未知错误 → 固定 `Internal`，不泄露 cause/SQL/绑定值。
 
-`TaskService` 尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由 LOBE-763 后续装配），
+`TaskService` 已由 `internal/edge/assembly/runtime.go` 挂载（LOBE-763/771 装配完成），
 不影响既有 `WorkspaceService` 的 42 个 RPC 行为。真实 PG 测试：
 `task_handler_pg_test.go`、`task_relation_handler_pg_test.go` + `task_test_support_test.go`，
 使用临时库 `lobe_native_workspace_api_*` 并在 `TestMain` 清理。
@@ -377,8 +376,8 @@ BAD_REQUEST）、输入/枚举/容器边/决策参数错误 → `InvalidArgument
 真实 PG 测试：`goal_handler_pg_test.go`、
 `goal_graph_share_subscription_handler_pg_test.go`、`goal_test_support_test.go`，
 临时库 `lobe_native_workspace_api_*`，`TestMain` 结束 `DROP DATABASE ... WITH
-(FORCE)` 并检查残留，不触碰 `lobechat_test_hl`。Goal 服务未挂载到
-`internal/edge/assembly` / `cmd/lobe-core`（范围外，由后续装配任务完成）。
+(FORCE)` 并检查残留，不触碰 `lobechat_test_hl`。Goal 服务已由 `internal/edge/assembly/runtime.go` 挂载。
+
 ## 10. WorkService（LOBE-767）
 
 新增 `api/work_handler.go`、`work_mapping.go`、`work_errors.go`，实现
@@ -422,8 +421,7 @@ ProjectKnowledgeBase 关联/默认值/upsert/共享项目可见性/专用库与�
 personal scope 隔离）、`work_handler_auth_test.go`（全部 21 个 RPC：缺失 actor 与 anonymous
 → `Unauthenticated`，nil DB → 通用 `Internal`）。
 
-差异/缺口：`WorkService` 尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由后续装配
-任务完成）；未实现 Work 类型 opt-in 读门禁（`includeFileWorks` 等）、资源实时存在性过滤、
+差异/缺口：`WorkService` 已由 `internal/edge/assembly/runtime.go` 挂载；未实现 Work 类型 opt-in 读门禁（`includeFileWorks` 等）、资源实时存在性过滤、
 provider 归一化/注册编排、canvas/artboard 发布副作用、goal/delivery 引用守卫与回收站登记；
 `DeleteWork` 为软删（写 `is_deleted`/`deleted_at`），`PurgeWork` 才硬删级联。后续 RPC 不改
 既有 `WorkspaceService` / `ProjectService` / `TaskService` 行为。
@@ -463,8 +461,7 @@ deadline → `Canceled`/`DeadlineExceeded`；nil DB 与未知错误 → 固定 `
 真实 PG 测试：`project_review_handler_pg_test.go`、
 `project_site_handler_pg_test.go`、`project_binding_handler_pg_test.go`、
 `project_ops_handler_auth_test.go`（全部 22 个 RPC 的 missing actor/anonymous/
-nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
-`internal/edge/assembly`/`cmd/lobe-core`；完整差异与缺口见交付报告。
+nil DB 矩阵 + `project_ops_test_support_test.go`）。服务已由 `internal/edge/assembly/runtime.go` 挂载；完整差异与缺口见交付报告。
 
 ## 12. WorkspaceAuditService（LOBE-781）
 
@@ -491,8 +488,7 @@ nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
   组合过滤、空结果、四页 keyset 分页、limit 0/负数/201、非法 cursor/时间范围、
   owner/admin 与 member/viewer/非成员/无 workspace/匿名权限矩阵、跨 workspace 隔离、
   历史敏感 metadata 响应清洗，以及 protoreflect 断言服务仅含两个只读 RPC。
-- 缺口：不提供对外追加 RPC（只允许内部 writer/store），未挂载
-  `internal/edge/assembly`/`cmd/lobe-core`；不实现导出/归档/SIEM。
+- 缺口：不提供对外追加 RPC（只允许内部 writer/store）；服务已由 `internal/edge/assembly/runtime.go` 挂载；不实现导出/归档/SIEM。
 
 ## 13. TaskCommentService / TaskActivityService（LOBE-789）
 
@@ -526,7 +522,7 @@ nil DB 矩阵 + `project_ops_test_support_test.go`）。服务未挂载到
   追加/查询/组合过滤/分页/actor 防伪/跨 scope/级联；`task_collab_proto_test.go` 以
   protoreflect 断言 5+3 个 RPC 名称、字段顺序及 activity 无更新/删除 RPC；所有 RPC
   缺失 actor/匿名 → `Unauthenticated`。
-- 缺口：尚未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由后续装配任务完成）；
+- 缺口：服务已由 `internal/edge/assembly/runtime.go` 挂载；
   评论通知/@mention/实时协作/附件不在范围；评论删除为硬删（冻结表无软删列）。
 
 ## 14. Task/Project/Goal/Work 深度 RPC 与审计（LOBE-826）

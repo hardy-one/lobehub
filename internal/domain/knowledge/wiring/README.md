@@ -1279,7 +1279,7 @@ file-backed Document，不建任务（真实 worker 装配属于后续 cmd/edge 
 范围外（不作为缺口）：真实 Rust worker 进程/外网、真正 S3 字节读取（`FileContentReader`
 端口留待装配注入）、embedding 生成与自动 embedding 触发（已由 §17 LOBE-784 补齐自动
 embedding；真实外部 provider 仍为范围外）、检索/向量索引、后台 River 调度与重试队列、
-文档评论/分享、edge/cmd 装配。
+文档评论/分享已由 LOBE-769 交付；knowledge 域服务已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## 17. LOBE-784 knowledge 向量入库 D：chunks 自动 embedding 与 embedding 落库
 

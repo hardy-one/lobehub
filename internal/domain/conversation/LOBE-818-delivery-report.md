@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-818 交付当时的实现与状态；当前 conversation 域 9/9 服务已由 `internal/edge/assembly/runtime.go` 挂载，统一跨域 TrashService 已由 LOBE-824 交付，当前状态见 `internal/domain/conversation/README.md`；历史门禁证据与数字保持原样。
+
 # LOBE-818 交付报告 — L3 conversation Contacts 关系聚合与 workspace external 收尾
 
 ## 基线、分支与提交

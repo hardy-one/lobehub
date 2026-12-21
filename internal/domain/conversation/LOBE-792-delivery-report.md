@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-792 交付当时的实现与状态；当前 conversation 域 9/9 服务已由 `internal/edge/assembly/runtime.go` 挂载，Contacts 关系聚合已由 LOBE-818 补齐，当前状态见 `internal/domain/conversation/README.md`；历史门禁证据与数字保持原样。
+
 # LOBE-792 交付报告 — L3 conversation 域 I：Contacts / ContactRequests / Tags / EmojiPacks
 
 ## 基线、分支与提交

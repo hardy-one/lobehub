@@ -446,7 +446,7 @@ created, err := app.CreateDocumentFromInput(ctx, wctx, input)
     view this resource"`）。`SaveDocumentHistory` 复用 view 权限检查，未进入 JSON 解析前先拒绝。
   - personal 作用域仍只按 store 的 `user_id` scope 隔离；`SnapshotPageVersion` 的 edit 判定继续由
     `wiring.PageAccessResolver.CanEditPage` 负责。
-- 当前 edge 路由尚未挂载本服务；后续在边缘按认证结果注入 actor 即可：
+- 本服务已由 `internal/edge/assembly/runtime.go` 挂载（knowledge 域 10/10 服务含 FileService/UploadService）；以下为独立挂载示例：
 
 ```go
 mux := http.NewServeMux()
@@ -466,8 +466,7 @@ API key scope 与 OSS/Cloud 的 `withScopedPermission` RBAC 中间件门（`docu
 `APIKeyScopes`，也未在 edge 做 scoped-permission 拒绝（OSS 基线本身是 no-op）。读/历史 RPC
 已按 LOBE-753 接入受限知识库守卫与 workspace 成员/view 权限判定（见上）；写与删除 RPC
 已通过 `DocumentWriteContext` 接入 `ResourceMeta`、`KnowledgeBaseAccess`（KB 可浏览 + 受限内容
-守卫）、`WorkspacePermissions` 与 `DocumentContentAccess` 等权限端口。仍未接 edge 中间件与
-API key scoped permission。
+守卫）、`WorkspacePermissions` 与 `DocumentContentAccess` 等权限端口。handler 不做 OSS/Cloud scoped-permission 拒绝（OSS 基线本身为 no-op）；edge scope/限流/tracing 中间件已由 `internal/edge/middleware` 与 assembly 统一提供。
 
 ## 4. 错误码映射
 
@@ -650,8 +649,8 @@ CGO_ENABLED=0 go build ./...
    软删保持 `NotFound`/空列表；`QueryDocuments` 与 `GetFolderBreadcrumb` 拒绝非成员并返回
    `PermissionDenied "You do not have permission to view this resource"`；personal 作用域仍只靠
    store scope，`SnapshotPageVersion` 继续由 `PageAccessResolver` 做 edit 判定。剩余差异：
-   `SaveDocumentHistory` 只做 view 权限检查，未接 edge 的 `withScopedPermission
-   ('document:update')` API-key scope 中间件；`DocumentViewAccessResolver` 的 general access
+   `SaveDocumentHistory` 只做 view 权限检查，handler 未单独调用基线 `withScopedPermission
+   ('document:update')`（OSS 基线 no-op；edge API key scope 中间件由 `internal/edge/middleware` 统一执行）；`DocumentViewAccessResolver` 的 general access
    使用基线 `effectiveAccessLevel='view'` 快捷路径（不读取 `resource_permissions` 行，但
    private 与 RBAC/成员仍由 evaluator 拒绝）。
 4. **其余 Document 基线能力（LOBE-816 已补齐，见 §20）**：`parseDocument`、`parseFileContent`、
@@ -705,12 +704,9 @@ CGO_ENABLED=0 go build ./...
     由 store 既有实现（L3-13）锁定，本层未额外收紧，详见 `../store/README.md` §7。
 13. **KnowledgeBase List 投影**：store `Query` 返回完整 16 列投影（基线 router 只 select
     子集），本层把完整记录映射到 `KnowledgeBase`；过滤/排序语义不变。无分页/limit/keyword。
-14. **未覆盖的其它 knowledge 能力**：RAG/chunk、文件解析、附件解析、`cmd/lobe-core` /
-    edge 服务器装配、前端调用方均不在本任务范围；`KnowledgeService` 其余占位 RPC 尚未
-    定义。
+14. **其它 knowledge 能力**：RAG/chunk、文件解析、附件解析等已由后续任务交付（见其它服务章节）；knowledge 域 10/10 服务（含 FileService/UploadService）已由 `internal/edge/assembly/runtime.go` 挂载；`KnowledgeService` 其余占位 RPC 尚未定义。
 15. **集成测试口径**：当前 `KnowledgeBaseHandler` 直接接收 `*sql.DB` 并按请求构造
-    `KnowledgeBaseStore` / `DocumentStore` / `DocumentHistoryStore`，尚未接入 edge authn
-    中间件；测试通过 httptest 注入 `kernel.ActorContext` 驱动连接器到真实 PostgreSQL。
+    `KnowledgeBaseStore` / `DocumentStore` / `DocumentHistoryStore`，已由 `internal/edge/assembly/runtime.go` 挂载并接入 edge authn 中间件；测试通过 httptest 注入 `kernel.ActorContext` 驱动连接器到真实 PostgreSQL。
 16. **Mention 通知需注入 notifier**：`RoomWriter` 已计算 accepted-view mention diff，
     `added_mention_user_ids` 返回本次新增 member id（pending add diff 忽略、去重、已存在
     的不重复）；`notifyMentionBestEffort` 在注入 `DocumentWriteContext.MentionNotifier`、
@@ -784,7 +780,7 @@ CGO_ENABLED=0 go build ./...
     workspace view 权限已在解析 JSON/写库前执行；但基线对 collaborative workspace document
     （workspace 且 visibility != private）先 `editLockService.canWrite`，其他成员持锁时返回
     `CONFLICT "Document is being edited by another user"`，本层没有 edit lock，`lock_owner_id` 仅
-    接收忽略；也未接 edge 的 `withScopedPermission('document:update')`。autosave 同 10 分钟桶合并、
+    接收忽略；handler 未单独调用 `withScopedPermission('document:update')`（OSS 基线 no-op；edge API key scope 中间件已挂载）。autosave 同 10 分钟桶合并、
     按 source trim、文档 scope 校验仍由 store 实现。
 25. **`SnapshotPageVersion` 恒返回 recorded=false，受限 KB 守卫已接（LOBE-753）**：native 尚无 live
     collaboration room / `snapshotPageThroughRoom` 子系统；通过受限 KB 守卫、scoped 可见性与 edit
@@ -793,7 +789,7 @@ CGO_ENABLED=0 go build ./...
     `resolvePageAccess` 返回 `none` 后抛 `FORBIDDEN "No permission to edit this page"`，属错误码
     差异。workspace edit 权限仍通过 `wiring.PageAccessResolver` 使用 identity evaluator +
     `resource_permissions` 判定（personal owner / workspace owner·member·viewer / general access /
-    collaborator grant），未接 edge 的 `withScopedPermission('document:update')` API-key scope 中间件。
+    collaborator grant）；未单独调用 edge 的 `withScopedPermission('document:update')`（OSS 基线 no-op；API key scope 中间件已由 `internal/edge/middleware` 统一执行）。
 26. **`GetFolderBreadcrumb` 空链返回 NotFound（基线返回空数组）**：基线
     `findBySlug ?? findById` 未命中返回 `[]`；store `DocumentStore.FolderBreadcrumb` 保持基线
     语义返回非 nil 空 slice，handler 按本任务统一错误语义把空链映射为
@@ -854,7 +850,7 @@ LOBE-727/728/729 三个 merge）。
 - actor/workspace/agent 只取自 `kernel.ActorContext`；请求消息不接收 caller user/workspace/agent id。Store 按请求构造：`user_id` 始终是 caller；`workspace_id`/`agent_id` 只在确实拥有这些列的表（dossiers/entities）上生效。
 - 请求校验失败统一 `InvalidArgument`（空 id、非法 layer/state/sort/order、pageSize>100、非法时间戳、非法 UUID、非法参数组合）；缺失/越权/不可见资源为 `NotFound`；persona personal-only 为 `PermissionDenied`；snapshot 缺失为 `FailedPrecondition`；后台 workflow 为 `Unimplemented`。
 - Store 写错误经 `mapWriteError` 分类且不把 SQL/绑定值带到响应；handler 的未知错误固定为 `Internal "internal error"`，不泄露驱动/约束/SQL 细节。
-- Proto 文件未修改 `knowledge.proto`；生成物同时提交 Go/Rust/TS。`internal/edge/server` 未在本任务挂载该服务（边缘装配属于既有 L4 任务范围）。
+- Proto 文件未修改 `knowledge.proto`；生成物同时提交 Go/Rust/TS。`UserMemoryService` 已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ### 7.4 已知差异 / 缺口
 
@@ -1037,8 +1033,7 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 5. **`DeleteFile` 默认物理删除、`SOFT` 为显式扩展**：基线只走硬删；软删由 L3-30 契约保留并
    通过 `FileDeleteMode` 暴露。已软删行不会出现在 get/list/delete 可见集合（回收站 restore /
    purge 仍未实现）。
-6. **边/命令装配不在范围**：`cmd/lobe-core`、edge router 尚未挂载 `FileService`（LOBE-752/后续
-   装配任务）；`make gen-check` 验证生成物一致。
+6. **装配状态**：`cmd/lobe-core` / edge 已通过 `internal/edge/assembly/runtime.go` 挂载 `FileService`（LOBE-763 装配完成，UploadService 亦已挂载）；`make gen-check` 验证生成物一致。
 
 ## 10. UploadService（LOBE-762，独立 `upload.proto`）
 
@@ -1104,7 +1099,7 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 3. **不实现周期调度 / 配额 / 病毒扫描 / RAG**：LOBE-791 新增
    `wiring.SweepExpiredUploads`（`ClaimExpired` → 删除 multipart/object → `MarkExpired` →
    `DeleteTerminal`，失败保留 `cleaning` 可重试），LOBE-799 补充可调用 worker/tick
-   `UploadCleanupRunner`（见 §19），但周期任务调度（River/cron 守护）与 edge/cmd 装配仍由后续任务
+   `UploadCleanupRunner`（见 §19）；`UploadService` 已由 `internal/edge/assembly/runtime.go` 挂载，周期任务调度（River/cron 守护）仍由后续任务
    完成；上传配额与 `global_files` 去重不在本任务。上传 Complete → Document → parse-to-chunks
    的同步入库接线已由 LOBE-777 补齐（见 §13），但后台 River 调度/重试队列与 embedding 仍在范围外。
 4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
@@ -1443,7 +1438,7 @@ Document 与既有 `ChunkService` / `ContentChunk` / `ChunkContentWorker`（`Chu
 
 范围外（不作为缺口）：真实 Rust worker/外网、真实 S3 对象读写（`FileContentReader`
 由装配注入）、embedding 生成/自动触发、向量索引/检索、后台 River 调度与重试队列、
-文档评论/分享、edge/cmd 装配；`file_chunks` 仍不由本链路写入（统一以 `document_chunks`
+文档评论/分享已由 LOBE-769 交付；knowledge 域 10/10 服务已由 `internal/edge/assembly/runtime.go` 挂载；`file_chunks` 仍不由本链路写入（统一以 `document_chunks`
 桥接文档块）。
 
 
@@ -1597,14 +1592,14 @@ Document 与既有 `ChunkService` / `ContentChunk` / `ChunkContentWorker`（`Chu
    `NewS3FileContentReaderFromEnv` 提供默认实现，未接真实对象存储集群测试。
 3. 文档锁是 Redis 端口（`platform/redis/editlock`），无冻结 PG 表；真实部署需配置 `REDIS_URL`，
    否则按基线降级 unlocked；未接 edge/cmd 的共享 Redis 生命周期管理（默认 handler 构造独立 Manager，
-   disabled/缺失时 fail-open），未发布 `lock.changed` 事件。
+   disabled/缺失时 fail-open），未发布 `lock.changed` 事件；`UploadService` 已由 edge 装配挂载。
 4. transfer 未接 `businessFileTransferStorageCheck` 配额；未接 source `dropPageRooms`（无 room）；
 4. KB 的 `TransferTo`/`CopyToWorkspace` 已预检目标 workspace 并映射 `NotFound`（§12.5 #9），
    文档 transfer 未做目标 workspace 预检、仍依赖 DB 错误映射；KB 配额检查为可注入端口（默认关闭，§12.5 #3）；
    均未接 source `dropPageRooms`（无 room）；未接 `copyDocumentToWorkspace`、
    file publish/setFileVisibility（见映射表）。
 5. workspace scoped 权限中间件以 handler 内 `AssertWorkspaceScopedPermission` 实现（personal no-op），
-   未接 edge API-key scope 中间件；文档分享能力沿用 §11 既有实现与已知差异。
+   已由 edge API key scope 中间件统一执行（`internal/edge/middleware`）；文档分享能力沿用 §11 既有实现与已知差异。
 6. `UpdateFile` 的 parent 解析与受限 KB 守卫按基线顺序执行（先存在性/权限，再父解析/子校验），
    但 `UpdateFile` 仍返回完整 `File`（基线 `{success:true}`）并允许空 patch 刷新 `updated_at`（既有差异）。
 

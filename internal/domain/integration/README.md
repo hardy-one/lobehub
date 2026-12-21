@@ -695,12 +695,13 @@ CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、�
   `AgentInbox` mail join；`AgentInbox` join 已由 LOBE-827 交付，但 `AgentMail` 的
   `findTextFromOtherSender`/`findSecretRepeatedFromOtherSender`/`hasSentInThreadTo`
   查询 helper 仍未暴露 RPC；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
-  `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
-- 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
+  `message_id`/`in_reply_to`/`references`。`AgentMailService` 已由 `internal/edge/assembly/runtime.go` 挂载。
+- 不修改既有 Node 源码、`packages/**` 或数据库迁移；当前 integration 域 14/15 个有 RPC 的服务已由 `internal/edge/assembly/runtime.go` 挂载（空占位 `IntegrationService` 除外）。
 - `tools/` 交付 registry 与首批 6 个、第二批 15 个 identifier、第三批 9 个 Tier 1 工具的
-  port-based 执行器/manifest；首批 6 个已接入真实领域/PG 适配器与 `tools/wiring` 组合根
-  （LOBE-805），不接 AgentRuntime/Workflow/市场/外部网络执行器，
-  未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。第二批 12 个工具包（work、agent-builder、
+  port-based 执行器/manifest；首批 6 个已在 LOBE-805 接入真实领域/PG 适配器与 `tools/wiring` 组合根，
+  不接 AgentRuntime/Workflow/市场/外部网络执行器；LOBE-833 已通过 `internal/edge/assembly`
+  将 36 个 Tier 1 工具注册表接入 `cmd/lobe-core` 的 `Runtime.ToolRegistry()`，AgentRuntime
+  消费仍待后续；也未新增 proto/ConnectRPC 服务。第二批 12 个工具包（work、agent-builder、
   agent-documents、agent-management、四模式 agent-signal、group-agent-builder、
   group-management、lobe-agent、skills、skill-store、skill-maintainer、project）同样是
   port-based 实现，现已在 LOBE-808 补齐真实领域/PG 适配器与组合根（AgentRuntime、市场、

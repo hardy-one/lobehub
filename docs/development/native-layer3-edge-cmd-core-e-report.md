@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-771 装配当时的挂载清单；当前状态见 `internal/edge/assembly/README.md`；历史门禁证据与数字保持原样。
+
 # L3 装配 E 交付报告：`cmd/lobe-core` 挂载 Project/Task/Agent 资源/Upload/Trash 服务（LOBE-771）
 
 ## 1. 基线与隔离

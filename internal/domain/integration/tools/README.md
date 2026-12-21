@@ -16,6 +16,8 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 `lobe-mcp-events`、`lobe-cloud-sandbox`、`lobe-browser`、`lobe-image-generation`、
 `lobe-video-generation`、`lobe-web-browsing`、`lobe-webhook`。
 
+> **当前状态（LOBE-833 集成后）**：47 个 canonical identifier / 44 个工具包均已注册；Tier 1 36 个工具已由 LOBE-805/808/809/810 接入 `tools/wiring` 真实领域/PG 适配器，并由 LOBE-833 经 `internal/edge/assembly` 接入 `cmd/lobe-core` 的 `Runtime.ToolRegistry()`；Tier 2/3 11 个工具仍为端口契约与 fake 测试；AgentRuntime 消费仍待后续。下文各批次小节的「未接 `cmd/lobe-core`」「只完成首批」等表述仅反映交付当时状态，当前以本段与 `internal/domain/integration/README.md` 为准。
+
 ## 基线
 
 - 冻结行为基线：`/home/hardy/Workspace/LobeHub/lobehub`（`5270b46b30a`）。

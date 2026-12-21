@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-796 交付当时的 MCP 包与装配状态；当前 `ConnectorToolService`（含远程 MCP 同步/调用 RPC）已由 `internal/edge/assembly/runtime.go` 挂载，MCP 包本身仍作为领域库使用。当前 integration 14/15 服务已挂载（空占位 `IntegrationService` 除外），见 `internal/domain/integration/api/README.md` 与 `internal/edge/assembly/README.md`；历史门禁证据与数字保持原样。
+
 # LOBE-796（L3 integration MCP Client 与 Elicitation）交付报告
 
 ## 1. 交付版本与工作区

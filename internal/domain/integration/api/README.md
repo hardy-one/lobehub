@@ -21,7 +21,7 @@
 
 每个 handler 暴露 `Handler(opts ...connect.HandlerOption)` 与
 `Mount(mux, opts...)`，遵循 `workspace` / `conversation` / `identity` API 的挂载
-约定。未注入 edge 装配，由后续边缘集成任务挂到 `edge/server`。
+约定。当前 14/15 个有 RPC 的服务已由 `internal/edge/assembly/runtime.go` 挂载（空占位 `IntegrationService` 未挂载）。
 
 Handler option：
 
@@ -195,13 +195,12 @@ Handler option：
 
 ## 缺口
 
-- 未挂载到 `edge/server` / `edge/app`（由后续集成任务完成），也未添加 HTTP
-  webhook 回调或 OAuth 回调 handler。
+- 当前 integration 域 14/15 个有 RPC 的服务已由 `internal/edge/assembly/runtime.go` 挂载（空占位 `IntegrationService` 按设计保持未挂载）；仍未添加 HTTP webhook 回调或 OAuth 回调 handler。
 - 未实现 streaming RPC、`MintDeviceExecToken` / `MintWorkspaceConnectToken`
   等设备令牌 RPC、inbound webhook 投递/check/test/route/delivery 日志 RPC。
 - 域 D 未提供 OAuth 授权/回调 HTTP 路由、真实 token exchange/refresh 调度、外部 MCP
   工具拉取/执行、Composio 集成、agent bind/mount 写路径与 `connectorEval` 数据集
-  作用域；域 D 的 RPC 仍未被 `edge/server` / `cmd/lobe-core` 挂载（由装配任务补齐）。
+  作用域；域 D 的 ConnectRPC 服务（`ConnectorService`/`ConnectorOAuthService`/`ConnectorToolService`/`ConnectorScopeService`）均已由 `internal/edge/assembly/runtime.go` 挂载。
 - 未实现 agent 编辑权限（`agent:update`）与 workspace connector member policy
   (`admins_only`) 的跨域适配；相关缺口在根 README 与 store README 中说明。
 - 未实现部署管理员权限（`SystemBotProviderService` 目前只校验已认证 actor）、
@@ -214,7 +213,7 @@ Handler option：
 
 - `AgentMailHandler` 未提供 starred/archived/read 标志 RPC（冻结 schema 无字段），
   未实现真实 SMTP/IMAP/Gmail/Outlook 收发、OAuth、附件字节存储、病毒扫描、同步
-  worker 与 edge/cmd 装配。
+  worker；`AgentMailService` 已由 `internal/edge/assembly/runtime.go` 挂载。
 
 
 ## 第十七批应用层收尾接口（LOBE-827）

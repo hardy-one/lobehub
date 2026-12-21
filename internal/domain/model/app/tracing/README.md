@@ -273,13 +273,13 @@ func (*TracingService) ListRecent(ctx context.Context, userID, workspaceID strin
 
 ## 6. 未覆盖项
 
-- ConnectRPC/tRPC 端点与 proto（`apps/server/src/routers/lambda/llmGenerationTracing.ts`）
+- ConnectRPC 端点与 proto 已由 LOBE-657/681 交付并由 `internal/edge/assembly/runtime.go` 挂载（见 `internal/domain/model/api/README.md`）；基线 tRPC 端点不属于原生范围
 - `generateObject` / `onDecide*` hook、scenario registry 解析、`onPersisted` 回调
   （`apps/server/src/services/llmGenerationTracing/hook.ts`）
 - CLI 命令/viewer 入口的进程级装配（helper 已提供，但未接命令行/HTTP UI）
 - 真实 S3/R2 网络集成与凭证验收（仅通过 fake `S3ObjectClient` 固定 key/压缩/失败
   语义，验收不访问外网真实 S3）
-- 将 `TracingService` 装配到模型运行时中间件（由后续集成任务完成）
+- 将 `TracingService.Record` 接入模型运行时调用中间件（L4 运行时任务；查询/反馈 RPC 与 edge 挂载已完成）
 
 ## 7. 测试
 

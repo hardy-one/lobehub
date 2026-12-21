@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-739 交付当时的实现与状态；当前 identity 域 11/11 服务均已由 `internal/edge/assembly/runtime.go` 挂载。当前状态请以 `internal/domain/identity/api/README.md` 与 `internal/edge/assembly/README.md` 为准；历史门禁证据与数字保持原样。
+
 # L3 identity Auth B 交付报告（LOBE-739，粗粒度）
 
 ## 1. 基线与范围

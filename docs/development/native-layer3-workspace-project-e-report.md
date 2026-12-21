@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-759 交付当时的装配状态；当前 workspace 域 13/13 服务均已由 `internal/edge/assembly/runtime.go` 挂载。当前状态请以 `internal/domain/workspace/api/README.md` 为准；历史门禁证据与数字保持原样。
+
 # L3 workspace 域 E 交付报告：Project / WorkingDirectory / Environment / Member（LOBE-759）
 
 ## 1. 基线与交付标识

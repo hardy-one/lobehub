@@ -39,7 +39,8 @@
   `EmptyAgentTrash` 返回 id 列表与 purged 计数；空白 `target_workspace_id` 归一化为
   personal scope，`target_visibility` UNSPECIFIED 保留源可见性。
 - 挂载：全部 agent 服务已由 `internal/edge/assembly/runtime.go` 装配到
-  `edge/server` / `cmd/lobe-core`；统一回收站 list/count/restore-by-id/purge 由
+  `edge/server` / `cmd/lobe-core`（agent 域 10/10 服务）；统一回收站
+  list/count/restore-by-id/purge 由
   `conversation.TrashService` 暴露并经 `agent/wiring/trash_port.go` 接入 agent
   类型。`RestoreAgent` / `PurgeAgent` / `PurgeAgents` 应用
   `deleted_by_user_id` 守卫（workspace 非 manager 成员仅管理自己删除的根，

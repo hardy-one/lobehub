@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-785 交付当时的实现与状态；当前 identity 域 11/11 服务均已由 `internal/edge/assembly/runtime.go` 挂载，当前状态见 `internal/domain/identity/api/README.md`；历史门禁证据与数字保持原样。
+
 # L3 identity 域 E 交付报告（LOBE-785，UserFavorite + ResourceTransferRequest 真实 PG store 与 API）
 
 ## 1. 基线与工作区

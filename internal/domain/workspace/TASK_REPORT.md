@@ -197,8 +197,7 @@ $ docker exec lobe-postgres psql -U postgres -Atc "SELECT datname FROM pg_databa
 - 未实现 task `context`/`config` 的深合并更新 RPC（`UpdateTask` 对 `context`/`config`
   整对象替换；`editor_data` 任意 JSON 替换）；基线中的 assignee 切换清除 stale repos
   配置、任务 origin 校验、channel delivery 校验与 `copyTaskToWorkspace` 不在本任务范围。
-- 未将 `TaskService` 挂载到 `internal/edge/assembly` / `cmd/lobe-core`（由后续装配任务
-  LOBE-763 完成）；`TaskLabel.usage_count` 为查询期派生计数，不落库；未实现 workspace
+- `TaskService` 已由 `internal/edge/assembly/runtime.go` 挂载（LOBE-763 装配完成）；`TaskLabel.usage_count` 为查询期派生计数，不落库；未实现 workspace
   audit log、通知推送或外部 provider 的真实同步/回调。
 - `tasks.identifier` 唯一性沿用冻结 schema 的 `(workspace_id, identifier)` / 个人
   `(created_by_user_id, identifier)` 索引；服务不改变既有 Node/Go 迁移链，也未修改

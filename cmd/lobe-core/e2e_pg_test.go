@@ -344,9 +344,20 @@ func postConnectJSON(
 	headers map[string]string,
 ) (*http.Response, []byte) {
 	t.Helper()
+	return postConnectJSONBody(t, client, target, []byte("{}"), headers)
+}
+
+func postConnectJSONBody(
+	t *testing.T,
+	client *http.Client,
+	target string,
+	body []byte,
+	headers map[string]string,
+) (*http.Response, []byte) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader([]byte("{}")))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("NewRequest %s: %v", target, err)
 	}
@@ -360,11 +371,11 @@ func postConnectJSON(
 		t.Fatalf("POST %s: %v", target, err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read %s response: %v", target, err)
 	}
-	return resp, body
+	return resp, respBody
 }
 
 func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
@@ -432,6 +443,11 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"integration.MessengerInstallationService", integrationv1connect.MessengerInstallationServiceListInstallationsProcedure},
 		{"integration.MessengerAccountLinkService", integrationv1connect.MessengerAccountLinkServiceListMessengerLinksProcedure},
 		{"integration.AgentInboxService", integrationv1connect.AgentInboxServiceListInboxMessagesProcedure},
+		{"identity.NotificationService", identityv1connect.NotificationServiceListNotificationsProcedure},
+		{"identity.OauthAppService", identityv1connect.OauthAppServiceListOauthAppsProcedure},
+		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
+		{"integration.PluginService", integrationv1connect.PluginServiceListInstalledPluginsProcedure},
+		{"integration.SkillService", integrationv1connect.SkillServiceListSkillsProcedure},
 	}
 
 	for _, service := range newServiceProcedures {
@@ -455,6 +471,31 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		})
 	}
 
+	t.Run("public OauthHandoffService is mounted without authentication", func(t *testing.T) {
+		resp, body := postConnectJSONBody(
+			t,
+			client,
+			baseURL+identityv1connect.OauthHandoffServiceOauthHandoffExistsProcedure,
+			[]byte(`{"id":"lobe_edge_public_handoff","client":"desktop"}`),
+			nil,
+		)
+		if resp.StatusCode == http.StatusNotFound {
+			t.Fatal("OauthHandoffService returned 404; service is not mounted")
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("public OauthHandoffService status = %d, want 200; body=%s", resp.StatusCode, body)
+		}
+		var payload struct {
+			Exists bool `json:"exists"`
+		}
+		if err := json.Unmarshal(body, &payload); err != nil {
+			t.Fatalf("public OauthHandoffService response is not JSON: %v; body=%s", err, body)
+		}
+		if payload.Exists {
+			t.Fatal("OauthHandoffExists unexpectedly found a handoff")
+		}
+	})
+
 	t.Run("api key authenticated AgentService", func(t *testing.T) {
 		resp, body := postConnectJSON(
 			t,
@@ -467,6 +508,21 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		}
 		if !json.Valid(body) {
 			t.Fatalf("authenticated AgentService.ListAgents response is not JSON: %s", body)
+		}
+	})
+
+	t.Run("api key authenticated NotificationService", func(t *testing.T) {
+		resp, body := postConnectJSON(
+			t,
+			client,
+			baseURL+identityv1connect.NotificationServiceListNotificationsProcedure,
+			map[string]string{"X-API-Key": key},
+		)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("authenticated NotificationService.ListNotifications status = %d, want 200; body=%s", resp.StatusCode, body)
+		}
+		if !json.Valid(body) {
+			t.Fatalf("authenticated NotificationService.ListNotifications response is not JSON: %s", body)
 		}
 	})
 

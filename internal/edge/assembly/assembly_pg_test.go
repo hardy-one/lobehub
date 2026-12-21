@@ -425,6 +425,9 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"identity.IdentityService", identityv1connect.IdentityServiceListSessionsProcedure},
 		{"identity.ApiKeyService", identityv1connect.ApiKeyServiceGetApiKeysProcedure},
 		{"identity.AuthService", identityv1connect.AuthServiceGetUserProfileProcedure},
+		{"identity.NotificationService", identityv1connect.NotificationServiceListNotificationsProcedure},
+		{"identity.OauthAppService", identityv1connect.OauthAppServiceListOauthAppsProcedure},
+		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
 		{"model.LLMGenerationTracingService", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure},
 		{"agent.AgentService", agentv1connect.AgentServiceListAgentsProcedure},
 		{"conversation.ConversationService", conversationv1connect.ConversationServiceGetTopicsProcedure},
@@ -440,6 +443,8 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"integration.MessengerInstallationService", integrationv1connect.MessengerInstallationServiceListInstallationsProcedure},
 		{"integration.MessengerAccountLinkService", integrationv1connect.MessengerAccountLinkServiceListMessengerLinksProcedure},
 		{"integration.AgentInboxService", integrationv1connect.AgentInboxServiceListInboxMessagesProcedure},
+		{"integration.PluginService", integrationv1connect.PluginServiceListInstalledPluginsProcedure},
+		{"integration.SkillService", integrationv1connect.SkillServiceListSkillsProcedure},
 	}
 
 	for _, service := range services {
@@ -455,6 +460,32 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 			assertConnectUnauthenticated(t, service.name, service.procedure, resp, body)
 		})
 	}
+
+	t.Run("public OauthHandoffService is mounted without authentication", func(t *testing.T) {
+		resp, body := doRequest(
+			t,
+			client,
+			http.MethodPost,
+			server.URL+identityv1connect.OauthHandoffServiceOauthHandoffExistsProcedure,
+			[]byte(`{"id":"lobe_edge_public_handoff","client":"desktop"}`),
+			connectJSONHeaders(nil),
+		)
+		if resp.StatusCode == http.StatusNotFound {
+			t.Fatal("OauthHandoffService returned 404; service is not mounted")
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("public OauthHandoffService status = %d, want 200; body=%s", resp.StatusCode, body)
+		}
+		var payload struct {
+			Exists bool `json:"exists"`
+		}
+		if err := json.Unmarshal(body, &payload); err != nil {
+			t.Fatalf("public OauthHandoffService response is not JSON: %v; body=%s", err, body)
+		}
+		if payload.Exists {
+			t.Fatal("OauthHandoffExists unexpectedly found a handoff")
+		}
+	})
 
 	t.Run("unknown path stays 404", func(t *testing.T) {
 		resp, _ := doRequest(
@@ -569,6 +600,36 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 	}
 	if !json.Valid(body) {
 		t.Fatalf("authenticated AgentService.ListAgents response is not JSON: %s", body)
+	}
+
+	resp, body = doRequest(
+		t,
+		client,
+		http.MethodPost,
+		server.URL+identityv1connect.NotificationServiceListNotificationsProcedure,
+		[]byte("{}"),
+		connectJSONHeaders(map[string]string{"X-API-Key": key}),
+	)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("authenticated NotificationService.ListNotifications status = %d, want 200; body=%s", resp.StatusCode, body)
+	}
+	if !json.Valid(body) {
+		t.Fatalf("authenticated NotificationService.ListNotifications response is not JSON: %s", body)
+	}
+
+	resp, body = doRequest(
+		t,
+		client,
+		http.MethodPost,
+		server.URL+integrationv1connect.PluginServiceListInstalledPluginsProcedure,
+		[]byte("{}"),
+		connectJSONHeaders(map[string]string{"X-API-Key": key}),
+	)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("authenticated PluginService.ListInstalledPlugins status = %d, want 200; body=%s", resp.StatusCode, body)
+	}
+	if !json.Valid(body) {
+		t.Fatalf("authenticated PluginService.ListInstalledPlugins response is not JSON: %s", body)
 	}
 
 	deadline := time.Now().Add(3 * time.Second)

@@ -90,7 +90,32 @@ traceparent 传播、结构化访问日志与 Observer 回调、panic 恢复、�
   blocked 面包括：权限管理、API key、OAuth、connector、bot/inbox/webhook、
   push token、trash、emoji pack、generation trace（`LLMGenerationTracingService`）
   等；`AgentQuotaService` 与 `WorkspaceAuditService` 为只读（写侧拒绝）；
-  `AgentService/TransferAgent(s)` 额外要求 `agent:transfer`。
+  `OauthHandoffService` 为有意公开的 handoff 合约，规则为 `Open`。
+- 读写推断在 `Get*/List*/Query*/Search*/...` 基础上包含 `Has*`、`Rank*`、
+  `Recent*`、`Summary`、`Rule*` 等查询型 RPC（例如 `HasTopics`、`RankTopics`、
+  `RecentTopics`、`DocumentCommentService/Summary`、`ExpertiseService/RuleSources`）。
+- 程序级覆盖（`Procedures`）：
+  - `AgentService/TransferAgent(s)` 额外要求 `agent:transfer`；
+  - `AgentService/SetAgentAccountCredential` 要求 `agent:write` +
+    `agent:credential:write`；
+  - `UserMemoryService/RequestMemoryFromChatTopic` 要求 `user:write` + `model:invoke`；
+  - `DeviceService/ListDevices` 允许 `device:read`（基线唯一授予受限 key 的 device
+    procedure），其余 device 面继续 blocked；
+  - `ConnectorToolService/CallConnectorTool` 按基线 `mcp.callTool` 要求
+    `model:invoke` + `agent:write`，connector 工具目录管理面继续 blocked；
+  - `GoalService` 的 share RPC（含 `GetSharedGoal`）按基线 `goalShare` 对受限 key
+    blocked；`GoalService` 其余 RPC 为 `agent:read`/`agent:write`；
+  - `WorkspaceService` 的 member 写操作、邀请写操作与 workspaceTeam 面按基线
+    `workspaceMember`/`workspaceTeam` blocked；`UpdateWorkspaceMemberProfile` 保留
+    `workspace:write` 授权，member/invitation 读走 `workspace:read`，user settings
+    走 `workspace:read`/`workspace:write`；
+  - `AuthService` 仅 `GetUserProfile`（`user:read`）与
+    `EnsureUserProfile`/`CreateUserProfile`/`UpdateUserProfile`（`user:write`）继承基线
+    `user` 命名空间；Better Auth account/session/verification/passkey/2FA 与
+    `DeleteUserProfile` 继续 blocked；
+  - `DocumentShareService` 对齐基线 `pageShare` 为 `chat:read`/`chat:write`；
+  - `AgentMailService` 对齐基线 `agentAccount.email` 为
+    `agent:read`/`agent:write`。
 - `ScopeRules.Clone()` 深拷贝规则，`Options.ScopeRules` 传入后调用方无法再修改
   运行中的规则。
 
@@ -122,8 +147,9 @@ go test -count=1 -race ./internal/edge/middleware
   正常响应不记录、nil handler；
 - 令牌桶突发/补充/上限/独立 key/禁用/nil/负值校验、`Retry-After` 取整、
   `DefaultRateLimitKey` 选择、4096 key 淘汰；
-- 默认 scope 映射（blocked/只读/读写/程序级覆盖/未知路径 fail closed）、
-  `Clone` 隔离、full access 与显式 scope、write 隐含 read、会话主体不受影响。
+- 默认 scope 映射（blocked/只读/读写/程序级覆盖/未知路径 fail closed、查询型 RPC
+  读推断、基线 scope 语义修复）、`Clone` 隔离、full access 与显式 scope、write 隐含
+  read、会话主体不受影响。
 
 ## 5. 明确未做
 

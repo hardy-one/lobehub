@@ -14,10 +14,11 @@
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `doc.go`              | 包说明、装配范围与显式降级规则                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes/authenticator/observer/rate limit/extra services）、`ServicePaths`、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、68 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务，以及 LOBE-788～792 新增 Meeting、Contact、ContactRequest、ContactTag、EmojiPack、TaskComment、TaskActivity、AgentMail 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
 | `assembly_edge_i_pg_test.go` | 真实 PostgreSQL 17 + HTTP 探针：LOBE-788～792 八个新服务的 Connect 路径互不冲突、未认证 / 伪造 `X-User-Id` / 伪造 `X-Workspace-Id` 返回 401、认证后八个服务可达、伪造 actor 头与请求体 actor 不改变归属、identity/model/conversation/workspace/integration/knowledge 既有代表服务回归、实时监听 graceful shutdown 与幂等 Close |
+| `edge_traffic_matrix_pg_test.go` | 真实 PostgreSQL 17 临时库 + `assembly.New` + `httptest` 流量矩阵（LOBE-812）：API key 逐路径 scope 矩阵（identity/knowledge/conversation/workspace/integration/agent/edge 代表服务与本批新增 RPC）、会话/匿名主体不受 scope 限制、限流 429 + `Retry-After`（注入时钟）、`X-Request-Id`/`traceparent`/`tracestate` 与结构化访问日志/Observer、测试专用服务 panic recover、68 个已挂载服务的显式 scope 覆盖审计与 procedure override 校验 |
 
 ## 2. 启动方式
 
@@ -176,6 +177,32 @@ HTTP 路由：
 - `ExtraRoutes`：通过 `assembly.WithExtraRoutes` 透传给 `edge/app`，当前生产装配不登记额外路由；
 - 未知路径：落到 Connect handler 返回 404。
 
+### 4.1 API key scope 覆盖审计（LOBE-812）
+
+- 已挂载服务：**68** 个；proto 中已挂载 RPC：**883** 个；显式 service 规则：
+  **68** 个（另保留未挂载占位 `IntegrationService` / `ModelService` 的 2 条规则）；
+  procedure 级覆盖：**39** 条；无规则缺失；未知 service/路径继续 fail closed。
+- 审计对齐冻结基线 `packages/const/src/apiKeyScope.ts`，修复的语义不一致：
+  - `AgentMailService`：`blocked` → `agent:read`/`agent:write`（基线
+    `agentAccount.email` / `agentAccount.inbox`）；
+  - `AuthService`：仅 profile RPC 继承基线 `user`（`GetUserProfile` 为
+    `user:read`，`Ensure/Create/UpdateUserProfile` 为 `user:write`）；account /
+    session / verification / passkey / 2FA 与 `DeleteUserProfile` 继续 blocked；
+  - `DocumentShareService`：`knowledge:*` → `chat:*`（基线 `pageShare`）；
+  - `AgentService/SetAgentAccountCredential`：追加
+    `agent:credential:write`；
+  - `UserMemoryService/RequestMemoryFromChatTopic`：追加 `model:invoke`；
+  - `DeviceService/ListDevices`：允许 `device:read`（其余 device 面 blocked）；
+  - `ConnectorToolService/CallConnectorTool`：按基线 `mcp.callTool` 允许
+    `model:invoke` + `agent:write`（工具目录管理面继续 blocked）；
+  - `GoalService` share RPC（含 `GetSharedGoal`）按基线 `goalShare` 对受限 key
+    blocked；
+  - `WorkspaceService` 的 member 写、邀请写、workspaceTeam 面按基线 blocked；
+    `UpdateWorkspaceMemberProfile` 保留 `workspace:write`，读走 `workspace:read`；
+  - `OauthHandoffService` 按有意公开的 handoff 合约改为 `Open`；
+  - 读推断补充 `Has*`/`Rank*`/`Recent*`/`Summary`/`Rule*`（避免查询型 RPC 被误判为写）。
+- 完整审计与门禁记录见 `docs/development/native-layer3-edge-traffic-matrix-report.md`。
+
 ## 5. 依赖与降级规则
 
 - PostgreSQL：`postgres.NewPool` 建立并 Ping；再通过 `stdlib.OpenDBFromPool` 派生
@@ -243,6 +270,21 @@ HTTP 路由：
 `lobe-core` 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth 回调、webhook 回调或
 其它未交付的 `webapi/*` 路由；未知 ConnectRPC 路径返回 404。
 
+### 5.2 装配扩展点与可观测性注入
+
+- `WithLogger`：启动日志、访问日志与 panic 恢复日志统一注入 `*slog.Logger`（经
+  `edgeserver.Options.Logger` 透传）。
+- `WithObserver`：向 edge 中间件注入 `middleware.Observer`，捕获每请求
+  `AccessRecord`（request id / trace id / method / path / status / duration / bytes）。
+- `WithRateLimit`：透传 `edgeserver.RateLimitOptions`（速率、burst、时钟、key 选择、
+  禁用开关），生产默认保持 50 req/s / burst 100。
+- `WithAuthenticator`：高级覆盖点；未设置时仍由 `Config` 构造 API-key authenticator，
+  测试用真实 `authn.Authenticator` 注入 session store 以验证会话主体不受 scope 限制。
+- `WithServices`：追加测试/未来 ConnectRPC service factory；`edgeserver.New` 仍校验
+  路径唯一与非 nil handler。
+- `Runtime.ServicePaths()` / `(*edgeserver.Server).ServicePaths()`：返回排序后的已挂载
+  ConnectRPC 服务路径副本，供 scope 覆盖审计与装配自检使用。
+
 ## 6. 测试
 
 ```bash
@@ -287,6 +329,26 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   返回 `permission_denied`（403）；验证 identity/model/conversation/workspace/
   integration/knowledge 代表服务仍返回 200；在真实监听上验证新服务可达、
   graceful shutdown 后停止接收请求且 `Close` 幂等。
+- `internal/edge/assembly`（`edge_traffic_matrix_pg_test.go`）：
+  - `TestEdgeTrafficMatrixScopeRules`：真实 PG + API key 逐路径矩阵；正确 scope /
+    `restricted_all` 通过、缺失或错误 scope 返回 403 `permission_denied`、full access
+    （NULL 与 `["*"]`）通过；覆盖 identity/knowledge/conversation/workspace/integration/
+    agent/model 代表服务及本批新增 ConnectorTool MCP、Topic、Meeting、Contact、
+    AgentMail、TaskComment、Goal share、Workspace member/team 等路径；
+  - `TestEdgeTrafficMatrixSessionUserBypassesScopes`：注入真实
+    `authn.Authenticator`（API key + session store），验证会话主体与匿名主体不受
+    API key scope 规则限制，且 API key 存在时优先于 session cookie；
+  - `TestEdgeTrafficMatrixRateLimit429`：注入时钟 + burst=1，验证真实请求触发 429、
+    `Retry-After: 1`、Connect `resource_exhausted`、独立 key 桶与时钟推进恢复；
+  - `TestEdgeTrafficMatrixRequestIDTraceAndAccessLog`：验证 `X-Request-Id` /
+    `traceparent` / `tracestate` 响应头透传、缺失生成、Observer 记录与 JSON 访问日志
+    字段（含 403 拒绝请求），并断言日志不含 API key/secret；
+  - `TestEdgeTrafficMatrixPanicRecover`：经 `WithServices` 挂载测试专用 panic service，
+    验证 500 + Connect `internal` 安全响应、panic/stack 仅进服务端日志、请求关联头
+    保留、Observer 记录 500、panic 后真实服务继续可用；
+  - `TestEdgeTrafficMatrixScopeCoverageAudit`：从 `Runtime.ServicePaths()` 枚举 68 个
+    已挂载服务，断言每个服务有显式规则、39 条 procedure override 均指向真实已挂载
+    RPC、未知路径 fail closed。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
   47 个新增 / 既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
   API Key 认证访问 `AgentService/ListAgents`、`NotificationService/ListNotifications`

@@ -100,8 +100,213 @@ func TestDefaultScopeRules(t *testing.T) {
 			wantScopes: []string{"chat:read"},
 		},
 		{
-			name:        "device service blocked",
-			path:        "/lobehub.v1.integration.DeviceService/ListDevices",
+			name:       "device list is granted device:read",
+			path:       "/lobehub.v1.integration.DeviceService/ListDevices",
+			wantScopes: []string{"device:read"},
+		},
+		{
+			name:        "other device procedures stay blocked",
+			path:        "/lobehub.v1.integration.DeviceService/ListDeviceExecGrants",
+			wantBlocked: true,
+		},
+		{
+			name:       "agent mail read inherits agentAccount email",
+			path:       "/lobehub.v1.integration.AgentMailService/ListAgentMails",
+			wantScopes: []string{"agent:read"},
+		},
+		{
+			name:       "agent mail write inherits agentAccount email",
+			path:       "/lobehub.v1.integration.AgentMailService/RecordAgentMail",
+			wantScopes: []string{"agent:write"},
+		},
+		{
+			name:     "public oauth handoff is open",
+			path:     "/lobehub.v1.identity.OauthHandoffService/OauthHandoffExists",
+			wantOpen: true,
+		},
+		{
+			name:       "agent account credential needs dedicated scope",
+			path:       "/lobehub.v1.agent.AgentService/SetAgentAccountCredential",
+			wantScopes: []string{"agent:write", "agent:credential:write"},
+		},
+		{
+			name:       "memory extraction from chat topic needs model invoke",
+			path:       "/lobehub.v1.knowledge.UserMemoryService/RequestMemoryFromChatTopic",
+			wantScopes: []string{"user:write", "model:invoke"},
+		},
+		{
+			name:       "mcp connector tool call uses mcp.callTool scopes",
+			path:       "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool",
+			wantScopes: []string{"model:invoke", "agent:write"},
+		},
+		{
+			name:        "connector tool catalog stays blocked",
+			path:        "/lobehub.v1.integration.ConnectorToolService/ListConnectorTools",
+			wantBlocked: true,
+		},
+		{
+			name:        "goal share creation is blocked",
+			path:        "/lobehub.v1.workspace.GoalService/CreateGoalShare",
+			wantBlocked: true,
+		},
+		{
+			name:        "goal share read is blocked",
+			path:        "/lobehub.v1.workspace.GoalService/GetGoalShare",
+			wantBlocked: true,
+		},
+		{
+			name:        "public shared goal is blocked for restricted keys",
+			path:        "/lobehub.v1.workspace.GoalService/GetSharedGoal",
+			wantBlocked: true,
+		},
+		{
+			name:        "workspace member write is blocked",
+			path:        "/lobehub.v1.workspace.WorkspaceService/AddWorkspaceMember",
+			wantBlocked: true,
+		},
+		{
+			name:       "workspace member profile update keeps the baseline grant",
+			path:       "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberProfile",
+			wantScopes: []string{"workspace:write"},
+		},
+		{
+			name:       "workspace member read stays workspace:read",
+			path:       "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceMembers",
+			wantScopes: []string{"workspace:read"},
+		},
+		{
+			name:        "workspace invitation write is blocked",
+			path:        "/lobehub.v1.workspace.WorkspaceService/CreateWorkspaceInvitation",
+			wantBlocked: true,
+		},
+		{
+			name:       "workspace invitation read stays workspace:read",
+			path:       "/lobehub.v1.workspace.WorkspaceService/ListWorkspacePendingInvitations",
+			wantScopes: []string{"workspace:read"},
+		},
+		{
+			name:        "workspace team surface fails closed like baseline",
+			path:        "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceTeams",
+			wantBlocked: true,
+		},
+		{
+			name:       "workspace user settings stays workspace rw",
+			path:       "/lobehub.v1.workspace.WorkspaceService/UpsertWorkspaceUserPreference",
+			wantScopes: []string{"workspace:write"},
+		},
+		{
+			name:       "meeting read",
+			path:       "/lobehub.v1.conversation.MeetingService/ListMeetings",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "meeting write",
+			path:       "/lobehub.v1.conversation.MeetingService/CreateMeeting",
+			wantScopes: []string{"chat:write"},
+		},
+		{
+			name:        "contact service is blocked",
+			path:        "/lobehub.v1.conversation.ContactService/ListContacts",
+			wantBlocked: true,
+		},
+		{
+			name:       "task comment read inherits task scope",
+			path:       "/lobehub.v1.workspace.TaskCommentService/ListTaskComments",
+			wantScopes: []string{"agent:read"},
+		},
+		{
+			name:       "task comment write inherits task scope",
+			path:       "/lobehub.v1.workspace.TaskCommentService/CreateTaskComment",
+			wantScopes: []string{"agent:write"},
+		},
+		{
+			name:       "topic has query is read",
+			path:       "/lobehub.v1.conversation.ConversationService/HasTopics",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "topic rank query is read",
+			path:       "/lobehub.v1.conversation.ConversationService/RankTopics",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "topic recent query is read",
+			path:       "/lobehub.v1.conversation.ConversationService/RecentTopics",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "session has query is read",
+			path:       "/lobehub.v1.identity.IdentityService/HasMoreThanNSessions",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "document comment summary is read",
+			path:       "/lobehub.v1.knowledge.DocumentCommentService/Summary",
+			wantScopes: []string{"knowledge:read"},
+		},
+		{
+			name:       "document like summary is read",
+			path:       "/lobehub.v1.knowledge.DocumentLikeService/Summary",
+			wantScopes: []string{"knowledge:read"},
+		},
+		{
+			name:       "document comment create is write",
+			path:       "/lobehub.v1.knowledge.DocumentCommentService/Create",
+			wantScopes: []string{"knowledge:write"},
+		},
+		{
+			name:       "document like is write",
+			path:       "/lobehub.v1.knowledge.DocumentLikeService/Like",
+			wantScopes: []string{"knowledge:write"},
+		},
+		{
+			name:       "document share read uses baseline pageShare chat:read",
+			path:       "/lobehub.v1.knowledge.DocumentShareService/GetDocumentShare",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "document share create uses baseline pageShare chat:write",
+			path:       "/lobehub.v1.knowledge.DocumentShareService/CreateDocumentShare",
+			wantScopes: []string{"chat:write"},
+		},
+		{
+			name:       "shared document read uses baseline pageShare chat:read",
+			path:       "/lobehub.v1.knowledge.DocumentShareService/GetSharedDocument",
+			wantScopes: []string{"chat:read"},
+		},
+		{
+			name:       "file share read uses file:read",
+			path:       "/lobehub.v1.knowledge.FileShareService/GetShareSettings",
+			wantScopes: []string{"file:read"},
+		},
+		{
+			name:       "expertise rule sources is read",
+			path:       "/lobehub.v1.knowledge.ExpertiseService/RuleSources",
+			wantScopes: []string{"agent:read"},
+		},
+		{
+			name:       "expertise rule revisions is read",
+			path:       "/lobehub.v1.knowledge.ExpertiseService/RuleRevisions",
+			wantScopes: []string{"agent:read"},
+		},
+		{
+			name:       "auth profile read uses baseline user:read",
+			path:       "/lobehub.v1.identity.AuthService/GetUserProfile",
+			wantScopes: []string{"user:read"},
+		},
+		{
+			name:       "auth profile write uses baseline user:write",
+			path:       "/lobehub.v1.identity.AuthService/UpdateUserProfile",
+			wantScopes: []string{"user:write"},
+		},
+		{
+			name:        "auth session management stays blocked",
+			path:        "/lobehub.v1.identity.AuthService/CreateAuthSession",
+			wantBlocked: true,
+		},
+		{
+			name:        "account deletion stays blocked",
+			path:        "/lobehub.v1.identity.AuthService/DeleteUserProfile",
 			wantBlocked: true,
 		},
 		{

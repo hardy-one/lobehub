@@ -31,6 +31,7 @@ import (
 	edgeapp "github.com/hardy-one/lobehub-native/internal/edge/app"
 	"github.com/hardy-one/lobehub-native/internal/edge/authn"
 	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
+	"github.com/hardy-one/lobehub-native/internal/edge/middleware"
 	edgeserver "github.com/hardy-one/lobehub-native/internal/edge/server"
 	"github.com/hardy-one/lobehub-native/internal/edge/webapi/createimagecomfyui"
 	"github.com/hardy-one/lobehub-native/internal/platform/crypto"
@@ -38,9 +39,13 @@ import (
 )
 
 type options struct {
-	logger      *slog.Logger
-	now         func() time.Time
-	extraRoutes []edgeapp.Route
+	logger        *slog.Logger
+	now           func() time.Time
+	extraRoutes   []edgeapp.Route
+	authenticator edgeserver.Authenticator
+	observer      middleware.Observer
+	rateLimit     edgeserver.RateLimitOptions
+	extraServices []edgeserver.ServiceFactory
 }
 
 // Option customizes New.
@@ -76,13 +81,52 @@ func WithExtraRoutes(routes ...edgeapp.Route) Option {
 	}
 }
 
+// WithAuthenticator overrides the authenticator built from Config. It is an
+// advanced seam for tests and future session/OIDC wiring; production passes
+// none and keeps the API-key authenticator built by New. A nil value keeps
+// the default.
+func WithAuthenticator(authenticator edgeserver.Authenticator) Option {
+	return func(o *options) {
+		if authenticator != nil {
+			o.authenticator = authenticator
+		}
+	}
+}
+
+// WithObserver registers the per-request access observer used by the edge
+// middleware chain.
+func WithObserver(observer middleware.Observer) Option {
+	return func(o *options) {
+		o.observer = observer
+	}
+}
+
+// WithRateLimit configures the edge rate limiter. The zero value keeps the
+// middleware's conservative default limiter (50 req/s, burst 100).
+func WithRateLimit(opts edgeserver.RateLimitOptions) Option {
+	return func(o *options) {
+		o.rateLimit = opts
+	}
+}
+
+// WithServices appends extra ConnectRPC service factories to the mounted
+// service list. Production passes none; the option keeps the edge server's
+// extension point reachable from tests and future wiring.
+func WithServices(factories ...edgeserver.ServiceFactory) Option {
+	copied := append([]edgeserver.ServiceFactory(nil), factories...)
+	return func(o *options) {
+		o.extraServices = append(o.extraServices, copied...)
+	}
+}
+
 // Runtime is an assembled lobe-core process. It owns the PostgreSQL pool and
 // database/sql handle created by New and is safe for concurrent HTTP use.
 type Runtime struct {
-	cfg     Config
-	handler http.Handler
-	sqlDB   *sql.DB
-	pool    *postgres.Pool
+	cfg          Config
+	handler      http.Handler
+	servicePaths []string
+	sqlDB        *sql.DB
+	pool         *postgres.Pool
 
 	closeOnce sync.Once
 	closeErr  error
@@ -124,7 +168,14 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		return nil, err
 	}
 
-	authenticator, resolver, err := buildAuthenticator(cfg, sqlDB, resolved.now)
+	var authenticator edgeserver.Authenticator
+	var resolver *authn.EdgeResolver
+	if resolved.authenticator != nil {
+		authenticator = resolved.authenticator
+		resolver, err = buildEdgeResolver(cfg)
+	} else {
+		authenticator, resolver, err = buildAuthenticator(cfg, sqlDB, resolved.now)
+	}
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -160,6 +211,10 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		tracingService,
 		cipher,
 		resolved.now,
+		resolved.logger,
+		resolved.observer,
+		resolved.rateLimit,
+		resolved.extraServices,
 	)
 	if err != nil {
 		cleanup()
@@ -205,10 +260,11 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 	)
 
 	return &Runtime{
-		cfg:     cfg,
-		handler: edgeApp.Handler(),
-		sqlDB:   sqlDB,
-		pool:    pool,
+		cfg:          cfg,
+		handler:      edgeApp.Handler(),
+		servicePaths: edgeServer.ServicePaths(),
+		sqlDB:        sqlDB,
+		pool:         pool,
 	}, nil
 }
 
@@ -226,6 +282,15 @@ func (r *Runtime) TracingStoreMode() string {
 		return ""
 	}
 	return r.cfg.TracingStoreMode
+}
+
+// ServicePaths returns the sorted ConnectRPC service paths mounted on the
+// assembled edge server. The returned slice is a copy.
+func (r *Runtime) ServicePaths() []string {
+	if r == nil {
+		return nil
+	}
+	return append([]string(nil), r.servicePaths...)
 }
 
 // HTTPServer builds the edge HTTP server for addr with the app timeouts.
@@ -314,12 +379,9 @@ func buildAuthenticator(
 	if err != nil {
 		return nil, nil, fmt.Errorf("assembly: create workspace access store: %w", err)
 	}
-	proxyConfig, err := authn.NewTrustedProxyConfig(cfg.TrustedProxies...)
+	resolver, err := buildEdgeResolver(cfg)
 	if err != nil {
-		return nil, nil, configError(
-			EnvTrustedProxies,
-			"must be a comma-separated list of IP addresses or CIDR ranges",
-		)
+		return nil, nil, err
 	}
 
 	authenticator := &authn.Authenticator{
@@ -330,7 +392,18 @@ func buildAuthenticator(
 			Clock:     now,
 		},
 	}
-	return authenticator, &authn.EdgeResolver{Proxies: proxyConfig}, nil
+	return authenticator, resolver, nil
+}
+
+func buildEdgeResolver(cfg Config) (*authn.EdgeResolver, error) {
+	proxyConfig, err := authn.NewTrustedProxyConfig(cfg.TrustedProxies...)
+	if err != nil {
+		return nil, configError(
+			EnvTrustedProxies,
+			"must be a comma-separated list of IP addresses or CIDR ranges",
+		)
+	}
+	return &authn.EdgeResolver{Proxies: proxyConfig}, nil
 }
 
 func newTracingStore(cfg Config) (tracing.TracingStore, error) {
@@ -380,6 +453,10 @@ func buildEdgeServer(
 	tracingService modelapi.Service,
 	cipher integration.SecretCipher,
 	now func() time.Time,
+	logger *slog.Logger,
+	observer middleware.Observer,
+	rateLimit edgeserver.RateLimitOptions,
+	extraServices []edgeserver.ServiceFactory,
 ) (*edgeserver.Server, error) {
 	identityService := identityapp.NewResourcePermissionService(db, identityapp.WithClock(now))
 	apiKeyService := identityapp.NewAPIKeyService(
@@ -501,6 +578,7 @@ func buildEdgeServer(
 		serviceFactory(integrationapi.NewSkillHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewAgentMailHandler(db, integrationOpts...)),
 	}
+	services = append(services, extraServices...)
 
 	edgeServer, err := edgeserver.New(edgeserver.Options{
 		IdentityService: identityService,
@@ -508,6 +586,9 @@ func buildEdgeServer(
 		Authenticator:   authenticator,
 		EdgeResolver:    resolver,
 		Services:        services,
+		Logger:          logger,
+		Observer:        observer,
+		RateLimit:       rateLimit,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("assembly: build edge ConnectRPC server: %w", err)

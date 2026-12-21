@@ -11,11 +11,18 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
-		workspace_invitations,
-		workspace_user_settings,
 		workspace_team_members,
 		workspace_teams,
+		workspace_user_settings,
+		workspace_invitations,
 		workspace_members,
+		workspace_audit_logs,
+		project_members,
+		projects,
+		tasks,
+		resource_permissions,
+		devices,
+		agent_history_jobs,
 		workspaces,
 		users
 		RESTART IDENTITY CASCADE`
@@ -32,6 +39,11 @@ func execSQL(t *testing.T, query string, args ...any) {
 func insertUser(t *testing.T, id string) {
 	t.Helper()
 	execSQL(t, `INSERT INTO users (id) VALUES ($1)`, id)
+}
+
+func insertUserWithEmail(t *testing.T, id, email string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO users (id, email) VALUES ($1, $2)`, id, email)
 }
 
 func insertWorkspace(t *testing.T, id, slug, name, primaryOwnerID string) {

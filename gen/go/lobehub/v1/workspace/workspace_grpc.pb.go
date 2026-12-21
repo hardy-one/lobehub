@@ -33,6 +33,7 @@ const (
 	WorkspaceService_UpdateWorkspaceMemberRole_FullMethodName             = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberRole"
 	WorkspaceService_UpdateWorkspaceMemberProfile_FullMethodName          = "/lobehub.v1.workspace.WorkspaceService/UpdateWorkspaceMemberProfile"
 	WorkspaceService_RemoveWorkspaceMember_FullMethodName                 = "/lobehub.v1.workspace.WorkspaceService/RemoveWorkspaceMember"
+	WorkspaceService_LeaveWorkspace_FullMethodName                        = "/lobehub.v1.workspace.WorkspaceService/LeaveWorkspace"
 	WorkspaceService_RestoreWorkspaceMember_FullMethodName                = "/lobehub.v1.workspace.WorkspaceService/RestoreWorkspaceMember"
 	WorkspaceService_PurgeWorkspaceMember_FullMethodName                  = "/lobehub.v1.workspace.WorkspaceService/PurgeWorkspaceMember"
 	WorkspaceService_ListWorkspaceTeams_FullMethodName                    = "/lobehub.v1.workspace.WorkspaceService/ListWorkspaceTeams"
@@ -122,9 +123,14 @@ type WorkspaceServiceClient interface {
 	// their own profile; editing another member requires Admin/Owner.
 	UpdateWorkspaceMemberProfile(ctx context.Context, in *UpdateWorkspaceMemberProfileRequest, opts ...grpc.CallOption) (*UpdateWorkspaceMemberProfileResponse, error)
 	// Soft-deletes an active non-primary-owner membership, clears its profile
-	// and removes its workspace team memberships (baseline
-	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	// and cleans the member's workspace devices, collaborator grants, project
+	// memberships, team memberships and task assignments in one transaction
+	// (baseline WorkspaceMemberModel.removeMember). Requires Admin/Owner; a
+	// manager cannot remove themselves here (use LeaveWorkspace).
 	RemoveWorkspaceMember(ctx context.Context, in *RemoveWorkspaceMemberRequest, opts ...grpc.CallOption) (*RemoveWorkspaceMemberResponse, error)
+	// Removes the authenticated actor from the workspace with the same cleanup
+	// as RemoveWorkspaceMember. The primary owner cannot leave.
+	LeaveWorkspace(ctx context.Context, in *LeaveWorkspaceRequest, opts ...grpc.CallOption) (*LeaveWorkspaceResponse, error)
 	// Revives a soft-deleted membership with a new role (baseline
 	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
 	RestoreWorkspaceMember(ctx context.Context, in *RestoreWorkspaceMemberRequest, opts ...grpc.CallOption) (*RestoreWorkspaceMemberResponse, error)
@@ -206,9 +212,10 @@ type WorkspaceServiceClient interface {
 	// revoked (baseline WorkspaceMemberModel.updateInvitationStatus). Requires
 	// Admin/Owner.
 	UpdateWorkspaceInvitationStatus(ctx context.Context, in *UpdateWorkspaceInvitationStatusRequest, opts ...grpc.CallOption) (*UpdateWorkspaceInvitationStatusResponse, error)
-	// Accepts an invitation token: a pending single-use invitation becomes
-	// accepted, while a reusable link stays pending. Membership insertion is
-	// left to a later app-layer flow.
+	// Accepts an invitation token and atomically creates or reuses the caller's
+	// workspace membership. A pending single-use invitation becomes accepted,
+	// while a reusable link stays pending; an email-addressed invitation only
+	// admits a user whose account email matches case-insensitively.
 	AcceptWorkspaceInvitation(ctx context.Context, in *AcceptWorkspaceInvitationRequest, opts ...grpc.CallOption) (*AcceptWorkspaceInvitationResponse, error)
 }
 
@@ -354,6 +361,16 @@ func (c *workspaceServiceClient) RemoveWorkspaceMember(ctx context.Context, in *
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemoveWorkspaceMemberResponse)
 	err := c.cc.Invoke(ctx, WorkspaceService_RemoveWorkspaceMember_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workspaceServiceClient) LeaveWorkspace(ctx context.Context, in *LeaveWorkspaceRequest, opts ...grpc.CallOption) (*LeaveWorkspaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LeaveWorkspaceResponse)
+	err := c.cc.Invoke(ctx, WorkspaceService_LeaveWorkspace_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -690,9 +707,14 @@ type WorkspaceServiceServer interface {
 	// their own profile; editing another member requires Admin/Owner.
 	UpdateWorkspaceMemberProfile(context.Context, *UpdateWorkspaceMemberProfileRequest) (*UpdateWorkspaceMemberProfileResponse, error)
 	// Soft-deletes an active non-primary-owner membership, clears its profile
-	// and removes its workspace team memberships (baseline
-	// WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+	// and cleans the member's workspace devices, collaborator grants, project
+	// memberships, team memberships and task assignments in one transaction
+	// (baseline WorkspaceMemberModel.removeMember). Requires Admin/Owner; a
+	// manager cannot remove themselves here (use LeaveWorkspace).
 	RemoveWorkspaceMember(context.Context, *RemoveWorkspaceMemberRequest) (*RemoveWorkspaceMemberResponse, error)
+	// Removes the authenticated actor from the workspace with the same cleanup
+	// as RemoveWorkspaceMember. The primary owner cannot leave.
+	LeaveWorkspace(context.Context, *LeaveWorkspaceRequest) (*LeaveWorkspaceResponse, error)
 	// Revives a soft-deleted membership with a new role (baseline
 	// WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
 	RestoreWorkspaceMember(context.Context, *RestoreWorkspaceMemberRequest) (*RestoreWorkspaceMemberResponse, error)
@@ -774,9 +796,10 @@ type WorkspaceServiceServer interface {
 	// revoked (baseline WorkspaceMemberModel.updateInvitationStatus). Requires
 	// Admin/Owner.
 	UpdateWorkspaceInvitationStatus(context.Context, *UpdateWorkspaceInvitationStatusRequest) (*UpdateWorkspaceInvitationStatusResponse, error)
-	// Accepts an invitation token: a pending single-use invitation becomes
-	// accepted, while a reusable link stays pending. Membership insertion is
-	// left to a later app-layer flow.
+	// Accepts an invitation token and atomically creates or reuses the caller's
+	// workspace membership. A pending single-use invitation becomes accepted,
+	// while a reusable link stays pending; an email-addressed invitation only
+	// admits a user whose account email matches case-insensitively.
 	AcceptWorkspaceInvitation(context.Context, *AcceptWorkspaceInvitationRequest) (*AcceptWorkspaceInvitationResponse, error)
 	mustEmbedUnimplementedWorkspaceServiceServer()
 }
@@ -829,6 +852,9 @@ func (UnimplementedWorkspaceServiceServer) UpdateWorkspaceMemberProfile(context.
 }
 func (UnimplementedWorkspaceServiceServer) RemoveWorkspaceMember(context.Context, *RemoveWorkspaceMemberRequest) (*RemoveWorkspaceMemberResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveWorkspaceMember not implemented")
+}
+func (UnimplementedWorkspaceServiceServer) LeaveWorkspace(context.Context, *LeaveWorkspaceRequest) (*LeaveWorkspaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LeaveWorkspace not implemented")
 }
 func (UnimplementedWorkspaceServiceServer) RestoreWorkspaceMember(context.Context, *RestoreWorkspaceMemberRequest) (*RestoreWorkspaceMemberResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreWorkspaceMember not implemented")
@@ -1180,6 +1206,24 @@ func _WorkspaceService_RemoveWorkspaceMember_Handler(srv interface{}, ctx contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkspaceServiceServer).RemoveWorkspaceMember(ctx, req.(*RemoveWorkspaceMemberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkspaceService_LeaveWorkspace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LeaveWorkspaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkspaceServiceServer).LeaveWorkspace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkspaceService_LeaveWorkspace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkspaceServiceServer).LeaveWorkspace(ctx, req.(*LeaveWorkspaceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1732,6 +1776,10 @@ var WorkspaceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveWorkspaceMember",
 			Handler:    _WorkspaceService_RemoveWorkspaceMember_Handler,
+		},
+		{
+			MethodName: "LeaveWorkspace",
+			Handler:    _WorkspaceService_LeaveWorkspace_Handler,
 		},
 		{
 			MethodName: "RestoreWorkspaceMember",

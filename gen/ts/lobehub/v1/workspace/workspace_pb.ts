@@ -1610,6 +1610,94 @@ export class RemoveWorkspaceMemberResponse extends Message<RemoveWorkspaceMember
 }
 
 /**
+ * @generated from message lobehub.v1.workspace.LeaveWorkspaceRequest
+ */
+export class LeaveWorkspaceRequest extends Message<LeaveWorkspaceRequest> {
+  /**
+   * Workspace id. May be empty when the actor is scoped to a workspace.
+   *
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId = "";
+
+  constructor(data?: PartialMessage<LeaveWorkspaceRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.LeaveWorkspaceRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LeaveWorkspaceRequest {
+    return new LeaveWorkspaceRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LeaveWorkspaceRequest {
+    return new LeaveWorkspaceRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LeaveWorkspaceRequest {
+    return new LeaveWorkspaceRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LeaveWorkspaceRequest | PlainMessage<LeaveWorkspaceRequest> | undefined, b: LeaveWorkspaceRequest | PlainMessage<LeaveWorkspaceRequest> | undefined): boolean {
+    return proto3.util.equals(LeaveWorkspaceRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.workspace.LeaveWorkspaceResponse
+ */
+export class LeaveWorkspaceResponse extends Message<LeaveWorkspaceResponse> {
+  /**
+   * @generated from field: bool left = 1;
+   */
+  left = false;
+
+  /**
+   * @generated from field: string workspace_id = 2;
+   */
+  workspaceId = "";
+
+  /**
+   * @generated from field: int64 team_memberships_removed = 3;
+   */
+  teamMembershipsRemoved = protoInt64.zero;
+
+  constructor(data?: PartialMessage<LeaveWorkspaceResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.workspace.LeaveWorkspaceResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "left", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "team_memberships_removed", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LeaveWorkspaceResponse {
+    return new LeaveWorkspaceResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): LeaveWorkspaceResponse {
+    return new LeaveWorkspaceResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): LeaveWorkspaceResponse {
+    return new LeaveWorkspaceResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: LeaveWorkspaceResponse | PlainMessage<LeaveWorkspaceResponse> | undefined, b: LeaveWorkspaceResponse | PlainMessage<LeaveWorkspaceResponse> | undefined): boolean {
+    return proto3.util.equals(LeaveWorkspaceResponse, a, b);
+  }
+}
+
+/**
  * @generated from message lobehub.v1.workspace.RestoreWorkspaceMemberRequest
  */
 export class RestoreWorkspaceMemberRequest extends Message<RestoreWorkspaceMemberRequest> {

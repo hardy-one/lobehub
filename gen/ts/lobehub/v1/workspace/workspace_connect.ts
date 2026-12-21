@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AcceptWorkspaceInvitationRequest, AcceptWorkspaceInvitationResponse, AddWorkspaceMemberRequest, AddWorkspaceMemberResponse, AddWorkspaceTeamMembersRequest, AddWorkspaceTeamMembersResponse, CheckWorkspaceSlugAvailableRequest, CheckWorkspaceSlugAvailableResponse, CheckWorkspaceTeamIdentifierAvailableRequest, CheckWorkspaceTeamIdentifierAvailableResponse, CountWorkspaceLinkInvitationsRequest, CountWorkspaceLinkInvitationsResponse, CreateWorkspaceInvitationRequest, CreateWorkspaceInvitationResponse, CreateWorkspaceLinkInvitationRequest, CreateWorkspaceLinkInvitationResponse, CreateWorkspaceRequest, CreateWorkspaceResponse, CreateWorkspaceTeamRequest, CreateWorkspaceTeamResponse, DeleteWorkspaceRequest, DeleteWorkspaceResponse, DeleteWorkspaceTeamRequest, DeleteWorkspaceTeamResponse, DeleteWorkspaceUserSettingsRequest, DeleteWorkspaceUserSettingsResponse, FindWorkspaceInvitationByTokenRequest, FindWorkspaceInvitationByTokenResponse, GetWorkspaceBySlugRequest, GetWorkspaceBySlugResponse, GetWorkspaceMemberRequest, GetWorkspaceMemberResponse, GetWorkspaceRequest, GetWorkspaceResponse, GetWorkspaceTeamMemberRequest, GetWorkspaceTeamMemberResponse, GetWorkspaceTeamRequest, GetWorkspaceTeamResponse, GetWorkspaceUserPreferenceRequest, GetWorkspaceUserPreferenceResponse, ListWorkspaceLinkInvitationsRequest, ListWorkspaceLinkInvitationsResponse, ListWorkspaceMembersRequest, ListWorkspaceMembersResponse, ListWorkspacePendingInvitationsRequest, ListWorkspacePendingInvitationsResponse, ListWorkspacesRequest, ListWorkspacesResponse, ListWorkspaceTeamMembersRequest, ListWorkspaceTeamMembersResponse, ListWorkspaceTeamsRequest, ListWorkspaceTeamsResponse, PurgeWorkspaceMemberRequest, PurgeWorkspaceMemberResponse, RemoveWorkspaceMemberRequest, RemoveWorkspaceMemberResponse, RemoveWorkspaceTeamMemberRequest, RemoveWorkspaceTeamMemberResponse, RestoreWorkspaceMemberRequest, RestoreWorkspaceMemberResponse, RevokeWorkspaceInvitationRequest, RevokeWorkspaceInvitationResponse, RevokeWorkspaceLinkInvitationRequest, RevokeWorkspaceLinkInvitationResponse, TransferWorkspaceOwnershipRequest, TransferWorkspaceOwnershipResponse, UpdateWorkspaceInvitationStatusRequest, UpdateWorkspaceInvitationStatusResponse, UpdateWorkspaceMemberProfileRequest, UpdateWorkspaceMemberProfileResponse, UpdateWorkspaceMemberRoleRequest, UpdateWorkspaceMemberRoleResponse, UpdateWorkspaceRequest, UpdateWorkspaceResponse, UpdateWorkspaceTeamMemberRoleRequest, UpdateWorkspaceTeamMemberRoleResponse, UpdateWorkspaceTeamRequest, UpdateWorkspaceTeamResponse, UpdateWorkspaceUserPreferenceRequest, UpdateWorkspaceUserPreferenceResponse, UpsertWorkspaceUserPreferenceRequest, UpsertWorkspaceUserPreferenceResponse } from "./workspace_pb.js";
+import { AcceptWorkspaceInvitationRequest, AcceptWorkspaceInvitationResponse, AddWorkspaceMemberRequest, AddWorkspaceMemberResponse, AddWorkspaceTeamMembersRequest, AddWorkspaceTeamMembersResponse, CheckWorkspaceSlugAvailableRequest, CheckWorkspaceSlugAvailableResponse, CheckWorkspaceTeamIdentifierAvailableRequest, CheckWorkspaceTeamIdentifierAvailableResponse, CountWorkspaceLinkInvitationsRequest, CountWorkspaceLinkInvitationsResponse, CreateWorkspaceInvitationRequest, CreateWorkspaceInvitationResponse, CreateWorkspaceLinkInvitationRequest, CreateWorkspaceLinkInvitationResponse, CreateWorkspaceRequest, CreateWorkspaceResponse, CreateWorkspaceTeamRequest, CreateWorkspaceTeamResponse, DeleteWorkspaceRequest, DeleteWorkspaceResponse, DeleteWorkspaceTeamRequest, DeleteWorkspaceTeamResponse, DeleteWorkspaceUserSettingsRequest, DeleteWorkspaceUserSettingsResponse, FindWorkspaceInvitationByTokenRequest, FindWorkspaceInvitationByTokenResponse, GetWorkspaceBySlugRequest, GetWorkspaceBySlugResponse, GetWorkspaceMemberRequest, GetWorkspaceMemberResponse, GetWorkspaceRequest, GetWorkspaceResponse, GetWorkspaceTeamMemberRequest, GetWorkspaceTeamMemberResponse, GetWorkspaceTeamRequest, GetWorkspaceTeamResponse, GetWorkspaceUserPreferenceRequest, GetWorkspaceUserPreferenceResponse, LeaveWorkspaceRequest, LeaveWorkspaceResponse, ListWorkspaceLinkInvitationsRequest, ListWorkspaceLinkInvitationsResponse, ListWorkspaceMembersRequest, ListWorkspaceMembersResponse, ListWorkspacePendingInvitationsRequest, ListWorkspacePendingInvitationsResponse, ListWorkspacesRequest, ListWorkspacesResponse, ListWorkspaceTeamMembersRequest, ListWorkspaceTeamMembersResponse, ListWorkspaceTeamsRequest, ListWorkspaceTeamsResponse, PurgeWorkspaceMemberRequest, PurgeWorkspaceMemberResponse, RemoveWorkspaceMemberRequest, RemoveWorkspaceMemberResponse, RemoveWorkspaceTeamMemberRequest, RemoveWorkspaceTeamMemberResponse, RestoreWorkspaceMemberRequest, RestoreWorkspaceMemberResponse, RevokeWorkspaceInvitationRequest, RevokeWorkspaceInvitationResponse, RevokeWorkspaceLinkInvitationRequest, RevokeWorkspaceLinkInvitationResponse, TransferWorkspaceOwnershipRequest, TransferWorkspaceOwnershipResponse, UpdateWorkspaceInvitationStatusRequest, UpdateWorkspaceInvitationStatusResponse, UpdateWorkspaceMemberProfileRequest, UpdateWorkspaceMemberProfileResponse, UpdateWorkspaceMemberRoleRequest, UpdateWorkspaceMemberRoleResponse, UpdateWorkspaceRequest, UpdateWorkspaceResponse, UpdateWorkspaceTeamMemberRoleRequest, UpdateWorkspaceTeamMemberRoleResponse, UpdateWorkspaceTeamRequest, UpdateWorkspaceTeamResponse, UpdateWorkspaceUserPreferenceRequest, UpdateWorkspaceUserPreferenceResponse, UpsertWorkspaceUserPreferenceRequest, UpsertWorkspaceUserPreferenceResponse } from "./workspace_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -186,8 +186,10 @@ export const WorkspaceService = {
     },
     /**
      * Soft-deletes an active non-primary-owner membership, clears its profile
-     * and removes its workspace team memberships (baseline
-     * WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+     * and cleans the member's workspace devices, collaborator grants, project
+     * memberships, team memberships and task assignments in one transaction
+     * (baseline WorkspaceMemberModel.removeMember). Requires Admin/Owner; a
+     * manager cannot remove themselves here (use LeaveWorkspace).
      *
      * @generated from rpc lobehub.v1.workspace.WorkspaceService.RemoveWorkspaceMember
      */
@@ -195,6 +197,18 @@ export const WorkspaceService = {
       name: "RemoveWorkspaceMember",
       I: RemoveWorkspaceMemberRequest,
       O: RemoveWorkspaceMemberResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Removes the authenticated actor from the workspace with the same cleanup
+     * as RemoveWorkspaceMember. The primary owner cannot leave.
+     *
+     * @generated from rpc lobehub.v1.workspace.WorkspaceService.LeaveWorkspace
+     */
+    leaveWorkspace: {
+      name: "LeaveWorkspace",
+      I: LeaveWorkspaceRequest,
+      O: LeaveWorkspaceResponse,
       kind: MethodKind.Unary,
     },
     /**
@@ -513,9 +527,10 @@ export const WorkspaceService = {
       kind: MethodKind.Unary,
     },
     /**
-     * Accepts an invitation token: a pending single-use invitation becomes
-     * accepted, while a reusable link stays pending. Membership insertion is
-     * left to a later app-layer flow.
+     * Accepts an invitation token and atomically creates or reuses the caller's
+     * workspace membership. A pending single-use invitation becomes accepted,
+     * while a reusable link stays pending; an email-addressed invitation only
+     * admits a user whose account email matches case-insensitively.
      *
      * @generated from rpc lobehub.v1.workspace.WorkspaceService.AcceptWorkspaceInvitation
      */

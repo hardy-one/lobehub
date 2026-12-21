@@ -1,4 +1,4 @@
-# workspace/store — Workspace / Member / Team / UserSettings / Invitation 持久化（L3-27 + L3-33）
+# workspace/store — Workspace / Member / Team / UserSettings / Invitation 持久化（L3-27 + L3-33 + L3-C）
 
 本目录是 `workspace` 限界上下文的 PostgreSQL 存储层，基于主线
 `c95004a08d3`（既有能力由 L3-27 基于 `9b42fe3fc5a0e6f09f4a85f378b53c15ace3ee9f` 合入）实现粗粒度基础能力：
@@ -6,14 +6,14 @@
 - `WorkspaceStore`：`public.workspaces` 的创建、按 id/slug 读取、列表、更新、删除、主 owner
   转移，以及创建时同步写入的 owner membership、默认 team /team member。
 - `WorkspaceMemberStore`：`public.workspace_members` 的成员列表 / 查询、添加 / 重复 upsert / 复活、
-  角色更新、profile/config 更新、移除、`deleted_at` 墓碑恢复 / 清理、活跃成员角色读取与权限边界。
+  角色更新（viewer 降级清任务）、profile/config 更新、移除/离开、`deleted_at` 墓碑恢复 / 清理、活跃成员角色读取与权限边界。
 - `WorkspaceTeamStore`（L3-33）：`public.workspace_teams` / `public.workspace_team_members` 的
   团队 CRUD、标识符唯一、成员添加 / 移除 / 角色、成员计数列表、workspace 作用域隔离与级联清理。
 - `WorkspaceUserSettingsStore`（L3-33）：`public.workspace_user_settings` 按
   `(workspace_id, user_id)` 作用域的读取、默认值回落、upsert、基线语义的 read→merge→write
   更新（含 JSONB 深层合并）、删除与 `joined_at` 查询。
 - `WorkspaceInvitationStore`（L3-33）：`public.workspace_invitations` 的邀请 / 分享链接创建、
-  token 查询、待处理列表、live 链接列表与计数、撤销、状态流转与接受时的状态变更。
+  token 查询、待处理列表、live 链接列表与计数、撤销、状态流转与接受时的事务内 membership 创建/复活/复用。
 - `core/`：不接触 I/O 的纯规则（角色校验 / 归一化、slug 格式、默认 team identifier 推导）。
 
 未新增 proto、API、RPC、路由或数据库迁移；未修改 identity 现有权限表查询或既有页面。
@@ -94,8 +94,13 @@ type MemberProfileUpdate struct {
     Nickname, BadgeColor Optional[*string]
 }
 type RemoveMemberResult struct {
-    Removed bool
-    TeamMembershipsRemoved int64
+type RemoveMemberResult struct {
+    Removed                    bool
+    TeamMembershipsRemoved     int64
+    RemovedDeviceIDs           []string
+    ResourcePermissionsRemoved int64
+    ProjectMembersRemoved      int64
+    TaskAssignmentsCleared     int64
 }
 
 func NewWorkspaceMemberStore(db *sql.DB, opts WorkspaceMemberStoreOptions) *WorkspaceMemberStore
@@ -111,6 +116,7 @@ func (s *WorkspaceMemberStore) HasAdminAccess(ctx, workspaceID, userID string) (
 func (s *WorkspaceMemberStore) UpdateMemberRole(ctx, workspaceID, userID, role string) (int64, error)
 func (s *WorkspaceMemberStore) UpdateMemberProfile(ctx, workspaceID, userID string, patch MemberProfileUpdate) (*WorkspaceMemberRecord, error)
 func (s *WorkspaceMemberStore) RemoveMember(ctx, workspaceID, userID string) (RemoveMemberResult, error)
+func (s *WorkspaceMemberStore) LeaveWorkspace(ctx, workspaceID string) (RemoveMemberResult, error)
 func (s *WorkspaceMemberStore) RestoreRemovedMember(ctx, workspaceID, userID, role string) (*WorkspaceMemberRecord, error)
 func (s *WorkspaceMemberStore) PurgeRemovedMember(ctx, workspaceID, userID string) (bool, error)
 func (s *WorkspaceMemberStore) TransferPrimaryOwnership(ctx, workspaceID, newOwnerID string) (*TransferOwnershipResult, error)
@@ -285,8 +291,11 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
   Member/Viewer/ 非成员返回 `ErrPermissionDenied`。基线 `WorkspaceModel.update` 本身无权限检查，
   但 cloud 路由由 `wsAdminProcedure` 保护（`packages/business-server/src/lambda-routers/workspace.ts:102-111`）。
 - `Delete` 使用 `WHERE id = $1 AND primary_owner_id = $2`，非 primary owner（包括 Admin）
-  影响 0 行且不删除，对齐基线 `workspace.ts:166-168`；不存在也返回 0。删除后依赖 FK 级联清理
-  memberships/teams/ 关联表。
+- `Delete` 使用 `WHERE id = $1 AND primary_owner_id = $2`，非 primary owner（包括 Admin）
+  影响 0 行且不删除，对齐基线 `workspace.ts:166-168`；不存在也返回 0。事务内先锁
+  workspace 行并检查 `agent_history_jobs` 中 `status='pending' AND type='transfer'` 且
+  source/target workspace 为该 id 的行，命中返回 `ErrPendingAgentTransfer`（copy 不阻塞）。
+  删除后依赖 FK 级联清理 memberships/teams/ 关联表，提交失败整体回滚。
 - `TransferPrimaryOwnership` 在一个事务内：检查当前 `primary_owner_id == UserID`、
   目标必须是活跃成员且角色为 `admin` 或旧 `owner` 标签、比较并交换 `primary_owner_id`、
   把旧 owner 降为 `admin`、把新 owner 升为 `owner`。自传、
@@ -313,15 +322,25 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
   `config` 中按 key 合并 / 删除，其他 config key 保留。
 - `role` 只接受 `admin`/`member`/`viewer`；`owner` 只能通过 `TransferPrimaryOwnership`。
   主 owner 不能被 `UpdateMemberRole` 降级（`ErrOwnerCannotBeDemoted`）或被
-  `RemoveMember` 移除（`ErrOwnerCannotBeRemoved`）。
+  `RemoveMember` 移除（`ErrOwnerCannotBeRemoved`）；`RemoveMember` 也不能移除自己
+  （`ErrCannotRemoveSelf`）。`UpdateMemberRole` 降级为 `viewer` 时同事务删除该成员在
+  任务上的 assignee 归属（`tasks.assignee_user_id = NULL`，刷新 `updated_at`）。
 - `AddMember` 使用 `(workspace_id, user_id)` 复合 PK 的 `ON CONFLICT DO UPDATE`：重复添加更新
   role、清 `deleted_at`、刷新 `joined_at`；默认 role 为 `member`。`GetMember` 只返回活跃行；
   `ListMembers` 默认排墓碑，`IncludeDeleted: true` 才包含。`GetRolesInWorkspaces` 返回原始角色
   （不归一化），只包含活跃行；`GetActiveMembershipRole` 与 `Has*` 做 owner 锚点归一化。
-- `RemoveMember` 在单事务内软删 membership、清 `title`/`responsibilities`/`config`，并删除该
-  workspace 内此成员的 `workspace_team_members` 行（已移除非主 owner 时返回实际 team 数）。
-  其他 workspace 的 team 行不受影响；重复移除是幂等 no-op。`RestoreRemovedMember` 只恢复
+- `RemoveMember` 在单事务内软删 membership、清 `title`/`responsibilities`/`config`，并按
+  workspace 作用域清理该成员的跨域关联：`devices`（仅 `visibility='private'` 或
+  `shared_from_device_id IS NOT NULL` 的行，public 直接登记设备保留）、
+  `resource_permissions`（`user_id` 为该成员，workspace-wide 行保留）、
+  `project_members`、`workspace_team_members`，以及清空 `tasks.assignee_user_id`
+  （并刷新 `updated_at`）。其他 workspace 的关联行、其他成员行与 workspace-wide 行不受影响。
+  返回实际清理计数/设备 id；重复移除是幂等 no-op。`RestoreRemovedMember` 只恢复
   `deleted_at IS NOT NULL` 的行并接受新 role；`PurgeRemovedMember` 只硬删墓碑，活跃成员不删。
+- `LeaveWorkspace` 以 store 自身 `UserID` 为离开对象，复用同一事务清理与 owner 守卫：
+  primary owner 返回 `ErrOwnerCannotLeave`（须先转移所有权），非活跃成员返回
+  `ErrPermissionDenied`，已离开成员幂等返回 `Removed=false`；`WorkspaceID` pin 跨 workspace
+  仍返回 `ErrScopeMismatch`。
 - 活跃成员 / 角色查询使用 inner join `workspaces`，避免孤儿 membership 泄漏；`GetNicknames` 使用
   与基线相同的 `NULLIF(trim(config ->> 'nickname'), '')` 语义，空 / 空白昵称不出现在 map。
 
@@ -394,8 +413,12 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
 - `AcceptInvitation` 在事务中按 token 锁定行：`status != 'pending'` 返回
   `ErrInvitationNotPending`（覆盖重复接受、已撤销、已过期状态）；`expires_at != nil && now >=
   expires_at` 返回 `ErrInvitationExpired`（与 SQL 的 `expires_at > now` 严格边界一致）；
-  单次邀请原子置为 `accepted`，可复用链接保持 `pending` 并可被多次接受；未知 token 返回
-  `(nil, nil)`。失败路径不改变状态。加入成员、审计日志与邮件发送不在 store 内，见 §6。
+  有 email 的邀请在事务内读取 `users.email` 并忽略大小写比对，不匹配（含用户无 email 或
+  用户不存在）返回 `ErrInvitationEmailMismatch` 且不改状态。校验通过后在同一事务内加入
+  workspace：缺 membership 插入邀请角色、`deleted_at IS NOT NULL` 墓碑复活并写入邀请角色
+  （刷新 `joined_at`/`updated_at`）、已活跃 membership 原样复用（不降级既有角色）。单次邀请
+  原子置为 `accepted`，可复用链接保持 `pending` 并可被多次接受；未知 token 返回 `(nil, nil)`。
+  任一步失败整体回滚（含 membership 与状态）。审计日志、通知与邮件发送不在 store 内，见 §6。
 
 ### 3.6 与基线模型的刻意差异 / 边界
 
@@ -417,20 +440,17 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
    `Responsibilities` 的 SQL NULL 映射为 nil；`workspaces.settings` 与
    `workspace_members.config` 是 JSONB，SQL NULL、JSON `null`、数组 / 标量等非对象值解码为 nil map；
    对象 JSON 解码为 `map[string]any`（空对象 `{}` 解码为非 nil 空 map）。
-6. **跨域副作用未实现**：`removeMember` 在基线还清理 `devices`（离开成员的 private/shared-from-personal 设备）、
-   `resource_permissions`（成员 grant）、`project_members` 与 `tasks.assignee_user_id`；这些跨
-   identity/project/task 领域的清理应在 app/wiring 编排或后续任务实现，本 store 只负责
-   `workspace_members` 与 workspace-owned `workspace_team_members`。`WorkspaceModel.delete`
-   的 pending `agentHistoryJobs` 转移守卫也未在此引入（需要 agent 域协作）。
-7. **剩余方法缺口**：未实现 `workspaceTeam` 完整 API（仅 create 所需的默认 team 种子与
-   removeMember 的 team 清理）、邀请 / 分享链接方法
-   （`createInvitation`/`findInvitationByToken`/`listPendingInvitations`/`createLinkInvitation`/
-   `listLinkInvitations`/`countLinkInvitations`/`revokeLinkInvitation`/`revokeInvitation`/
-   `updateInvitationStatus`）、`workspaceAuditLog`、`workspaceUserSettings`、`searchAssignableMembers`、
+6. **跨域清理已落 store 事务**：`removeMember` / `leaveMember` 的 devices、
+   resource_permissions、project_members、workspace_team_members、tasks.assignee_user_id 清理
+   与 `WorkspaceModel.delete` 的 pending agent-transfer 守卫均已在 store 内与 membership 写同一
+   事务实现（基线 devices 删除在事务外，本层收紧为事务内回滚；`agent_history_jobs` 仅阻塞
+   `status='pending' AND type='transfer'`）。审计日志、邮件、在线 gateway socket 反注册与
+   其他领域副作用仍未在 store 内实现。
+7. **剩余方法缺口**：未实现 `workspaceAuditLog`、`searchAssignableMembers`、
    `listRemovedMembers`（含 users join 与 audit log 归因）、`getSettings`/`updateSettings`/
-   owner-only `downgradeToFree`/`setGracePeriod` 与 API-key/connector 设置助手。
-   cloud router 的 “管理员不能通过 remove 移除自己（使用 leave）” 策略也未单独建模；本层
-   `RemoveMember` 与基线模型一致，只阻止移除 primary owner，self-leave 留给后续 app/API。
+   owner-only `downgradeToFree`/`setGracePeriod` 与 API-key/connector 设置助手。邀请接受
+   已接入 membership 写入，但 audit log / 邮件 / 通知 / 限流等跨域编排仍由 app/wiring 或后续
+   任务补齐。
 8. **结果顺序**：`ListMembers` 按 `user_id ASC` 提供确定性顺序（基线未规定）；`ListUserWorkspaces`
    保留 `updated_at DESC`；`ListOwnedWorkspaceIDs` 按 `created_at ASC, id ASC`。基线未规定排序处
    只增加确定 tie-break，不改变过滤集合。
@@ -441,11 +461,11 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
    workspace 作用域更新并返回更新后的行（`(nil, nil)` 表示不存在或不在该 workspace）。
 10. **Invitation 接受语义**：基线 `WorkspaceMemberModel` 只提供状态写方法，没有接受流程；本层
     `AcceptInvitation` 把 schema 注释的“单次邀请接受后 `accepted`、分享链接保持 `pending`”与
-    过期边界固化为单个事务。`CreateInvitation` 使用 crypto/rand 的 `kernel.NewNanoID(32)` 生成
-    token（基线普通邀请用非安全 `nanoid(32)`、链接用安全 `secureNanoid(32)`）；`expiresAt` 用
-    精确 `+7*24h` 而非 JS `setDate(getDate()+7)` 的本地日历日。基线 `revokeInvitation` /
-    `updateInvitationStatus` / 接受状态写均不改 `updated_at`；本层保持该行为，仅
-    `RevokeLinkInvitation` 写 `updated_at`（与基线一致）。
+    过期边界、邮箱归属校验、membership 创建/复活/复用固化为单个事务。`CreateInvitation` 使用
+    crypto/rand 的 `kernel.NewNanoID(32)` 生成 token（基线普通邀请用非安全 `nanoid(32)`、链接用
+    安全 `secureNanoid(32)`）；`expiresAt` 用精确 `+7*24h` 而非 JS `setDate(getDate()+7)` 的本地
+    日历日。基线 `revokeInvitation` / `updateInvitationStatus` / 接受状态写均不改 `updated_at`；
+    本层保持该行为，仅 `RevokeLinkInvitation` 写 `updated_at`（与基线一致）。
 11. **UserSettings 合并与默认值**：`UpdatePreference` 逐层复刻基线合并（顶层替换、override map
     深一层、notification 逐 channel/category/platform 合并），但 Go 的 `map[string]any` 无
     JS `undefined`，因此“key 不存在”与“显式 nil（JSON null）”由调用方区分；`GetPreference` 对
@@ -479,8 +499,9 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
   - `ErrDatabase`（其他数据库错误；`SQLState` 仍保留在 typed error 字段中）。
 - 业务哨兵：`ErrNilDB`、`ErrInvalidInput`、`ErrNotFound`、`ErrPermissionDenied`、
   `ErrScopeMismatch`、`ErrInvalidRole`、`ErrSamePrimaryOwner`、`ErrTargetNotMember`、
-  `ErrTargetNotAdmin`、`ErrOwnerCannotBeRemoved`、`ErrOwnerCannotBeDemoted`、
-  `ErrInvitationNotPending`、`ErrInvitationExpired`、`ErrInvalidInvitationStatus`。
+  `ErrTargetNotAdmin`、`ErrOwnerCannotBeRemoved`、`ErrOwnerCannotLeave`、`ErrOwnerCannotBeDemoted`、
+  `ErrCannotRemoveSelf`、`ErrPendingAgentTransfer`、`ErrInvitationNotPending`、
+  `ErrInvitationExpired`、`ErrInvitationEmailMismatch`、`ErrInvalidInvitationStatus`。
 - `context.Canceled` / `context.DeadlineExceeded` 以 `%w` 原样传播（`errors.Is(err, context.Canceled)`
   为 true），不会伪装成 not-found 或 database failure。`nil *sql.DB`（或 nil store）在全部
   导出操作返回 `ErrNilDB`。
@@ -555,10 +576,23 @@ func (s *WorkspaceInvitationStore) AcceptInvitation(ctx, token string) (*Workspa
     （单次与链接、`expires_at == now`）、已撤销 / 已过期状态接受拒绝、pin 跨 workspace 不泄漏。
   - `TestWorkspaceInvitationStoreNilDBAndCanceledContext`：全部导出方法 nil DB、context cancel、
     未 pin 空 workspace、pin 冲突、`workspace_invitations_expiry_required` 真实 CHECK 23514。
+- `workspace_lifecycle_test.go`（L3-C）
+  - `TestWorkspaceInvitationStoreAcceptJoinsWorkspaceAndGuards`：邮箱大小写匹配 / 不匹配拒绝且
+    邀请保持 pending、单次邀请接受创建 membership 与角色/时间、重复接受 `ErrInvitationNotPending`、
+    reusable 链接复用已有活跃角色不变并幂等加入新成员、过期/撤销/未知 token 拒绝且无 membership、
+    缺失 user 触发 FK 回滚、状态更新失败触发整个事务回滚（membership 不残留）。
+  - `TestWorkspaceMemberStoreLeaveRemoveCrossDomainCleanupAndGuards`：self-remove / owner remove /
+    owner leave / 非成员 leave / 跨 scope 拒绝、viewer 降级清任务、remove/leave 清 devices
+    （仅 private/shared）、resource_permissions、project_members、workspace_team_members、
+    tasks 并保留其他 workspace 与其他成员数据、幂等重复操作、强失败触发跨域清理与 membership
+    全量回滚、所有权转移后旧 owner 可 leave 而新 owner 受保护。
+  - `TestWorkspaceStoreDeletePendingAgentTransferGuard`：source/target pending transfer 阻塞删除、
+    非 owner 删除影响 0 行、completed transfer 与 pending copy 不阻塞、删除后 workspace 消失。
 - `errors_internal_test.go`：SQLSTATE / 约束名到 typed error 与哨兵的映射（无需 DB），及错误
   消息不包含驱动值 / SQL。
-- `fixtures_test.go`：表清理（含 settings / invitations）、user seed、直接 workspace/member
-  seed、固定 clock、membership/row 计数 helper。
+- `fixtures_test.go`：表清理（含 settings / invitations / audit / project / task / device /
+  agent_history_jobs）、user seed（含带 email）、直接 workspace/member seed、固定 clock、
+  membership/row 计数 helper。
 
 运行门禁（真实 PG，串行）：
 
@@ -578,10 +612,9 @@ make gen-check
 
 - proto/ConnectRPC/tRPC/OpenAPI handler、鉴权中间件与 API 路由接线（不在 store 任务范围；
   L3-33 未新增 proto/RPC）。
-- **邀请跨域编排缺口**：`AcceptInvitation` 只做邀请行的状态流转（单次→`accepted`、链接保持
-  `pending`）；邀请接受时实际调用 `WorkspaceMemberStore.AddMember` 加入 workspace、写入
-  `workspace_audit_logs`（`member.joined` / `invitation.revoked` 等）、发送/重发邀请邮件、
-  通知与限流均在 app/wiring 层实现。`listPendingInvitations` 的邀请人展示、链接接受次数统计
+- **邀请跨域编排缺口**：`AcceptInvitation` 已在事务内加入 membership，但 `workspace_audit_logs`
+  （`member.joined` / `invitation.revoked` 等）、发送/重发邀请邮件、通知与限流仍由 app/wiring 或
+  后续任务实现。`listPendingInvitations` 的邀请人展示、链接接受次数统计
   （`countJoinsByInvitation` 依赖 audit log）同样未在 store 内实现。
 - **UserSettings 缺口**：基线中的便捷写 helper（`setWorktreeModeDir`、
   `setHeteroPlanModeDir`、`setHeteroPermissionModeDir`、`initializeSidebar`）未单独暴露，调用方可
@@ -590,8 +623,9 @@ make gen-check
   其他域消费（schema 注释仍为预留列）；团队 / 成员操作未写审计日志。
 - `workspace_audit_log` 模型、`searchAssignableMembers` 的 users + `messengerAccountLinks` 目录
   搜索、`listRemovedMembers` 的 users join + audit log 归因（audit 域依赖）未实现。
-- `removeMember` 的跨域设备 / 权限 grant/project member/task assignee 清理，及 workspace 删除的
-  pending agent-transfer 守卫；由 app/wiring 或后续领域任务编排。
+- `removeMember` / `leaveWorkspace` 的跨域设备 / 权限 grant / project member / task assignee
+  清理及 workspace 删除的 pending agent-transfer 守卫已在 store 事务内实现；在线 gateway
+  socket 反注册与其他领域审计/通知仍由后续 wiring 补齐。
 - `WorkspaceStore` 的 `workspace.settings` 完整写操作（`updateSettings`、API-key/connector
   member policy、`downgradeToFree`、`setGracePeriod`）；本层已完整读映射 `settings` 并在创建时
   支持可选初始 JSON。

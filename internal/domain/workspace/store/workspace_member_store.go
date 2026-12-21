@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -503,8 +504,20 @@ func (s *WorkspaceMemberStore) UpdateMemberRole(
 	if err != nil {
 		return 0, mapDBError("read workspace member role update count", ctx, err)
 	}
+	if affected > 0 && role == core.RoleViewer {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE tasks
+			SET assignee_user_id = NULL, updated_at = $3
+			WHERE workspace_id = $1 AND assignee_user_id = $2`,
+			targetWorkspaceID,
+			userID,
+			s.now(),
+		); err != nil {
+			return 0, mapDBError("clear tasks assigned to downgraded viewer", ctx, err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
-		return 0, mapDBError("commit update workspace member role", ctx, err)
+		return 0, mapDBError("commit update member role", ctx, err)
 	}
 	return affected, nil
 }
@@ -621,10 +634,21 @@ func (s *WorkspaceMemberStore) UpdateMemberProfile(
 	return updated, nil
 }
 
-// RemoveMember soft-deletes an active non-owner membership, clears its
-// workspace profile, and drops its workspace team memberships in the same
-// transaction. Removing the primary owner is rejected; a missing or already
-// removed member is an idempotent no-op.
+// RemoveMember soft-deletes an active non-primary-owner membership, clears its
+// workspace profile, and cleans the member's workspace-owned cross-domain rows
+// in one transaction:
+//
+//   - devices: private enrollments and devices shared from the member's
+//     personal list are deleted; public machines enrolled directly stay;
+//   - resource_permissions: the member's collaborator grants are deleted;
+//   - project_members: the member's project overrides are deleted;
+//   - workspace_team_members: the member's team memberships are deleted;
+//   - tasks: assignee_user_id is cleared for tasks in this workspace.
+//
+// Devices, grants, project membership, tasks, teams, and memberships in other
+// workspaces are untouched. Removing the primary owner is rejected, a manager
+// cannot remove themselves through this method (use LeaveWorkspace), and a
+// missing or already removed member is an idempotent no-op.
 func (s *WorkspaceMemberStore) RemoveMember(
 	ctx context.Context,
 	workspaceID string,
@@ -680,9 +704,98 @@ func (s *WorkspaceMemberStore) RemoveMember(
 	if isPrimaryOwner {
 		return RemoveMemberResult{}, ErrOwnerCannotBeRemoved
 	}
+	if userID == s.userID {
+		return RemoveMemberResult{}, ErrCannotRemoveSelf
+	}
 
-	now := s.now()
-	result, err := tx.ExecContext(ctx, `
+	result, err := cleanupMembership(
+		ctx, tx, targetWorkspaceID, userID, s.now(),
+	)
+	if err != nil {
+		return RemoveMemberResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return RemoveMemberResult{}, mapDBError("commit remove workspace member", ctx, err)
+	}
+	return result, nil
+}
+
+// LeaveWorkspace removes the store's own UserID from the workspace with the
+// same profile/team/device/grant/project/task cleanup as RemoveMember. The
+// primary owner cannot leave (ownership must be transferred first); a missing
+// membership is rejected and an already-left membership is an idempotent
+// no-op.
+func (s *WorkspaceMemberStore) LeaveWorkspace(
+	ctx context.Context,
+	workspaceID string,
+) (RemoveMemberResult, error) {
+	if s == nil || s.db == nil {
+		return RemoveMemberResult{}, ErrNilDB
+	}
+	if err := contextError("leave workspace", ctx); err != nil {
+		return RemoveMemberResult{}, err
+	}
+	targetWorkspaceID, err := s.scopedWorkspaceID(workspaceID)
+	if err != nil {
+		return RemoveMemberResult{}, err
+	}
+	if strings.TrimSpace(s.userID) == "" {
+		return RemoveMemberResult{}, fmt.Errorf("%w: actor is not an active workspace member", ErrPermissionDenied)
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("begin leave workspace transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var deletedAt sql.NullTime
+	var isPrimaryOwner bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT wm.deleted_at, (w.primary_owner_id = wm.user_id)
+		FROM workspace_members wm
+		INNER JOIN workspaces w ON w.id = wm.workspace_id
+		WHERE wm.workspace_id = $1 AND wm.user_id = $2
+		FOR UPDATE OF wm`,
+		targetWorkspaceID,
+		s.userID,
+	).Scan(&deletedAt, &isPrimaryOwner)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return RemoveMemberResult{}, fmt.Errorf("%w: actor is not an active workspace member", ErrPermissionDenied)
+		}
+		return RemoveMemberResult{}, mapDBError("read workspace membership for leave", ctx, err)
+	}
+	if deletedAt.Valid {
+		return RemoveMemberResult{}, nil
+	}
+	if isPrimaryOwner {
+		return RemoveMemberResult{}, ErrOwnerCannotLeave
+	}
+
+	result, err := cleanupMembership(
+		ctx, tx, targetWorkspaceID, s.userID, s.now(),
+	)
+	if err != nil {
+		return RemoveMemberResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return RemoveMemberResult{}, mapDBError("commit leave workspace", ctx, err)
+	}
+	return result, nil
+}
+
+// cleanupMembership performs the departure writes after the caller has locked
+// and validated the membership row. Every statement participates in the
+// caller's transaction so a failure rolls back the whole departure.
+func cleanupMembership(
+	ctx context.Context,
+	tx *sql.Tx,
+	workspaceID string,
+	userID string,
+	now time.Time,
+) (RemoveMemberResult, error) {
+	updateResult, err := tx.ExecContext(ctx, `
 		UPDATE workspace_members
 		SET deleted_at = $3,
 			updated_at = $3,
@@ -690,14 +803,14 @@ func (s *WorkspaceMemberStore) RemoveMember(
 			responsibilities = NULL,
 			config = '{}'::jsonb
 		WHERE workspace_id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-		targetWorkspaceID,
+		workspaceID,
 		userID,
 		now,
 	)
 	if err != nil {
 		return RemoveMemberResult{}, mapDBError("soft-delete workspace member", ctx, err)
 	}
-	affected, err := result.RowsAffected()
+	affected, err := updateResult.RowsAffected()
 	if err != nil {
 		return RemoveMemberResult{}, mapDBError("read workspace member removal count", ctx, err)
 	}
@@ -705,10 +818,68 @@ func (s *WorkspaceMemberStore) RemoveMember(
 		return RemoveMemberResult{}, nil
 	}
 
+	deviceRows, err := tx.QueryContext(ctx, `
+		DELETE FROM devices
+		WHERE workspace_id = $1
+			AND user_id = $2
+			AND (visibility = 'private' OR shared_from_device_id IS NOT NULL)
+		RETURNING device_id`,
+		workspaceID,
+		userID,
+	)
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("remove departing member devices", ctx, err)
+	}
+	removedDevices := make([]string, 0)
+	for deviceRows.Next() {
+		var deviceID string
+		if scanErr := deviceRows.Scan(&deviceID); scanErr != nil {
+			_ = deviceRows.Close()
+			return RemoveMemberResult{}, mapDBError("scan removed departing member device", ctx, scanErr)
+		}
+		removedDevices = append(removedDevices, deviceID)
+	}
+	if err := deviceRows.Err(); err != nil {
+		_ = deviceRows.Close()
+		return RemoveMemberResult{}, mapDBError("iterate removed departing member devices", ctx, err)
+	}
+	if err := deviceRows.Close(); err != nil {
+		return RemoveMemberResult{}, mapDBError("close removed departing member devices", ctx, err)
+	}
+	sort.Strings(removedDevices)
+
+	permissionResult, err := tx.ExecContext(ctx, `
+		DELETE FROM resource_permissions
+		WHERE workspace_id = $1 AND user_id = $2`,
+		workspaceID,
+		userID,
+	)
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("remove departing member resource permissions", ctx, err)
+	}
+	permissionsRemoved, err := permissionResult.RowsAffected()
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("read removed resource permission count", ctx, err)
+	}
+
+	projectResult, err := tx.ExecContext(ctx, `
+		DELETE FROM project_members
+		WHERE workspace_id = $1 AND user_id = $2`,
+		workspaceID,
+		userID,
+	)
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("remove departing member project memberships", ctx, err)
+	}
+	projectsRemoved, err := projectResult.RowsAffected()
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("read removed project membership count", ctx, err)
+	}
+
 	teamResult, err := tx.ExecContext(ctx, `
 		DELETE FROM workspace_team_members
 		WHERE workspace_id = $1 AND user_id = $2`,
-		targetWorkspaceID,
+		workspaceID,
 		userID,
 	)
 	if err != nil {
@@ -719,10 +890,30 @@ func (s *WorkspaceMemberStore) RemoveMember(
 		return RemoveMemberResult{}, mapDBError("read team membership removal count", ctx, err)
 	}
 
-	if err := tx.Commit(); err != nil {
-		return RemoveMemberResult{}, mapDBError("commit remove workspace member", ctx, err)
+	taskResult, err := tx.ExecContext(ctx, `
+		UPDATE tasks
+		SET assignee_user_id = NULL, updated_at = $3
+		WHERE workspace_id = $1 AND assignee_user_id = $2`,
+		workspaceID,
+		userID,
+		now,
+	)
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("clear departing member task assignments", ctx, err)
 	}
-	return RemoveMemberResult{Removed: true, TeamMembershipsRemoved: teamCount}, nil
+	tasksCleared, err := taskResult.RowsAffected()
+	if err != nil {
+		return RemoveMemberResult{}, mapDBError("read cleared task assignment count", ctx, err)
+	}
+
+	return RemoveMemberResult{
+		Removed:                    true,
+		TeamMembershipsRemoved:     teamCount,
+		RemovedDeviceIDs:           removedDevices,
+		ResourcePermissionsRemoved: permissionsRemoved,
+		ProjectMembersRemoved:      projectsRemoved,
+		TaskAssignmentsCleared:     tasksCleared,
+	}, nil
 }
 
 // RestoreRemovedMember revives a deleted_at tombstone with role. It returns

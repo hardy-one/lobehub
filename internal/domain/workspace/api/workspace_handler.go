@@ -11,6 +11,7 @@ import (
 
 	workspacev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace"
 	workspacev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace/workspacev1connect"
+	workspaceapp "github.com/hardy-one/lobehub-native/internal/domain/workspace/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/workspace/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/workspace/store"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
@@ -27,14 +28,22 @@ const (
 // context by the edge authn layer; request messages never carry a caller
 // identity. A new scoped store pair is constructed for every request.
 type WorkspaceHandler struct {
-	db *sql.DB
+	db        *sql.DB
+	lifecycle *workspaceapp.LifecycleService
 }
 
 var _ workspacev1connect.WorkspaceServiceHandler = (*WorkspaceHandler)(nil)
 
 // NewWorkspaceHandler builds a handler over the PostgreSQL pool.
 func NewWorkspaceHandler(db *sql.DB) *WorkspaceHandler {
-	return &WorkspaceHandler{db: db}
+	return &WorkspaceHandler{db: db, lifecycle: workspaceapp.NewLifecycleService(db)}
+}
+
+func appActor(actor *kernel.ActorContext) workspaceapp.Actor {
+	if actor == nil {
+		return workspaceapp.Actor{}
+	}
+	return workspaceapp.Actor{UserID: actor.UserID(), WorkspaceID: actor.WorkspaceID()}
 }
 
 // Handler returns the ConnectRPC mount path and HTTP handler for this service.
@@ -412,7 +421,7 @@ func (h *WorkspaceHandler) DeleteWorkspace(ctx context.Context, req *connect.Req
 	if role != core.RoleOwner || record.PrimaryOwnerID != actor.UserID() {
 		return nil, newConnectError(connect.CodePermissionDenied, "only the primary owner can delete a workspace")
 	}
-	deleted, err := h.workspaceStore(actor).Delete(ctx, workspaceID)
+	deleted, err := h.lifecycle.DeleteWorkspace(ctx, appActor(actor), workspaceID)
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
@@ -649,12 +658,36 @@ func (h *WorkspaceHandler) RemoveWorkspaceMember(ctx context.Context, req *conne
 	if userID == "" {
 		return nil, invalidArgument("userId is required")
 	}
-	result, err := h.memberStore(actor).RemoveMember(ctx, workspaceID, userID)
+	result, err := h.lifecycle.RemoveMember(ctx, appActor(actor), workspaceID, userID)
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}
 	return connect.NewResponse(&workspacev1.RemoveWorkspaceMemberResponse{
 		Removed:                result.Removed,
+		TeamMembershipsRemoved: result.TeamMembershipsRemoved,
+	}), nil
+}
+
+// LeaveWorkspace removes the authenticated actor from the workspace.
+func (h *WorkspaceHandler) LeaveWorkspace(ctx context.Context, req *connect.Request[workspacev1.LeaveWorkspaceRequest]) (*connect.Response[workspacev1.LeaveWorkspaceResponse], error) {
+	actor, err := h.resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	workspaceID, err := effectiveWorkspaceID(req.Msg.GetWorkspaceId(), actor)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.lifecycle.LeaveWorkspace(ctx, appActor(actor), workspaceID)
+	if err != nil {
+		return nil, mapWorkspaceStoreError(err)
+	}
+	return connect.NewResponse(&workspacev1.LeaveWorkspaceResponse{
+		Left:                   result.Removed,
+		WorkspaceId:            workspaceID,
 		TeamMembershipsRemoved: result.TeamMembershipsRemoved,
 	}), nil
 }

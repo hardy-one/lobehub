@@ -290,6 +290,21 @@ pub struct RemoveWorkspaceMemberResponse {
     pub team_memberships_removed: i64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct LeaveWorkspaceRequest {
+    /// Workspace id. May be empty when the actor is scoped to a workspace.
+    #[prost(string, tag="1")]
+    pub workspace_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct LeaveWorkspaceResponse {
+    #[prost(bool, tag="1")]
+    pub left: bool,
+    #[prost(string, tag="2")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(int64, tag="3")]
+    pub team_memberships_removed: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RestoreWorkspaceMemberRequest {
     /// Workspace id. May be empty when the actor is scoped to a workspace.
     #[prost(string, tag="1")]

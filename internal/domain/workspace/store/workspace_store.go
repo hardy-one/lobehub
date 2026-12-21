@@ -396,8 +396,9 @@ func (s *WorkspaceStore) Update(
 }
 
 // Delete hard-deletes a workspace owned by the store's UserID. Workspace
-// rows have no soft-delete columns; foreign keys cascade. Non-owner callers
-// affect zero rows, matching WorkspaceModel.delete.
+// rows have no soft-delete columns; foreign keys cascade. A pending transfer
+// agent-history job referencing the workspace as its source or target blocks
+// deletion. Non-owner callers affect zero rows, matching WorkspaceModel.delete.
 func (s *WorkspaceStore) Delete(ctx context.Context, id string) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
@@ -411,7 +412,46 @@ func (s *WorkspaceStore) Delete(ctx context.Context, id string) (int64, error) {
 	if err := s.ensureScope(id); err != nil {
 		return 0, err
 	}
-	result, err := s.db.ExecContext(ctx,
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin delete workspace transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var lockedID string
+	err = tx.QueryRowContext(ctx, `
+		SELECT id FROM workspaces
+		WHERE id = $1 AND primary_owner_id = $2
+		FOR UPDATE`,
+		id,
+		s.userID,
+	).Scan(&lockedID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		return 0, mapDBError("lock workspace for delete", ctx, err)
+	}
+
+	var pendingTransfer bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_history_jobs
+			WHERE status = 'pending'
+				AND type = 'transfer'
+				AND (source_workspace_id = $1 OR target_workspace_id = $1)
+		)`,
+		id,
+	).Scan(&pendingTransfer)
+	if err != nil {
+		return 0, mapDBError("check pending workspace agent transfer", ctx, err)
+	}
+	if pendingTransfer {
+		return 0, ErrPendingAgentTransfer
+	}
+
+	result, err := tx.ExecContext(ctx,
 		`DELETE FROM workspaces WHERE id = $1 AND primary_owner_id = $2`,
 		id,
 		s.userID,
@@ -422,6 +462,9 @@ func (s *WorkspaceStore) Delete(ctx context.Context, id string) (int64, error) {
 	affected, err := result.RowsAffected()
 	if err != nil {
 		return 0, mapDBError("read delete workspace count", ctx, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit delete workspace", ctx, err)
 	}
 	return affected, nil
 }

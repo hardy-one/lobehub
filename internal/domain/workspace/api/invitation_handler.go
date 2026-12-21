@@ -331,7 +331,7 @@ func (h *WorkspaceHandler) AcceptWorkspaceInvitation(ctx context.Context, req *c
 	if err != nil {
 		return nil, err
 	}
-	record, err := h.invitationTokenStore(actor).AcceptInvitation(ctx, token)
+	record, err := h.lifecycle.AcceptInvitation(ctx, appActor(actor), token)
 	if err != nil {
 		return nil, mapWorkspaceStoreError(err)
 	}

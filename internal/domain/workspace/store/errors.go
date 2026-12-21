@@ -81,18 +81,30 @@ var (
 	// ErrOwnerCannotBeRemoved is returned when a member removal targets the
 	// primary owner.
 	ErrOwnerCannotBeRemoved = errors.New("workspace/store: primary owner cannot be removed")
+	// ErrOwnerCannotLeave is returned when the primary owner attempts to leave;
+	// ownership must be transferred first.
+	ErrOwnerCannotLeave = errors.New("workspace/store: primary owner cannot leave; transfer ownership first")
 	// ErrOwnerCannotBeDemoted is returned when a role update targets the
 	// primary owner.
 	ErrOwnerCannotBeDemoted = errors.New("workspace/store: primary owner role changes only through ownership transfer")
+	// ErrCannotRemoveSelf is returned when a manager targets their own
+	// membership through RemoveMember; leaving uses LeaveWorkspace.
+	ErrCannotRemoveSelf = errors.New("workspace/store: cannot remove yourself; leave the workspace instead")
 	// ErrInvitationNotPending is returned when accepting an invitation whose
 	// status is no longer pending.
 	ErrInvitationNotPending = errors.New("workspace/store: workspace invitation is not pending")
 	// ErrInvitationExpired is returned when accepting an invitation past its
 	// expires_at instant.
 	ErrInvitationExpired = errors.New("workspace/store: workspace invitation has expired")
+	// ErrInvitationEmailMismatch is returned when the authenticated user's
+	// email does not match the email addressed by a single-use invitation.
+	ErrInvitationEmailMismatch = errors.New("workspace/store: workspace invitation is addressed to another user")
 	// ErrInvalidInvitationStatus is returned for unsupported invitation status
 	// transitions.
 	ErrInvalidInvitationStatus = errors.New("workspace/store: invalid workspace invitation status")
+	// ErrPendingAgentTransfer is returned when deleting a workspace while a
+	// pending transfer agent-history job still references it.
+	ErrPendingAgentTransfer = errors.New("workspace/store: workspace has a pending agent transfer")
 )
 
 // Error is the typed error returned by store operations. Error() includes the

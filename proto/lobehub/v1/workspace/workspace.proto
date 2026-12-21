@@ -76,10 +76,15 @@ service WorkspaceService {
   rpc UpdateWorkspaceMemberProfile(UpdateWorkspaceMemberProfileRequest) returns (UpdateWorkspaceMemberProfileResponse);
 
   // Soft-deletes an active non-primary-owner membership, clears its profile
-  // and removes its workspace team memberships (baseline
-  // WorkspaceMemberModel.removeMember). Requires Admin/Owner.
+  // and cleans the member's workspace devices, collaborator grants, project
+  // memberships, team memberships and task assignments in one transaction
+  // (baseline WorkspaceMemberModel.removeMember). Requires Admin/Owner; a
+  // manager cannot remove themselves here (use LeaveWorkspace).
   rpc RemoveWorkspaceMember(RemoveWorkspaceMemberRequest) returns (RemoveWorkspaceMemberResponse);
 
+  // Removes the authenticated actor from the workspace with the same cleanup
+  // as RemoveWorkspaceMember. The primary owner cannot leave.
+  rpc LeaveWorkspace(LeaveWorkspaceRequest) returns (LeaveWorkspaceResponse);
   // Revives a soft-deleted membership with a new role (baseline
   // WorkspaceMemberModel.restoreMember). Requires Admin/Owner.
   rpc RestoreWorkspaceMember(RestoreWorkspaceMemberRequest) returns (RestoreWorkspaceMemberResponse);
@@ -187,9 +192,10 @@ service WorkspaceService {
   // Admin/Owner.
   rpc UpdateWorkspaceInvitationStatus(UpdateWorkspaceInvitationStatusRequest) returns (UpdateWorkspaceInvitationStatusResponse);
 
-  // Accepts an invitation token: a pending single-use invitation becomes
-  // accepted, while a reusable link stays pending. Membership insertion is
-  // left to a later app-layer flow.
+  // Accepts an invitation token and atomically creates or reuses the caller's
+  // workspace membership. A pending single-use invitation becomes accepted,
+  // while a reusable link stays pending; an email-addressed invitation only
+  // admits a user whose account email matches case-insensitively.
   rpc AcceptWorkspaceInvitation(AcceptWorkspaceInvitationRequest) returns (AcceptWorkspaceInvitationResponse);
 }
 
@@ -412,6 +418,17 @@ message RemoveWorkspaceMemberRequest {
 message RemoveWorkspaceMemberResponse {
   bool removed = 1;
   int64 team_memberships_removed = 2;
+}
+
+message LeaveWorkspaceRequest {
+  // Workspace id. May be empty when the actor is scoped to a workspace.
+  string workspace_id = 1;
+}
+
+message LeaveWorkspaceResponse {
+  bool left = 1;
+  string workspace_id = 2;
+  int64 team_memberships_removed = 3;
 }
 
 message RestoreWorkspaceMemberRequest {

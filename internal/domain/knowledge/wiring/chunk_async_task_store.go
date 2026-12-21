@@ -99,7 +99,8 @@ func (s *AsyncTaskStore) FindByID(
 }
 
 // Update patches the visible async task. Nil fields are not written; a non-nil
-// Error is stored as the baseline `{name, body: {detail}}` jsonb object.
+// Error is stored as the baseline `{name, body: {detail}}` jsonb object and a
+// non-nil Metadata replaces the jsonb metadata map.
 func (s *AsyncTaskStore) Update(
 	ctx context.Context,
 	taskID string,
@@ -119,6 +120,9 @@ func (s *AsyncTaskStore) Update(
 	}
 	if params.Error != nil {
 		patch.Error = store.SetOptionalAny(params.Error)
+	}
+	if params.Metadata != nil {
+		patch.Metadata = store.SetOptional(params.Metadata)
 	}
 	return s.newStore().UpdateTask(ctx, taskID, patch)
 }

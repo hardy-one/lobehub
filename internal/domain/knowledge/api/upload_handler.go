@@ -12,6 +12,7 @@ import (
 
 	knowledgev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
 	knowledgev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge/knowledgev1connect"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
@@ -54,6 +55,7 @@ type UploadServiceHandler struct {
 	urlAccessor   core.FileURLAccessor
 	now           func() time.Time
 	sessionTTL    time.Duration
+	ingest        *wiring.KnowledgeIngestService
 }
 
 var _ knowledgev1connect.UploadServiceHandler = (*UploadServiceHandler)(nil)
@@ -90,6 +92,12 @@ func WithUploadServiceSessionTTL(ttl time.Duration) UploadServiceHandlerOption {
 	}
 }
 
+// WithUploadServiceIngest injects the file-to-document ingest service invoked
+// after CompleteUpload settles a file. A nil service disables ingest.
+func WithUploadServiceIngest(ingest *wiring.KnowledgeIngestService) UploadServiceHandlerOption {
+	return func(h *UploadServiceHandler) { h.ingest = ingest }
+}
+
 // NewUploadServiceHandler builds a handler over the PostgreSQL pool. The
 // default object storage and URL accessor read S3_* from the process
 // environment when configured.
@@ -101,6 +109,7 @@ func NewUploadServiceHandler(
 		db:         db,
 		now:        time.Now,
 		sessionTTL: store.DefaultFileUploadSessionTTL,
+		ingest:     wiring.NewKnowledgeIngestService(db),
 	}
 	h.newStore = func(db *sql.DB, opts store.FileUploadStoreOptions) fileUploadStore {
 		return store.NewFileUploadStore(db, opts)
@@ -570,6 +579,16 @@ func (h *UploadServiceHandler) CompleteUpload(
 	if settled == nil || file == nil {
 		return nil, uploadNotFoundError()
 	}
+	if h.ingest != nil {
+		if _, err := h.ingest.IngestUploadedFile(
+			ctx,
+			app.Actor{UserID: actor.UserID(), WorkspaceID: actor.WorkspaceID()},
+			file.ID,
+			wiring.IngestFileOptions{},
+		); err != nil {
+			return nil, mapUploadError(err)
+		}
+	}
 	mappedUpload, err := mapUploadRecord(*settled)
 	if err != nil {
 		return nil, internalError()
@@ -879,6 +898,8 @@ func mapUploadError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrUploadNotFound):
 		return uploadNotFoundError()
+	case errors.Is(err, store.ErrFileNotFound):
+		return newConnectError(connect.CodeNotFound, "file not found")
 	case errors.Is(err, store.ErrUploadExpired):
 		return newConnectError(connect.CodeFailedPrecondition, "upload session has expired")
 	case errors.Is(err, store.ErrUploadInvalidTransition):

@@ -311,6 +311,22 @@ func (f *fakeSequenceDocumentStore) FindByIDFull(
 	return f.records[id], nil
 }
 
+func (f *fakeSequenceDocumentStore) FindByIDs(
+	_ context.Context,
+	ids []string,
+) ([]*store.DocumentRecord, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	result := make([]*store.DocumentRecord, 0, len(ids))
+	for _, id := range ids {
+		if rec, ok := f.records[id]; ok && rec != nil {
+			result = append(result, rec)
+		}
+	}
+	return result, nil
+}
+
 func (f *fakeSequenceDocumentStore) QueryDocuments(
 	_ context.Context,
 	_ store.QueryDocumentsParams,

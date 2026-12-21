@@ -48,6 +48,10 @@ func (f *fakeDocumentStore) FindByIDFull(_ context.Context, id string) (*store.D
 	return f.record, f.err
 }
 
+func (f *fakeDocumentStore) FindByIDs(_ context.Context, _ []string) ([]*store.DocumentRecord, error) {
+	return nil, f.err
+}
+
 func (f *fakeDocumentStore) QueryDocuments(
 	_ context.Context,
 	params store.QueryDocumentsParams,

@@ -11,6 +11,7 @@ import (
 	knowledgev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
 	knowledgev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge/knowledgev1connect"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
@@ -26,13 +27,30 @@ type knowledgeBaseStore interface {
 	Delete(ctx context.Context, id string) (int64, error)
 	AddFilesToKnowledgeBase(ctx context.Context, knowledgeBaseID string, fileIDs []string) ([]store.KnowledgeBaseFileRecord, error)
 	RemoveFilesFromKnowledgeBase(ctx context.Context, knowledgeBaseID string, ids []string) (int64, error)
+	SetVisibility(ctx context.Context, id string, visibility string) (bool, error)
+	TransferTo(ctx context.Context, id string, targetWorkspaceID *string, targetUserID string, targetVisibility *string) (string, error)
+	CopyToWorkspace(ctx context.Context, id string, targetWorkspaceID *string, targetUserID string, targetVisibility *string) (string, error)
+	ReorderItems(ctx context.Context, params store.ReorderKnowledgeItemsParams) (bool, error)
+	InspectDocumentTree(ctx context.Context, knowledgeBaseID string) (store.KnowledgeTreeHealth, error)
+	ReRootUnreachableDocuments(ctx context.Context, knowledgeBaseID string) (int64, error)
+	AgentSpaces(ctx context.Context) ([]store.AgentSpaceRecord, error)
+	HasForeignLinkedRows(ctx context.Context, id string) (bool, error)
 }
 
 type knowledgeBaseStoreFactory func(*sql.DB, store.KnowledgeBaseStoreOptions) knowledgeBaseStore
 
+// fileStore is the per-request file read surface consumed by the handler's
+// mixed knowledge-item accessibility check. *store.FileStore satisfies it.
+type fileStore interface {
+	FindByIDs(ctx context.Context, ids []string, fileScopes ...core.FileAccessScope) ([]*store.FileRecord, error)
+}
+
+type fileStoreFactory func(*sql.DB, store.FileStoreOptions) fileStore
+
 // documentStore is the per-request document read surface consumed by the
 type documentStore interface {
 	FindByIDFull(ctx context.Context, id string) (*store.DocumentRecord, error)
+	FindByIDs(ctx context.Context, ids []string) ([]*store.DocumentRecord, error)
 	QueryDocuments(ctx context.Context, params store.QueryDocumentsParams) (store.QueryDocumentsResult, error)
 	FolderBreadcrumb(ctx context.Context, slugOrID string) ([]store.FolderBreadcrumbItem, error)
 }
@@ -58,6 +76,7 @@ type KnowledgeBaseHandler struct {
 	db                  *sql.DB
 	newStore            knowledgeBaseStoreFactory
 	newDocumentStore    documentStoreFactory
+	newFileStore        fileStoreFactory
 	newHistoryStore     documentHistoryStoreFactory
 	newWriteContext     func(app.Actor) *app.DocumentWriteContext
 	canEditDocumentPage func(context.Context, app.Actor, string) (bool, error)
@@ -66,7 +85,10 @@ type KnowledgeBaseHandler struct {
 	now                 func() time.Time
 }
 
-var _ knowledgev1connect.KnowledgeServiceHandler = (*KnowledgeBaseHandler)(nil)
+var (
+	_ knowledgev1connect.KnowledgeServiceHandler        = (*KnowledgeBaseHandler)(nil)
+	_ knowledgev1connect.KnowledgeBaseOpsServiceHandler = (*KnowledgeBaseHandler)(nil)
+)
 
 // NewKnowledgeBaseHandler builds a handler over the PostgreSQL pool.
 func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
@@ -78,6 +100,9 @@ func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
 		},
 		newDocumentStore: func(db *sql.DB, opts store.DocumentStoreOptions) documentStore {
 			return store.NewDocumentStore(db, opts)
+		},
+		newFileStore: func(db *sql.DB, opts store.FileStoreOptions) fileStore {
+			return store.NewFileStore(db, opts)
 		},
 		newHistoryStore: func(db *sql.DB, opts store.DocumentHistoryStoreOptions) documentHistoryStore {
 			return store.NewDocumentHistoryStore(db, opts)
@@ -106,11 +131,30 @@ func (h *KnowledgeBaseHandler) Mount(mux *http.ServeMux, opts ...connect.Handler
 	mux.Handle(path, handler)
 }
 
+// OpsHandler returns the ConnectRPC mount path and HTTP handler for the
+// KnowledgeBaseOpsService (visibility, publish, transfer, copy, reorder,
+// tree repair/health, agent spaces).
+func (h *KnowledgeBaseHandler) OpsHandler(opts ...connect.HandlerOption) (string, http.Handler) {
+	return knowledgev1connect.NewKnowledgeBaseOpsServiceHandler(h, opts...)
+}
+
+// MountOps registers KnowledgeBaseOpsService on mux at its generated path.
+func (h *KnowledgeBaseHandler) MountOps(mux *http.ServeMux, opts ...connect.HandlerOption) {
+	if h == nil || mux == nil {
+		return
+	}
+	path, handler := h.OpsHandler(opts...)
+	mux.Handle(path, handler)
+}
+
 // CreateKnowledgeBase creates a knowledge base in the caller's scope and
 // returns its generated id.
 func (h *KnowledgeBaseHandler) CreateKnowledgeBase(ctx context.Context, req *connect.Request[knowledgev1.CreateKnowledgeBaseRequest]) (*connect.Response[knowledgev1.CreateKnowledgeBaseResponse], error) {
 	actor, err := h.resolveActor(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.assertScopedPermission(ctx, actor, knowledgeBaseCreatePermission); err != nil {
 		return nil, err
 	}
 	if req == nil || req.Msg == nil {
@@ -172,6 +216,9 @@ func (h *KnowledgeBaseHandler) GetKnowledgeBase(ctx context.Context, req *connec
 	if rec == nil {
 		return nil, notFoundError()
 	}
+	if err := h.assertKnowledgeBaseBrowsable(ctx, actor, id); err != nil {
+		return nil, err
+	}
 	message, err := mapKnowledgeBaseRecord(*rec)
 	if err != nil {
 		return nil, internalError()
@@ -198,16 +245,71 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(ctx context.Context, req *conn
 		}
 		options.Visibility = visibility
 	}
+	if err := h.requireWorkspaceMember(ctx, actor); err != nil {
+		return nil, err
+	}
 
 	records, err := h.requestStore(actor).Query(ctx, options)
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
-	messages, err := mapKnowledgeBaseRecords(records)
+	messages, err := h.mapKnowledgeBaseList(ctx, actor, records)
 	if err != nil {
-		return nil, internalError()
+		return nil, err
 	}
 	return connect.NewResponse(&knowledgev1.ListKnowledgeBasesResponse{KnowledgeBases: messages}), nil
+}
+
+// mapKnowledgeBaseList mirrors getKnowledgeBases: restricted libraries are
+// filtered out, then workspace lists annotate memberRestricted (workspace-wide
+// `use` row) and permissionManageable (creator or knowledge_base:update:all).
+func (h *KnowledgeBaseHandler) mapKnowledgeBaseList(
+	ctx context.Context,
+	actor *kernel.ActorContext,
+	records []store.KnowledgeBaseRecord,
+) ([]*knowledgev1.KnowledgeBase, error) {
+	if actor == nil || actor.WorkspaceID() == "" {
+		return mapKnowledgeBaseRecords(records)
+	}
+	restrictedIDs, err := h.restrictedKnowledgeBaseIDs(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	restrictedSet := make(map[string]struct{}, len(restrictedIDs))
+	for _, id := range restrictedIDs {
+		restrictedSet[id] = struct{}{}
+	}
+	useLevelSet, err := h.useLevelKnowledgeBaseIDSet(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	hasAllScope, _, err := h.workspaceScopedPermissionMatches(
+		ctx, actor, knowledgeBaseUpdatePermission,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	messages := make([]*knowledgev1.KnowledgeBase, 0, len(records))
+	for i := range records {
+		rec := records[i]
+		if _, restricted := restrictedSet[rec.ID]; restricted {
+			continue
+		}
+		message, mapErr := mapKnowledgeBaseRecord(rec)
+		if mapErr != nil {
+			return nil, internalError()
+		}
+		memberRestricted := false
+		if _, ok := useLevelSet[rec.ID]; ok {
+			memberRestricted = true
+		}
+		permissionManageable := hasAllScope || rec.UserID == actor.UserID()
+		message.MemberRestricted = &memberRestricted
+		message.PermissionManageable = &permissionManageable
+		messages = append(messages, message)
+	}
+	return messages, nil
 }
 
 // UpdateKnowledgeBase patches the presentation fields of a visible knowledge
@@ -215,6 +317,9 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(ctx context.Context, req *conn
 func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(ctx context.Context, req *connect.Request[knowledgev1.UpdateKnowledgeBaseRequest]) (*connect.Response[knowledgev1.UpdateKnowledgeBaseResponse], error) {
 	actor, err := h.resolveActor(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.assertScopedPermission(ctx, actor, knowledgeBaseUpdatePermission); err != nil {
 		return nil, err
 	}
 	if req == nil || req.Msg == nil {
@@ -236,6 +341,9 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(ctx context.Context, req *con
 	}
 	if existing == nil {
 		return nil, notFoundError()
+	}
+	if err := h.assertKnowledgeBaseBrowsable(ctx, actor, id); err != nil {
+		return nil, err
 	}
 
 	value := msg.Value
@@ -271,6 +379,9 @@ func (h *KnowledgeBaseHandler) DeleteKnowledgeBase(ctx context.Context, req *con
 	if err != nil {
 		return nil, err
 	}
+	if err := h.assertScopedPermission(ctx, actor, knowledgeBaseDeletePermission); err != nil {
+		return nil, err
+	}
 	if req == nil || req.Msg == nil {
 		return nil, invalidArgument("request is required")
 	}
@@ -289,6 +400,9 @@ func (h *KnowledgeBaseHandler) DeleteKnowledgeBase(ctx context.Context, req *con
 	}
 	if existing.Type == "agent" || existing.Type == "project" {
 		return nil, permissionDenied("knowledge base belongs to an agent or project")
+	}
+	if err := h.assertKnowledgeBaseBrowsable(ctx, actor, id); err != nil {
+		return nil, err
 	}
 
 	deleted, err := st.Delete(ctx, id)
@@ -311,6 +425,9 @@ func (h *KnowledgeBaseHandler) DeleteAllKnowledgeBases(ctx context.Context, req 
 	if err != nil {
 		return nil, err
 	}
+	if err := h.assertScopedPermission(ctx, actor, knowledgeBaseDeletePermission); err != nil {
+		return nil, err
+	}
 	if req == nil || req.Msg == nil {
 		return nil, invalidArgument("request is required")
 	}
@@ -319,6 +436,24 @@ func (h *KnowledgeBaseHandler) DeleteAllKnowledgeBases(ctx context.Context, req 
 	records, err := st.Query(ctx, store.KnowledgeBaseQueryOptions{})
 	if err != nil {
 		return nil, mapStoreError(err)
+	}
+	if actor.WorkspaceID() != "" {
+		restrictedIDs, restrictedErr := h.restrictedKnowledgeBaseIDs(ctx, actor)
+		if restrictedErr != nil {
+			return nil, restrictedErr
+		}
+		restrictedSet := make(map[string]struct{}, len(restrictedIDs))
+		for _, id := range restrictedIDs {
+			restrictedSet[id] = struct{}{}
+		}
+		filtered := make([]store.KnowledgeBaseRecord, 0, len(records))
+		for _, rec := range records {
+			if _, restricted := restrictedSet[rec.ID]; restricted {
+				continue
+			}
+			filtered = append(filtered, rec)
+		}
+		records = filtered
 	}
 	var deleted int64
 	for _, rec := range records {
@@ -338,38 +473,7 @@ func (h *KnowledgeBaseHandler) AddFilesToKnowledgeBase(ctx context.Context, req 
 	if err != nil {
 		return nil, err
 	}
-	if req == nil || req.Msg == nil {
-		return nil, invalidArgument("request is required")
-	}
-	msg := req.Msg
-	knowledgeBaseID := msg.GetKnowledgeBaseId()
-	if knowledgeBaseID == "" {
-		return nil, invalidArgument("knowledgeBaseId is required")
-	}
-
-	st := h.requestStore(actor)
-	existing, err := st.FindByID(ctx, knowledgeBaseID)
-	if err != nil {
-		return nil, mapStoreError(err)
-	}
-	if existing == nil {
-		return nil, notFoundError()
-	}
-
-	records, err := st.AddFilesToKnowledgeBase(ctx, knowledgeBaseID, msg.GetIds())
-	if err != nil {
-		return nil, mapStoreError(err)
-	}
-	return connect.NewResponse(&knowledgev1.AddFilesToKnowledgeBaseResponse{
-		Files: mapKnowledgeBaseFileRecords(records),
-	}), nil
-}
-
-// RemoveFilesFromKnowledgeBase unlinks files and documents from a visible
-// knowledge base.
-func (h *KnowledgeBaseHandler) RemoveFilesFromKnowledgeBase(ctx context.Context, req *connect.Request[knowledgev1.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledgev1.RemoveFilesFromKnowledgeBaseResponse], error) {
-	actor, err := h.resolveActor(ctx)
-	if err != nil {
+	if err := h.assertScopedPermission(ctx, actor, knowledgeBaseUpdatePermission); err != nil {
 		return nil, err
 	}
 	if req == nil || req.Msg == nil {
@@ -388,6 +492,55 @@ func (h *KnowledgeBaseHandler) RemoveFilesFromKnowledgeBase(ctx context.Context,
 	}
 	if existing == nil {
 		return nil, notFoundError()
+	}
+	if err := h.assertKnowledgeBaseBrowsable(ctx, actor, knowledgeBaseID); err != nil {
+		return nil, err
+	}
+	if err := h.assertKnowledgeItemsAccessible(ctx, actor, msg.GetIds()); err != nil {
+		return nil, err
+	}
+
+	records, err := st.AddFilesToKnowledgeBase(ctx, knowledgeBaseID, msg.GetIds())
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	return connect.NewResponse(&knowledgev1.AddFilesToKnowledgeBaseResponse{
+		Files: mapKnowledgeBaseFileRecords(records),
+	}), nil
+}
+
+// RemoveFilesFromKnowledgeBase unlinks files and documents from a visible
+// knowledge base.
+func (h *KnowledgeBaseHandler) RemoveFilesFromKnowledgeBase(ctx context.Context, req *connect.Request[knowledgev1.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledgev1.RemoveFilesFromKnowledgeBaseResponse], error) {
+	actor, err := h.resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.assertScopedPermission(ctx, actor, knowledgeBaseUpdatePermission); err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	knowledgeBaseID := msg.GetKnowledgeBaseId()
+	if knowledgeBaseID == "" {
+		return nil, invalidArgument("knowledgeBaseId is required")
+	}
+
+	st := h.requestStore(actor)
+	existing, err := st.FindByID(ctx, knowledgeBaseID)
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	if existing == nil {
+		return nil, notFoundError()
+	}
+	if err := h.assertKnowledgeBaseBrowsable(ctx, actor, knowledgeBaseID); err != nil {
+		return nil, err
+	}
+	if err := h.assertKnowledgeItemsAccessible(ctx, actor, msg.GetIds()); err != nil {
+		return nil, err
 	}
 
 	removed, err := st.RemoveFilesFromKnowledgeBase(ctx, knowledgeBaseID, msg.GetIds())

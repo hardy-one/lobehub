@@ -260,6 +260,12 @@ message KnowledgeBase {
   google.protobuf.Timestamp accessed_at = 14;
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
+  // List-only workspace permission flags (baseline getKnowledgeBases): true
+  // when a workspace-wide `use` row restricts the library for ordinary
+  // members, and true when the caller may manage its permissions (creator or
+  // `knowledge_base:update:all`). Unset outside the workspace list response.
+  optional bool member_restricted = 17;
+  optional bool permission_manageable = 18;
 }
 
 // KnowledgeBaseFile mirrors a knowledge_base_files row returned by

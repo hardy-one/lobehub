@@ -44,6 +44,49 @@ type fakeKnowledgeBaseStore struct {
 	removeCount int64
 	removeIDs   []string
 	removeErr   error
+
+	setVisibilityCalled bool
+	setVisibilityID     string
+	setVisibilityValue  string
+	setVisibilityErr    error
+
+	transferCalled     bool
+	transferID         string
+	transferTargetWS   *string
+	transferTargetUser string
+	transferVisibility *string
+	transferResultID   string
+	transferErr        error
+
+	copyCalled     bool
+	copyID         string
+	copyTargetWS   *string
+	copyTargetUser string
+	copyVisibility *string
+	copyResultID   string
+	copyErr        error
+
+	reorderCalled bool
+	reorderParams store.ReorderKnowledgeItemsParams
+	reorderResult bool
+	reorderErr    error
+
+	treeHealth     store.KnowledgeTreeHealth
+	treeHealthErr  error
+	treeHealthID   string
+	treeHealthCall bool
+
+	repairCalled bool
+	repairID     string
+	repairResult int64
+	repairErr    error
+
+	agentSpaces    []store.AgentSpaceRecord
+	agentSpacesErr error
+
+	hasForeign    bool
+	hasForeignErr error
+	hasForeignID  string
 }
 
 func (f *fakeKnowledgeBaseStore) FindByID(_ context.Context, _ string, _ ...store.CallerAgentVisibility) (*store.KnowledgeBaseRecord, error) {
@@ -90,6 +133,91 @@ func (f *fakeKnowledgeBaseStore) AddFilesToKnowledgeBase(_ context.Context, _ st
 func (f *fakeKnowledgeBaseStore) RemoveFilesFromKnowledgeBase(_ context.Context, _ string, ids []string) (int64, error) {
 	f.removeIDs = append([]string{}, ids...)
 	return f.removeCount, f.removeErr
+}
+
+func (f *fakeKnowledgeBaseStore) SetVisibility(_ context.Context, id, visibility string) (bool, error) {
+	f.setVisibilityCalled = true
+	f.setVisibilityID = id
+	f.setVisibilityValue = visibility
+	return true, f.setVisibilityErr
+}
+
+func (f *fakeKnowledgeBaseStore) TransferTo(
+	_ context.Context,
+	id string,
+	targetWorkspaceID *string,
+	targetUserID string,
+	targetVisibility *string,
+) (string, error) {
+	f.transferCalled = true
+	f.transferID = id
+	f.transferTargetWS = targetWorkspaceID
+	f.transferTargetUser = targetUserID
+	f.transferVisibility = targetVisibility
+	if f.transferErr != nil {
+		return "", f.transferErr
+	}
+	if f.transferResultID == "" {
+		return id, nil
+	}
+	return f.transferResultID, nil
+}
+
+func (f *fakeKnowledgeBaseStore) CopyToWorkspace(
+	_ context.Context,
+	id string,
+	targetWorkspaceID *string,
+	targetUserID string,
+	targetVisibility *string,
+) (string, error) {
+	f.copyCalled = true
+	f.copyID = id
+	f.copyTargetWS = targetWorkspaceID
+	f.copyTargetUser = targetUserID
+	f.copyVisibility = targetVisibility
+	if f.copyErr != nil {
+		return "", f.copyErr
+	}
+	if f.copyResultID == "" {
+		return "kb_copied", nil
+	}
+	return f.copyResultID, nil
+}
+
+func (f *fakeKnowledgeBaseStore) ReorderItems(
+	_ context.Context,
+	params store.ReorderKnowledgeItemsParams,
+) (bool, error) {
+	f.reorderCalled = true
+	f.reorderParams = params
+	return f.reorderResult, f.reorderErr
+}
+
+func (f *fakeKnowledgeBaseStore) InspectDocumentTree(
+	_ context.Context,
+	knowledgeBaseID string,
+) (store.KnowledgeTreeHealth, error) {
+	f.treeHealthCall = true
+	f.treeHealthID = knowledgeBaseID
+	return f.treeHealth, f.treeHealthErr
+}
+
+func (f *fakeKnowledgeBaseStore) ReRootUnreachableDocuments(
+	_ context.Context,
+	knowledgeBaseID string,
+) (int64, error) {
+	f.repairCalled = true
+	f.repairID = knowledgeBaseID
+	return f.repairResult, f.repairErr
+}
+
+func (f *fakeKnowledgeBaseStore) AgentSpaces(_ context.Context) ([]store.AgentSpaceRecord, error) {
+	return f.agentSpaces, f.agentSpacesErr
+}
+
+func (f *fakeKnowledgeBaseStore) HasForeignLinkedRows(_ context.Context, id string) (bool, error) {
+	f.hasForeignID = id
+	return f.hasForeign, f.hasForeignErr
 }
 
 func mustTestActor(t *testing.T, userID, workspaceID string) *kernel.ActorContext {

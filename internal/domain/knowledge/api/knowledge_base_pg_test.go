@@ -399,6 +399,9 @@ func TestKnowledgeBaseServicePGWorkspaceScopeIsolationAndFiles(t *testing.T) {
 	insertUser(t, "user-3")
 	insertWorkspace(t, "ws-1", "user-1")
 	insertWorkspace(t, "ws-2", "user-3")
+	writeInsertMember(t, "ws-1", "user-1", "owner")
+	writeInsertMember(t, "ws-1", "user-2", "member")
+	writeInsertMember(t, "ws-2", "user-3", "owner")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -612,6 +615,9 @@ func TestKnowledgeBaseServicePGDeleteAllScope(t *testing.T) {
 	insertUser(t, "user-2")
 	insertWorkspace(t, "ws-1", "user-1")
 	insertWorkspace(t, "ws-2", "user-2")
+	writeInsertMember(t, "ws-1", "user-1", "owner")
+	writeInsertMember(t, "ws-1", "user-2", "member")
+	writeInsertMember(t, "ws-2", "user-2", "owner")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

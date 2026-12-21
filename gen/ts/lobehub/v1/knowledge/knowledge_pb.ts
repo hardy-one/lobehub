@@ -995,6 +995,21 @@ export class KnowledgeBase extends Message<KnowledgeBase> {
    */
   updatedAt?: Timestamp;
 
+  /**
+   * List-only workspace permission flags (baseline getKnowledgeBases): true
+   * when a workspace-wide `use` row restricts the library for ordinary
+   * members, and true when the caller may manage its permissions (creator or
+   * `knowledge_base:update:all`). Unset outside the workspace list response.
+   *
+   * @generated from field: optional bool member_restricted = 17;
+   */
+  memberRestricted?: boolean;
+
+  /**
+   * @generated from field: optional bool permission_manageable = 18;
+   */
+  permissionManageable?: boolean;
+
   constructor(data?: PartialMessage<KnowledgeBase>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1019,6 +1034,8 @@ export class KnowledgeBase extends Message<KnowledgeBase> {
     { no: 14, name: "accessed_at", kind: "message", T: Timestamp },
     { no: 15, name: "created_at", kind: "message", T: Timestamp },
     { no: 16, name: "updated_at", kind: "message", T: Timestamp },
+    { no: 17, name: "member_restricted", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+    { no: 18, name: "permission_manageable", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): KnowledgeBase {

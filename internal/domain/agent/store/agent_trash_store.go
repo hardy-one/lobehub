@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/agent/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
 )
 
 const messageTrashTitleLength = 120
@@ -572,7 +573,7 @@ func (s *AgentStore) EmptyTrash(ctx context.Context, deletedByUserID string) ([]
 	return ids, nil
 }
 
-func purgeAgentsTx(ctx context.Context, tx dbTX, op string, ids []string) error {
+func purgeAgentsTx(ctx context.Context, tx *sql.Tx, op string, ids []string) error {
 	sb := &queryBuilder{}
 	sessionIDs, err := queryStringColumn(ctx, tx, op, `
 		SELECT DISTINCT session_id FROM agents_to_sessions
@@ -582,7 +583,7 @@ func purgeAgentsTx(ctx context.Context, tx dbTX, op string, ids []string) error 
 	}
 
 	detachMessages := &queryBuilder{}
-	if err := execMapped(ctx, tx, op, `
+	detachedMessages, err := agentMessageFtsRowsByIDTx(ctx, tx, `
 		UPDATE messages SET agent_id = NULL
 		WHERE `+addInClause(detachMessages, "agent_id", ids)+`
 			AND EXISTS (
@@ -590,7 +591,22 @@ func purgeAgentsTx(ctx context.Context, tx dbTX, op string, ids []string) error 
 				WHERE t.id = messages.topic_id
 					AND t.group_id IS NULL
 					AND (t.agent_id IS NULL OR `+notInCondition(detachMessages, "t.agent_id", ids)+`)
-			)`, detachMessages.args...); err != nil {
+			)
+		RETURNING id, role, content, summary`, detachMessages.args...)
+	if err != nil {
+		return err
+	}
+	detachItems := make([]ftsoutbox.Item, 0, len(detachedMessages))
+	for messageID, row := range detachedMessages {
+		old := row
+		if len(ids) > 0 {
+			old.AgentID = &ids[0]
+		}
+		if item, ok := ftsoutbox.MessageUpdateItem(messageID, old, row); ok {
+			detachItems = append(detachItems, item)
+		}
+	}
+	if err := enqueueAgentFtsItemsTx(ctx, tx, detachItems); err != nil {
 		return err
 	}
 	detachThreads := &queryBuilder{}
@@ -638,9 +654,19 @@ func purgeAgentsTx(ctx context.Context, tx dbTX, op string, ids []string) error 
 		return err
 	}
 
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{AgentIDs: ids},
+	)
+	if err != nil {
+		return mapDBError(op+" collect cascade", ctx, err)
+	}
+
 	agents := &queryBuilder{}
 	if err := execMapped(ctx, tx, op,
 		"DELETE FROM agents WHERE "+addInClause(agents, "id", ids), agents.args...); err != nil {
+		return err
+	}
+	if err := enqueueAgentFtsItemsTx(ctx, tx, cascadeFtsItems(cascade)); err != nil {
 		return err
 	}
 

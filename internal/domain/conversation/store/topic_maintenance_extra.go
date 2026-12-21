@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // UpdateModelPin mirrors TopicModel.updateModelPin / topic.updateTopicModel:
@@ -176,6 +178,23 @@ func (s *TopicStore) BatchMoveTopics(
 		return BatchMoveTopicsResult{}, mapDBError("validate target agent", ctx, err)
 	}
 
+	oldTopicBuilder := &queryBuilder{}
+	oldTopicPlaceholders := make([]string, len(topicIDs))
+	for i, id := range topicIDs {
+		oldTopicPlaceholders[i] = oldTopicBuilder.add(id)
+	}
+	oldTopicScope := s.ownershipSQL(oldTopicBuilder)
+	oldTopics, err := queryTopicFtsSnapshotsTx(ctx, tx, fmt.Sprintf(`
+		SELECT id, agent_id, content, description, group_id, session_id, status,
+		       title, user_id, workspace_id
+		FROM topics
+		WHERE id IN (%s) AND %s
+		FOR UPDATE`, strings.Join(oldTopicPlaceholders, ", "), oldTopicScope),
+		oldTopicBuilder.args...)
+	if err != nil {
+		return BatchMoveTopicsResult{}, err
+	}
+
 	moveBuilder := &queryBuilder{}
 	placeholders := make([]string, len(topicIDs))
 	for i, id := range topicIDs {
@@ -207,6 +226,20 @@ func (s *TopicStore) BatchMoveTopics(
 		return BatchMoveTopicsResult{}, mapDBError("iterate moved topics", ctx, err)
 	}
 	_ = rows.Close()
+	outboxItems := make([]ftsoutbox.Item, 0, len(moved))
+	targetAgent := targetAgentID
+	for _, id := range moved {
+		old, ok := oldTopics[id]
+		if !ok {
+			continue
+		}
+		next := copyTopicSnapshot(old)
+		next.AgentID = &targetAgent
+		next.SessionID = nil
+		if item, ok := ftsoutbox.TopicUpdateItem(id, old, next); ok {
+			outboxItems = append(outboxItems, item)
+		}
+	}
 
 	if len(moved) > 0 {
 		if err := joinTopicAgentsToProjectsTx(ctx, tx, moved); err != nil {
@@ -225,12 +258,42 @@ func (s *TopicStore) BatchMoveTopics(
 			includeShareVisitor: s.includeShareVisitor,
 			now:                 s.now,
 		}).messageOwnershipSQL(messageBuilder)
+		oldMessageBuilder := &queryBuilder{}
+		oldMessagePlaceholders := make([]string, len(topicIDs))
+		for i, id := range topicIDs {
+			oldMessagePlaceholders[i] = oldMessageBuilder.add(id)
+		}
+		oldMessageScope := (&MessageStore{
+			db:                  s.db,
+			userID:              s.userID,
+			workspaceID:         s.workspaceID,
+			includeShareVisitor: s.includeShareVisitor,
+			now:                 s.now,
+		}).messageOwnershipSQL(oldMessageBuilder)
+		oldMessages, err := queryMessageFtsSnapshotsTx(ctx, tx, fmt.Sprintf(`
+			SELECT id, role, content, summary, agent_id, group_id, session_id,
+			       thread_id, topic_id, user_id, workspace_id
+			FROM messages
+			WHERE topic_id IN (%s) AND %s
+			FOR UPDATE`, strings.Join(oldMessagePlaceholders, ", "), oldMessageScope),
+			oldMessageBuilder.args...)
+		if err != nil {
+			return BatchMoveTopicsResult{}, err
+		}
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
 			UPDATE messages SET agent_id = %s, session_id = NULL
 			WHERE topic_id IN (%s) AND %s`,
 			messageAgent, strings.Join(messagePlaceholders, ", "), messageScope,
 		), messageBuilder.args...); err != nil {
 			return BatchMoveTopicsResult{}, mapDBError("move topic messages", ctx, err)
+		}
+		for id, old := range oldMessages {
+			next := copyMessageSnapshot(old)
+			next.AgentID = &targetAgent
+			next.SessionID = nil
+			if item, ok := ftsoutbox.MessageUpdateItem(id, old, next); ok {
+				outboxItems = append(outboxItems, item)
+			}
 		}
 
 		threadBuilder := &queryBuilder{}
@@ -247,6 +310,9 @@ func (s *TopicStore) BatchMoveTopics(
 		), threadBuilder.args...); err != nil {
 			return BatchMoveTopicsResult{}, mapDBError("move topic threads", ctx, err)
 		}
+	}
+	if err := ftsoutbox.EnqueueItemsTx(ctx, tx, outboxItems); err != nil {
+		return BatchMoveTopicsResult{}, mapDBError("enqueue batch move topics fts outbox", ctx, err)
 	}
 
 	movedGoals := []string{}
@@ -380,6 +446,11 @@ func (s *TopicStore) CancelRateLimitContinuation(
 	), updateBuilder.args...); err != nil {
 		return CancelRateLimitResult{}, mapDBError("cancel rate limit continuation", ctx, err)
 	}
+	if err := enqueueTopicIDsTx(
+		ctx, tx, []string{id}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return CancelRateLimitResult{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return CancelRateLimitResult{}, mapDBError("commit cancel rate limit continuation", ctx, err)
 	}
@@ -494,6 +565,11 @@ func (s *TopicStore) SettleRunningOperation(
 			), updateBuilder.args...); err != nil {
 				return SettleRunningOperationResult{}, mapDBError("correct settled topic", ctx, err)
 			}
+			if err := enqueueTopicIDsTx(
+				ctx, tx, []string{id}, queue.OutboxPriorityDefault,
+			); err != nil {
+				return SettleRunningOperationResult{}, err
+			}
 			if err := tx.Commit(); err != nil {
 				return SettleRunningOperationResult{}, mapDBError("commit settle correction", ctx, err)
 			}
@@ -603,6 +679,13 @@ func (s *TopicStore) SettleRunningOperation(
 		strings.Join(sets, ", "), updateID, updateScope,
 	), updateBuilder.args...); err != nil {
 		return SettleRunningOperationResult{}, mapDBError("settle running operation", ctx, err)
+	}
+	if isRoot && topicStatus.String == "running" && targetStatus != topicStatus.String {
+		if err := enqueueTopicIDsTx(
+			ctx, tx, []string{id}, queue.OutboxPriorityDefault,
+		); err != nil {
+			return SettleRunningOperationResult{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return SettleRunningOperationResult{}, mapDBError("commit settle running operation", ctx, err)

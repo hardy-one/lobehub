@@ -11,6 +11,7 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // GetPersona returns the latest persona document for one profile, or
@@ -172,20 +173,34 @@ func (s *UserMemoryStore) DeletePersona(
 		return false, ErrNilDB
 	}
 	profile = core.NormalizePersonaProfile(profile)
-	result, err := s.db.ExecContext(
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, mapWriteError("begin delete persona transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var deletedID string
+	err = tx.QueryRowContext(
 		ctx,
-		`DELETE FROM user_memory_persona_documents WHERE user_id = $1 AND profile = $2`,
+		`DELETE FROM user_memory_persona_documents WHERE user_id = $1 AND profile = $2 RETURNING id`,
 		s.userID,
 		profile,
-	)
+	).Scan(&deletedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, mapWriteError("delete persona", ctx, err)
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return false, mapWriteError("delete persona", ctx, err)
+	if err := enqueueMemoryEntityIDsTx(
+		ctx, tx, PersonaDocumentFtsOutboxEntity, []string{deletedID},
+		queue.OutboxPriorityDestructive,
+	); err != nil {
+		return false, err
 	}
-	return affected > 0, nil
+	if err := tx.Commit(); err != nil {
+		return false, mapWriteError("commit delete persona", ctx, err)
+	}
+	return true, nil
 }
 
 func (s *UserMemoryStore) upsertPersonaTx(
@@ -335,6 +350,12 @@ func (s *UserMemoryStore) upsertPersonaTx(
 		if err != nil {
 			return nil, mapWriteError("upsert persona", ctx, err)
 		}
+	}
+	if err := enqueueMemoryEntityIDsTx(
+		ctx, tx, PersonaDocumentFtsOutboxEntity, []string{document.ID},
+		queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
 	}
 
 	hasDiff := (params.DiffPersona != nil && *params.DiffPersona != "") ||

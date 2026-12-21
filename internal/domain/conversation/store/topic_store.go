@@ -66,7 +66,7 @@ func validateVisibility(op string, visibility *string) error {
 
 func (s *TopicStore) insertTopic(
 	ctx context.Context,
-	q dbTX,
+	tx *sql.Tx,
 	op string,
 	input CreateTopicInput,
 	now time.Time,
@@ -83,7 +83,7 @@ func (s *TopicStore) insertTopic(
 	sessionID := normalizeCreateReference(input.SessionID)
 	agentID := normalizeCreateReference(input.AgentID)
 	groupID := normalizeCreateReference(input.GroupID)
-	if err := s.validateReferences(ctx, q, op, topicReferences{
+	if err := s.validateReferences(ctx, tx, op, topicReferences{
 		SessionID: sessionID,
 		AgentID:   agentID,
 		GroupID:   groupID,
@@ -117,7 +117,7 @@ func (s *TopicStore) insertTopic(
 		workspaceID = s.workspaceID
 	}
 
-	row := q.QueryRowContext(ctx, fmt.Sprintf(`
+	row := tx.QueryRowContext(ctx, fmt.Sprintf(`
 		INSERT INTO topics (
 			id, session_id, user_id, favorite, title, created_at, updated_at,
 			client_id, accessed_at, history_summary, metadata, group_id,
@@ -168,6 +168,9 @@ func (s *TopicStore) insertTopic(
 	rec, err := scanTopic(row)
 	if err != nil {
 		return nil, mapDBError(op, ctx, err)
+	}
+	if err := enqueueTopicInsertTx(ctx, tx, rec); err != nil {
+		return nil, err
 	}
 	return rec, nil
 }

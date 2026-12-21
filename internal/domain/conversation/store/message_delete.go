@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 type messageTreeRow struct {
@@ -288,10 +290,21 @@ func (s *MessageStore) Delete(ctx context.Context, id string) (int64, error) {
 		`DELETE FROM messages WHERE %s AND messages.id IN (%s)`,
 		deleteScope, strings.Join(placeholders, ", "),
 	)
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{MessageIDs: deleteIDs},
+	)
+	if err != nil {
+		return 0, mapDBError("collect message delete cascade", ctx, err)
+	}
 	deletedIDs, err := queryStringIDsTx(
 		ctx, tx, "delete message", deleteQuery+" RETURNING id", deleteBuilder.args...,
 	)
 	if err != nil {
+		return 0, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
 		return 0, err
 	}
 	if err := removeTrashRowsForResourcesTx(
@@ -419,10 +432,21 @@ func (s *MessageStore) DeleteMany(ctx context.Context, ids []string) (int64, err
 		`DELETE FROM messages WHERE %s AND messages.id IN (%s)`,
 		deleteScope, strings.Join(placeholders, ", "),
 	)
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{MessageIDs: deleteIDs},
+	)
+	if err != nil {
+		return 0, mapDBError("collect messages delete cascade", ctx, err)
+	}
 	deletedIDs, err := queryStringIDsTx(
 		ctx, tx, "delete messages", deleteQuery+" RETURNING id", deleteBuilder.args...,
 	)
 	if err != nil {
+		return 0, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
 		return 0, err
 	}
 	if err := removeTrashRowsForResourcesTx(
@@ -456,10 +480,30 @@ func (s *MessageStore) DeleteAll(ctx context.Context) (int64, error) {
 	defer func() { _ = tx.Rollback() }()
 	deletedIDs, err := queryStringIDsTx(
 		ctx, tx, "delete all messages",
-		fmt.Sprintf(`DELETE FROM messages WHERE %s RETURNING id`, scope), b.args...,
+		fmt.Sprintf(`SELECT id FROM messages WHERE %s FOR UPDATE`, scope), b.args...,
 	)
 	if err != nil {
 		return 0, err
+	}
+	if len(deletedIDs) > 0 {
+		cascade, cascadeErr := ftsoutbox.CollectCascadeTx(
+			ctx, tx, ftsoutbox.CascadeSeed{MessageIDs: deletedIDs},
+		)
+		if cascadeErr != nil {
+			return 0, mapDBError("collect delete all message cascade", ctx, cascadeErr)
+		}
+		if _, deleteErr := tx.ExecContext(
+			ctx,
+			fmt.Sprintf(`DELETE FROM messages WHERE %s`, scope),
+			b.args...,
+		); deleteErr != nil {
+			return 0, mapDBError("delete all messages", ctx, deleteErr)
+		}
+		if err := enqueueMessageIDsTx(
+			ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+		); err != nil {
+			return 0, err
+		}
 	}
 	if err := removeTrashRowsForResourcesTx(
 		ctx, tx, "delete all messages", s.userID, s.workspaceID,
@@ -959,6 +1003,12 @@ func (s *MessageStore) purgeTx(
 	if len(removed) == 0 {
 		return []string{}, nil
 	}
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{MessageIDs: removed},
+	)
+	if err != nil {
+		return nil, mapDBError("collect purge message cascade", ctx, err)
+	}
 	if err := removeTrashRowsForResourcesTx(
 		ctx, tx, op, s.userID, s.workspaceID, core.TrashResourceTypeMessage, removed,
 	); err != nil {
@@ -969,6 +1019,11 @@ func (s *MessageStore) purgeTx(
 		`DELETE FROM messages WHERE `+addTextInClause(deleteBuilder, "id", removed),
 		deleteBuilder.args...); err != nil {
 		return nil, mapDBError(op, ctx, err)
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return nil, err
 	}
 	return removed, nil
 }

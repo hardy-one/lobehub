@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // Update applies patch to the visible live topic and returns the new row, or
@@ -181,12 +183,31 @@ func (s *TopicStore) Update(
 			return nil, err
 		}
 	}
+	needsOutbox := patch.Title.Set || patch.SessionID.Set || patch.Content.Set ||
+		patch.AgentID.Set || patch.GroupID.Set || patch.Description.Set || patch.Status.Set
+	var oldSnapshot *ftsoutbox.TopicSnapshot
+	if needsOutbox {
+		oldSnapshot, err = s.loadTopicFtsSnapshotTx(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if oldSnapshot == nil {
+			return nil, nil
+		}
+	}
 	rec, err := scanTopic(tx.QueryRowContext(ctx, query, b.args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, mapDBError("update topic", ctx, err)
+	}
+	if needsOutbox {
+		if err := enqueueTopicUpdateTx(
+			ctx, tx, id, *oldSnapshot, snapshotFromTopicRecord(rec),
+		); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, mapDBError("commit update topic", ctx, err)
@@ -280,11 +301,16 @@ func (s *TopicStore) MarkRead(ctx context.Context, id string) (*TopicRecord, err
 	if id == "" {
 		return nil, nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin mark topic read transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	updatedAt := b.add(s.now())
 	idExpr := b.add(id)
 	scope := s.ownershipSQL(b)
-	rec, err := scanTopic(s.db.QueryRowContext(ctx, fmt.Sprintf(
+	rec, err := scanTopic(tx.QueryRowContext(ctx, fmt.Sprintf(
 		`UPDATE topics SET status = 'active', updated_at = %s
 		 WHERE id = %s AND status = 'unread' AND %s RETURNING %s`,
 		updatedAt, idExpr, scope, topicColumns,
@@ -294,6 +320,14 @@ func (s *TopicStore) MarkRead(ctx context.Context, id string) (*TopicRecord, err
 	}
 	if err != nil {
 		return nil, mapDBError("mark topic read", ctx, err)
+	}
+	if err := enqueueTopicIDsTx(
+		ctx, tx, []string{rec.ID}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit mark topic read", ctx, err)
 	}
 	return rec, nil
 }

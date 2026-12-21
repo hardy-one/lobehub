@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 const importedTopicTitle = "Imported Topic"
@@ -93,6 +94,11 @@ func (s *TopicStore) ImportTopic(
 		userPlaceholder, workspacePlaceholder, nowPlaceholder, nowPlaceholder,
 	), topicBuilder.args...); err != nil {
 		return nil, mapDBError("insert imported topic", ctx, err)
+	}
+	if err := enqueueTopicIDsTx(
+		ctx, tx, []string{topicID}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
 	}
 
 	hasOriginalParent := false

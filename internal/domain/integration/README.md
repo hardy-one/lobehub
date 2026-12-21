@@ -25,8 +25,11 @@
   错误分类脱敏 / actor·workspace scope 透传）与 `lobe-calculator`、
   `lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、`lobe-task`、
   `builtin-goal`（alias `lobe-goal`）六个进程内 Go 工具；执行器只依赖本包定义并注入的
-  领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。详见 `tools/README.md` 与
-  `BUILTIN_TOOLS_L_DELIVERY.md`。
+  领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。LOBE-805 已补齐真实领域/PG
+  适配器与 `tools/wiring` 组合根：知识库/记忆适配器位于 `knowledge/wiring`，消息适配器
+  位于 `conversation/wiring`，任务/目标适配器位于 `workspace/wiring`，由
+  `integration/tools/wiring.NewRegistry` / `NewBuiltinTools` 装配并 fail closed。详见
+  `tools/README.md`、`BUILTIN_TOOLS_L_DELIVERY.md` 与 `BUILTIN_TOOLS_WIRING_DELIVERY.md`。
 
 ## 基线与范围
 
@@ -43,6 +46,12 @@
   基线 SHA `b1258adbb883ad7c4c02cef0f00a926326dab012` 创建；未 push。交付报告见
   `BUILTIN_TOOLS_L_DELIVERY.md`。对照
   `packages/builtin-tool-{calculator,knowledge-base,memory,message,task,goal}`。
+- 工具真实适配器交付 worktree：
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-wiring-r`，分支
+  `refactor/native-layer3-integration-tools-wiring-r`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  基线 SHA `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_WIRING_DELIVERY.md`。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -106,6 +115,7 @@
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
 | `tools/` | spec §6.5 `ToolRegistry` 与首批 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports、6 个工具的 manifest 与执行器（calculator / knowledge-base / memory / message / task / goal）。 |
+| `tools/wiring/` | 可复用组合根：`NewBuiltinDependencies` / `NewBuiltinTools` / `NewRegistry` 将知识库、记忆、消息、任务、目标真实领域/PG 适配器注入首批六个工具；nil DB fail closed，选项支持统一时钟与知识库 embedding。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
@@ -411,7 +421,10 @@ MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与
   `AgentInbox` mail join；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
   `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
-- `tools/` 只交付 registry 与六个 Tier 1 工具的 port-based 执行器/manifest；不提供真实
-  领域服务/PG 端口适配器，未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。
-  其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）
-  留待后续批次；详见 `tools/README.md`。
+- `tools/` 与 `tools/wiring/` 交付 registry、六个 Tier 1 工具及真实领域/PG 适配器组合根；
+  仍未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。Message 适配器基于
+  conversation 域 `ChannelStore`（平台信息保存在通道/消息 metadata，不接外部 IM API）；
+  Memory 适配器使用 `UserMemoryStore` 的过滤/词法能力（不接向量 embedding）；Goal 适配器
+  只创建 goal 与根节点（coordinator/Work Task 调度仍属 AgentRuntime）。其余 builtin-tool
+  包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）留待后续批次；
+  详见 `tools/README.md` 与 `BUILTIN_TOOLS_WIRING_DELIVERY.md`。

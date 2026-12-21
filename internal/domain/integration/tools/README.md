@@ -54,7 +54,8 @@
 ## 领域 Ports
 
 执行器不直接访问任何 store；所有持久化/外部能力通过本包定义的端口注入，由组合根
-（后续 `cmd/lobe-core` 装配）提供实现：
+提供实现（真实 PG 适配器与组合根见下文“真实适配器与组合根”）：本地测试也使用 fake ports
+覆盖 Registry 语义；真实 PG 适配器独立由 `internal/domain/integration/tools/wiring` 装配。
 
 - `KnowledgeBasePort`：资源库文件列表/详情、知识库列表/查看、搜索、受限读取、
   知识库与文档创建/更新/删除、文件关联增删。
@@ -62,7 +63,8 @@
   identity 更新与删除。
 - `MessagePort`：平台消息发送/读取/编辑/删除/搜索、reaction、pin、thread。
 - `TaskPort`：任务创建/列表/查看/编辑/状态更新/删除、评论增改删、workspace 成员列表。
-- `GoalPort`：goal graph 创建 + 首轮 coordinator 调度。
+- `GoalPort`：goal graph 创建与根节点播种；首轮 coordinator 调度属于 AgentRuntime 装配，
+  本批次不接入。
 - `BuiltinDependencies` / `NewBuiltinTools` / `NewBuiltinRegistry`：缺任一必需端口即
   失败，不注册不可用的空壳工具。
 
@@ -100,7 +102,10 @@
   - 12 个动作全部注册；read 动作要求 `knowledge-base:read`，写动作要求
     `knowledge-base:write`（基线无显式工具级权限枚举，本包新增声明）。
   - 输出 DTO 为结构化 Go 类型（字段名 camelCase 对齐基线 state 常见字段），
-    具体结果由注入的领域端口做权限/可见性校验与投影；本包不含真实 PG 适配器。
+    具体结果由注入的领域端口做权限/可见性校验与投影；本包执行器不绑定 PG，真实适配器
+    由 `internal/domain/integration/tools/wiring` 组合根注入。
+  - `readKnowledge` 的 `KnowledgeFileContent` 新增 additive `content` 字段承载限长窗口内容；
+    `preview` 仍为窗口前 5 行，原有字段与动作语义保持不变。
   - manifest 描述精简；参数名、必填项、分页范围、category/topK 约束对齐基线。
 - **memory**
   - 8 个动作全部注册；权限按 read/write 拆分。
@@ -148,13 +153,56 @@
   - 支持 legacy alias `lobe-goal` 查找与执行，Execution 返回 canonical
     `builtin-goal`。
 
+## 真实适配器与组合根（LOBE-805）
+
+真实领域适配器按限界上下文落在各自 `wiring` 包，`integration` 层只做组合，不直接导入
+其他域的 `store`/`app`（符合 `depguard` 边界规则）：
+
+| Port | 真实适配器 | 复用的领域能力 |
+| --- | --- | --- |
+| `KnowledgeBasePort` | `internal/domain/knowledge/wiring.NewKnowledgeBaseAdapter` | `KnowledgeBaseStore`、`FileStore`/`FileWriteStore`、`DocumentStore`、`DocumentWriteContext` 写流、`KnowledgeBaseAccess` 权限/受限知识库守卫、`KnowledgeBaseSearchService`（FTS/可选 embedding） |
+| `MemoryPort` | `internal/domain/knowledge/wiring.NewMemoryAdapter` | `UserMemoryStore`（用户隔离、可见状态、分页与写入）、`QueryMemories`/`Create*Memory`/`UpdateIdentity`/`DeleteIdentity` |
+| `MessagePort` | `internal/domain/conversation/wiring.NewMessageAdapter` | `ChannelStore`（`channels`/`channel_members`/`channel_messages`/`channel_threads`/reactions/pins、成员与作者权限、thread 生命周期） |
+| `TaskPort` | `internal/domain/workspace/wiring.NewTaskAdapter` | `TaskStore`、`TaskLabelStore`、`TaskCommentStore`、`WorkspaceMemberStore`（workspace 成员/项目/可见性与角色守卫） |
+| `GoalPort` | `internal/domain/workspace/wiring.NewGoalAdapter` | `GoalStore.Create`（goal + 根 `problem` 节点 + created 事件）+ 调用者 agent 作用域校验 |
+
+组合根（`internal/domain/integration/tools/wiring`）：
+
+- `NewBuiltinDependencies(db, options...)`：构造上述 5 个真实适配器；`db == nil` 时 fail closed。
+- `NewBuiltinTools(db, options...)` / `NewRegistry(db, options...)`：把真实适配器注入
+  `tools.NewBuiltinTools` / `tools.NewBuiltinRegistry`；缺任一端口即返回错误，不注册不可用工具。
+- `WithClock(now)`：统一注入各域 store 时钟；`WithKnowledgeEmbedding(provider)`：为知识库
+  向量检索注入 embedding provider（未注入时 FTS 路径仍可用，向量路径在结果 `errors.vector`
+  中报告不可用）。
+- calculator 不依赖领域端口，仍随组合根注册。
+
+真实 PG 集成测试位于 `internal/domain/integration/tools/wiring`，使用
+`lobe_native_integration_tools_wiring_*` 临时库、Goose 全量迁移，结束自动 DROP 并校验
+无同前缀残留；绝不触碰 `lobechat_test_hl`。每个 port 覆盖成功路径、NotFound/权限/作用域、
+参数校验与错误分类；Message/Task/Goal 同时覆盖真实 PG 写入与回读。
+
+已知差异/缺口（相对完整基线）：
+
+- 未接 `cmd/lobe-core` 装配，未新增 ConnectRPC；不接 gateway/外部 Runner/真实网络。
+- 知识库搜索的向量路径需要注入 embedding provider；默认组合只保证 FTS（pg_like）。
+- Memory 搜索使用现有 `UserMemoryStore` 的词法/过滤能力，未接向量 embedding 与
+  `timeIntent` 的全部相对日期递归形态；`experience` 层不由首批工具暴露。
+- Message 适配器把平台路由信息持久化在通道/消息 `metadata`（`platform` 等），不调用
+  外部 Discord/Slack/Telegram/企业 IM API；`botId`/`messengerInstallationId` 作为元数据
+  保留并继续由工具层做互斥校验。
+- Task 的 `model`/`provider` 写入 `tasks.config`（与基线任务模型一致）；成员目录仅提供
+  user id/nickname/role，未 join 用户邮箱/IM 别名；评论按 comment id 反查 task 后复用
+  `TaskCommentStore` 的可见性与管理权限。
+- Goal 适配器仅创建 goal 聚合与根问题节点；coordinator 分解/首轮 Work Task 调度仍由
+  AgentRuntime/工作流装配负责，因此 `GoalCreateResult.TaskID` 当前为空。
+
 ## 未实现项（后续批次）
 
 - 其余 40+ 个 builtin-tool 包（Tier 1 其余领域/网络类、Tier 2 gateway runner、Tier 3
   外部 runner、MCP Client/Elicitation 等）全部未注册；详见交付报告清单。
-- 未提供真实领域服务/PG 适配器（`KnowledgeBasePort` 等）与 `cmd/lobe-core` 装配；
-  端口实现留给主线装配批次。因此本包测试使用 fake ports；真实 PG 临时库验证由现有
-  集成域 store/api 测试在同门禁中覆盖。
+- 未接 `cmd/lobe-core` 装配；本批次只提供 `integration/tools/wiring` 组合函数与真实
+  领域适配器。本包自身仍用 fake ports 做 Registry 行为测试，真实适配器由
+  `internal/domain/integration/tools/wiring` 的真实 PG 测试覆盖。
 - 未新增 ConnectRPC proto 或 handlers；未触碰 gateway/外部 runner/真实网络。
 - 未对 gateway/外部 Runner/真实网络做任何调用。
 
@@ -172,4 +220,5 @@ make gen-check
 `tools` 包测试覆盖：Registry 注册/重复 identifier 与 alias/manifest 校验/列表/查找/
 执行/未知工具/未知动作/非法参数/actor/权限与 intervention 元数据/错误分类与脱敏/
 panic 恢复/scope 透传；Schema 子集校验；六个工具各自成功与失败路径（含 permission、
-invalid arguments、端口错误分类、goal 审批门与 legacy alias）。
+invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`tools/wiring` 额外覆盖
+真实 PG 的五类领域适配器、组合根 fail-closed、六个工具注册及 calculator 无领域端口执行。

@@ -6,6 +6,9 @@
 | --- | --- | --- |
 | `DeviceHandler` | `NewDeviceHandler(db, opts...)` | `integrationv1connect.DeviceServiceHandler`（12 unary RPC） |
 | `ConnectorHandler` | `NewConnectorHandler(db, opts...)` | `integrationv1connect.ConnectorServiceHandler`（6 unary RPC） |
+| `ConnectorOAuthHandler` | `NewConnectorOAuthHandler(db, opts...)` | `integrationv1connect.ConnectorOAuthServiceHandler`（8 unary RPC） |
+| `ConnectorToolHandler` | `NewConnectorToolHandler(db, opts...)` | `integrationv1connect.ConnectorToolServiceHandler`（7 unary RPC） |
+| `ConnectorScopeHandler` | `NewConnectorScopeHandler(db, opts...)` | `integrationv1connect.ConnectorScopeServiceHandler`（9 unary RPC） |
 | `InboundWebhookHandler` | `NewInboundWebhookHandler(db, opts...)` | `integrationv1connect.InboundWebhookServiceHandler`（6 unary RPC） |
 | `AgentBotProviderHandler` | `NewAgentBotProviderHandler(db, opts...)` | `integrationv1connect.AgentBotProviderServiceHandler`（6 unary RPC） |
 | `SystemBotProviderHandler` | `NewSystemBotProviderHandler(db, opts...)` | `integrationv1connect.SystemBotProviderServiceHandler`（6 unary RPC） |
@@ -54,6 +57,10 @@ Handler option：
   - `Connector.credentials` 永不存在，只有 `has_credentials`；
   - `Connector.oidc_config` 通过 `core.SanitizeConnectorOIDCConfig` 移除
     `clientSecret` / `client_secret` 后输出；
+  - `ConnectorOAuthService` 的 `ConnectorOAuthCredentials` 只作为写输入，
+    `ConnectorLink` 不包含任何 token/refresh/secret 字段；`token_expires_at` 由账户
+    `credentials.expiresAt` 最早值映射，`expired` 由注入时钟按 `token_expires_at`
+    计算；`ConnectorTool` 暴露工具元数据与 permission，不涉及凭据。
   - `InboundWebhook.secret` 永不存在，只有 `has_secret`；明文仅出现在
     `CreateInboundWebhookResponse.secret` 与
     `RotateInboundWebhookSecretResponse.secret` 的一次性返回中。
@@ -111,6 +118,26 @@ Handler option：
   - workspace private/public 可见性、member/admin/owner/viewer 与非成员策略、
     创建者独占凭据与可见性、visibility 冲突、全局 workspace 隔离；
   - 未注入 cipher 时凭据写入 `FailedPrecondition`、纯元数据写入仍成功。
+- `connector_oauth_handler_test.go`
+  - 8 个 RPC 的 missing actor / anonymous / nil DB；personal 授权创建/去重/重授权/
+    identity 清除、OAuth 响应无 token、DB 密文可解密且无 `idToken`、`token_expires_at`
+    与 `expired`、refresh/status、rename 冲突、remove 最后一账户清空凭证/过期并置
+    disconnected、revoke、非法凭据/状态/目标、跨用户隔离；workspace 成员/public
+    private 可见性、viewer/非成员写拒绝、跨 workspace 隔离、缺 cipher
+    `FailedPrecondition`。
+- `connector_tool_handler_test.go`
+  - 7 个 RPC 的 missing actor / anonymous / nil DB；personal 同步/替换目录、用户权限
+    保留、auto 行删除与 tombstone、disabled/unavailable 过滤、按 id/name 查询与 selector
+    校验、权限更新、reset、prune、connector status 置 connected、非法枚举/UUID/缺失
+    connector；workspace public/private 隔离、member 维护 public、viewer/非成员写拒绝、
+    跨 workspace 隔离与 personal 不可见。
+- `connector_scope_handler_test.go`
+  - 9 个 RPC 的 missing actor / anonymous / nil DB；private binding 计数（agent 可用性/
+    跨成员隐藏/personal 0）、base holders visibility 过滤与跨 workspace、move-to-base
+    成功/已占用 conflict、visibility 变更持有者冲突/同值/agent 行拒绝/仅创建者、viewer/
+    非成员拒绝；tool-set 解析（private agent own topic、teammate 仅 shared、tool prefix
+    冲突、无 credentials 字段）、ResolveConnectors 优先级、ListConfigurableConnectors
+    可见性与无凭证泄露；metadata guard 更新/删除 match/mismatch/权限校验。
 - `inbound_webhook_handler_test.go`
   - 6 个 RPC 的未认证 / anonymous / nil DB；
   - personal 创建返回一次性 token（DB 仅存密文，响应 JSON 中 webhook 不含
@@ -158,8 +185,10 @@ Handler option：
 - 未挂载到 `edge/server` / `edge/app`（由后续集成任务完成），也未添加 HTTP
   webhook 回调或 OAuth 回调 handler。
 - 未实现 streaming RPC、`MintDeviceExecToken` / `MintWorkspaceConnectToken`
-  等设备令牌 RPC、connector 工具/agent 绑定/运行期解析 RPC、inbound webhook
-  投递/check/test/route/delivery 日志 RPC。
+  等设备令牌 RPC、inbound webhook 投递/check/test/route/delivery 日志 RPC。
+- 域 D 未提供 OAuth 授权/回调 HTTP 路由、真实 token exchange/refresh 调度、外部 MCP
+  工具拉取/执行、Composio 集成、agent bind/mount 写路径与 `connectorEval` 数据集
+  作用域；域 D 的 RPC 仍未被 `edge/server` / `cmd/lobe-core` 挂载（由装配任务补齐）。
 - 未实现 agent 编辑权限（`agent:update`）与 workspace connector member policy
   (`admins_only`) 的跨域适配；相关缺口在根 README 与 store README 中说明。
 - 未实现部署管理员权限（`SystemBotProviderService` 目前只校验已认证 actor）、

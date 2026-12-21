@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/connector.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// ConnectorToolService exposes public.user_connector_tools. Tool rows belong to
+// the visibility scope of their user_connectors row: personal scope is
+// (user_id, workspace_id IS NULL); workspace scope is the workspace's visibility-
+// aware connectors. Writes always use the caller's strict scope; reads on a
+// runtime model (ResolveConnectorToolSets / ResolveConnectors) follow the
+// agent-aware run scope of ConnectorScopeService.
+service ConnectorToolService {
+  // Lists one visible connector's tools ordered by connector id then tool name.
+  // Unavailable tombstones are hidden unless include_unavailable is set.
+  rpc ListConnectorTools(ListConnectorToolsRequest) returns (ListConnectorToolsResponse);
+
+  // Lists tools of several visible connectors; disabled tools are hidden
+  // unless include_disabled is set and unavailable tombstones unless
+  // include_unavailable is set.
+  rpc QueryConnectorTools(QueryConnectorToolsRequest) returns (QueryConnectorToolsResponse);
+
+  // Looks up one visible tool by id, or by (tool name, optional connector id).
+  rpc GetConnectorTool(GetConnectorToolRequest) returns (GetConnectorToolResponse);
+
+  // Upserts manifest-derived tool metadata or replaces the complete catalog.
+  // Manifest fields overwrite existing values; user-owned permission, work
+  // artifact and limit settings are preserved. Replacing tombstones rows that
+  // carry user settings and deletes plain auto rows no longer listed, and marks
+  // the connector connected.
+  rpc SyncConnectorTools(SyncConnectorToolsRequest) returns (SyncConnectorToolsResponse);
+
+  // Deletes every tool of a connector whose tool_name is not in keep_tool_names.
+  rpc DeleteConnectorToolsNotIn(DeleteConnectorToolsNotInRequest) returns (DeleteConnectorToolsNotInResponse);
+
+  // Updates one visible tool's permission (auto / needs_approval / disabled).
+  rpc UpdateConnectorToolPermission(UpdateConnectorToolPermissionRequest) returns (UpdateConnectorToolPermissionResponse);
+
+  // Resets every available tool of a visible connector back to auto.
+  rpc ResetConnectorToolPermissions(ResetConnectorToolPermissionsRequest) returns (ResetConnectorToolPermissionsResponse);
+}
+
+// ToolCrudType mirrors ToolCRUDType in the baseline schema.
+enum ToolCrudType {
+  TOOL_CRUD_TYPE_UNSPECIFIED = 0;
+  TOOL_CRUD_TYPE_READ = 1;
+  TOOL_CRUD_TYPE_WRITE = 2;
+  TOOL_CRUD_TYPE_UPDATE = 3;
+  TOOL_CRUD_TYPE_DELETE = 4;
+}
+
+// ConnectorToolPermission mirrors ConnectorToolPermission in the baseline.
+enum ConnectorToolPermission {
+  CONNECTOR_TOOL_PERMISSION_UNSPECIFIED = 0;
+  CONNECTOR_TOOL_PERMISSION_AUTO = 1;
+  CONNECTOR_TOOL_PERMISSION_NEEDS_APPROVAL = 2;
+  CONNECTOR_TOOL_PERMISSION_DISABLED = 3;
+}
+
+// ConnectorTool mirrors one public.user_connector_tools row.
+message ConnectorTool {
+  string id = 1;
+  string user_connector_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string tool_name = 5;
+  optional string display_name = 6;
+  optional string description = 7;
+  google.protobuf.Struct input_schema = 8;
+  google.protobuf.Struct output_schema = 9;
+  ToolCrudType crud_type = 10;
+  google.protobuf.Struct render_config = 11;
+  ConnectorToolPermission permission = 12;
+  bool is_work_artifact = 13;
+  google.protobuf.Struct work_artifact_config = 14;
+  google.protobuf.Struct limit_config = 15;
+  google.protobuf.Struct metadata = 16;
+  google.protobuf.Timestamp accessed_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+}
+
+message ListConnectorToolsRequest {
+  string connector_id = 1;
+  bool include_unavailable = 2;
+}
+
+message ListConnectorToolsResponse {
+  repeated ConnectorTool items = 1;
+}
+
+message QueryConnectorToolsRequest {
+  repeated string connector_ids = 1;
+  bool include_disabled = 2;
+  bool include_unavailable = 3;
+}
+
+message QueryConnectorToolsResponse {
+  repeated ConnectorTool items = 1;
+}
+
+message GetConnectorToolRequest {
+  optional string id = 1;
+  optional string tool_name = 2;
+  // Narrows a tool_name lookup to one connector.
+  optional string connector_id = 3;
+}
+
+message GetConnectorToolResponse {
+  ConnectorTool tool = 1;
+}
+
+// ConnectorToolInput is one manifest-synced tool definition.
+message ConnectorToolInput {
+  string tool_name = 1;
+  optional string display_name = 2;
+  optional string description = 3;
+  google.protobuf.Struct input_schema = 4;
+  google.protobuf.Struct output_schema = 5;
+  ToolCrudType crud_type = 6;
+  // UNSPECIFIED defaults to AUTO for newly inserted rows.
+  ConnectorToolPermission default_permission = 7;
+  google.protobuf.Struct render_config = 8;
+  google.protobuf.Struct metadata = 9;
+}
+
+message SyncConnectorToolsRequest {
+  string connector_id = 1;
+  repeated ConnectorToolInput tools = 2;
+  // True replaces the complete catalog; false merges/upserts only.
+  bool replace_catalog = 3;
+}
+
+message SyncConnectorToolsResponse {
+  int32 tool_count = 1;
+  repeated ConnectorTool items = 2;
+  Connector connector = 3;
+}
+
+message DeleteConnectorToolsNotInRequest {
+  string connector_id = 1;
+  repeated string keep_tool_names = 2;
+}
+
+message DeleteConnectorToolsNotInResponse {
+  int32 deleted_count = 1;
+}
+
+message UpdateConnectorToolPermissionRequest {
+  string tool_id = 1;
+  ConnectorToolPermission permission = 2;
+}
+
+message UpdateConnectorToolPermissionResponse {
+  ConnectorTool tool = 1;
+}
+
+message ResetConnectorToolPermissionsRequest {
+  string connector_id = 1;
+}
+
+message ResetConnectorToolPermissionsResponse {
+  int32 tool_count = 1;
+}

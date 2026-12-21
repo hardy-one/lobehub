@@ -771,6 +771,643 @@ impl ConnectorVisibility {
         }
     }
 }
+/// ConnectorOAuthCredentials is the writable OAuth2 token payload. The server
+/// strips any transient id token before persisting, encrypts the credentials
+/// through the keyvault port and only exposes token_expires_at afterwards.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConnectorOAuthCredentials {
+    #[prost(string, tag="1")]
+    pub access_token: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub refresh_token: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub client_secret: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub registration_access_token: ::core::option::Option<::prost::alloc::string::String>,
+    /// Epoch milliseconds at which the access token expires.
+    #[prost(int64, optional, tag="5")]
+    pub expires_at: ::core::option::Option<i64>,
+    #[prost(string, optional, tag="6")]
+    pub scope: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub refresh_state: ::core::option::Option<::prost_types::Struct>,
+}
+/// ConnectorLink is the safe projection of one OAuth account. Credentials are
+/// intentionally absent; token_expires_at and expired report only liveness.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConnectorLink {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(enumeration="ConnectorLinkStatus", tag="5")]
+    pub status: i32,
+    #[prost(string, optional, tag="6")]
+    pub external_account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub profile: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="8")]
+    pub token_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, tag="9")]
+    pub expired: bool,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="11")]
+    pub authorized_by_avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub authorized_by_name: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListConnectorLinksRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListConnectorLinksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ConnectorLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetConnectorLinkRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub link_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetConnectorLinkResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<ConnectorLink>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ApplyConnectorAuthorizationRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    /// UNSPECIFIED behaves as NEW.
+    #[prost(enumeration="ConnectorLinkTargetMode", tag="2")]
+    pub target: i32,
+    /// Required when target is EXISTING.
+    #[prost(string, optional, tag="3")]
+    pub target_link_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Provider identity used to recognise the same account again.
+    #[prost(string, optional, tag="4")]
+    pub external_account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub profile: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub credentials: ::core::option::Option<ConnectorOAuthCredentials>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ApplyConnectorAuthorizationResponse {
+    #[prost(string, tag="1")]
+    pub link_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ConnectorLinkAuthorizationOutcome", tag="2")]
+    pub outcome: i32,
+    #[prost(message, optional, tag="3")]
+    pub link: ::core::option::Option<ConnectorLink>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateConnectorLinkCredentialsRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub link_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub credentials: ::core::option::Option<ConnectorOAuthCredentials>,
+    /// UNSPECIFIED defaults to CONNECTED.
+    #[prost(enumeration="ConnectorLinkStatus", tag="4")]
+    pub status: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateConnectorLinkCredentialsResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<ConnectorLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateConnectorLinkStatusRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub link_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ConnectorLinkStatus", tag="3")]
+    pub status: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateConnectorLinkStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<ConnectorLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RenameConnectorLinkRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub link_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RenameConnectorLinkResponse {
+    #[prost(message, optional, tag="1")]
+    pub link: ::core::option::Option<ConnectorLink>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveConnectorLinkRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub link_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveConnectorLinkResponse {
+    #[prost(int32, tag="1")]
+    pub remaining: i32,
+    #[prost(bool, tag="2")]
+    pub removed: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeConnectorOAuthRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeConnectorOAuthResponse {
+    #[prost(int32, tag="1")]
+    pub removed_count: i32,
+}
+/// ConnectorLinkStatus mirrors ConnectorLinkStatus in the baseline.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ConnectorLinkStatus {
+    Unspecified = 0,
+    Connected = 1,
+    Error = 2,
+}
+impl ConnectorLinkStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONNECTOR_LINK_STATUS_UNSPECIFIED",
+            Self::Connected => "CONNECTOR_LINK_STATUS_CONNECTED",
+            Self::Error => "CONNECTOR_LINK_STATUS_ERROR",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONNECTOR_LINK_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONNECTOR_LINK_STATUS_CONNECTED" => Some(Self::Connected),
+            "CONNECTOR_LINK_STATUS_ERROR" => Some(Self::Error),
+            _ => None,
+        }
+    }
+}
+/// ConnectorLinkTargetMode selects which account a completed authorization
+/// creates or replaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ConnectorLinkTargetMode {
+    Unspecified = 0,
+    New = 1,
+    Existing = 2,
+}
+impl ConnectorLinkTargetMode {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONNECTOR_LINK_TARGET_MODE_UNSPECIFIED",
+            Self::New => "CONNECTOR_LINK_TARGET_MODE_NEW",
+            Self::Existing => "CONNECTOR_LINK_TARGET_MODE_EXISTING",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONNECTOR_LINK_TARGET_MODE_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONNECTOR_LINK_TARGET_MODE_NEW" => Some(Self::New),
+            "CONNECTOR_LINK_TARGET_MODE_EXISTING" => Some(Self::Existing),
+            _ => None,
+        }
+    }
+}
+/// ConnectorLinkAuthorizationOutcome mirrors the baseline result outcome.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ConnectorLinkAuthorizationOutcome {
+    Unspecified = 0,
+    Created = 1,
+    Reauthorized = 2,
+    MatchedExisting = 3,
+}
+impl ConnectorLinkAuthorizationOutcome {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_UNSPECIFIED",
+            Self::Created => "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_CREATED",
+            Self::Reauthorized => "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_REAUTHORIZED",
+            Self::MatchedExisting => "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_MATCHED_EXISTING",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_CREATED" => Some(Self::Created),
+            "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_REAUTHORIZED" => Some(Self::Reauthorized),
+            "CONNECTOR_LINK_AUTHORIZATION_OUTCOME_MATCHED_EXISTING" => Some(Self::MatchedExisting),
+            _ => None,
+        }
+    }
+}
+/// ConnectorRunTarget selects the runtime scope of a connector resolution.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConnectorRunTarget {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// The conversation the run writes into; a private agent's own direct topic
+    /// lets its owner's private and personal rows resolve.
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountPrivateConnectorBindingsRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountPrivateConnectorBindingsResponse {
+    #[prost(int64, tag="1")]
+    pub count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListConnectorBaseHoldersRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(enumeration="ConnectorVisibility", optional, tag="2")]
+    pub visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListConnectorBaseHoldersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Connector>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MoveConnectorToBaseRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MoveConnectorToBaseResponse {
+    #[prost(message, optional, tag="1")]
+    pub connector: ::core::option::Option<Connector>,
+    #[prost(bool, tag="2")]
+    pub moved: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ChangeConnectorVisibilityRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="ConnectorVisibility", tag="2")]
+    pub visibility: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChangeConnectorVisibilityResponse {
+    #[prost(message, optional, tag="1")]
+    pub connector: ::core::option::Option<Connector>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveConnectorsRequest {
+    #[prost(message, optional, tag="1")]
+    pub target: ::core::option::Option<ConnectorRunTarget>,
+    #[prost(string, repeated, tag="2")]
+    pub identifiers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolveConnectorsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Connector>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolvedConnectorToolSet {
+    #[prost(message, optional, tag="1")]
+    pub connector: ::core::option::Option<Connector>,
+    #[prost(string, tag="2")]
+    pub tool_identifier: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveConnectorToolSetsRequest {
+    #[prost(message, optional, tag="1")]
+    pub target: ::core::option::Option<ConnectorRunTarget>,
+    /// Empty means every identifier in the run scope.
+    #[prost(string, repeated, tag="2")]
+    pub identifiers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="3")]
+    pub excluded_identifiers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolveConnectorToolSetsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ResolvedConnectorToolSet>,
+}
+/// ConfigurableConnector is the credential-free connector view used to
+/// validate agent configuration.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConfigurableConnector {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ConnectorSourceType", tag="4")]
+    pub source_type: i32,
+    #[prost(enumeration="ConnectorStatus", tag="5")]
+    pub status: i32,
+    #[prost(bool, tag="6")]
+    pub is_enabled: bool,
+    #[prost(bool, tag="7")]
+    pub migrated_from_custom_plugin: bool,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListConfigurableConnectorsRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListConfigurableConnectorsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ConfigurableConnector>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateConnectorMetadataIfContainsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub r#match: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="3")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateConnectorMetadataIfContainsResponse {
+    #[prost(bool, tag="1")]
+    pub updated: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeleteConnectorIfMetadataContainsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub r#match: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteConnectorIfMetadataContainsResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// ConnectorTool mirrors one public.user_connector_tools row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConnectorTool {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_connector_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub display_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub input_schema: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="9")]
+    pub output_schema: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="ToolCrudType", tag="10")]
+    pub crud_type: i32,
+    #[prost(message, optional, tag="11")]
+    pub render_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="ConnectorToolPermission", tag="12")]
+    pub permission: i32,
+    #[prost(bool, tag="13")]
+    pub is_work_artifact: bool,
+    #[prost(message, optional, tag="14")]
+    pub work_artifact_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="15")]
+    pub limit_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="16")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="17")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListConnectorToolsRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub include_unavailable: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListConnectorToolsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ConnectorTool>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryConnectorToolsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub connector_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="2")]
+    pub include_disabled: bool,
+    #[prost(bool, tag="3")]
+    pub include_unavailable: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryConnectorToolsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ConnectorTool>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetConnectorToolRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub tool_name: ::core::option::Option<::prost::alloc::string::String>,
+    /// Narrows a tool_name lookup to one connector.
+    #[prost(string, optional, tag="3")]
+    pub connector_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetConnectorToolResponse {
+    #[prost(message, optional, tag="1")]
+    pub tool: ::core::option::Option<ConnectorTool>,
+}
+/// ConnectorToolInput is one manifest-synced tool definition.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConnectorToolInput {
+    #[prost(string, tag="1")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub display_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub input_schema: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub output_schema: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="ToolCrudType", tag="6")]
+    pub crud_type: i32,
+    /// UNSPECIFIED defaults to AUTO for newly inserted rows.
+    #[prost(enumeration="ConnectorToolPermission", tag="7")]
+    pub default_permission: i32,
+    #[prost(message, optional, tag="8")]
+    pub render_config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncConnectorToolsRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="2")]
+    pub tools: ::prost::alloc::vec::Vec<ConnectorToolInput>,
+    /// True replaces the complete catalog; false merges/upserts only.
+    #[prost(bool, tag="3")]
+    pub replace_catalog: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SyncConnectorToolsResponse {
+    #[prost(int32, tag="1")]
+    pub tool_count: i32,
+    #[prost(message, repeated, tag="2")]
+    pub items: ::prost::alloc::vec::Vec<ConnectorTool>,
+    #[prost(message, optional, tag="3")]
+    pub connector: ::core::option::Option<Connector>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteConnectorToolsNotInRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub keep_tool_names: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteConnectorToolsNotInResponse {
+    #[prost(int32, tag="1")]
+    pub deleted_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateConnectorToolPermissionRequest {
+    #[prost(string, tag="1")]
+    pub tool_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ConnectorToolPermission", tag="2")]
+    pub permission: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateConnectorToolPermissionResponse {
+    #[prost(message, optional, tag="1")]
+    pub tool: ::core::option::Option<ConnectorTool>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResetConnectorToolPermissionsRequest {
+    #[prost(string, tag="1")]
+    pub connector_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResetConnectorToolPermissionsResponse {
+    #[prost(int32, tag="1")]
+    pub tool_count: i32,
+}
+/// ToolCrudType mirrors ToolCRUDType in the baseline schema.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ToolCrudType {
+    Unspecified = 0,
+    Read = 1,
+    Write = 2,
+    Update = 3,
+    Delete = 4,
+}
+impl ToolCrudType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TOOL_CRUD_TYPE_UNSPECIFIED",
+            Self::Read => "TOOL_CRUD_TYPE_READ",
+            Self::Write => "TOOL_CRUD_TYPE_WRITE",
+            Self::Update => "TOOL_CRUD_TYPE_UPDATE",
+            Self::Delete => "TOOL_CRUD_TYPE_DELETE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TOOL_CRUD_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "TOOL_CRUD_TYPE_READ" => Some(Self::Read),
+            "TOOL_CRUD_TYPE_WRITE" => Some(Self::Write),
+            "TOOL_CRUD_TYPE_UPDATE" => Some(Self::Update),
+            "TOOL_CRUD_TYPE_DELETE" => Some(Self::Delete),
+            _ => None,
+        }
+    }
+}
+/// ConnectorToolPermission mirrors ConnectorToolPermission in the baseline.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ConnectorToolPermission {
+    Unspecified = 0,
+    Auto = 1,
+    NeedsApproval = 2,
+    Disabled = 3,
+}
+impl ConnectorToolPermission {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CONNECTOR_TOOL_PERMISSION_UNSPECIFIED",
+            Self::Auto => "CONNECTOR_TOOL_PERMISSION_AUTO",
+            Self::NeedsApproval => "CONNECTOR_TOOL_PERMISSION_NEEDS_APPROVAL",
+            Self::Disabled => "CONNECTOR_TOOL_PERMISSION_DISABLED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CONNECTOR_TOOL_PERMISSION_UNSPECIFIED" => Some(Self::Unspecified),
+            "CONNECTOR_TOOL_PERMISSION_AUTO" => Some(Self::Auto),
+            "CONNECTOR_TOOL_PERMISSION_NEEDS_APPROVAL" => Some(Self::NeedsApproval),
+            "CONNECTOR_TOOL_PERMISSION_DISABLED" => Some(Self::Disabled),
+            _ => None,
+        }
+    }
+}
 /// Device mirrors one public.devices row (db/schema.sql:2155-2174). Nullable
 /// columns use proto3 optional; working_dirs is an arbitrary JSON value
 /// (normally an array of working-dir entries) and metadata decodes into Struct.

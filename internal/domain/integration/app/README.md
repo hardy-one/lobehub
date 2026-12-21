@@ -6,6 +6,20 @@
 - `ConnectorService`：base connector 幂等创建/CRUD/状态更新、workspace
   visibility 与 membership 策略、credentials JSON 规范化（bearer / apikey /
   header）、keyvault 加密、OIDC/凭据权限、可见性冲突检查。
+- `ConnectorLinkService`：OAuth 账户生命周期（列表/读取/完成授权/刷新/状态/
+  重命名/移除/全部撤销）；凭据构造 `{type:'oauth2', accessToken, ...}` 经
+  `integration.SecretCipher` 加密，未注入 cipher 返回 `FailedPrecondition`；
+  `IsLinkExpired` 使用服务时钟推导过期；workspace 写要求非 viewer 成员且
+  connector 可维护。
+- `ConnectorToolService`：工具元数据清单/按 id 或名称读取/同步（upsert 或替换
+  目录并置 connector connected）/prune/权限更新/reset；按 connector 可见性与
+  `CanMaintainConnector` 校验；工厂/非法枚举映射 `InvalidArgument`。
+- `ConnectorScopeService`：私有绑定计数（校验 agent 可用性）、base holders
+  查询、move-to-base、可见性变更（仅创建者且 advisory lock 防护）、
+  `ResolveConnectors` / `ResolveConnectorToolSets` 运行期解析、
+  `ListConfigurableConnectors` 与 metadata guard 更新/删除。
+- `connector_access.go`：按 actor 作用域加载可见 connector、校验
+  `CanMaintainConnector`（creator/owner/admin 与 public/private 行规则）。
 - `InboundWebhookService`：webhook 生命周期、默认状态（generic=active，
   mcp_events=pending）、一次性 secret 生成与加密、创建者/owner/admin 权限、
   topic 引用校验、dedupe 冲突映射。
@@ -36,7 +50,8 @@
 - `KeyVaultCipher`：`internal/platform/crypto.KeyVaultsGateKeeper` 到
   `integration.SecretCipher` 的适配器（解密要求 `WasAuthentic`）。
 - `actor.go` / `errors.go`：actor 归一化、workspace 活跃角色加载、store sentinel
-  到调用者安全 app 错误的映射。
+  到调用者安全 app 错误的映射（含 `ErrConnectorLinkNotFound` /
+  `ErrConnectorLinkNameTaken` / `ErrConnectorToolConflict` / `ErrCipherUnavailable`）。
 
 验证：`go test -count=1 ./internal/domain/integration/app/...`（纯单测，含
 `messenger_test.go` 的 secret 加密与 store sentinel 映射）以及 `api` 包的真实

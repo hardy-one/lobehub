@@ -33,6 +33,9 @@ import (
 type integrationTestServer struct {
 	device            integrationv1connect.DeviceServiceClient
 	connector         integrationv1connect.ConnectorServiceClient
+	connectorOAuth    integrationv1connect.ConnectorOAuthServiceClient
+	connectorTool     integrationv1connect.ConnectorToolServiceClient
+	connectorScope    integrationv1connect.ConnectorScopeServiceClient
 	webhook           integrationv1connect.InboundWebhookServiceClient
 	agentBotProvider  integrationv1connect.AgentBotProviderServiceClient
 	systemBotProvider integrationv1connect.SystemBotProviderServiceClient
@@ -66,6 +69,9 @@ func startIntegrationServer(
 	mux := http.NewServeMux()
 	api.NewDeviceHandler(db, opts...).Mount(mux)
 	api.NewConnectorHandler(db, opts...).Mount(mux)
+	api.NewConnectorOAuthHandler(db, opts...).Mount(mux)
+	api.NewConnectorToolHandler(db, opts...).Mount(mux)
+	api.NewConnectorScopeHandler(db, opts...).Mount(mux)
 	api.NewInboundWebhookHandler(db, opts...).Mount(mux)
 	api.NewAgentBotProviderHandler(db, opts...).Mount(mux)
 	api.NewSystemBotProviderHandler(db, opts...).Mount(mux)
@@ -87,6 +93,9 @@ func startIntegrationServer(
 	return integrationTestServer{
 		device:            integrationv1connect.NewDeviceServiceClient(httpClient, server.URL),
 		connector:         integrationv1connect.NewConnectorServiceClient(httpClient, server.URL),
+		connectorOAuth:    integrationv1connect.NewConnectorOAuthServiceClient(httpClient, server.URL),
+		connectorTool:     integrationv1connect.NewConnectorToolServiceClient(httpClient, server.URL),
+		connectorScope:    integrationv1connect.NewConnectorScopeServiceClient(httpClient, server.URL),
 		webhook:           integrationv1connect.NewInboundWebhookServiceClient(httpClient, server.URL),
 		agentBotProvider:  integrationv1connect.NewAgentBotProviderServiceClient(httpClient, server.URL),
 		systemBotProvider: integrationv1connect.NewSystemBotProviderServiceClient(httpClient, server.URL),

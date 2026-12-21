@@ -1,0 +1,160 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/connector.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// ConnectorScopeService exposes the agent-aware connector scope, private
+// binding inventory, base identifier claims and metadata-guarded connector
+// mutations. Scope comes exclusively from kernel.ActorContext; agent and topic
+// ids only narrow what the caller may already reach.
+service ConnectorScopeService {
+  // Counts private workspace connectors serving an agent (owned by the agent
+  // or mounted on it). Zero in personal scope.
+  rpc CountPrivateConnectorBindings(CountPrivateConnectorBindingsRequest) returns (CountPrivateConnectorBindingsResponse);
+
+  // Lists the base (agent_id IS NULL) rows of one visibility holding an
+  // identifier in the caller's scope. UNSPECIFIED visibility defaults to the
+  // shared/public slot in a workspace.
+  rpc ListConnectorBaseHolders(ListConnectorBaseHoldersRequest) returns (ListConnectorBaseHoldersResponse);
+
+  // Moves one visible agent-owned connector into the base scope (agent_id NULL)
+  // unless a base row in its visibility already holds the identifier
+  // (AlreadyExists).
+  rpc MoveConnectorToBase(MoveConnectorToBaseRequest) returns (MoveConnectorToBaseResponse);
+
+  // Changes one visible base connector's workspace visibility under the
+  // identifier claim lock; a holder in the destination slot returns
+  // AlreadyExists.
+  rpc ChangeConnectorVisibility(ChangeConnectorVisibilityRequest) returns (ChangeConnectorVisibilityResponse);
+
+  // Resolves at most one connector per identifier for a run target, ranked by
+  // agent binding then owner's workspace-private / personal / shared row.
+  rpc ResolveConnectors(ResolveConnectorsRequest) returns (ResolveConnectorsResponse);
+
+  // Resolves the connector rows of a run as tool sets, each with its
+  // collision-free tool-name prefix (tool_identifier).
+  rpc ResolveConnectorToolSets(ResolveConnectorToolSetsRequest) returns (ResolveConnectorToolSetsResponse);
+
+  // Lists the connectors an agent configuration may name, without credentials.
+  rpc ListConfigurableConnectors(ListConfigurableConnectorsRequest) returns (ListConfigurableConnectorsResponse);
+
+  // Replaces metadata only while it still contains match and carries no
+  // evaluation marker. Returns updated=false when no row matched.
+  rpc UpdateConnectorMetadataIfContains(UpdateConnectorMetadataIfContainsRequest) returns (UpdateConnectorMetadataIfContainsResponse);
+
+  // Deletes one visible connector only while its metadata still contains match.
+  rpc DeleteConnectorIfMetadataContains(DeleteConnectorIfMetadataContainsRequest) returns (DeleteConnectorIfMetadataContainsResponse);
+}
+
+// ConnectorRunTarget selects the runtime scope of a connector resolution.
+message ConnectorRunTarget {
+  optional string agent_id = 1;
+  // The conversation the run writes into; a private agent's own direct topic
+  // lets its owner's private and personal rows resolve.
+  optional string topic_id = 2;
+}
+
+message CountPrivateConnectorBindingsRequest {
+  string agent_id = 1;
+}
+
+message CountPrivateConnectorBindingsResponse {
+  int64 count = 1;
+}
+
+message ListConnectorBaseHoldersRequest {
+  string identifier = 1;
+  optional ConnectorVisibility visibility = 2;
+}
+
+message ListConnectorBaseHoldersResponse {
+  repeated Connector items = 1;
+}
+
+message MoveConnectorToBaseRequest {
+  string id = 1;
+}
+
+message MoveConnectorToBaseResponse {
+  Connector connector = 1;
+  bool moved = 2;
+}
+
+message ChangeConnectorVisibilityRequest {
+  string id = 1;
+  ConnectorVisibility visibility = 2;
+}
+
+message ChangeConnectorVisibilityResponse {
+  Connector connector = 1;
+}
+
+message ResolveConnectorsRequest {
+  ConnectorRunTarget target = 1;
+  repeated string identifiers = 2;
+}
+
+message ResolveConnectorsResponse {
+  repeated Connector items = 1;
+}
+
+message ResolvedConnectorToolSet {
+  Connector connector = 1;
+  string tool_identifier = 2;
+}
+
+message ResolveConnectorToolSetsRequest {
+  ConnectorRunTarget target = 1;
+  // Empty means every identifier in the run scope.
+  repeated string identifiers = 2;
+  repeated string excluded_identifiers = 3;
+}
+
+message ResolveConnectorToolSetsResponse {
+  repeated ResolvedConnectorToolSet items = 1;
+}
+
+// ConfigurableConnector is the credential-free connector view used to
+// validate agent configuration.
+message ConfigurableConnector {
+  string id = 1;
+  string identifier = 2;
+  optional string agent_id = 3;
+  ConnectorSourceType source_type = 4;
+  ConnectorStatus status = 5;
+  bool is_enabled = 6;
+  bool migrated_from_custom_plugin = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message ListConfigurableConnectorsRequest {
+  optional string agent_id = 1;
+}
+
+message ListConfigurableConnectorsResponse {
+  repeated ConfigurableConnector items = 1;
+}
+
+message UpdateConnectorMetadataIfContainsRequest {
+  string id = 1;
+  google.protobuf.Struct match = 2;
+  google.protobuf.Struct metadata = 3;
+}
+
+message UpdateConnectorMetadataIfContainsResponse {
+  bool updated = 1;
+}
+
+message DeleteConnectorIfMetadataContainsRequest {
+  string id = 1;
+  google.protobuf.Struct match = 2;
+}
+
+message DeleteConnectorIfMetadataContainsResponse {
+  bool deleted = 1;
+}

@@ -26,6 +26,7 @@ import (
 	tracing "github.com/hardy-one/lobehub-native/internal/domain/model/app/tracing"
 	modelstore "github.com/hardy-one/lobehub-native/internal/domain/model/store"
 	workspaceapi "github.com/hardy-one/lobehub-native/internal/domain/workspace/api"
+	workspaceapp "github.com/hardy-one/lobehub-native/internal/domain/workspace/app"
 	edgeapp "github.com/hardy-one/lobehub-native/internal/edge/app"
 	"github.com/hardy-one/lobehub-native/internal/edge/authn"
 	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
@@ -361,6 +362,13 @@ func serviceFactory(handler connectHandler) edgeserver.ServiceFactory {
 		return handler.Handler(opts...)
 	}
 }
+func serviceHandlerFactory(
+	fn func(opts ...connect.HandlerOption) (string, http.Handler),
+) edgeserver.ServiceFactory {
+	return func(opts ...connect.HandlerOption) (string, http.Handler) {
+		return fn(opts...)
+	}
+}
 
 func buildEdgeServer(
 	db *sql.DB,
@@ -384,6 +392,7 @@ func buildEdgeServer(
 		integrationapi.WithClock(now),
 		integrationapi.WithSecretCipher(cipher),
 	}
+	projectHandler := workspaceapi.NewProjectHandler(db, workspaceapp.WithClock(now))
 
 	services := []edgeserver.ServiceFactory{
 		serviceFactory(identityapi.NewSessionHandler(db)),
@@ -411,14 +420,25 @@ func buildEdgeServer(
 			agentapi.WithClock(now),
 			agentapi.WithSecretCipher(cipher),
 		)),
+		serviceFactory(agentapi.NewDocumentHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewShareHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewLabelHandler(db, agentapi.WithClock(now))),
 		serviceFactory(conversationapi.NewConversationHandler(db)),
+		serviceFactory(conversationapi.NewTrashHandler(db)),
 		serviceFactory(workspaceapi.NewWorkspaceHandler(db)),
+		serviceFactory(projectHandler),
+		serviceHandlerFactory(projectHandler.WorkingDirectoryHandler),
+		serviceFactory(workspaceapi.NewTaskHandler(db)),
 		serviceFactory(knowledgeapi.NewKnowledgeBaseHandler(db)),
 		serviceFactory(knowledgeapi.NewUserMemoryHandler(db)),
 		serviceFactory(knowledgeapi.NewExpertiseHandler(db)),
 		serviceFactory(knowledgeapi.NewFileServiceHandler(
 			db,
 			knowledgeapi.WithFileServiceClock(now),
+		)),
+		serviceFactory(knowledgeapi.NewUploadServiceHandler(
+			db,
+			knowledgeapi.WithUploadServiceClock(now),
 		)),
 		serviceFactory(integrationapi.NewDeviceHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewConnectorHandler(db, integrationOpts...)),

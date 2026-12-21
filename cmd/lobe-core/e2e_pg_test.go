@@ -27,9 +27,11 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	agentv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent/agentv1connect"
+	conversationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation/conversationv1connect"
 	identityv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity/identityv1connect"
 	integrationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration/integrationv1connect"
 	knowledgev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge/knowledgev1connect"
+	workspacev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/workspace/workspacev1connect"
 	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
 	"github.com/hardy-one/lobehub-native/internal/platform/postgres/migrate"
 )
@@ -469,6 +471,14 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"integration.ConnectorOAuthService", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure},
 		{"integration.ConnectorToolService", integrationv1connect.ConnectorToolServiceListConnectorToolsProcedure},
 		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
+		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
+		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
+		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
+		{"agent.AgentShareService", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
+		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
+		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 	}
 
 	for _, service := range newServiceProcedures {
@@ -556,6 +566,12 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			{"ConnectorOAuthService.ListConnectorLinks", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure, fmt.Sprintf(`{"connectorId":%q}`, connectorID)},
 			{"ConnectorToolService.QueryConnectorTools", integrationv1connect.ConnectorToolServiceQueryConnectorToolsProcedure, "{}"},
 			{"ConnectorScopeService.ListConfigurableConnectors", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure, "{}"},
+			{"ProjectService.ListProjects", workspacev1connect.ProjectServiceListProjectsProcedure, "{}"},
+			{"TaskService.ListTasks", workspacev1connect.TaskServiceListTasksProcedure, "{}"},
+			{"AgentDocumentService.ListAgentDocuments", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure, "{}"},
+			{"AgentLabelService.ListAgentLabels", agentv1connect.AgentLabelServiceListAgentLabelsProcedure, "{}"},
+			{"UploadService.ListUploads", knowledgev1connect.UploadServiceListUploadsProcedure, "{}"},
+			{"TrashService.ListTrashItems", conversationv1connect.TrashServiceListTrashItemsProcedure, "{}"},
 		} {
 			resp, body := postConnectJSONBody(
 				t,
@@ -569,6 +585,32 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			}
 			if !json.Valid(body) {
 				t.Fatalf("authenticated %s response is not JSON: %s", request.name, body)
+			}
+		}
+		for _, request := range []struct {
+			name      string
+			procedure string
+		}{
+			{"ProjectWorkingDirectoryService.ListProjectWorkingDirectories", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+			{"AgentShareService.ListAgentShareGrants", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+		} {
+			resp, body := postConnectJSON(
+				t,
+				client,
+				baseURL+request.procedure,
+				map[string]string{"X-API-Key": key},
+			)
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("authenticated %s status = %d, want 400 (handler validation, not authentication); body=%s", request.name, resp.StatusCode, body)
+			}
+			var payload struct {
+				Code string `json:"code"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("authenticated %s response is not Connect JSON: %v; body=%s", request.name, err, body)
+			}
+			if payload.Code != "invalid_argument" {
+				t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
 			}
 		}
 	})
@@ -684,6 +726,14 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"integration.ConnectorOAuthService", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure},
 		{"integration.ConnectorToolService", integrationv1connect.ConnectorToolServiceListConnectorToolsProcedure},
 		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
+		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
+		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
+		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
+		{"agent.AgentShareService", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
+		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
+		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 	}
 	for _, service := range newServiceProcedures {
 		t.Run(service.name, func(t *testing.T) {
@@ -715,6 +765,12 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"ConnectorOAuthService.ListConnectorLinks", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure, fmt.Sprintf(`{"connectorId":%q}`, connectorID)},
 		{"ConnectorToolService.QueryConnectorTools", integrationv1connect.ConnectorToolServiceQueryConnectorToolsProcedure, "{}"},
 		{"ConnectorScopeService.ListConfigurableConnectors", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure, "{}"},
+		{"ProjectService.ListProjects", workspacev1connect.ProjectServiceListProjectsProcedure, "{}"},
+		{"TaskService.ListTasks", workspacev1connect.TaskServiceListTasksProcedure, "{}"},
+		{"AgentDocumentService.ListAgentDocuments", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure, "{}"},
+		{"AgentLabelService.ListAgentLabels", agentv1connect.AgentLabelServiceListAgentLabelsProcedure, "{}"},
+		{"UploadService.ListUploads", knowledgev1connect.UploadServiceListUploadsProcedure, "{}"},
+		{"TrashService.ListTrashItems", conversationv1connect.TrashServiceListTrashItemsProcedure, "{}"},
 	} {
 		t.Run("api key "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(
@@ -729,6 +785,35 @@ func TestBinarySmokeNewServices(t *testing.T) {
 			}
 			if !json.Valid(body) {
 				t.Fatalf("authenticated %s response is not JSON: %s", request.name, body)
+			}
+		})
+	}
+	for _, request := range []struct {
+		name      string
+		procedure string
+	}{
+		{"ProjectWorkingDirectoryService.ListProjectWorkingDirectories", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"AgentShareService.ListAgentShareGrants", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+	} {
+		t.Run("api key validation "+request.name, func(t *testing.T) {
+			resp, body := postConnectJSONBody(
+				t,
+				client,
+				baseURL+request.procedure,
+				[]byte("{}"),
+				map[string]string{"X-API-Key": key},
+			)
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("authenticated %s status = %d, want 400 (handler validation, not authentication); body=%s", request.name, resp.StatusCode, body)
+			}
+			var payload struct {
+				Code string `json:"code"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("authenticated %s response is not Connect JSON: %v; body=%s", request.name, err, body)
+			}
+			if payload.Code != "invalid_argument" {
+				t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
 			}
 		})
 	}

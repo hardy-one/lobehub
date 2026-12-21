@@ -6,6 +6,7 @@ export * from './botRetro';
 export * from './botWakeClassifier';
 export * from './builderSuggestion';
 export * from './compressContext';
+export * from './compressReasoning';
 export * from './expertise';
 export * from './followUpAction';
 export * from './generateBrief';

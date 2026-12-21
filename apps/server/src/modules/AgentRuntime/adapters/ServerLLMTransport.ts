@@ -432,9 +432,10 @@ export class ServerLLMTransport implements LLMTransport {
   async stream(
     payload: LLMStreamPayload,
     handlers?: Parameters<LLMTransport['stream']>[1],
+    signal?: AbortSignal,
   ): Promise<LLMStreamResult> {
     const { runtime, state } = await this.createStreamRuntime(payload.provider);
-    // `stream()` only serves context compression. Deployment-catalog providers
+    // `stream()` only serves context and reasoning compression. Deployment-catalog providers
     // (Azure, Volcengine Ark, Spark) address the request model by the card's
     // `config.deploymentName` — the same mapping `runAttemptWithRuntime`
     // applies from the run's frozen cards. The snapshot is authoritative once
@@ -466,6 +467,7 @@ export class ServerLLMTransport implements LLMTransport {
         ...(apiMode && { apiMode }),
       },
       handlers,
+      signal,
     );
   }
 
@@ -506,6 +508,7 @@ export class ServerLLMTransport implements LLMTransport {
     runtime: Pick<ModelRuntime, 'chat'>,
     payload: Record<string, unknown>,
     handlers?: LLMStreamHandlers,
+    signal?: AbortSignal,
   ): Promise<LLMStreamResult> {
     let content = '';
     let usage: LLMStreamResult['usage'];
@@ -525,7 +528,7 @@ export class ServerLLMTransport implements LLMTransport {
           handlers?.onText?.(text);
         },
       },
-      // `stream()` only serves context compression. Without a trigger, RouterRuntime
+      // `stream()` only serves compression. Without a trigger, RouterRuntime
       // rejects the call in development (skipping compression) and bills it as
       // trigger=null in production.
       // A share-visitor run bills its share, like the run's own LLM calls;
@@ -540,6 +543,7 @@ export class ServerLLMTransport implements LLMTransport {
             }
           : { billingAgentId: this.ctx.billingAgentId }),
       },
+      signal,
       user: this.ctx.userId,
     });
 

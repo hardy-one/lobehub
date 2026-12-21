@@ -74,6 +74,12 @@ export interface LobeAgentChatConfig extends AgentMemoryChatConfig, AgentSelfIte
    */
   enableReasoning?: boolean;
   /**
+   * Enable reasoning compression
+   * When enabled, long reasoning from DeepSeek V4 models is summarized with the context compression model
+   * before it is stored and replayed in later turns
+   */
+  enableReasoningCompression?: boolean;
+  /**
    * Custom reasoning effort level
    */
   enableReasoningEffort?: boolean;
@@ -238,6 +244,7 @@ export const AgentChatConfigSchema = z
     enableHistoryCount: z.boolean().optional(),
     enableMaxTokens: z.boolean().optional(),
     enableReasoning: z.boolean().optional(),
+    enableReasoningCompression: z.boolean().optional(),
     enableReasoningEffort: z.boolean().optional(),
     enableStreaming: z.boolean().optional(),
     enableStaleToolResultTrim: z.boolean().optional(),

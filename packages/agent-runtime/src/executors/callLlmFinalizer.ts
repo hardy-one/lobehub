@@ -18,6 +18,7 @@ import type {
   InstructionExecutionResult,
 } from '../types';
 import { serializePartsForStorage } from '../utils/multimodalContent';
+import { maybeCompressReasoning } from '../utils/reasoningCompression';
 import { sanitizeToolCallArguments } from '../utils/sanitizeToolCallArguments';
 import {
   hasIgnoredToolCallBudget,
@@ -207,17 +208,19 @@ const buildWorkAnchor = ({
 const persistFinalMessage = async ({
   assistantMessageId,
   contextAccounting,
+  finalReasoning,
   host,
   output,
   state,
 }: Pick<
   FinalizeCallLlmTurnInput,
   'assistantMessageId' | 'contextAccounting' | 'host' | 'output' | 'state'
->) => {
+> & {
+  finalReasoning?: ModelReasoning;
+}) => {
   const finalContent = output.hasContentImages
     ? serializePartsForStorage(output.contentParts)
     : output.content;
-  const finalReasoning = buildFinalReasoning(output);
   // A Stop ends the stream gracefully with `finishReason: 'abort'`, so this is
   // the write a mid-stream Stop lands on: mark it like the error-path partial.
   const aborted = output.finishReason === 'abort';
@@ -384,11 +387,24 @@ export const finalizeCallLlmTurn = async ({
       }
     : output;
 
+  const rawFinalReasoning = buildFinalReasoning(finalizedOutput);
+  const finalReasoning = await maybeCompressReasoning({
+    enabled: state.world?.agent?.chatConfig?.enableReasoningCompression === true,
+    host,
+    model,
+    reasoning: rawFinalReasoning,
+    skipped: finalizedOutput.finishReason === 'abort',
+  });
+  const publishedReasoning =
+    finalReasoning && finalReasoning !== rawFinalReasoning
+      ? finalReasoning.content
+      : finalizedOutput.thinkingContent;
+
   events.push({
     result: {
       content: finalizedOutput.content,
       finishReason: finalizedOutput.finishReason,
-      reasoning: finalizedOutput.thinkingContent,
+      reasoning: publishedReasoning,
       tool_calls: finalizedOutput.toolCalls,
       usage: finalizedOutput.usage,
     },
@@ -401,7 +417,7 @@ export const finalizeCallLlmTurn = async ({
       grounding: finalizedOutput.grounding,
       ...(stepLabel && { stepLabel }),
       imageList: finalizedOutput.imageList.length > 0 ? finalizedOutput.imageList : undefined,
-      reasoning: finalizedOutput.thinkingContent || undefined,
+      reasoning: publishedReasoning || undefined,
       toolsCalling: finalizedOutput.toolsCalling,
       usage: finalizedOutput.usage,
     },
@@ -430,9 +446,10 @@ export const finalizeCallLlmTurn = async ({
     }
   }
 
-  const finalReasoning = await persistFinalMessage({
+  await persistFinalMessage({
     assistantMessageId,
     contextAccounting,
+    finalReasoning,
     host,
     output: finalizedOutput,
     state,

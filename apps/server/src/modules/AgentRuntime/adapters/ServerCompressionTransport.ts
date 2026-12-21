@@ -10,10 +10,15 @@ import type {
   CompressionPromptInput,
   CompressionPromptResult,
   CompressionTransport,
+  ReasoningCompressionPromptInput,
 } from '@lobechat/agent-runtime';
 import { resolveContextCompressionModel, USD_TO_CNY } from '@lobechat/const';
 import { getModelPropertyWithFallback } from '@lobechat/model-runtime';
-import { chainCompressContext, compressContextPrefixInstruction } from '@lobechat/prompts';
+import {
+  chainCompressContext,
+  chainCompressReasoning,
+  compressContextPrefixInstruction,
+} from '@lobechat/prompts';
 import type { UserSettings } from '@lobechat/types';
 import { getTextInputUnitRate } from '@lobechat/utils';
 import type { Pricing } from 'model-bank';
@@ -39,6 +44,11 @@ export class ServerCompressionTransport implements CompressionTransport {
     const payload = chainCompressContext(input.messages, input.existingSummary, {
       hasKeptRecentHistory: input.hasKeptRecentHistory,
     });
+    return { messages: payload.messages! };
+  }
+
+  buildReasoningPrompt(input: ReasoningCompressionPromptInput): CompressionPromptResult {
+    const payload = chainCompressReasoning(input);
     return { messages: payload.messages! };
   }
 

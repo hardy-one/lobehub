@@ -79,6 +79,25 @@ describe('ServerLLMTransport.stream · conversation affinity', () => {
     expect(chat.mock.calls[0][1].metadata.trigger).toBe(RequestTrigger.ContextCompression);
   });
 
+  it('forwards the abort signal to the completion', async () => {
+    const chat = vi.fn().mockImplementation(async () => new Response(''));
+    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+
+    const controller = new AbortController();
+    const ctx = { topicId: 'topic-1', userId: 'user-1' } as RuntimeExecutorContext;
+    await new ServerLLMTransport(ctx).stream(
+      {
+        messages: [],
+        model: 'glm-5',
+        provider: 'opencodecodingplan',
+      },
+      undefined,
+      controller.signal,
+    );
+
+    expect(chat.mock.calls[0][1].signal).toBe(controller.signal);
+  });
+
   it("bills a run's compression to its root agent, and a share visitor's to the share", async () => {
     const chat = vi.fn().mockImplementation(async () => new Response(''));
     vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));

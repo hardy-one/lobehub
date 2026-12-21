@@ -51,3 +51,16 @@ describe('ServerCompressionTransport.resolveInputRate', () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describe('ServerCompressionTransport.buildReasoningPrompt', () => {
+  it('builds the reasoning condensation prompt', () => {
+    const payload = createTransport().buildReasoningPrompt({
+      maxChars: 240,
+      reasoning: 'Check the migration before editing the schema.',
+    });
+
+    expect(payload.messages).toHaveLength(2);
+    expect(payload.messages[1].content).toContain('Check the migration before editing the schema.');
+    expect(payload.messages[1].content).toContain('at most 240 characters');
+  });
+});

@@ -378,6 +378,11 @@ export class StreamingExecutorActionImpl {
         threadId,
         topicId,
       },
+      // Client runs read run-wide agent facts (chatConfig flags, tool result
+      // limits) from the same frozen world the server snapshots at creation.
+      world: baseState.world ?? {
+        agent: { ...agentConfigData, chatConfig: agentConfig.chatConfig },
+      },
     };
 
     let runtimeInitialContext: RuntimeInitialContext | undefined;

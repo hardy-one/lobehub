@@ -311,4 +311,18 @@ describe('ClientCompressionTransport', () => {
       useUserStore.setState({ defaultSettings, settings });
     }
   });
+
+  it('builds reasoning compression prompts', () => {
+    const { store } = createStore();
+    const transport = new ClientCompressionTransport(() => store, 'message-key', 'root-operation');
+
+    const { messages } = transport.buildReasoningPrompt({
+      maxChars: 260,
+      reasoning: 'Verify the API response before writing the summary.',
+    });
+
+    expect(messages).toHaveLength(2);
+    expect(messages[1].content).toContain('Verify the API response before writing the summary.');
+    expect(messages[1].content).toContain('at most 260 characters');
+  });
 });

@@ -10,9 +10,10 @@ import type {
   CompressionPromptInput,
   CompressionPromptResult,
   CompressionTransport,
+  ReasoningCompressionPromptInput,
 } from '@lobechat/agent-runtime';
 import { resolveContextCompressionModel } from '@lobechat/const';
-import { chainCompressContext } from '@lobechat/prompts';
+import { chainCompressContext, chainCompressReasoning } from '@lobechat/prompts';
 
 import { messageService } from '@/services/message';
 import type { ChatStore } from '@/store/chat/store';
@@ -48,6 +49,11 @@ export class ClientCompressionTransport implements CompressionTransport {
     const payload = chainCompressContext(input.messages, input.existingSummary, {
       hasKeptRecentHistory: input.hasKeptRecentHistory,
     });
+    return { messages: payload.messages! };
+  }
+
+  buildReasoningPrompt(input: ReasoningCompressionPromptInput): CompressionPromptResult {
+    const payload = chainCompressReasoning(input);
     return { messages: payload.messages! };
   }
 

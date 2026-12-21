@@ -10,6 +10,7 @@ import (
 )
 
 type fakeMessageRepo struct {
+	store.MessageStore
 	created      []store.CreateMessageInput
 	called       bool
 	queryResult  store.QueryMessagesResult

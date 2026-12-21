@@ -44,6 +44,23 @@ var (
 	ErrMessageClientIDConflict = errors.New("conversation/store: message client id already exists for user")
 	// ErrMessageIDConflict matches messages_pkey.
 	ErrMessageIDConflict = errors.New("conversation/store: message id already exists")
+	// ErrMessageNotFound marks a visible message lookup/write target that is
+	// missing, trashed or outside caller scope.
+	ErrMessageNotFound = errors.New("conversation/store: message not found")
+	// ErrMessagePluginNotFound marks a message_plugins row that is missing or
+	// outside caller scope.
+	ErrMessagePluginNotFound = errors.New("conversation/store: message plugin not found")
+	// ErrMessageGroupNotFound marks a message_groups row that is missing or
+	// outside caller scope.
+	ErrMessageGroupNotFound = errors.New("conversation/store: message group not found")
+	// ErrMessageGroupScope marks a compression group whose members or source
+	// groups belong to another conversation, topic or thread.
+	ErrMessageGroupScope = errors.New("conversation/store: message group scope mismatch")
+	// ErrToolCallNotFound marks a tool_call_id with no visible plugin row.
+	ErrToolCallNotFound = errors.New("conversation/store: tool call not found")
+	// ErrExternalServiceUnavailable marks a fail-closed operation that depends
+	// on a model/RAG/agent-runtime service absent from the native data plane.
+	ErrExternalServiceUnavailable = errors.New("conversation/store: external service unavailable")
 	// ErrThreadClientIDConflict matches threads_client_id_user_id_unique.
 	ErrThreadClientIDConflict = errors.New("conversation/store: thread client id already exists for user")
 	// ErrThreadIDConflict matches threads_pkey.

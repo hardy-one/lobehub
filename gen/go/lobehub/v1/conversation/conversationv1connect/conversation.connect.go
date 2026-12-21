@@ -230,6 +230,123 @@ const (
 	// ConversationServicePurgeMessagesProcedure is the fully-qualified name of the
 	// ConversationService's PurgeMessages RPC.
 	ConversationServicePurgeMessagesProcedure = "/lobehub.v1.conversation.ConversationService/PurgeMessages"
+	// ConversationServiceAddFilesToMessageProcedure is the fully-qualified name of the
+	// ConversationService's AddFilesToMessage RPC.
+	ConversationServiceAddFilesToMessageProcedure = "/lobehub.v1.conversation.ConversationService/AddFilesToMessage"
+	// ConversationServiceBatchMutateProcedure is the fully-qualified name of the ConversationService's
+	// BatchMutate RPC.
+	ConversationServiceBatchMutateProcedure = "/lobehub.v1.conversation.ConversationService/BatchMutate"
+	// ConversationServiceUpdateMessagePluginProcedure is the fully-qualified name of the
+	// ConversationService's UpdateMessagePlugin RPC.
+	ConversationServiceUpdateMessagePluginProcedure = "/lobehub.v1.conversation.ConversationService/UpdateMessagePlugin"
+	// ConversationServiceUpdatePluginStateProcedure is the fully-qualified name of the
+	// ConversationService's UpdatePluginState RPC.
+	ConversationServiceUpdatePluginStateProcedure = "/lobehub.v1.conversation.ConversationService/UpdatePluginState"
+	// ConversationServiceUpdatePluginErrorProcedure is the fully-qualified name of the
+	// ConversationService's UpdatePluginError RPC.
+	ConversationServiceUpdatePluginErrorProcedure = "/lobehub.v1.conversation.ConversationService/UpdatePluginError"
+	// ConversationServiceUpdateToolMessageProcedure is the fully-qualified name of the
+	// ConversationService's UpdateToolMessage RPC.
+	ConversationServiceUpdateToolMessageProcedure = "/lobehub.v1.conversation.ConversationService/UpdateToolMessage"
+	// ConversationServiceUpdateToolArgumentsProcedure is the fully-qualified name of the
+	// ConversationService's UpdateToolArguments RPC.
+	ConversationServiceUpdateToolArgumentsProcedure = "/lobehub.v1.conversation.ConversationService/UpdateToolArguments"
+	// ConversationServiceUpdateMessageGroupMetadataProcedure is the fully-qualified name of the
+	// ConversationService's UpdateMessageGroupMetadata RPC.
+	ConversationServiceUpdateMessageGroupMetadataProcedure = "/lobehub.v1.conversation.ConversationService/UpdateMessageGroupMetadata"
+	// ConversationServiceUpdateMessageRAGProcedure is the fully-qualified name of the
+	// ConversationService's UpdateMessageRAG RPC.
+	ConversationServiceUpdateMessageRAGProcedure = "/lobehub.v1.conversation.ConversationService/UpdateMessageRAG"
+	// ConversationServiceUpdateTranslateProcedure is the fully-qualified name of the
+	// ConversationService's UpdateTranslate RPC.
+	ConversationServiceUpdateTranslateProcedure = "/lobehub.v1.conversation.ConversationService/UpdateTranslate"
+	// ConversationServiceUpdateTTSProcedure is the fully-qualified name of the ConversationService's
+	// UpdateTTS RPC.
+	ConversationServiceUpdateTTSProcedure = "/lobehub.v1.conversation.ConversationService/UpdateTTS"
+	// ConversationServiceAssertToolDispatchProcedure is the fully-qualified name of the
+	// ConversationService's AssertToolDispatch RPC.
+	ConversationServiceAssertToolDispatchProcedure = "/lobehub.v1.conversation.ConversationService/AssertToolDispatch"
+	// ConversationServiceDiagnoseTopicProcedure is the fully-qualified name of the
+	// ConversationService's DiagnoseTopic RPC.
+	ConversationServiceDiagnoseTopicProcedure = "/lobehub.v1.conversation.ConversationService/DiagnoseTopic"
+	// ConversationServiceRepairTopicProcedure is the fully-qualified name of the ConversationService's
+	// RepairTopic RPC.
+	ConversationServiceRepairTopicProcedure = "/lobehub.v1.conversation.ConversationService/RepairTopic"
+	// ConversationServiceGetMessagesByCursorProcedure is the fully-qualified name of the
+	// ConversationService's GetMessagesByCursor RPC.
+	ConversationServiceGetMessagesByCursorProcedure = "/lobehub.v1.conversation.ConversationService/GetMessagesByCursor"
+	// ConversationServiceListAllProcedure is the fully-qualified name of the ConversationService's
+	// ListAll RPC.
+	ConversationServiceListAllProcedure = "/lobehub.v1.conversation.ConversationService/ListAll"
+	// ConversationServiceCountProcedure is the fully-qualified name of the ConversationService's Count
+	// RPC.
+	ConversationServiceCountProcedure = "/lobehub.v1.conversation.ConversationService/Count"
+	// ConversationServiceCountByTopicProcedure is the fully-qualified name of the ConversationService's
+	// CountByTopic RPC.
+	ConversationServiceCountByTopicProcedure = "/lobehub.v1.conversation.ConversationService/CountByTopic"
+	// ConversationServiceCountWordsProcedure is the fully-qualified name of the ConversationService's
+	// CountWords RPC.
+	ConversationServiceCountWordsProcedure = "/lobehub.v1.conversation.ConversationService/CountWords"
+	// ConversationServiceTopicStatsProcedure is the fully-qualified name of the ConversationService's
+	// TopicStats RPC.
+	ConversationServiceTopicStatsProcedure = "/lobehub.v1.conversation.ConversationService/TopicStats"
+	// ConversationServiceRankModelsProcedure is the fully-qualified name of the ConversationService's
+	// RankModels RPC.
+	ConversationServiceRankModelsProcedure = "/lobehub.v1.conversation.ConversationService/RankModels"
+	// ConversationServiceGetHeatmapsProcedure is the fully-qualified name of the ConversationService's
+	// GetHeatmaps RPC.
+	ConversationServiceGetHeatmapsProcedure = "/lobehub.v1.conversation.ConversationService/GetHeatmaps"
+	// ConversationServiceGetTokenHeatmapsProcedure is the fully-qualified name of the
+	// ConversationService's GetTokenHeatmaps RPC.
+	ConversationServiceGetTokenHeatmapsProcedure = "/lobehub.v1.conversation.ConversationService/GetTokenHeatmaps"
+	// ConversationServiceGetReasoningsProcedure is the fully-qualified name of the
+	// ConversationService's GetReasonings RPC.
+	ConversationServiceGetReasoningsProcedure = "/lobehub.v1.conversation.ConversationService/GetReasonings"
+	// ConversationServiceGetMessageOriginProcedure is the fully-qualified name of the
+	// ConversationService's GetMessageOrigin RPC.
+	ConversationServiceGetMessageOriginProcedure = "/lobehub.v1.conversation.ConversationService/GetMessageOrigin"
+	// ConversationServiceGetToolResultPayloadProcedure is the fully-qualified name of the
+	// ConversationService's GetToolResultPayload RPC.
+	ConversationServiceGetToolResultPayloadProcedure = "/lobehub.v1.conversation.ConversationService/GetToolResultPayload"
+	// ConversationServiceGetToolResultPayloadsProcedure is the fully-qualified name of the
+	// ConversationService's GetToolResultPayloads RPC.
+	ConversationServiceGetToolResultPayloadsProcedure = "/lobehub.v1.conversation.ConversationService/GetToolResultPayloads"
+	// ConversationServiceGetInterventionSnapshotProcedure is the fully-qualified name of the
+	// ConversationService's GetInterventionSnapshot RPC.
+	ConversationServiceGetInterventionSnapshotProcedure = "/lobehub.v1.conversation.ConversationService/GetInterventionSnapshot"
+	// ConversationServiceGetTopicPreviewsProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicPreviews RPC.
+	ConversationServiceGetTopicPreviewsProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicPreviews"
+	// ConversationServiceSearchInTopicProcedure is the fully-qualified name of the
+	// ConversationService's SearchInTopic RPC.
+	ConversationServiceSearchInTopicProcedure = "/lobehub.v1.conversation.ConversationService/SearchInTopic"
+	// ConversationServiceSearchMessagesProcedure is the fully-qualified name of the
+	// ConversationService's SearchMessages RPC.
+	ConversationServiceSearchMessagesProcedure = "/lobehub.v1.conversation.ConversationService/SearchMessages"
+	// ConversationServiceSearchByKeywordProcedure is the fully-qualified name of the
+	// ConversationService's SearchByKeyword RPC.
+	ConversationServiceSearchByKeywordProcedure = "/lobehub.v1.conversation.ConversationService/SearchByKeyword"
+	// ConversationServiceRemoveMessageQueryProcedure is the fully-qualified name of the
+	// ConversationService's RemoveMessageQuery RPC.
+	ConversationServiceRemoveMessageQueryProcedure = "/lobehub.v1.conversation.ConversationService/RemoveMessageQuery"
+	// ConversationServiceRemoveMessagesByAssistantProcedure is the fully-qualified name of the
+	// ConversationService's RemoveMessagesByAssistant RPC.
+	ConversationServiceRemoveMessagesByAssistantProcedure = "/lobehub.v1.conversation.ConversationService/RemoveMessagesByAssistant"
+	// ConversationServiceRemoveMessagesByGroupProcedure is the fully-qualified name of the
+	// ConversationService's RemoveMessagesByGroup RPC.
+	ConversationServiceRemoveMessagesByGroupProcedure = "/lobehub.v1.conversation.ConversationService/RemoveMessagesByGroup"
+	// ConversationServiceCreateCompressionGroupProcedure is the fully-qualified name of the
+	// ConversationService's CreateCompressionGroup RPC.
+	ConversationServiceCreateCompressionGroupProcedure = "/lobehub.v1.conversation.ConversationService/CreateCompressionGroup"
+	// ConversationServiceFinalizeCompressionProcedure is the fully-qualified name of the
+	// ConversationService's FinalizeCompression RPC.
+	ConversationServiceFinalizeCompressionProcedure = "/lobehub.v1.conversation.ConversationService/FinalizeCompression"
+	// ConversationServiceCancelCompressionProcedure is the fully-qualified name of the
+	// ConversationService's CancelCompression RPC.
+	ConversationServiceCancelCompressionProcedure = "/lobehub.v1.conversation.ConversationService/CancelCompression"
+	// ConversationServiceGetCompressedGroupMembersProcedure is the fully-qualified name of the
+	// ConversationService's GetCompressedGroupMembers RPC.
+	ConversationServiceGetCompressedGroupMembersProcedure = "/lobehub.v1.conversation.ConversationService/GetCompressedGroupMembers"
 	// ConversationServiceGetThreadProcedure is the fully-qualified name of the ConversationService's
 	// GetThread RPC.
 	ConversationServiceGetThreadProcedure = "/lobehub.v1.conversation.ConversationService/GetThread"
@@ -543,6 +660,126 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error)
+	// Associates existing visible files with one visible live message
+	// (messages_files, baseline MessageModel.addFiles). Idempotent on
+	// (file_id, message_id); unknown/out-of-scope message or file -> NotFound.
+	AddFilesToMessage(context.Context, *connect.Request[conversation.AddFilesToMessageRequest]) (*connect.Response[conversation.AddFilesToMessageResponse], error)
+	// Applies a batch (1..200) of createMessage/updateMessage/updateToolMessage
+	// operations in order. Each operation is independent and reports its own
+	// success flag; the envelope success is true only when every operation
+	// succeeded (baseline message.batchMutate).
+	BatchMutate(context.Context, *connect.Request[conversation.BatchMutateRequest]) (*connect.Response[conversation.BatchMutateResponse], error)
+	// Replaces the requested fields of one visible live message_plugins row
+	// (baseline MessageModel.updateMessagePlugin).
+	UpdateMessagePlugin(context.Context, *connect.Request[conversation.UpdateMessagePluginRequest]) (*connect.Response[conversation.UpdateMessagePluginResponse], error)
+	// Merges top-level keys into one visible live tool message's plugin state
+	// (baseline MessageModel.updatePluginState; SQL `state || patch`).
+	UpdatePluginState(context.Context, *connect.Request[conversation.UpdatePluginStateRequest]) (*connect.Response[conversation.UpdatePluginStateResponse], error)
+	// Writes or clears the plugin error column of one visible live tool message
+	// (baseline MessageModel.updateMessagePlugin({ error })).
+	UpdatePluginError(context.Context, *connect.Request[conversation.UpdatePluginErrorRequest]) (*connect.Response[conversation.UpdatePluginErrorResponse], error)
+	// Updates one tool message's content, metadata, plugin state and plugin
+	// error in a single transaction, with optimistic snapshot sequencing
+	// (baseline MessageModel.updateToolMessage).
+	UpdateToolMessage(context.Context, *connect.Request[conversation.UpdateToolMessageRequest]) (*connect.Response[conversation.UpdateToolMessageResponse], error)
+	// Updates a tool call's arguments in both message_plugins.arguments and the
+	// parent assistant message's tools[].arguments atomically (baseline
+	// MessageModel.updateToolArguments).
+	UpdateToolArguments(context.Context, *connect.Request[conversation.UpdateToolArgumentsRequest]) (*connect.Response[conversation.UpdateToolArgumentsResponse], error)
+	// Merges top-level metadata keys into one message_groups row (baseline
+	// CompressionRepository.updateMetadata).
+	UpdateMessageGroupMetadata(context.Context, *connect.Request[conversation.UpdateMessageGroupMetadataRequest]) (*connect.Response[conversation.UpdateMessageGroupMetadataResponse], error)
+	// Fail-closed: vector retrieval writes depend on an embedding/RAG service
+	// unavailable in the native data plane. Returns Unimplemented.
+	UpdateMessageRAG(context.Context, *connect.Request[conversation.UpdateMessageRAGRequest]) (*connect.Response[conversation.UpdateMessageRAGResponse], error)
+	// Fail-closed: translation generation depends on a model service unavailable
+	// in the native data plane. Returns Unimplemented.
+	UpdateTranslate(context.Context, *connect.Request[conversation.UpdateTranslateRequest]) (*connect.Response[conversation.UpdateTranslateResponse], error)
+	// Fail-closed: speech synthesis depends on a model service unavailable in
+	// the native data plane. Returns Unimplemented.
+	UpdateTTS(context.Context, *connect.Request[conversation.UpdateTTSRequest]) (*connect.Response[conversation.UpdateTTSResponse], error)
+	// Fail-closed: tool-dispatch replay validation depends on the agent runtime
+	// context replay service unavailable in the native data plane.
+	AssertToolDispatch(context.Context, *connect.Request[conversation.AssertToolDispatchRequest]) (*connect.Response[conversation.AssertToolDispatchResponse], error)
+	// Fail-closed: topic spine repair diagnosis is deferred to the topic doctor
+	// layer (requires the conversation-flow planner).
+	DiagnoseTopic(context.Context, *connect.Request[conversation.DiagnoseTopicRequest]) (*connect.Response[conversation.DiagnoseTopicResponse], error)
+	// Fail-closed: topic spine repair is deferred to the topic doctor layer.
+	RepairTopic(context.Context, *connect.Request[conversation.RepairTopicRequest]) (*connect.Response[conversation.RepairTopicResponse], error)
+	// Round-boundary cursor pagination over a topic's mainline (baseline
+	// MessageModel.queryTopicMessagesByCursor).
+	GetMessagesByCursor(context.Context, *connect.Request[conversation.GetMessagesByCursorRequest]) (*connect.Response[conversation.GetMessagesByCursorResponse], error)
+	// Full visible message dump with analytics filters and offset pagination
+	// (baseline MessageModel.queryAll).
+	ListAll(context.Context, *connect.Request[conversation.ListAllRequest]) (*connect.Response[conversation.ListAllResponse], error)
+	// Counts visible messages under analytics filters (baseline
+	// MessageModel.count; approximate=true still returns an exact count).
+	Count(context.Context, *connect.Request[conversation.CountRequest]) (*connect.Response[conversation.CountResponse], error)
+	// Counts visible messages per topic, sorted by count desc then topic id
+	// (baseline MessageModel.countGroupByTopic).
+	CountByTopic(context.Context, *connect.Request[conversation.CountByTopicRequest]) (*connect.Response[conversation.CountByTopicResponse], error)
+	// Sums message content length under date filters (baseline
+	// MessageModel.countWords).
+	CountWords(context.Context, *connect.Request[conversation.CountWordsRequest]) (*connect.Response[conversation.CountWordsResponse], error)
+	// Per-topic message count distribution (baseline
+	// MessageModel.topicMessageStats).
+	TopicStats(context.Context, *connect.Request[conversation.TopicStatsRequest]) (*connect.Response[conversation.TopicStatsResponse], error)
+	// Ranks models by visible message count (baseline MessageModel.rankModels).
+	RankModels(context.Context, *connect.Request[conversation.RankModelsRequest]) (*connect.Response[conversation.RankModelsResponse], error)
+	// Daily message-count heatmap for the last year (baseline
+	// MessageModel.getHeatmaps).
+	GetHeatmaps(context.Context, *connect.Request[conversation.GetHeatmapsRequest]) (*connect.Response[conversation.GetHeatmapsResponse], error)
+	// Daily assistant token heatmap for the last year (baseline
+	// MessageModel.getTokenHeatmaps).
+	GetTokenHeatmaps(context.Context, *connect.Request[conversation.GetTokenHeatmapsRequest]) (*connect.Response[conversation.GetTokenHeatmapsResponse], error)
+	// Stored reasoning objects by message id (baseline
+	// MessageModel.findReasoningByIds).
+	GetReasonings(context.Context, *connect.Request[conversation.GetReasoningsRequest]) (*connect.Response[conversation.GetReasoningsResponse], error)
+	// Origin metadata for one visible message (baseline
+	// message.getMessageOrigin).
+	GetMessageOrigin(context.Context, *connect.Request[conversation.GetMessageOriginRequest]) (*connect.Response[conversation.GetMessageOriginResponse], error)
+	// Raw tool payload (content + plugin state) for one visible message
+	// (baseline message.getToolResultPayload).
+	GetToolResultPayload(context.Context, *connect.Request[conversation.GetToolResultPayloadRequest]) (*connect.Response[conversation.GetToolResultPayloadResponse], error)
+	// Raw tool payloads for several visible messages (baseline
+	// message.getToolResultPayloads).
+	GetToolResultPayloads(context.Context, *connect.Request[conversation.GetToolResultPayloadsRequest]) (*connect.Response[conversation.GetToolResultPayloadsResponse], error)
+	// Change probe for intervention cards in a topic (baseline
+	// MessageModel.getInterventionSnapshot).
+	GetInterventionSnapshot(context.Context, *connect.Request[conversation.GetInterventionSnapshotRequest]) (*connect.Response[conversation.GetInterventionSnapshotResponse], error)
+	// Fail-closed: topic previews require the feature-flagged server runtime
+	// and conversation-flow tail parser, which are deferred to Layer 4.
+	GetTopicPreviews(context.Context, *connect.Request[conversation.GetTopicPreviewsRequest]) (*connect.Response[conversation.GetTopicPreviewsResponse], error)
+	// Literal case-insensitive find over one topic's mainline, excluding tool
+	// rows (baseline MessageModel.searchInTopic).
+	SearchInTopic(context.Context, *connect.Request[conversation.SearchInTopicRequest]) (*connect.Response[conversation.SearchInTopicResponse], error)
+	// Full-row keyword search over visible messages (baseline
+	// MessageModel.queryByKeyword; portable ILIKE substring backend).
+	SearchMessages(context.Context, *connect.Request[conversation.SearchMessagesRequest]) (*connect.Response[conversation.SearchMessagesResponse], error)
+	// Filtered, paginated keyword search with topic title and snippet
+	// (baseline MessageModel.searchByKeyword; portable ILIKE backend).
+	SearchByKeyword(context.Context, *connect.Request[conversation.SearchByKeywordRequest]) (*connect.Response[conversation.SearchByKeywordResponse], error)
+	// Deletes one message_queries row in caller scope (baseline
+	// MessageModel.deleteMessageQuery).
+	RemoveMessageQuery(context.Context, *connect.Request[conversation.RemoveMessageQueryRequest]) (*connect.Response[conversation.RemoveMessageQueryResponse], error)
+	// Hard-deletes visible messages for a resolved assistant context
+	// (baseline MessageModel.deleteMessagesBySession with agent condition).
+	RemoveMessagesByAssistant(context.Context, *connect.Request[conversation.RemoveMessagesByAssistantRequest]) (*connect.Response[conversation.RemoveMessagesByAssistantResponse], error)
+	// Hard-deletes visible messages of a group / topic (baseline
+	// MessageModel.deleteMessagesBySession(sessionId=null, topicId, groupId)).
+	RemoveMessagesByGroup(context.Context, *connect.Request[conversation.RemoveMessagesByGroupRequest]) (*connect.Response[conversation.RemoveMessagesByGroupResponse], error)
+	// Creates a compression message group and marks its members compressed
+	// (baseline CompressionRepository.createCompressionGroup).
+	CreateCompressionGroup(context.Context, *connect.Request[conversation.CreateCompressionGroupRequest]) (*connect.Response[conversation.CreateCompressionGroupResponse], error)
+	// Finalizes a compression group and atomically supersedes source groups
+	// (baseline CompressionRepository.finalizeCompressionGroup).
+	FinalizeCompression(context.Context, *connect.Request[conversation.FinalizeCompressionRequest]) (*connect.Response[conversation.FinalizeCompressionResponse], error)
+	// Cancels a compression group: clears member message_group_id and deletes
+	// the group (baseline CompressionRepository.deleteCompressionGroup).
+	CancelCompression(context.Context, *connect.Request[conversation.CancelCompressionRequest]) (*connect.Response[conversation.CancelCompressionResponse], error)
+	// Pages backwards through a compression group's members
+	// (baseline MessageModel.queryCompressedGroupMembers).
+	GetCompressedGroupMembers(context.Context, *connect.Request[conversation.GetCompressedGroupMembersRequest]) (*connect.Response[conversation.GetCompressedGroupMembersResponse], error)
 	// Returns one visible live thread by id (baseline ThreadModel.findById).
 	// Missing, soft-deleted or out-of-scope ids return NotFound.
 	GetThread(context.Context, *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error)
@@ -1032,6 +1269,240 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(conversationServiceMethods.ByName("PurgeMessages")),
 			connect.WithClientOptions(opts...),
 		),
+		addFilesToMessage: connect.NewClient[conversation.AddFilesToMessageRequest, conversation.AddFilesToMessageResponse](
+			httpClient,
+			baseURL+ConversationServiceAddFilesToMessageProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("AddFilesToMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		batchMutate: connect.NewClient[conversation.BatchMutateRequest, conversation.BatchMutateResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchMutateProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchMutate")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMessagePlugin: connect.NewClient[conversation.UpdateMessagePluginRequest, conversation.UpdateMessagePluginResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateMessagePluginProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateMessagePlugin")),
+			connect.WithClientOptions(opts...),
+		),
+		updatePluginState: connect.NewClient[conversation.UpdatePluginStateRequest, conversation.UpdatePluginStateResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdatePluginStateProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdatePluginState")),
+			connect.WithClientOptions(opts...),
+		),
+		updatePluginError: connect.NewClient[conversation.UpdatePluginErrorRequest, conversation.UpdatePluginErrorResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdatePluginErrorProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdatePluginError")),
+			connect.WithClientOptions(opts...),
+		),
+		updateToolMessage: connect.NewClient[conversation.UpdateToolMessageRequest, conversation.UpdateToolMessageResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateToolMessageProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateToolMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		updateToolArguments: connect.NewClient[conversation.UpdateToolArgumentsRequest, conversation.UpdateToolArgumentsResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateToolArgumentsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateToolArguments")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMessageGroupMetadata: connect.NewClient[conversation.UpdateMessageGroupMetadataRequest, conversation.UpdateMessageGroupMetadataResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateMessageGroupMetadataProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateMessageGroupMetadata")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMessageRAG: connect.NewClient[conversation.UpdateMessageRAGRequest, conversation.UpdateMessageRAGResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateMessageRAGProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateMessageRAG")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTranslate: connect.NewClient[conversation.UpdateTranslateRequest, conversation.UpdateTranslateResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateTranslateProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateTranslate")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTTS: connect.NewClient[conversation.UpdateTTSRequest, conversation.UpdateTTSResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateTTSProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateTTS")),
+			connect.WithClientOptions(opts...),
+		),
+		assertToolDispatch: connect.NewClient[conversation.AssertToolDispatchRequest, conversation.AssertToolDispatchResponse](
+			httpClient,
+			baseURL+ConversationServiceAssertToolDispatchProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("AssertToolDispatch")),
+			connect.WithClientOptions(opts...),
+		),
+		diagnoseTopic: connect.NewClient[conversation.DiagnoseTopicRequest, conversation.DiagnoseTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceDiagnoseTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DiagnoseTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		repairTopic: connect.NewClient[conversation.RepairTopicRequest, conversation.RepairTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceRepairTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RepairTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessagesByCursor: connect.NewClient[conversation.GetMessagesByCursorRequest, conversation.GetMessagesByCursorResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessagesByCursorProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessagesByCursor")),
+			connect.WithClientOptions(opts...),
+		),
+		listAll: connect.NewClient[conversation.ListAllRequest, conversation.ListAllResponse](
+			httpClient,
+			baseURL+ConversationServiceListAllProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ListAll")),
+			connect.WithClientOptions(opts...),
+		),
+		count: connect.NewClient[conversation.CountRequest, conversation.CountResponse](
+			httpClient,
+			baseURL+ConversationServiceCountProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("Count")),
+			connect.WithClientOptions(opts...),
+		),
+		countByTopic: connect.NewClient[conversation.CountByTopicRequest, conversation.CountByTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceCountByTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CountByTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		countWords: connect.NewClient[conversation.CountWordsRequest, conversation.CountWordsResponse](
+			httpClient,
+			baseURL+ConversationServiceCountWordsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CountWords")),
+			connect.WithClientOptions(opts...),
+		),
+		topicStats: connect.NewClient[conversation.TopicStatsRequest, conversation.TopicStatsResponse](
+			httpClient,
+			baseURL+ConversationServiceTopicStatsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("TopicStats")),
+			connect.WithClientOptions(opts...),
+		),
+		rankModels: connect.NewClient[conversation.RankModelsRequest, conversation.RankModelsResponse](
+			httpClient,
+			baseURL+ConversationServiceRankModelsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RankModels")),
+			connect.WithClientOptions(opts...),
+		),
+		getHeatmaps: connect.NewClient[conversation.GetHeatmapsRequest, conversation.GetHeatmapsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetHeatmapsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetHeatmaps")),
+			connect.WithClientOptions(opts...),
+		),
+		getTokenHeatmaps: connect.NewClient[conversation.GetTokenHeatmapsRequest, conversation.GetTokenHeatmapsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTokenHeatmapsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTokenHeatmaps")),
+			connect.WithClientOptions(opts...),
+		),
+		getReasonings: connect.NewClient[conversation.GetReasoningsRequest, conversation.GetReasoningsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetReasoningsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetReasonings")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessageOrigin: connect.NewClient[conversation.GetMessageOriginRequest, conversation.GetMessageOriginResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMessageOriginProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMessageOrigin")),
+			connect.WithClientOptions(opts...),
+		),
+		getToolResultPayload: connect.NewClient[conversation.GetToolResultPayloadRequest, conversation.GetToolResultPayloadResponse](
+			httpClient,
+			baseURL+ConversationServiceGetToolResultPayloadProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetToolResultPayload")),
+			connect.WithClientOptions(opts...),
+		),
+		getToolResultPayloads: connect.NewClient[conversation.GetToolResultPayloadsRequest, conversation.GetToolResultPayloadsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetToolResultPayloadsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetToolResultPayloads")),
+			connect.WithClientOptions(opts...),
+		),
+		getInterventionSnapshot: connect.NewClient[conversation.GetInterventionSnapshotRequest, conversation.GetInterventionSnapshotResponse](
+			httpClient,
+			baseURL+ConversationServiceGetInterventionSnapshotProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetInterventionSnapshot")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicPreviews: connect.NewClient[conversation.GetTopicPreviewsRequest, conversation.GetTopicPreviewsResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicPreviewsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicPreviews")),
+			connect.WithClientOptions(opts...),
+		),
+		searchInTopic: connect.NewClient[conversation.SearchInTopicRequest, conversation.SearchInTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceSearchInTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SearchInTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		searchMessages: connect.NewClient[conversation.SearchMessagesRequest, conversation.SearchMessagesResponse](
+			httpClient,
+			baseURL+ConversationServiceSearchMessagesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SearchMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		searchByKeyword: connect.NewClient[conversation.SearchByKeywordRequest, conversation.SearchByKeywordResponse](
+			httpClient,
+			baseURL+ConversationServiceSearchByKeywordProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SearchByKeyword")),
+			connect.WithClientOptions(opts...),
+		),
+		removeMessageQuery: connect.NewClient[conversation.RemoveMessageQueryRequest, conversation.RemoveMessageQueryResponse](
+			httpClient,
+			baseURL+ConversationServiceRemoveMessageQueryProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RemoveMessageQuery")),
+			connect.WithClientOptions(opts...),
+		),
+		removeMessagesByAssistant: connect.NewClient[conversation.RemoveMessagesByAssistantRequest, conversation.RemoveMessagesByAssistantResponse](
+			httpClient,
+			baseURL+ConversationServiceRemoveMessagesByAssistantProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RemoveMessagesByAssistant")),
+			connect.WithClientOptions(opts...),
+		),
+		removeMessagesByGroup: connect.NewClient[conversation.RemoveMessagesByGroupRequest, conversation.RemoveMessagesByGroupResponse](
+			httpClient,
+			baseURL+ConversationServiceRemoveMessagesByGroupProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RemoveMessagesByGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		createCompressionGroup: connect.NewClient[conversation.CreateCompressionGroupRequest, conversation.CreateCompressionGroupResponse](
+			httpClient,
+			baseURL+ConversationServiceCreateCompressionGroupProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CreateCompressionGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		finalizeCompression: connect.NewClient[conversation.FinalizeCompressionRequest, conversation.FinalizeCompressionResponse](
+			httpClient,
+			baseURL+ConversationServiceFinalizeCompressionProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("FinalizeCompression")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelCompression: connect.NewClient[conversation.CancelCompressionRequest, conversation.CancelCompressionResponse](
+			httpClient,
+			baseURL+ConversationServiceCancelCompressionProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CancelCompression")),
+			connect.WithClientOptions(opts...),
+		),
+		getCompressedGroupMembers: connect.NewClient[conversation.GetCompressedGroupMembersRequest, conversation.GetCompressedGroupMembersResponse](
+			httpClient,
+			baseURL+ConversationServiceGetCompressedGroupMembersProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetCompressedGroupMembers")),
+			connect.WithClientOptions(opts...),
+		),
 		getThread: connect.NewClient[conversation.GetThreadRequest, conversation.GetThreadResponse](
 			httpClient,
 			baseURL+ConversationServiceGetThreadProcedure,
@@ -1252,6 +1723,45 @@ type conversationServiceClient struct {
 	restoreMessages              *connect.Client[conversation.RestoreMessagesRequest, conversation.RestoreMessagesResponse]
 	listTrashedMessages          *connect.Client[conversation.ListTrashedMessagesRequest, conversation.ListTrashedMessagesResponse]
 	purgeMessages                *connect.Client[conversation.PurgeMessagesRequest, conversation.PurgeMessagesResponse]
+	addFilesToMessage            *connect.Client[conversation.AddFilesToMessageRequest, conversation.AddFilesToMessageResponse]
+	batchMutate                  *connect.Client[conversation.BatchMutateRequest, conversation.BatchMutateResponse]
+	updateMessagePlugin          *connect.Client[conversation.UpdateMessagePluginRequest, conversation.UpdateMessagePluginResponse]
+	updatePluginState            *connect.Client[conversation.UpdatePluginStateRequest, conversation.UpdatePluginStateResponse]
+	updatePluginError            *connect.Client[conversation.UpdatePluginErrorRequest, conversation.UpdatePluginErrorResponse]
+	updateToolMessage            *connect.Client[conversation.UpdateToolMessageRequest, conversation.UpdateToolMessageResponse]
+	updateToolArguments          *connect.Client[conversation.UpdateToolArgumentsRequest, conversation.UpdateToolArgumentsResponse]
+	updateMessageGroupMetadata   *connect.Client[conversation.UpdateMessageGroupMetadataRequest, conversation.UpdateMessageGroupMetadataResponse]
+	updateMessageRAG             *connect.Client[conversation.UpdateMessageRAGRequest, conversation.UpdateMessageRAGResponse]
+	updateTranslate              *connect.Client[conversation.UpdateTranslateRequest, conversation.UpdateTranslateResponse]
+	updateTTS                    *connect.Client[conversation.UpdateTTSRequest, conversation.UpdateTTSResponse]
+	assertToolDispatch           *connect.Client[conversation.AssertToolDispatchRequest, conversation.AssertToolDispatchResponse]
+	diagnoseTopic                *connect.Client[conversation.DiagnoseTopicRequest, conversation.DiagnoseTopicResponse]
+	repairTopic                  *connect.Client[conversation.RepairTopicRequest, conversation.RepairTopicResponse]
+	getMessagesByCursor          *connect.Client[conversation.GetMessagesByCursorRequest, conversation.GetMessagesByCursorResponse]
+	listAll                      *connect.Client[conversation.ListAllRequest, conversation.ListAllResponse]
+	count                        *connect.Client[conversation.CountRequest, conversation.CountResponse]
+	countByTopic                 *connect.Client[conversation.CountByTopicRequest, conversation.CountByTopicResponse]
+	countWords                   *connect.Client[conversation.CountWordsRequest, conversation.CountWordsResponse]
+	topicStats                   *connect.Client[conversation.TopicStatsRequest, conversation.TopicStatsResponse]
+	rankModels                   *connect.Client[conversation.RankModelsRequest, conversation.RankModelsResponse]
+	getHeatmaps                  *connect.Client[conversation.GetHeatmapsRequest, conversation.GetHeatmapsResponse]
+	getTokenHeatmaps             *connect.Client[conversation.GetTokenHeatmapsRequest, conversation.GetTokenHeatmapsResponse]
+	getReasonings                *connect.Client[conversation.GetReasoningsRequest, conversation.GetReasoningsResponse]
+	getMessageOrigin             *connect.Client[conversation.GetMessageOriginRequest, conversation.GetMessageOriginResponse]
+	getToolResultPayload         *connect.Client[conversation.GetToolResultPayloadRequest, conversation.GetToolResultPayloadResponse]
+	getToolResultPayloads        *connect.Client[conversation.GetToolResultPayloadsRequest, conversation.GetToolResultPayloadsResponse]
+	getInterventionSnapshot      *connect.Client[conversation.GetInterventionSnapshotRequest, conversation.GetInterventionSnapshotResponse]
+	getTopicPreviews             *connect.Client[conversation.GetTopicPreviewsRequest, conversation.GetTopicPreviewsResponse]
+	searchInTopic                *connect.Client[conversation.SearchInTopicRequest, conversation.SearchInTopicResponse]
+	searchMessages               *connect.Client[conversation.SearchMessagesRequest, conversation.SearchMessagesResponse]
+	searchByKeyword              *connect.Client[conversation.SearchByKeywordRequest, conversation.SearchByKeywordResponse]
+	removeMessageQuery           *connect.Client[conversation.RemoveMessageQueryRequest, conversation.RemoveMessageQueryResponse]
+	removeMessagesByAssistant    *connect.Client[conversation.RemoveMessagesByAssistantRequest, conversation.RemoveMessagesByAssistantResponse]
+	removeMessagesByGroup        *connect.Client[conversation.RemoveMessagesByGroupRequest, conversation.RemoveMessagesByGroupResponse]
+	createCompressionGroup       *connect.Client[conversation.CreateCompressionGroupRequest, conversation.CreateCompressionGroupResponse]
+	finalizeCompression          *connect.Client[conversation.FinalizeCompressionRequest, conversation.FinalizeCompressionResponse]
+	cancelCompression            *connect.Client[conversation.CancelCompressionRequest, conversation.CancelCompressionResponse]
+	getCompressedGroupMembers    *connect.Client[conversation.GetCompressedGroupMembersRequest, conversation.GetCompressedGroupMembersResponse]
 	getThread                    *connect.Client[conversation.GetThreadRequest, conversation.GetThreadResponse]
 	listThreads                  *connect.Client[conversation.ListThreadsRequest, conversation.ListThreadsResponse]
 	createThread                 *connect.Client[conversation.CreateThreadRequest, conversation.CreateThreadResponse]
@@ -1613,6 +2123,205 @@ func (c *conversationServiceClient) PurgeMessages(ctx context.Context, req *conn
 	return c.purgeMessages.CallUnary(ctx, req)
 }
 
+// AddFilesToMessage calls lobehub.v1.conversation.ConversationService.AddFilesToMessage.
+func (c *conversationServiceClient) AddFilesToMessage(ctx context.Context, req *connect.Request[conversation.AddFilesToMessageRequest]) (*connect.Response[conversation.AddFilesToMessageResponse], error) {
+	return c.addFilesToMessage.CallUnary(ctx, req)
+}
+
+// BatchMutate calls lobehub.v1.conversation.ConversationService.BatchMutate.
+func (c *conversationServiceClient) BatchMutate(ctx context.Context, req *connect.Request[conversation.BatchMutateRequest]) (*connect.Response[conversation.BatchMutateResponse], error) {
+	return c.batchMutate.CallUnary(ctx, req)
+}
+
+// UpdateMessagePlugin calls lobehub.v1.conversation.ConversationService.UpdateMessagePlugin.
+func (c *conversationServiceClient) UpdateMessagePlugin(ctx context.Context, req *connect.Request[conversation.UpdateMessagePluginRequest]) (*connect.Response[conversation.UpdateMessagePluginResponse], error) {
+	return c.updateMessagePlugin.CallUnary(ctx, req)
+}
+
+// UpdatePluginState calls lobehub.v1.conversation.ConversationService.UpdatePluginState.
+func (c *conversationServiceClient) UpdatePluginState(ctx context.Context, req *connect.Request[conversation.UpdatePluginStateRequest]) (*connect.Response[conversation.UpdatePluginStateResponse], error) {
+	return c.updatePluginState.CallUnary(ctx, req)
+}
+
+// UpdatePluginError calls lobehub.v1.conversation.ConversationService.UpdatePluginError.
+func (c *conversationServiceClient) UpdatePluginError(ctx context.Context, req *connect.Request[conversation.UpdatePluginErrorRequest]) (*connect.Response[conversation.UpdatePluginErrorResponse], error) {
+	return c.updatePluginError.CallUnary(ctx, req)
+}
+
+// UpdateToolMessage calls lobehub.v1.conversation.ConversationService.UpdateToolMessage.
+func (c *conversationServiceClient) UpdateToolMessage(ctx context.Context, req *connect.Request[conversation.UpdateToolMessageRequest]) (*connect.Response[conversation.UpdateToolMessageResponse], error) {
+	return c.updateToolMessage.CallUnary(ctx, req)
+}
+
+// UpdateToolArguments calls lobehub.v1.conversation.ConversationService.UpdateToolArguments.
+func (c *conversationServiceClient) UpdateToolArguments(ctx context.Context, req *connect.Request[conversation.UpdateToolArgumentsRequest]) (*connect.Response[conversation.UpdateToolArgumentsResponse], error) {
+	return c.updateToolArguments.CallUnary(ctx, req)
+}
+
+// UpdateMessageGroupMetadata calls
+// lobehub.v1.conversation.ConversationService.UpdateMessageGroupMetadata.
+func (c *conversationServiceClient) UpdateMessageGroupMetadata(ctx context.Context, req *connect.Request[conversation.UpdateMessageGroupMetadataRequest]) (*connect.Response[conversation.UpdateMessageGroupMetadataResponse], error) {
+	return c.updateMessageGroupMetadata.CallUnary(ctx, req)
+}
+
+// UpdateMessageRAG calls lobehub.v1.conversation.ConversationService.UpdateMessageRAG.
+func (c *conversationServiceClient) UpdateMessageRAG(ctx context.Context, req *connect.Request[conversation.UpdateMessageRAGRequest]) (*connect.Response[conversation.UpdateMessageRAGResponse], error) {
+	return c.updateMessageRAG.CallUnary(ctx, req)
+}
+
+// UpdateTranslate calls lobehub.v1.conversation.ConversationService.UpdateTranslate.
+func (c *conversationServiceClient) UpdateTranslate(ctx context.Context, req *connect.Request[conversation.UpdateTranslateRequest]) (*connect.Response[conversation.UpdateTranslateResponse], error) {
+	return c.updateTranslate.CallUnary(ctx, req)
+}
+
+// UpdateTTS calls lobehub.v1.conversation.ConversationService.UpdateTTS.
+func (c *conversationServiceClient) UpdateTTS(ctx context.Context, req *connect.Request[conversation.UpdateTTSRequest]) (*connect.Response[conversation.UpdateTTSResponse], error) {
+	return c.updateTTS.CallUnary(ctx, req)
+}
+
+// AssertToolDispatch calls lobehub.v1.conversation.ConversationService.AssertToolDispatch.
+func (c *conversationServiceClient) AssertToolDispatch(ctx context.Context, req *connect.Request[conversation.AssertToolDispatchRequest]) (*connect.Response[conversation.AssertToolDispatchResponse], error) {
+	return c.assertToolDispatch.CallUnary(ctx, req)
+}
+
+// DiagnoseTopic calls lobehub.v1.conversation.ConversationService.DiagnoseTopic.
+func (c *conversationServiceClient) DiagnoseTopic(ctx context.Context, req *connect.Request[conversation.DiagnoseTopicRequest]) (*connect.Response[conversation.DiagnoseTopicResponse], error) {
+	return c.diagnoseTopic.CallUnary(ctx, req)
+}
+
+// RepairTopic calls lobehub.v1.conversation.ConversationService.RepairTopic.
+func (c *conversationServiceClient) RepairTopic(ctx context.Context, req *connect.Request[conversation.RepairTopicRequest]) (*connect.Response[conversation.RepairTopicResponse], error) {
+	return c.repairTopic.CallUnary(ctx, req)
+}
+
+// GetMessagesByCursor calls lobehub.v1.conversation.ConversationService.GetMessagesByCursor.
+func (c *conversationServiceClient) GetMessagesByCursor(ctx context.Context, req *connect.Request[conversation.GetMessagesByCursorRequest]) (*connect.Response[conversation.GetMessagesByCursorResponse], error) {
+	return c.getMessagesByCursor.CallUnary(ctx, req)
+}
+
+// ListAll calls lobehub.v1.conversation.ConversationService.ListAll.
+func (c *conversationServiceClient) ListAll(ctx context.Context, req *connect.Request[conversation.ListAllRequest]) (*connect.Response[conversation.ListAllResponse], error) {
+	return c.listAll.CallUnary(ctx, req)
+}
+
+// Count calls lobehub.v1.conversation.ConversationService.Count.
+func (c *conversationServiceClient) Count(ctx context.Context, req *connect.Request[conversation.CountRequest]) (*connect.Response[conversation.CountResponse], error) {
+	return c.count.CallUnary(ctx, req)
+}
+
+// CountByTopic calls lobehub.v1.conversation.ConversationService.CountByTopic.
+func (c *conversationServiceClient) CountByTopic(ctx context.Context, req *connect.Request[conversation.CountByTopicRequest]) (*connect.Response[conversation.CountByTopicResponse], error) {
+	return c.countByTopic.CallUnary(ctx, req)
+}
+
+// CountWords calls lobehub.v1.conversation.ConversationService.CountWords.
+func (c *conversationServiceClient) CountWords(ctx context.Context, req *connect.Request[conversation.CountWordsRequest]) (*connect.Response[conversation.CountWordsResponse], error) {
+	return c.countWords.CallUnary(ctx, req)
+}
+
+// TopicStats calls lobehub.v1.conversation.ConversationService.TopicStats.
+func (c *conversationServiceClient) TopicStats(ctx context.Context, req *connect.Request[conversation.TopicStatsRequest]) (*connect.Response[conversation.TopicStatsResponse], error) {
+	return c.topicStats.CallUnary(ctx, req)
+}
+
+// RankModels calls lobehub.v1.conversation.ConversationService.RankModels.
+func (c *conversationServiceClient) RankModels(ctx context.Context, req *connect.Request[conversation.RankModelsRequest]) (*connect.Response[conversation.RankModelsResponse], error) {
+	return c.rankModels.CallUnary(ctx, req)
+}
+
+// GetHeatmaps calls lobehub.v1.conversation.ConversationService.GetHeatmaps.
+func (c *conversationServiceClient) GetHeatmaps(ctx context.Context, req *connect.Request[conversation.GetHeatmapsRequest]) (*connect.Response[conversation.GetHeatmapsResponse], error) {
+	return c.getHeatmaps.CallUnary(ctx, req)
+}
+
+// GetTokenHeatmaps calls lobehub.v1.conversation.ConversationService.GetTokenHeatmaps.
+func (c *conversationServiceClient) GetTokenHeatmaps(ctx context.Context, req *connect.Request[conversation.GetTokenHeatmapsRequest]) (*connect.Response[conversation.GetTokenHeatmapsResponse], error) {
+	return c.getTokenHeatmaps.CallUnary(ctx, req)
+}
+
+// GetReasonings calls lobehub.v1.conversation.ConversationService.GetReasonings.
+func (c *conversationServiceClient) GetReasonings(ctx context.Context, req *connect.Request[conversation.GetReasoningsRequest]) (*connect.Response[conversation.GetReasoningsResponse], error) {
+	return c.getReasonings.CallUnary(ctx, req)
+}
+
+// GetMessageOrigin calls lobehub.v1.conversation.ConversationService.GetMessageOrigin.
+func (c *conversationServiceClient) GetMessageOrigin(ctx context.Context, req *connect.Request[conversation.GetMessageOriginRequest]) (*connect.Response[conversation.GetMessageOriginResponse], error) {
+	return c.getMessageOrigin.CallUnary(ctx, req)
+}
+
+// GetToolResultPayload calls lobehub.v1.conversation.ConversationService.GetToolResultPayload.
+func (c *conversationServiceClient) GetToolResultPayload(ctx context.Context, req *connect.Request[conversation.GetToolResultPayloadRequest]) (*connect.Response[conversation.GetToolResultPayloadResponse], error) {
+	return c.getToolResultPayload.CallUnary(ctx, req)
+}
+
+// GetToolResultPayloads calls lobehub.v1.conversation.ConversationService.GetToolResultPayloads.
+func (c *conversationServiceClient) GetToolResultPayloads(ctx context.Context, req *connect.Request[conversation.GetToolResultPayloadsRequest]) (*connect.Response[conversation.GetToolResultPayloadsResponse], error) {
+	return c.getToolResultPayloads.CallUnary(ctx, req)
+}
+
+// GetInterventionSnapshot calls
+// lobehub.v1.conversation.ConversationService.GetInterventionSnapshot.
+func (c *conversationServiceClient) GetInterventionSnapshot(ctx context.Context, req *connect.Request[conversation.GetInterventionSnapshotRequest]) (*connect.Response[conversation.GetInterventionSnapshotResponse], error) {
+	return c.getInterventionSnapshot.CallUnary(ctx, req)
+}
+
+// GetTopicPreviews calls lobehub.v1.conversation.ConversationService.GetTopicPreviews.
+func (c *conversationServiceClient) GetTopicPreviews(ctx context.Context, req *connect.Request[conversation.GetTopicPreviewsRequest]) (*connect.Response[conversation.GetTopicPreviewsResponse], error) {
+	return c.getTopicPreviews.CallUnary(ctx, req)
+}
+
+// SearchInTopic calls lobehub.v1.conversation.ConversationService.SearchInTopic.
+func (c *conversationServiceClient) SearchInTopic(ctx context.Context, req *connect.Request[conversation.SearchInTopicRequest]) (*connect.Response[conversation.SearchInTopicResponse], error) {
+	return c.searchInTopic.CallUnary(ctx, req)
+}
+
+// SearchMessages calls lobehub.v1.conversation.ConversationService.SearchMessages.
+func (c *conversationServiceClient) SearchMessages(ctx context.Context, req *connect.Request[conversation.SearchMessagesRequest]) (*connect.Response[conversation.SearchMessagesResponse], error) {
+	return c.searchMessages.CallUnary(ctx, req)
+}
+
+// SearchByKeyword calls lobehub.v1.conversation.ConversationService.SearchByKeyword.
+func (c *conversationServiceClient) SearchByKeyword(ctx context.Context, req *connect.Request[conversation.SearchByKeywordRequest]) (*connect.Response[conversation.SearchByKeywordResponse], error) {
+	return c.searchByKeyword.CallUnary(ctx, req)
+}
+
+// RemoveMessageQuery calls lobehub.v1.conversation.ConversationService.RemoveMessageQuery.
+func (c *conversationServiceClient) RemoveMessageQuery(ctx context.Context, req *connect.Request[conversation.RemoveMessageQueryRequest]) (*connect.Response[conversation.RemoveMessageQueryResponse], error) {
+	return c.removeMessageQuery.CallUnary(ctx, req)
+}
+
+// RemoveMessagesByAssistant calls
+// lobehub.v1.conversation.ConversationService.RemoveMessagesByAssistant.
+func (c *conversationServiceClient) RemoveMessagesByAssistant(ctx context.Context, req *connect.Request[conversation.RemoveMessagesByAssistantRequest]) (*connect.Response[conversation.RemoveMessagesByAssistantResponse], error) {
+	return c.removeMessagesByAssistant.CallUnary(ctx, req)
+}
+
+// RemoveMessagesByGroup calls lobehub.v1.conversation.ConversationService.RemoveMessagesByGroup.
+func (c *conversationServiceClient) RemoveMessagesByGroup(ctx context.Context, req *connect.Request[conversation.RemoveMessagesByGroupRequest]) (*connect.Response[conversation.RemoveMessagesByGroupResponse], error) {
+	return c.removeMessagesByGroup.CallUnary(ctx, req)
+}
+
+// CreateCompressionGroup calls lobehub.v1.conversation.ConversationService.CreateCompressionGroup.
+func (c *conversationServiceClient) CreateCompressionGroup(ctx context.Context, req *connect.Request[conversation.CreateCompressionGroupRequest]) (*connect.Response[conversation.CreateCompressionGroupResponse], error) {
+	return c.createCompressionGroup.CallUnary(ctx, req)
+}
+
+// FinalizeCompression calls lobehub.v1.conversation.ConversationService.FinalizeCompression.
+func (c *conversationServiceClient) FinalizeCompression(ctx context.Context, req *connect.Request[conversation.FinalizeCompressionRequest]) (*connect.Response[conversation.FinalizeCompressionResponse], error) {
+	return c.finalizeCompression.CallUnary(ctx, req)
+}
+
+// CancelCompression calls lobehub.v1.conversation.ConversationService.CancelCompression.
+func (c *conversationServiceClient) CancelCompression(ctx context.Context, req *connect.Request[conversation.CancelCompressionRequest]) (*connect.Response[conversation.CancelCompressionResponse], error) {
+	return c.cancelCompression.CallUnary(ctx, req)
+}
+
+// GetCompressedGroupMembers calls
+// lobehub.v1.conversation.ConversationService.GetCompressedGroupMembers.
+func (c *conversationServiceClient) GetCompressedGroupMembers(ctx context.Context, req *connect.Request[conversation.GetCompressedGroupMembersRequest]) (*connect.Response[conversation.GetCompressedGroupMembersResponse], error) {
+	return c.getCompressedGroupMembers.CallUnary(ctx, req)
+}
+
 // GetThread calls lobehub.v1.conversation.ConversationService.GetThread.
 func (c *conversationServiceClient) GetThread(ctx context.Context, req *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error) {
 	return c.getThread.CallUnary(ctx, req)
@@ -1961,6 +2670,126 @@ type ConversationServiceHandler interface {
 	// Permanently deletes trashed messages in caller scope and returns removed
 	// ids (baseline MessageModel.purgeMessages). Live rows are never touched.
 	PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error)
+	// Associates existing visible files with one visible live message
+	// (messages_files, baseline MessageModel.addFiles). Idempotent on
+	// (file_id, message_id); unknown/out-of-scope message or file -> NotFound.
+	AddFilesToMessage(context.Context, *connect.Request[conversation.AddFilesToMessageRequest]) (*connect.Response[conversation.AddFilesToMessageResponse], error)
+	// Applies a batch (1..200) of createMessage/updateMessage/updateToolMessage
+	// operations in order. Each operation is independent and reports its own
+	// success flag; the envelope success is true only when every operation
+	// succeeded (baseline message.batchMutate).
+	BatchMutate(context.Context, *connect.Request[conversation.BatchMutateRequest]) (*connect.Response[conversation.BatchMutateResponse], error)
+	// Replaces the requested fields of one visible live message_plugins row
+	// (baseline MessageModel.updateMessagePlugin).
+	UpdateMessagePlugin(context.Context, *connect.Request[conversation.UpdateMessagePluginRequest]) (*connect.Response[conversation.UpdateMessagePluginResponse], error)
+	// Merges top-level keys into one visible live tool message's plugin state
+	// (baseline MessageModel.updatePluginState; SQL `state || patch`).
+	UpdatePluginState(context.Context, *connect.Request[conversation.UpdatePluginStateRequest]) (*connect.Response[conversation.UpdatePluginStateResponse], error)
+	// Writes or clears the plugin error column of one visible live tool message
+	// (baseline MessageModel.updateMessagePlugin({ error })).
+	UpdatePluginError(context.Context, *connect.Request[conversation.UpdatePluginErrorRequest]) (*connect.Response[conversation.UpdatePluginErrorResponse], error)
+	// Updates one tool message's content, metadata, plugin state and plugin
+	// error in a single transaction, with optimistic snapshot sequencing
+	// (baseline MessageModel.updateToolMessage).
+	UpdateToolMessage(context.Context, *connect.Request[conversation.UpdateToolMessageRequest]) (*connect.Response[conversation.UpdateToolMessageResponse], error)
+	// Updates a tool call's arguments in both message_plugins.arguments and the
+	// parent assistant message's tools[].arguments atomically (baseline
+	// MessageModel.updateToolArguments).
+	UpdateToolArguments(context.Context, *connect.Request[conversation.UpdateToolArgumentsRequest]) (*connect.Response[conversation.UpdateToolArgumentsResponse], error)
+	// Merges top-level metadata keys into one message_groups row (baseline
+	// CompressionRepository.updateMetadata).
+	UpdateMessageGroupMetadata(context.Context, *connect.Request[conversation.UpdateMessageGroupMetadataRequest]) (*connect.Response[conversation.UpdateMessageGroupMetadataResponse], error)
+	// Fail-closed: vector retrieval writes depend on an embedding/RAG service
+	// unavailable in the native data plane. Returns Unimplemented.
+	UpdateMessageRAG(context.Context, *connect.Request[conversation.UpdateMessageRAGRequest]) (*connect.Response[conversation.UpdateMessageRAGResponse], error)
+	// Fail-closed: translation generation depends on a model service unavailable
+	// in the native data plane. Returns Unimplemented.
+	UpdateTranslate(context.Context, *connect.Request[conversation.UpdateTranslateRequest]) (*connect.Response[conversation.UpdateTranslateResponse], error)
+	// Fail-closed: speech synthesis depends on a model service unavailable in
+	// the native data plane. Returns Unimplemented.
+	UpdateTTS(context.Context, *connect.Request[conversation.UpdateTTSRequest]) (*connect.Response[conversation.UpdateTTSResponse], error)
+	// Fail-closed: tool-dispatch replay validation depends on the agent runtime
+	// context replay service unavailable in the native data plane.
+	AssertToolDispatch(context.Context, *connect.Request[conversation.AssertToolDispatchRequest]) (*connect.Response[conversation.AssertToolDispatchResponse], error)
+	// Fail-closed: topic spine repair diagnosis is deferred to the topic doctor
+	// layer (requires the conversation-flow planner).
+	DiagnoseTopic(context.Context, *connect.Request[conversation.DiagnoseTopicRequest]) (*connect.Response[conversation.DiagnoseTopicResponse], error)
+	// Fail-closed: topic spine repair is deferred to the topic doctor layer.
+	RepairTopic(context.Context, *connect.Request[conversation.RepairTopicRequest]) (*connect.Response[conversation.RepairTopicResponse], error)
+	// Round-boundary cursor pagination over a topic's mainline (baseline
+	// MessageModel.queryTopicMessagesByCursor).
+	GetMessagesByCursor(context.Context, *connect.Request[conversation.GetMessagesByCursorRequest]) (*connect.Response[conversation.GetMessagesByCursorResponse], error)
+	// Full visible message dump with analytics filters and offset pagination
+	// (baseline MessageModel.queryAll).
+	ListAll(context.Context, *connect.Request[conversation.ListAllRequest]) (*connect.Response[conversation.ListAllResponse], error)
+	// Counts visible messages under analytics filters (baseline
+	// MessageModel.count; approximate=true still returns an exact count).
+	Count(context.Context, *connect.Request[conversation.CountRequest]) (*connect.Response[conversation.CountResponse], error)
+	// Counts visible messages per topic, sorted by count desc then topic id
+	// (baseline MessageModel.countGroupByTopic).
+	CountByTopic(context.Context, *connect.Request[conversation.CountByTopicRequest]) (*connect.Response[conversation.CountByTopicResponse], error)
+	// Sums message content length under date filters (baseline
+	// MessageModel.countWords).
+	CountWords(context.Context, *connect.Request[conversation.CountWordsRequest]) (*connect.Response[conversation.CountWordsResponse], error)
+	// Per-topic message count distribution (baseline
+	// MessageModel.topicMessageStats).
+	TopicStats(context.Context, *connect.Request[conversation.TopicStatsRequest]) (*connect.Response[conversation.TopicStatsResponse], error)
+	// Ranks models by visible message count (baseline MessageModel.rankModels).
+	RankModels(context.Context, *connect.Request[conversation.RankModelsRequest]) (*connect.Response[conversation.RankModelsResponse], error)
+	// Daily message-count heatmap for the last year (baseline
+	// MessageModel.getHeatmaps).
+	GetHeatmaps(context.Context, *connect.Request[conversation.GetHeatmapsRequest]) (*connect.Response[conversation.GetHeatmapsResponse], error)
+	// Daily assistant token heatmap for the last year (baseline
+	// MessageModel.getTokenHeatmaps).
+	GetTokenHeatmaps(context.Context, *connect.Request[conversation.GetTokenHeatmapsRequest]) (*connect.Response[conversation.GetTokenHeatmapsResponse], error)
+	// Stored reasoning objects by message id (baseline
+	// MessageModel.findReasoningByIds).
+	GetReasonings(context.Context, *connect.Request[conversation.GetReasoningsRequest]) (*connect.Response[conversation.GetReasoningsResponse], error)
+	// Origin metadata for one visible message (baseline
+	// message.getMessageOrigin).
+	GetMessageOrigin(context.Context, *connect.Request[conversation.GetMessageOriginRequest]) (*connect.Response[conversation.GetMessageOriginResponse], error)
+	// Raw tool payload (content + plugin state) for one visible message
+	// (baseline message.getToolResultPayload).
+	GetToolResultPayload(context.Context, *connect.Request[conversation.GetToolResultPayloadRequest]) (*connect.Response[conversation.GetToolResultPayloadResponse], error)
+	// Raw tool payloads for several visible messages (baseline
+	// message.getToolResultPayloads).
+	GetToolResultPayloads(context.Context, *connect.Request[conversation.GetToolResultPayloadsRequest]) (*connect.Response[conversation.GetToolResultPayloadsResponse], error)
+	// Change probe for intervention cards in a topic (baseline
+	// MessageModel.getInterventionSnapshot).
+	GetInterventionSnapshot(context.Context, *connect.Request[conversation.GetInterventionSnapshotRequest]) (*connect.Response[conversation.GetInterventionSnapshotResponse], error)
+	// Fail-closed: topic previews require the feature-flagged server runtime
+	// and conversation-flow tail parser, which are deferred to Layer 4.
+	GetTopicPreviews(context.Context, *connect.Request[conversation.GetTopicPreviewsRequest]) (*connect.Response[conversation.GetTopicPreviewsResponse], error)
+	// Literal case-insensitive find over one topic's mainline, excluding tool
+	// rows (baseline MessageModel.searchInTopic).
+	SearchInTopic(context.Context, *connect.Request[conversation.SearchInTopicRequest]) (*connect.Response[conversation.SearchInTopicResponse], error)
+	// Full-row keyword search over visible messages (baseline
+	// MessageModel.queryByKeyword; portable ILIKE substring backend).
+	SearchMessages(context.Context, *connect.Request[conversation.SearchMessagesRequest]) (*connect.Response[conversation.SearchMessagesResponse], error)
+	// Filtered, paginated keyword search with topic title and snippet
+	// (baseline MessageModel.searchByKeyword; portable ILIKE backend).
+	SearchByKeyword(context.Context, *connect.Request[conversation.SearchByKeywordRequest]) (*connect.Response[conversation.SearchByKeywordResponse], error)
+	// Deletes one message_queries row in caller scope (baseline
+	// MessageModel.deleteMessageQuery).
+	RemoveMessageQuery(context.Context, *connect.Request[conversation.RemoveMessageQueryRequest]) (*connect.Response[conversation.RemoveMessageQueryResponse], error)
+	// Hard-deletes visible messages for a resolved assistant context
+	// (baseline MessageModel.deleteMessagesBySession with agent condition).
+	RemoveMessagesByAssistant(context.Context, *connect.Request[conversation.RemoveMessagesByAssistantRequest]) (*connect.Response[conversation.RemoveMessagesByAssistantResponse], error)
+	// Hard-deletes visible messages of a group / topic (baseline
+	// MessageModel.deleteMessagesBySession(sessionId=null, topicId, groupId)).
+	RemoveMessagesByGroup(context.Context, *connect.Request[conversation.RemoveMessagesByGroupRequest]) (*connect.Response[conversation.RemoveMessagesByGroupResponse], error)
+	// Creates a compression message group and marks its members compressed
+	// (baseline CompressionRepository.createCompressionGroup).
+	CreateCompressionGroup(context.Context, *connect.Request[conversation.CreateCompressionGroupRequest]) (*connect.Response[conversation.CreateCompressionGroupResponse], error)
+	// Finalizes a compression group and atomically supersedes source groups
+	// (baseline CompressionRepository.finalizeCompressionGroup).
+	FinalizeCompression(context.Context, *connect.Request[conversation.FinalizeCompressionRequest]) (*connect.Response[conversation.FinalizeCompressionResponse], error)
+	// Cancels a compression group: clears member message_group_id and deletes
+	// the group (baseline CompressionRepository.deleteCompressionGroup).
+	CancelCompression(context.Context, *connect.Request[conversation.CancelCompressionRequest]) (*connect.Response[conversation.CancelCompressionResponse], error)
+	// Pages backwards through a compression group's members
+	// (baseline MessageModel.queryCompressedGroupMembers).
+	GetCompressedGroupMembers(context.Context, *connect.Request[conversation.GetCompressedGroupMembersRequest]) (*connect.Response[conversation.GetCompressedGroupMembersResponse], error)
 	// Returns one visible live thread by id (baseline ThreadModel.findById).
 	// Missing, soft-deleted or out-of-scope ids return NotFound.
 	GetThread(context.Context, *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error)
@@ -2445,6 +3274,240 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		connect.WithSchema(conversationServiceMethods.ByName("PurgeMessages")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conversationServiceAddFilesToMessageHandler := connect.NewUnaryHandler(
+		ConversationServiceAddFilesToMessageProcedure,
+		svc.AddFilesToMessage,
+		connect.WithSchema(conversationServiceMethods.ByName("AddFilesToMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchMutateHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchMutateProcedure,
+		svc.BatchMutate,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchMutate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateMessagePluginHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateMessagePluginProcedure,
+		svc.UpdateMessagePlugin,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateMessagePlugin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdatePluginStateHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdatePluginStateProcedure,
+		svc.UpdatePluginState,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdatePluginState")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdatePluginErrorHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdatePluginErrorProcedure,
+		svc.UpdatePluginError,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdatePluginError")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateToolMessageHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateToolMessageProcedure,
+		svc.UpdateToolMessage,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateToolMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateToolArgumentsHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateToolArgumentsProcedure,
+		svc.UpdateToolArguments,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateToolArguments")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateMessageGroupMetadataHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateMessageGroupMetadataProcedure,
+		svc.UpdateMessageGroupMetadata,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateMessageGroupMetadata")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateMessageRAGHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateMessageRAGProcedure,
+		svc.UpdateMessageRAG,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateMessageRAG")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateTranslateHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateTranslateProcedure,
+		svc.UpdateTranslate,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateTranslate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateTTSHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateTTSProcedure,
+		svc.UpdateTTS,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateTTS")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceAssertToolDispatchHandler := connect.NewUnaryHandler(
+		ConversationServiceAssertToolDispatchProcedure,
+		svc.AssertToolDispatch,
+		connect.WithSchema(conversationServiceMethods.ByName("AssertToolDispatch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDiagnoseTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceDiagnoseTopicProcedure,
+		svc.DiagnoseTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("DiagnoseTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRepairTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceRepairTopicProcedure,
+		svc.RepairTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("RepairTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessagesByCursorHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessagesByCursorProcedure,
+		svc.GetMessagesByCursor,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessagesByCursor")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceListAllHandler := connect.NewUnaryHandler(
+		ConversationServiceListAllProcedure,
+		svc.ListAll,
+		connect.WithSchema(conversationServiceMethods.ByName("ListAll")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCountHandler := connect.NewUnaryHandler(
+		ConversationServiceCountProcedure,
+		svc.Count,
+		connect.WithSchema(conversationServiceMethods.ByName("Count")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCountByTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceCountByTopicProcedure,
+		svc.CountByTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("CountByTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCountWordsHandler := connect.NewUnaryHandler(
+		ConversationServiceCountWordsProcedure,
+		svc.CountWords,
+		connect.WithSchema(conversationServiceMethods.ByName("CountWords")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceTopicStatsHandler := connect.NewUnaryHandler(
+		ConversationServiceTopicStatsProcedure,
+		svc.TopicStats,
+		connect.WithSchema(conversationServiceMethods.ByName("TopicStats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRankModelsHandler := connect.NewUnaryHandler(
+		ConversationServiceRankModelsProcedure,
+		svc.RankModels,
+		connect.WithSchema(conversationServiceMethods.ByName("RankModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetHeatmapsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetHeatmapsProcedure,
+		svc.GetHeatmaps,
+		connect.WithSchema(conversationServiceMethods.ByName("GetHeatmaps")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTokenHeatmapsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTokenHeatmapsProcedure,
+		svc.GetTokenHeatmaps,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTokenHeatmaps")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetReasoningsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetReasoningsProcedure,
+		svc.GetReasonings,
+		connect.WithSchema(conversationServiceMethods.ByName("GetReasonings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMessageOriginHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMessageOriginProcedure,
+		svc.GetMessageOrigin,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMessageOrigin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetToolResultPayloadHandler := connect.NewUnaryHandler(
+		ConversationServiceGetToolResultPayloadProcedure,
+		svc.GetToolResultPayload,
+		connect.WithSchema(conversationServiceMethods.ByName("GetToolResultPayload")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetToolResultPayloadsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetToolResultPayloadsProcedure,
+		svc.GetToolResultPayloads,
+		connect.WithSchema(conversationServiceMethods.ByName("GetToolResultPayloads")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetInterventionSnapshotHandler := connect.NewUnaryHandler(
+		ConversationServiceGetInterventionSnapshotProcedure,
+		svc.GetInterventionSnapshot,
+		connect.WithSchema(conversationServiceMethods.ByName("GetInterventionSnapshot")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicPreviewsHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicPreviewsProcedure,
+		svc.GetTopicPreviews,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicPreviews")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSearchInTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceSearchInTopicProcedure,
+		svc.SearchInTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("SearchInTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSearchMessagesHandler := connect.NewUnaryHandler(
+		ConversationServiceSearchMessagesProcedure,
+		svc.SearchMessages,
+		connect.WithSchema(conversationServiceMethods.ByName("SearchMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSearchByKeywordHandler := connect.NewUnaryHandler(
+		ConversationServiceSearchByKeywordProcedure,
+		svc.SearchByKeyword,
+		connect.WithSchema(conversationServiceMethods.ByName("SearchByKeyword")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRemoveMessageQueryHandler := connect.NewUnaryHandler(
+		ConversationServiceRemoveMessageQueryProcedure,
+		svc.RemoveMessageQuery,
+		connect.WithSchema(conversationServiceMethods.ByName("RemoveMessageQuery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRemoveMessagesByAssistantHandler := connect.NewUnaryHandler(
+		ConversationServiceRemoveMessagesByAssistantProcedure,
+		svc.RemoveMessagesByAssistant,
+		connect.WithSchema(conversationServiceMethods.ByName("RemoveMessagesByAssistant")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRemoveMessagesByGroupHandler := connect.NewUnaryHandler(
+		ConversationServiceRemoveMessagesByGroupProcedure,
+		svc.RemoveMessagesByGroup,
+		connect.WithSchema(conversationServiceMethods.ByName("RemoveMessagesByGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCreateCompressionGroupHandler := connect.NewUnaryHandler(
+		ConversationServiceCreateCompressionGroupProcedure,
+		svc.CreateCompressionGroup,
+		connect.WithSchema(conversationServiceMethods.ByName("CreateCompressionGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceFinalizeCompressionHandler := connect.NewUnaryHandler(
+		ConversationServiceFinalizeCompressionProcedure,
+		svc.FinalizeCompression,
+		connect.WithSchema(conversationServiceMethods.ByName("FinalizeCompression")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCancelCompressionHandler := connect.NewUnaryHandler(
+		ConversationServiceCancelCompressionProcedure,
+		svc.CancelCompression,
+		connect.WithSchema(conversationServiceMethods.ByName("CancelCompression")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetCompressedGroupMembersHandler := connect.NewUnaryHandler(
+		ConversationServiceGetCompressedGroupMembersProcedure,
+		svc.GetCompressedGroupMembers,
+		connect.WithSchema(conversationServiceMethods.ByName("GetCompressedGroupMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	conversationServiceGetThreadHandler := connect.NewUnaryHandler(
 		ConversationServiceGetThreadProcedure,
 		svc.GetThread,
@@ -2727,6 +3790,84 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceListTrashedMessagesHandler.ServeHTTP(w, r)
 		case ConversationServicePurgeMessagesProcedure:
 			conversationServicePurgeMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceAddFilesToMessageProcedure:
+			conversationServiceAddFilesToMessageHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchMutateProcedure:
+			conversationServiceBatchMutateHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateMessagePluginProcedure:
+			conversationServiceUpdateMessagePluginHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdatePluginStateProcedure:
+			conversationServiceUpdatePluginStateHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdatePluginErrorProcedure:
+			conversationServiceUpdatePluginErrorHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateToolMessageProcedure:
+			conversationServiceUpdateToolMessageHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateToolArgumentsProcedure:
+			conversationServiceUpdateToolArgumentsHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateMessageGroupMetadataProcedure:
+			conversationServiceUpdateMessageGroupMetadataHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateMessageRAGProcedure:
+			conversationServiceUpdateMessageRAGHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateTranslateProcedure:
+			conversationServiceUpdateTranslateHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateTTSProcedure:
+			conversationServiceUpdateTTSHandler.ServeHTTP(w, r)
+		case ConversationServiceAssertToolDispatchProcedure:
+			conversationServiceAssertToolDispatchHandler.ServeHTTP(w, r)
+		case ConversationServiceDiagnoseTopicProcedure:
+			conversationServiceDiagnoseTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceRepairTopicProcedure:
+			conversationServiceRepairTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessagesByCursorProcedure:
+			conversationServiceGetMessagesByCursorHandler.ServeHTTP(w, r)
+		case ConversationServiceListAllProcedure:
+			conversationServiceListAllHandler.ServeHTTP(w, r)
+		case ConversationServiceCountProcedure:
+			conversationServiceCountHandler.ServeHTTP(w, r)
+		case ConversationServiceCountByTopicProcedure:
+			conversationServiceCountByTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceCountWordsProcedure:
+			conversationServiceCountWordsHandler.ServeHTTP(w, r)
+		case ConversationServiceTopicStatsProcedure:
+			conversationServiceTopicStatsHandler.ServeHTTP(w, r)
+		case ConversationServiceRankModelsProcedure:
+			conversationServiceRankModelsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetHeatmapsProcedure:
+			conversationServiceGetHeatmapsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTokenHeatmapsProcedure:
+			conversationServiceGetTokenHeatmapsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetReasoningsProcedure:
+			conversationServiceGetReasoningsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMessageOriginProcedure:
+			conversationServiceGetMessageOriginHandler.ServeHTTP(w, r)
+		case ConversationServiceGetToolResultPayloadProcedure:
+			conversationServiceGetToolResultPayloadHandler.ServeHTTP(w, r)
+		case ConversationServiceGetToolResultPayloadsProcedure:
+			conversationServiceGetToolResultPayloadsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetInterventionSnapshotProcedure:
+			conversationServiceGetInterventionSnapshotHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicPreviewsProcedure:
+			conversationServiceGetTopicPreviewsHandler.ServeHTTP(w, r)
+		case ConversationServiceSearchInTopicProcedure:
+			conversationServiceSearchInTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceSearchMessagesProcedure:
+			conversationServiceSearchMessagesHandler.ServeHTTP(w, r)
+		case ConversationServiceSearchByKeywordProcedure:
+			conversationServiceSearchByKeywordHandler.ServeHTTP(w, r)
+		case ConversationServiceRemoveMessageQueryProcedure:
+			conversationServiceRemoveMessageQueryHandler.ServeHTTP(w, r)
+		case ConversationServiceRemoveMessagesByAssistantProcedure:
+			conversationServiceRemoveMessagesByAssistantHandler.ServeHTTP(w, r)
+		case ConversationServiceRemoveMessagesByGroupProcedure:
+			conversationServiceRemoveMessagesByGroupHandler.ServeHTTP(w, r)
+		case ConversationServiceCreateCompressionGroupProcedure:
+			conversationServiceCreateCompressionGroupHandler.ServeHTTP(w, r)
+		case ConversationServiceFinalizeCompressionProcedure:
+			conversationServiceFinalizeCompressionHandler.ServeHTTP(w, r)
+		case ConversationServiceCancelCompressionProcedure:
+			conversationServiceCancelCompressionHandler.ServeHTTP(w, r)
+		case ConversationServiceGetCompressedGroupMembersProcedure:
+			conversationServiceGetCompressedGroupMembersHandler.ServeHTTP(w, r)
 		case ConversationServiceGetThreadProcedure:
 			conversationServiceGetThreadHandler.ServeHTTP(w, r)
 		case ConversationServiceListThreadsProcedure:
@@ -3044,6 +4185,162 @@ func (UnimplementedConversationServiceHandler) ListTrashedMessages(context.Conte
 
 func (UnimplementedConversationServiceHandler) PurgeMessages(context.Context, *connect.Request[conversation.PurgeMessagesRequest]) (*connect.Response[conversation.PurgeMessagesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.PurgeMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) AddFilesToMessage(context.Context, *connect.Request[conversation.AddFilesToMessageRequest]) (*connect.Response[conversation.AddFilesToMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.AddFilesToMessage is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchMutate(context.Context, *connect.Request[conversation.BatchMutateRequest]) (*connect.Response[conversation.BatchMutateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchMutate is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateMessagePlugin(context.Context, *connect.Request[conversation.UpdateMessagePluginRequest]) (*connect.Response[conversation.UpdateMessagePluginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateMessagePlugin is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdatePluginState(context.Context, *connect.Request[conversation.UpdatePluginStateRequest]) (*connect.Response[conversation.UpdatePluginStateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdatePluginState is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdatePluginError(context.Context, *connect.Request[conversation.UpdatePluginErrorRequest]) (*connect.Response[conversation.UpdatePluginErrorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdatePluginError is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateToolMessage(context.Context, *connect.Request[conversation.UpdateToolMessageRequest]) (*connect.Response[conversation.UpdateToolMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateToolMessage is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateToolArguments(context.Context, *connect.Request[conversation.UpdateToolArgumentsRequest]) (*connect.Response[conversation.UpdateToolArgumentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateToolArguments is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateMessageGroupMetadata(context.Context, *connect.Request[conversation.UpdateMessageGroupMetadataRequest]) (*connect.Response[conversation.UpdateMessageGroupMetadataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateMessageGroupMetadata is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateMessageRAG(context.Context, *connect.Request[conversation.UpdateMessageRAGRequest]) (*connect.Response[conversation.UpdateMessageRAGResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateMessageRAG is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateTranslate(context.Context, *connect.Request[conversation.UpdateTranslateRequest]) (*connect.Response[conversation.UpdateTranslateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateTranslate is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateTTS(context.Context, *connect.Request[conversation.UpdateTTSRequest]) (*connect.Response[conversation.UpdateTTSResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateTTS is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) AssertToolDispatch(context.Context, *connect.Request[conversation.AssertToolDispatchRequest]) (*connect.Response[conversation.AssertToolDispatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.AssertToolDispatch is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DiagnoseTopic(context.Context, *connect.Request[conversation.DiagnoseTopicRequest]) (*connect.Response[conversation.DiagnoseTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DiagnoseTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RepairTopic(context.Context, *connect.Request[conversation.RepairTopicRequest]) (*connect.Response[conversation.RepairTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RepairTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessagesByCursor(context.Context, *connect.Request[conversation.GetMessagesByCursorRequest]) (*connect.Response[conversation.GetMessagesByCursorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessagesByCursor is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ListAll(context.Context, *connect.Request[conversation.ListAllRequest]) (*connect.Response[conversation.ListAllResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ListAll is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) Count(context.Context, *connect.Request[conversation.CountRequest]) (*connect.Response[conversation.CountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.Count is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CountByTopic(context.Context, *connect.Request[conversation.CountByTopicRequest]) (*connect.Response[conversation.CountByTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CountByTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CountWords(context.Context, *connect.Request[conversation.CountWordsRequest]) (*connect.Response[conversation.CountWordsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CountWords is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) TopicStats(context.Context, *connect.Request[conversation.TopicStatsRequest]) (*connect.Response[conversation.TopicStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.TopicStats is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RankModels(context.Context, *connect.Request[conversation.RankModelsRequest]) (*connect.Response[conversation.RankModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RankModels is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetHeatmaps(context.Context, *connect.Request[conversation.GetHeatmapsRequest]) (*connect.Response[conversation.GetHeatmapsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetHeatmaps is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTokenHeatmaps(context.Context, *connect.Request[conversation.GetTokenHeatmapsRequest]) (*connect.Response[conversation.GetTokenHeatmapsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTokenHeatmaps is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetReasonings(context.Context, *connect.Request[conversation.GetReasoningsRequest]) (*connect.Response[conversation.GetReasoningsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetReasonings is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMessageOrigin(context.Context, *connect.Request[conversation.GetMessageOriginRequest]) (*connect.Response[conversation.GetMessageOriginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMessageOrigin is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetToolResultPayload(context.Context, *connect.Request[conversation.GetToolResultPayloadRequest]) (*connect.Response[conversation.GetToolResultPayloadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetToolResultPayload is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetToolResultPayloads(context.Context, *connect.Request[conversation.GetToolResultPayloadsRequest]) (*connect.Response[conversation.GetToolResultPayloadsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetToolResultPayloads is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetInterventionSnapshot(context.Context, *connect.Request[conversation.GetInterventionSnapshotRequest]) (*connect.Response[conversation.GetInterventionSnapshotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetInterventionSnapshot is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicPreviews(context.Context, *connect.Request[conversation.GetTopicPreviewsRequest]) (*connect.Response[conversation.GetTopicPreviewsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicPreviews is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SearchInTopic(context.Context, *connect.Request[conversation.SearchInTopicRequest]) (*connect.Response[conversation.SearchInTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SearchInTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SearchMessages(context.Context, *connect.Request[conversation.SearchMessagesRequest]) (*connect.Response[conversation.SearchMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SearchMessages is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SearchByKeyword(context.Context, *connect.Request[conversation.SearchByKeywordRequest]) (*connect.Response[conversation.SearchByKeywordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SearchByKeyword is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RemoveMessageQuery(context.Context, *connect.Request[conversation.RemoveMessageQueryRequest]) (*connect.Response[conversation.RemoveMessageQueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RemoveMessageQuery is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RemoveMessagesByAssistant(context.Context, *connect.Request[conversation.RemoveMessagesByAssistantRequest]) (*connect.Response[conversation.RemoveMessagesByAssistantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RemoveMessagesByAssistant is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RemoveMessagesByGroup(context.Context, *connect.Request[conversation.RemoveMessagesByGroupRequest]) (*connect.Response[conversation.RemoveMessagesByGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RemoveMessagesByGroup is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CreateCompressionGroup(context.Context, *connect.Request[conversation.CreateCompressionGroupRequest]) (*connect.Response[conversation.CreateCompressionGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CreateCompressionGroup is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) FinalizeCompression(context.Context, *connect.Request[conversation.FinalizeCompressionRequest]) (*connect.Response[conversation.FinalizeCompressionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.FinalizeCompression is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CancelCompression(context.Context, *connect.Request[conversation.CancelCompressionRequest]) (*connect.Response[conversation.CancelCompressionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CancelCompression is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetCompressedGroupMembers(context.Context, *connect.Request[conversation.GetCompressedGroupMembersRequest]) (*connect.Response[conversation.GetCompressedGroupMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetCompressedGroupMembers is not implemented"))
 }
 
 func (UnimplementedConversationServiceHandler) GetThread(context.Context, *connect.Request[conversation.GetThreadRequest]) (*connect.Response[conversation.GetThreadResponse], error) {

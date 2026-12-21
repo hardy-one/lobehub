@@ -298,6 +298,167 @@ service ConversationService {
   // ids (baseline MessageModel.purgeMessages). Live rows are never touched.
   rpc PurgeMessages(PurgeMessagesRequest) returns (PurgeMessagesResponse);
 
+  // --- Message relations and remaining baseline MessageService contract ---
+
+  // Associates existing visible files with one visible live message
+  // (messages_files, baseline MessageModel.addFiles). Idempotent on
+  // (file_id, message_id); unknown/out-of-scope message or file -> NotFound.
+  rpc AddFilesToMessage(AddFilesToMessageRequest) returns (AddFilesToMessageResponse);
+
+  // Applies a batch (1..200) of createMessage/updateMessage/updateToolMessage
+  // operations in order. Each operation is independent and reports its own
+  // success flag; the envelope success is true only when every operation
+  // succeeded (baseline message.batchMutate).
+  rpc BatchMutate(BatchMutateRequest) returns (BatchMutateResponse);
+
+  // Replaces the requested fields of one visible live message_plugins row
+  // (baseline MessageModel.updateMessagePlugin).
+  rpc UpdateMessagePlugin(UpdateMessagePluginRequest) returns (UpdateMessagePluginResponse);
+
+  // Merges top-level keys into one visible live tool message's plugin state
+  // (baseline MessageModel.updatePluginState; SQL `state || patch`).
+  rpc UpdatePluginState(UpdatePluginStateRequest) returns (UpdatePluginStateResponse);
+
+  // Writes or clears the plugin error column of one visible live tool message
+  // (baseline MessageModel.updateMessagePlugin({ error })).
+  rpc UpdatePluginError(UpdatePluginErrorRequest) returns (UpdatePluginErrorResponse);
+
+  // Updates one tool message's content, metadata, plugin state and plugin
+  // error in a single transaction, with optimistic snapshot sequencing
+  // (baseline MessageModel.updateToolMessage).
+  rpc UpdateToolMessage(UpdateToolMessageRequest) returns (UpdateToolMessageResponse);
+
+  // Updates a tool call's arguments in both message_plugins.arguments and the
+  // parent assistant message's tools[].arguments atomically (baseline
+  // MessageModel.updateToolArguments).
+  rpc UpdateToolArguments(UpdateToolArgumentsRequest) returns (UpdateToolArgumentsResponse);
+
+  // Merges top-level metadata keys into one message_groups row (baseline
+  // CompressionRepository.updateMetadata).
+  rpc UpdateMessageGroupMetadata(UpdateMessageGroupMetadataRequest) returns (UpdateMessageGroupMetadataResponse);
+
+  // Fail-closed: vector retrieval writes depend on an embedding/RAG service
+  // unavailable in the native data plane. Returns Unimplemented.
+  rpc UpdateMessageRAG(UpdateMessageRAGRequest) returns (UpdateMessageRAGResponse);
+
+  // Fail-closed: translation generation depends on a model service unavailable
+  // in the native data plane. Returns Unimplemented.
+  rpc UpdateTranslate(UpdateTranslateRequest) returns (UpdateTranslateResponse);
+
+  // Fail-closed: speech synthesis depends on a model service unavailable in
+  // the native data plane. Returns Unimplemented.
+  rpc UpdateTTS(UpdateTTSRequest) returns (UpdateTTSResponse);
+
+  // Fail-closed: tool-dispatch replay validation depends on the agent runtime
+  // context replay service unavailable in the native data plane.
+  rpc AssertToolDispatch(AssertToolDispatchRequest) returns (AssertToolDispatchResponse);
+
+  // Fail-closed: topic spine repair diagnosis is deferred to the topic doctor
+  // layer (requires the conversation-flow planner).
+  rpc DiagnoseTopic(DiagnoseTopicRequest) returns (DiagnoseTopicResponse);
+
+  // Fail-closed: topic spine repair is deferred to the topic doctor layer.
+  rpc RepairTopic(RepairTopicRequest) returns (RepairTopicResponse);
+
+  // Round-boundary cursor pagination over a topic's mainline (baseline
+  // MessageModel.queryTopicMessagesByCursor).
+  rpc GetMessagesByCursor(GetMessagesByCursorRequest) returns (GetMessagesByCursorResponse);
+
+  // Full visible message dump with analytics filters and offset pagination
+  // (baseline MessageModel.queryAll).
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+
+  // Counts visible messages under analytics filters (baseline
+  // MessageModel.count; approximate=true still returns an exact count).
+  rpc Count(CountRequest) returns (CountResponse);
+
+  // Counts visible messages per topic, sorted by count desc then topic id
+  // (baseline MessageModel.countGroupByTopic).
+  rpc CountByTopic(CountByTopicRequest) returns (CountByTopicResponse);
+
+  // Sums message content length under date filters (baseline
+  // MessageModel.countWords).
+  rpc CountWords(CountWordsRequest) returns (CountWordsResponse);
+
+  // Per-topic message count distribution (baseline
+  // MessageModel.topicMessageStats).
+  rpc TopicStats(TopicStatsRequest) returns (TopicStatsResponse);
+
+  // Ranks models by visible message count (baseline MessageModel.rankModels).
+  rpc RankModels(RankModelsRequest) returns (RankModelsResponse);
+
+  // Daily message-count heatmap for the last year (baseline
+  // MessageModel.getHeatmaps).
+  rpc GetHeatmaps(GetHeatmapsRequest) returns (GetHeatmapsResponse);
+
+  // Daily assistant token heatmap for the last year (baseline
+  // MessageModel.getTokenHeatmaps).
+  rpc GetTokenHeatmaps(GetTokenHeatmapsRequest) returns (GetTokenHeatmapsResponse);
+
+  // Stored reasoning objects by message id (baseline
+  // MessageModel.findReasoningByIds).
+  rpc GetReasonings(GetReasoningsRequest) returns (GetReasoningsResponse);
+
+  // Origin metadata for one visible message (baseline
+  // message.getMessageOrigin).
+  rpc GetMessageOrigin(GetMessageOriginRequest) returns (GetMessageOriginResponse);
+
+  // Raw tool payload (content + plugin state) for one visible message
+  // (baseline message.getToolResultPayload).
+  rpc GetToolResultPayload(GetToolResultPayloadRequest) returns (GetToolResultPayloadResponse);
+
+  // Raw tool payloads for several visible messages (baseline
+  // message.getToolResultPayloads).
+  rpc GetToolResultPayloads(GetToolResultPayloadsRequest) returns (GetToolResultPayloadsResponse);
+
+  // Change probe for intervention cards in a topic (baseline
+  // MessageModel.getInterventionSnapshot).
+  rpc GetInterventionSnapshot(GetInterventionSnapshotRequest) returns (GetInterventionSnapshotResponse);
+
+  // Fail-closed: topic previews require the feature-flagged server runtime
+  // and conversation-flow tail parser, which are deferred to Layer 4.
+  rpc GetTopicPreviews(GetTopicPreviewsRequest) returns (GetTopicPreviewsResponse);
+
+  // Literal case-insensitive find over one topic's mainline, excluding tool
+  // rows (baseline MessageModel.searchInTopic).
+  rpc SearchInTopic(SearchInTopicRequest) returns (SearchInTopicResponse);
+
+  // Full-row keyword search over visible messages (baseline
+  // MessageModel.queryByKeyword; portable ILIKE substring backend).
+  rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
+
+  // Filtered, paginated keyword search with topic title and snippet
+  // (baseline MessageModel.searchByKeyword; portable ILIKE backend).
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+
+  // Deletes one message_queries row in caller scope (baseline
+  // MessageModel.deleteMessageQuery).
+  rpc RemoveMessageQuery(RemoveMessageQueryRequest) returns (RemoveMessageQueryResponse);
+
+  // Hard-deletes visible messages for a resolved assistant context
+  // (baseline MessageModel.deleteMessagesBySession with agent condition).
+  rpc RemoveMessagesByAssistant(RemoveMessagesByAssistantRequest) returns (RemoveMessagesByAssistantResponse);
+
+  // Hard-deletes visible messages of a group / topic (baseline
+  // MessageModel.deleteMessagesBySession(sessionId=null, topicId, groupId)).
+  rpc RemoveMessagesByGroup(RemoveMessagesByGroupRequest) returns (RemoveMessagesByGroupResponse);
+
+  // Creates a compression message group and marks its members compressed
+  // (baseline CompressionRepository.createCompressionGroup).
+  rpc CreateCompressionGroup(CreateCompressionGroupRequest) returns (CreateCompressionGroupResponse);
+
+  // Finalizes a compression group and atomically supersedes source groups
+  // (baseline CompressionRepository.finalizeCompressionGroup).
+  rpc FinalizeCompression(FinalizeCompressionRequest) returns (FinalizeCompressionResponse);
+
+  // Cancels a compression group: clears member message_group_id and deletes
+  // the group (baseline CompressionRepository.deleteCompressionGroup).
+  rpc CancelCompression(CancelCompressionRequest) returns (CancelCompressionResponse);
+
+  // Pages backwards through a compression group's members
+  // (baseline MessageModel.queryCompressedGroupMembers).
+  rpc GetCompressedGroupMembers(GetCompressedGroupMembersRequest) returns (GetCompressedGroupMembersResponse);
+
   // Returns one visible live thread by id (baseline ThreadModel.findById).
   // Missing, soft-deleted or out-of-scope ids return NotFound.
   rpc GetThread(GetThreadRequest) returns (GetThreadResponse);
@@ -1303,6 +1464,11 @@ message Message {
   google.protobuf.Timestamp accessed_at = 31;
   google.protobuf.Timestamp deleted_at = 32;
   optional bool is_deleted = 33;
+  // Related rows assembled from message_plugins / messages_files /
+  // message_groups / message_translates / message_tts / message_queries /
+  // message_query_chunks / message_chunks and task threads. Populated on read
+  // RPCs; absent when no relation rows exist.
+  MessageRelations relations = 34;
 }
 
 // MessageCreateInput is the writable payload for CreateMessage /
@@ -1572,6 +1738,657 @@ message PurgeMessagesResponse {
   repeated string removed_ids = 1;
 }
 
+// MessagePlugin mirrors one public.message_plugins row keyed by the message id.
+message MessagePlugin {
+  string id = 1;
+  optional string tool_call_id = 2;
+  optional string type = 3;
+  optional string api_name = 4;
+  optional string arguments = 5;
+  optional string identifier = 6;
+  google.protobuf.Value state = 7;
+  google.protobuf.Value error = 8;
+  string user_id = 9;
+  optional string client_id = 10;
+  google.protobuf.Value intervention = 11;
+  optional string workspace_id = 12;
+}
+
+// MessageRelatedFile is one messages_files link joined with its visible files
+// row. When the referenced file is missing or outside caller scope, only the
+// link identity is returned with inaccessible=true (tombstone), matching the
+// baseline visibility guard.
+message MessageRelatedFile {
+  string file_id = 1;
+  string message_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  optional string name = 5;
+  optional string file_type = 6;
+  optional int64 size = 7;
+  optional string url = 8;
+  google.protobuf.Value metadata = 9;
+  bool inaccessible = 10;
+}
+
+// MessageGroup mirrors one public.message_groups row.
+message MessageGroup {
+  string id = 1;
+  optional string topic_id = 2;
+  string user_id = 3;
+  optional string parent_group_id = 4;
+  optional string parent_message_id = 5;
+  optional string title = 6;
+  optional string description = 7;
+  optional string client_id = 8;
+  optional string type = 9;
+  optional string content = 10;
+  google.protobuf.Value editor_data = 11;
+  google.protobuf.Struct metadata = 12;
+  optional string workspace_id = 13;
+  google.protobuf.Timestamp accessed_at = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+// MessageTranslate mirrors one public.message_translates row.
+message MessageTranslate {
+  string id = 1;
+  optional string content = 2;
+  optional string from = 3;
+  optional string to = 4;
+  string user_id = 5;
+  optional string client_id = 6;
+  optional string workspace_id = 7;
+}
+
+// MessageTTS mirrors one public.message_tts row.
+message MessageTTS {
+  string id = 1;
+  optional string content_md5 = 2;
+  optional string file_id = 3;
+  optional string voice = 4;
+  string user_id = 5;
+  optional string client_id = 6;
+  optional string workspace_id = 7;
+}
+
+// MessageRagQuery mirrors one public.message_queries row.
+message MessageRagQuery {
+  string id = 1;
+  string message_id = 2;
+  optional string rewrite_query = 3;
+  optional string user_query = 4;
+  optional string embeddings_id = 5;
+  string user_id = 6;
+  optional string client_id = 7;
+  optional string workspace_id = 8;
+}
+
+// MessageRagChunk mirrors one message_query_chunks row joined with its chunk
+// and visible file metadata.
+message MessageRagChunk {
+  string id = 1;
+  string message_id = 2;
+  string chunk_id = 3;
+  string query_id = 4;
+  optional double similarity = 5;
+  optional string file_id = 6;
+  optional string filename = 7;
+  optional string file_type = 8;
+  optional string file_url = 9;
+  optional string text = 10;
+}
+
+// MessageTaskDetail mirrors the task thread relation attached to a task
+// message (threads.source_message_id = message.id).
+message MessageTaskDetail {
+  string thread_id = 1;
+  optional string status = 2;
+  optional string title = 3;
+  google.protobuf.Struct metadata = 4;
+}
+
+// MessageRelations is the relation projection assembled for one message.
+message MessageRelations {
+  optional MessagePlugin plugin = 1;
+  repeated MessageRelatedFile files = 2;
+  optional MessageGroup message_group = 3;
+  optional MessageTranslate translate = 4;
+  optional MessageTTS tts = 5;
+  repeated MessageRagQuery rag_queries = 6;
+  repeated MessageRagChunk rag_chunks = 7;
+  optional MessageTaskDetail task_detail = 8;
+}
+
+// AddFilesToMessageRequest associates file ids with one message.
+message AddFilesToMessageRequest {
+  string id = 1;
+  repeated string file_ids = 2;
+}
+
+message AddFilesToMessageResponse {
+  repeated MessageRelatedFile files = 1;
+  bool success = 2;
+}
+
+// HeterogeneousToolStateSnapshot is the optimistic sequence carried by
+// updateToolMessage snapshot writes.
+message HeterogeneousToolStateSnapshot {
+  string operation_id = 1;
+  int32 snapshot_seq = 2;
+}
+
+// MessageBatchOperation is one discriminated batchMutate operation. `type` is
+// createMessage, updateMessage or updateToolMessage; the matching payload field
+// must be set.
+message MessageBatchOperation {
+  string type = 1;
+  MessageCreateInput message = 2;
+  string id = 3;
+  MessageUpdateValue value = 4;
+  UpdateToolMessageValue tool_message = 5;
+}
+
+message BatchMutateRequest {
+  repeated MessageBatchOperation operations = 1;
+}
+
+message BatchMutateResult {
+  int32 index = 1;
+  string type = 2;
+  string id = 3;
+  bool success = 4;
+  // Fixed, safe description; never raw SQL or driver output.
+  string error = 5;
+}
+
+message BatchMutateResponse {
+  repeated BatchMutateResult results = 1;
+  bool success = 2;
+}
+
+// MessagePluginUpdate is a tri-state patch for one message_plugins row.
+message MessagePluginUpdate {
+  NullableString tool_call_id = 1;
+  NullableString type = 2;
+  NullableString api_name = 3;
+  NullableString arguments = 4;
+  NullableString identifier = 5;
+  NullableValue state = 6;
+  NullableValue error = 7;
+  NullableValue intervention = 8;
+}
+
+message UpdateMessagePluginRequest {
+  string id = 1;
+  MessagePluginUpdate value = 2;
+}
+
+message UpdateMessagePluginResponse {
+  MessagePlugin plugin = 1;
+}
+
+message UpdatePluginStateRequest {
+  string id = 1;
+  google.protobuf.Struct value = 2;
+}
+
+message UpdatePluginStateResponse {
+  MessagePlugin plugin = 1;
+}
+
+message UpdatePluginErrorRequest {
+  string id = 1;
+  google.protobuf.Value value = 2;
+}
+
+message UpdatePluginErrorResponse {
+  MessagePlugin plugin = 1;
+}
+
+// UpdateToolMessageValue mirrors the baseline updateToolMessage payload.
+message UpdateToolMessageValue {
+  optional string content = 1;
+  google.protobuf.Struct metadata = 2;
+  google.protobuf.Value plugin_error = 3;
+  google.protobuf.Struct plugin_state = 4;
+  HeterogeneousToolStateSnapshot heterogeneous_tool_state = 5;
+}
+
+message UpdateToolMessageRequest {
+  string id = 1;
+  UpdateToolMessageValue value = 2;
+}
+
+message UpdateToolMessageResponse {
+  Message message = 1;
+  MessagePlugin plugin = 2;
+  bool applied = 3;
+  int32 snapshot_seq = 4;
+}
+
+message UpdateToolArgumentsRequest {
+  string tool_call_id = 1;
+  // String or JSON object; objects are serialized to a JSON string.
+  google.protobuf.Value value = 2;
+}
+
+message UpdateToolArgumentsResponse {
+  Message parent_message = 1;
+  MessagePlugin plugin = 2;
+  bool success = 3;
+}
+
+message UpdateMessageGroupMetadataRequest {
+  string message_group_id = 1;
+  google.protobuf.Struct metadata = 2;
+}
+
+message UpdateMessageGroupMetadataResponse {
+  MessageGroup message_group = 1;
+}
+
+// Fail-closed request/response payloads for operations that depend on
+// external model/RAG/agent-runtime services not present in the data plane.
+message UpdateMessageRAGRequest {
+  string id = 1;
+  string rag_query_id = 2;
+  repeated string chunk_ids = 3;
+}
+
+message UpdateMessageRAGResponse {}
+
+message UpdateTranslateRequest {
+  string id = 1;
+  optional string content = 2;
+  optional string from = 3;
+  optional string to = 4;
+  bool clear = 5;
+}
+
+message UpdateTranslateResponse {}
+
+message UpdateTTSRequest {
+  string id = 1;
+  optional string content_md5 = 2;
+  optional string file = 3;
+  optional string voice = 4;
+  bool clear = 5;
+}
+
+message UpdateTTSResponse {}
+
+message AssertToolDispatchRequest {
+  string agent_id = 1;
+  optional string topic_id = 2;
+  string identifier = 3;
+  string api_name = 4;
+  repeated string credential_keys = 5;
+  optional string expected_device_id = 6;
+  optional string assistant_message_id = 7;
+}
+
+message AssertToolDispatchResponse {
+  bool ok = 1;
+}
+
+message DiagnoseTopicRequest {
+  optional string agent_id = 1;
+  string topic_id = 2;
+}
+
+message DiagnoseTopicResponse {}
+
+message RepairTopicRequest {
+  optional string agent_id = 1;
+  string topic_id = 2;
+}
+
+message RepairTopicResponse {}
+
+message GetTopicPreviewsRequest {
+  optional string agent_id = 1;
+  optional string group_id = 2;
+  repeated string topic_ids = 3;
+}
+
+message GetTopicPreviewsResponse {}
+
+message GetMessagesByCursorRequest {
+  string topic_id = 1;
+  optional string agent_id = 2;
+  optional string group_id = 3;
+  optional string session_id = 4;
+  // backward (default) or forward.
+  string direction = 5;
+  MessageCursor cursor = 6;
+  optional int32 round_limit = 7;
+  optional int32 count_budget = 8;
+}
+
+message GetMessagesByCursorResponse {
+  repeated Message messages = 1;
+  bool has_more = 2;
+  MessageCursor next_cursor = 3;
+  string direction = 4;
+}
+
+// MessageAnalyticsFilters mirrors the baseline messageAnalyticsSchema.
+message MessageAnalyticsFilters {
+  optional string agent_id = 1;
+  optional string topic_id = 2;
+  optional string role = 3;
+  optional string start_date = 4;
+  optional string end_date = 5;
+  optional string range_start = 6;
+  optional string range_end = 7;
+}
+
+message ListAllRequest {
+  MessageAnalyticsFilters filters = 1;
+  optional int32 current = 2;
+  optional int32 page_size = 3;
+}
+
+message ListAllResponse {
+  repeated Message items = 1;
+  int64 total = 2;
+}
+
+message CountRequest {
+  MessageAnalyticsFilters filters = 1;
+  // Accepted for contract parity; the native implementation always returns an
+  // exact count.
+  optional bool approximate = 2;
+}
+
+message CountResponse {
+  int64 count = 1;
+}
+
+message CountByTopicRequest {
+  MessageAnalyticsFilters filters = 1;
+}
+
+message TopicMessageCount {
+  string topic_id = 1;
+  int64 count = 2;
+}
+
+message CountByTopicResponse {
+  repeated TopicMessageCount items = 1;
+}
+
+message CountWordsRequest {
+  optional string start_date = 1;
+  optional string end_date = 2;
+  optional string range_start = 3;
+  optional string range_end = 4;
+}
+
+message CountWordsResponse {
+  int64 count = 1;
+}
+
+message TopicStatsRequest {
+  MessageAnalyticsFilters filters = 1;
+}
+
+message TopicStatsHistogramBucket {
+  int64 user_count = 1;
+  int64 topic_count = 2;
+}
+
+message TopicStatsResponse {
+  int64 topics = 1;
+  int64 total_messages = 2;
+  double mean = 3;
+  double median = 4;
+  double p90 = 5;
+  double p99 = 6;
+  int64 min = 7;
+  int64 max = 8;
+  int64 oneshot = 9;
+  double oneshot_ratio = 10;
+  repeated TopicStatsHistogramBucket histogram = 11;
+}
+
+message RankModelsRequest {
+  optional int32 limit = 1;
+}
+
+message ModelRankItem {
+  string id = 1;
+  int64 count = 2;
+}
+
+message RankModelsResponse {
+  repeated ModelRankItem items = 1;
+}
+
+message HeatmapPoint {
+  string date = 1;
+  int64 count = 2;
+  int32 level = 3;
+}
+
+message GetHeatmapsRequest {}
+
+message GetHeatmapsResponse {
+  repeated HeatmapPoint items = 1;
+}
+
+message GetTokenHeatmapsRequest {}
+
+message GetTokenHeatmapsResponse {
+  repeated HeatmapPoint items = 1;
+}
+
+message GetReasoningsRequest {
+  repeated string message_ids = 1;
+}
+
+message GetReasoningsResponse {
+  map<string, google.protobuf.Value> reasonings = 1;
+}
+
+message GetMessageOriginRequest {
+  string id = 1;
+}
+
+message GetMessageOriginResponse {
+  bool found = 1;
+  string id = 2;
+  string role = 3;
+  optional string topic_id = 4;
+  optional string thread_id = 5;
+  optional string agent_id = 6;
+  google.protobuf.Value agent_sender = 7;
+}
+
+message GetToolResultPayloadRequest {
+  string message_id = 1;
+}
+
+message GetToolResultPayloadResponse {
+  bool found = 1;
+  string content = 2;
+  google.protobuf.Value plugin_state = 3;
+}
+
+message GetToolResultPayloadsRequest {
+  repeated string message_ids = 1;
+}
+
+message ToolResultPayload {
+  string id = 1;
+  string content = 2;
+  google.protobuf.Value plugin_state = 3;
+}
+
+message GetToolResultPayloadsResponse {
+  repeated ToolResultPayload items = 1;
+}
+
+message GetInterventionSnapshotRequest {
+  string topic_id = 1;
+  repeated string message_ids = 2;
+}
+
+message InterventionStatusEntry {
+  string id = 1;
+  // Absent when the message has no visible intervention card.
+  optional string status = 2;
+}
+
+message GetInterventionSnapshotResponse {
+  string revision = 1;
+  repeated InterventionStatusEntry statuses = 2;
+}
+
+message SearchInTopicRequest {
+  string topic_id = 1;
+  string keyword = 2;
+  optional int32 limit = 3;
+}
+
+message TopicMessageSearchMatch {
+  string id = 1;
+  string role = 2;
+  string content = 3;
+  string snippet = 4;
+  int32 match_count = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message SearchInTopicResponse {
+  repeated TopicMessageSearchMatch items = 1;
+}
+
+message SearchMessagesRequest {
+  string keywords = 1;
+}
+
+message SearchMessagesResponse {
+  repeated Message items = 1;
+}
+
+message SearchByKeywordRequest {
+  string keywords = 1;
+  optional bool exact = 2;
+  optional bool include_automated_prompts = 3;
+  repeated string roles = 4;
+  optional string agent_id = 5;
+  optional string topic_id = 6;
+  google.protobuf.Timestamp start_date = 7;
+  google.protobuf.Timestamp end_date = 8;
+  optional int32 limit = 9;
+  optional int32 offset = 10;
+}
+
+message SearchByKeywordItem {
+  string id = 1;
+  string role = 2;
+  optional string content = 3;
+  string snippet = 4;
+  int64 content_length = 5;
+  optional string topic_id = 6;
+  optional string topic_title = 7;
+  optional string agent_id = 8;
+  optional string group_id = 9;
+  optional string thread_id = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message SearchByKeywordResponse {
+  repeated SearchByKeywordItem items = 1;
+  bool has_more = 2;
+  bool truncated = 3;
+}
+
+message RemoveMessageQueryRequest {
+  string id = 1;
+}
+
+message RemoveMessageQueryResponse {
+  int64 deleted = 1;
+}
+
+message RemoveMessagesByAssistantRequest {
+  optional string agent_id = 1;
+  optional string session_id = 2;
+  optional string topic_id = 3;
+  optional string group_id = 4;
+}
+
+message RemoveMessagesByAssistantResponse {
+  int64 deleted = 1;
+}
+
+message RemoveMessagesByGroupRequest {
+  string group_id = 1;
+  optional string topic_id = 2;
+}
+
+message RemoveMessagesByGroupResponse {
+  int64 deleted = 1;
+}
+
+message CreateCompressionGroupRequest {
+  string topic_id = 1;
+  optional string agent_id = 2;
+  optional string group_id = 3;
+  optional string thread_id = 4;
+  repeated string message_ids = 5;
+  repeated string source_group_ids = 6;
+}
+
+message CreateCompressionGroupResponse {
+  string message_group_id = 1;
+  optional string existing_summary = 2;
+  repeated Message messages_to_summarize = 3;
+  bool success = 4;
+}
+
+message FinalizeCompressionRequest {
+  string topic_id = 1;
+  optional string agent_id = 2;
+  optional string group_id = 3;
+  optional string thread_id = 4;
+  string message_group_id = 5;
+  string content = 6;
+  repeated string source_group_ids = 7;
+}
+
+message FinalizeCompressionResponse {
+  MessageGroup message_group = 1;
+  bool success = 2;
+}
+
+message CancelCompressionRequest {
+  string topic_id = 1;
+  optional string agent_id = 2;
+  optional string group_id = 3;
+  optional string thread_id = 4;
+  string message_group_id = 5;
+}
+
+message CancelCompressionResponse {
+  bool success = 1;
+}
+
+message GetCompressedGroupMembersRequest {
+  string group_id = 1;
+  string topic_id = 2;
+  string until_id = 3;
+  optional int32 limit = 4;
+}
+
+message GetCompressedGroupMembersResponse {
+  repeated Message messages = 1;
+  optional string next_until_id = 2;
+}
 // ThreadType mirrors THREAD_TYPE in packages/database/src/schemas/topic.ts.
 enum ThreadType {
   THREAD_TYPE_UNSPECIFIED = 0;

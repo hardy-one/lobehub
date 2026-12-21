@@ -15,12 +15,22 @@ import (
 // here using core rules before the port is called; the store repeats the same
 // checks so direct store use stays safe.
 type MessageService struct {
-	repo MessageRepository
+	repo     MessageRepository
+	external ExternalMessagePort
 }
 
 // NewMessageService builds a service over the injected repository port.
 func NewMessageService(repo MessageRepository) *MessageService {
-	return &MessageService{repo: repo}
+	return &MessageService{repo: repo, external: FailClosedExternalMessagePort{}}
+}
+
+// NewMessageServiceWithExternal injects an external-service port. A nil port
+// falls back to the explicit fail-closed implementation.
+func NewMessageServiceWithExternal(repo MessageRepository, external ExternalMessagePort) *MessageService {
+	if external == nil {
+		external = FailClosedExternalMessagePort{}
+	}
+	return &MessageService{repo: repo, external: external}
 }
 
 func (s *MessageService) repository() (MessageRepository, error) {
@@ -56,6 +66,7 @@ func prepareCreateMessageInput(input store.CreateMessageInput) (store.CreateMess
 		sanitized := core.SanitizeNullBytes(*input.Content)
 		input.Content = &sanitized
 	}
+	input.Metadata = core.OmitServerOwnedMessageMetadata(input.Metadata)
 	input.Metadata, input.Usage = core.PrepareCreateMessageUsage(input.Usage, input.Metadata)
 	return input, nil
 }
@@ -197,7 +208,7 @@ func (s *MessageService) UpdateMetadata(
 	if err != nil {
 		return nil, err
 	}
-	return repo.UpdateMetadata(ctx, id, patch)
+	return repo.UpdateMetadata(ctx, id, core.OmitServerOwnedMessageMetadata(patch))
 }
 
 func (s *MessageService) Delete(ctx context.Context, id string) (int64, error) {

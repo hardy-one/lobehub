@@ -618,17 +618,28 @@ trashed topic/trashed 消息/FindByIDs 顺序/取消）、
 `TestMessageStoreDeleteAll`、`TestMessageStoreSoftDeleteRestoreAndPurge`、
 `TestMessageStoreNilDBClosedAndCanceled`。
 
-未实现（按基线/任务范围）：`message_plugins`/`messages_files`/`message_translates`/
-`message_tts`/`message_queries`/`message_query_chunks`/`message_chunks`/`message_groups`
-的关系写入与读取装配（只在删除/软删时读 `message_plugins` 找工具伴随）；`create` 的
-plugin/files/fileChunks 参数；`update` 的 imageList/toolCalls/RAG 写入；`queryWithWhere` 的
-MessageGroup 合成节点、relations（files/images/videos/audio/documents/chunks/works/线程
-taskDetail）与 `skipWorks`/`stableHeadChunkSize`/`queryTopicMessagesByCursor`/搜索/统计；
-`query` 的 `allowShareVisitor` 跨路径 opt-in、`queryForVisitor` 投影；`batchMutate` 的
-server-owned metadata 清理；`MessagePluginStore`/`MessageToolMutations`/`MessageApprovalRepo`/
-分支快照；topic usage 重算（deleted/usage update 触发）；`softDeleteTopicless`；按
-session/group/agent 的批量硬删/软删（`deleteMessagesBySession`/`batchDeleteByAgentId`）。
-完整缺口与 API 限制见 `api/README.md` §7。
+LOBE-823 补齐（`message_relations.go` / `message_mutation.go` / `message_compression_*.go` /
+`message_search.go` / `message_payloads.go` / `message_analytics.go` / `message_cursor*.go`）：
+`message_plugins`、`messages_files`（caller-visible files，不可见输出墓碑）、
+`message_translates`、`message_tts`、`message_queries`、`message_query_chunks`、`message_chunks`、
+`message_groups`、task thread 的批量关系装配（`Relations`，子表均受 user/workspace 与可见父消息
+JOIN 双重约束）；`AddFilesToMessage` 幂等；插件/工具消息更新（state 顶层合并、content/metadata
+深合并、heterogeneous snapshot 乐观序号、plugin+父 tools 工具参数原子更新、plugin 更新 clamp）；
+`message_groups` metadata 合并；消息压缩组创建/最终化/取消/成员向前分页；`GetMessagesByCursor`
+round-boundary cursor；`ListAll/Count/CountByTopic/CountWords/TopicStats/RankModels/GetHeatmaps/
+GetTokenHeatmaps`；`GetReasonings/GetMessageOrigin/GetToolResultPayload(s)/GetInterventionSnapshot`；
+`SearchInTopic/SearchMessages/SearchByKeyword`（可移植 ILIKE 子串，exact 用 POSIX 全词 `~`，
+不是 pg_search BM25）；`RemoveMessageQuery/RemoveMessagesByAssistant/RemoveMessagesByGroup`；
+`TopicStore.BranchAtMessage` 复制 `message_translates`/`message_tts`/`message_queries`/
+`message_query_chunks`/`message_chunks`，group/tool 确定性 id 改用基线 md5 前缀。
+
+注意：`message_query_chunks.id` 是 Drizzle 的 `messageId` 列（schema 无 `message_id` 列），
+关系查询按此映射。
+
+明确延后/fail-closed：translate/TTS/RAG 生成写入、模型摘要调用、IM 渠道消息（Channel 有独立
+store）、Work summaries/artifacts 投影、group node 虚拟合成、topic usage 重算与 TrashService
+注册；外部端口默认 `FailClosedExternalMessagePort` 返回 `ErrExternalServiceUnavailable`。
+完整缺口与 API 限制见 `api/README.md` §7 与 LOBE-823 交付报告。
 
 
 ## 7. Thread 与 TopicShare 持久化（L3 conversation 域 B）

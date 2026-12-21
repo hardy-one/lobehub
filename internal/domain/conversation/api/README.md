@@ -185,7 +185,7 @@ make gen-check
 
 ### 7.1 文件与挂载
 
-- `message_handler.go`：`MessageHandler` 实现 19 个 Message unary RPC，经 `app.MessageService`
+- `message_handler.go` + `message_*_handler.go`：`MessageHandler` 实现 58 个 Message unary RPC（原 19 + LOBE-823 新增 39），经 `app.MessageService`
   调用 per-request scoped `store.MessageStore`；`resolveActor` 只接受已验证
   `kernel.ActorContext`（缺失/匿名/非法 principal → Unauthenticated）。
 - `message_mapping.go`：proto ↔ store 映射（Message 全列、MessageCreateInput、
@@ -226,29 +226,37 @@ RPC 与基线映射：
 沿用 Topic handler 约定：`ErrMessageClientIDConflict` → AlreadyExists
 "message client id already exists for user"；`ErrMessageIDConflict` → AlreadyExists
 "message id already exists"；`ErrConflict` → AlreadyExists "message already exists"；
-`ErrReferenceViolation` → NotFound "referenced record not found"；`ErrInvalidInput` →
+`ErrReferenceViolation` → NotFound "referenced record not found"；`ErrMessageNotFound`/`ErrMessagePluginNotFound`/`ErrMessageGroupNotFound`/`ErrToolCallNotFound` → NotFound 固定文案；`ErrMessageGroupScope` → InvalidArgument "message group scope mismatch"；`ErrExternalServiceUnavailable` → Unimplemented "operation requires an external service and is deferred"；`ErrInvalidInput` →
 InvalidArgument "invalid message input"；context canceled/deadline → Canceled/
 DeadlineExceeded；`ErrNilDB`/`ErrDatabase`/未知 → Internal "internal error"。handler 参数
 错误固定安全文案；不附加 store cause/SQL。
 
 ### 7.3 测试与缺口
 
-`message_handler_auth_test.go`（19 RPC 缺失 actor/匿名 Unauthenticated、nil DB 通用
-Internal、非法参数列表）、`message_handler_pg_test.go`（全字段 CRUD、usage/metadata 合并、
-树/children/descendant、更新/清 NULL、空 patch、clientId/id 冲突、引用缺失、角色非法、
-批创建回滚、personal/workspace/private topic/visitor/trashed/跨用户隔离、伪造
-`X-User-Id`/`X-Workspace-Id` 无效）、`message_handler_query_pg_test.go`（默认/topic/
-session/group/thread 分支、分页/Before/pageSize clamp、角色/分组过滤、树/children/
-descendant 与越权隐藏）、`message_handler_delete_pg_test.go`（软删/trash/restore/purge、
-硬删/批量删重挂、deleteAll personal/workspace、空输入）。
+原 19 RPC 测试保留。新增 `message_extra_auth_test.go`（新增 39 RPC 缺失 actor 全量
+Unauthenticated；7 个外部依赖 RPC 认证后 fail-closed Unimplemented）与
+`message_extra_handler_pg_test.go`（真实 PG + Connect：relations 装配、AddFiles 幂等与
+越权、plugin/tool 更新、BatchMutate 混合成功/失败、群组元数据、压缩组生命周期、
+cursor/analytics/search/payload/intervention/origin/remove query）。逐项映射与门禁见
+`docs/development/native-layer3-conversation-message-ag-report.md`。
 
-缺口：未实现 MessageService 其余 45 RPC 中的压缩/并行组、分支快照、search/analytics/
-heatmap/rank、RAG/translate/TTS/plugin/tool 更新、BatchMutate、tool payload 投影、
-export/import/share、IM 渠道消息等；`GetMessages` 返回整行而非关系装配后的
-UIChatMessage（无 files/plugins/translates/works/group nodes）；未做 workspace 成员/角色
-RBAC 与 topic/agent target guard、未挂载 edge authn/限流；未实现 `allowShareVisitor`
-请求级 opt-in 或 visitor 投影；未实现 topic usage 重算/TrashService 回收站注册编排。
+LOBE-823 新增 39 RPC：关系读取投影（plugin/files/message_group/translate/tts/rag_queries/
+rag_chunks/task_detail）、AddFilesToMessage、BatchMutate、插件与 tool 消息更新、
+UpdateMessageGroupMetadata、RemoveMessageQuery/RemoveMessagesByAssistant/RemoveMessagesByGroup、
+压缩组 Create/Finalize/Cancel/GetCompressedGroupMembers、GetMessagesByCursor、ListAll、
+Count/CountByTopic/CountWords/TopicStats/RankModels/GetHeatmaps/GetTokenHeatmaps、
+GetReasonings/GetMessageOrigin/GetToolResultPayload(s)/GetInterventionSnapshot、
+SearchInTopic/SearchMessages/SearchByKeyword。
 
+明确 fail-closed（`ExternalMessagePort` 默认 `FailClosedExternalMessagePort` →
+`ErrExternalServiceUnavailable` → Unimplemented，延后至 Layer 4/5）：UpdateMessageRAG、
+UpdateTranslate、UpdateTTS、AssertToolDispatch、DiagnoseTopic、RepairTopic、GetTopicPreviews。
+
+仍延后/未覆盖：外部模型/RAG/TTS 生成与写入、IM 渠道消息（Channel 独立 store/API）、
+Work summaries/artifacts 投影、group node 虚拟合成（compressedGroup/compareGroup）、
+workspace 成员/角色 RBAC 与 topic/agent target guard、topic usage 重算/TrashService 注册；
+SearchMessages/SearchByKeyword 用可移植 ILIKE 而非 pg_search BM25；Count(approximate=true) 仍精确；
+GetMessages 返回 Message 行 + relations 而非旧 UIChatMessage 形状。
 
 ## 8. Thread + TopicShare ConnectRPC（L3 conversation 域 B 粗粒度）
 

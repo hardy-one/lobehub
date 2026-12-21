@@ -309,7 +309,7 @@ func (s *TopicStore) BranchAtMessage(
 			return nil, err
 		}
 	}
-	if err := copyMessageChildTablesTx(ctx, tx, s, messageIDMap); err != nil {
+	if err := copyMessageChildTablesV2Tx(ctx, tx, s, messageIDMap); err != nil {
 		return nil, err
 	}
 	if err := pruneUnreferencedMessageGroupsTx(ctx, tx, s, branch.ID); err != nil {
@@ -452,7 +452,7 @@ func copyMessageGroupsTx(
 
 	idMap := make(map[string]string, len(loaded))
 	for _, row := range loaded {
-		idMap[row.id] = "mg_" + hashPrefix(targetTopicID+row.id, 20)
+		idMap[row.id] = "mg_" + md5Prefix(targetTopicID+row.id, 20)
 	}
 	for _, row := range loaded {
 		newID := idMap[row.id]
@@ -590,7 +590,7 @@ func pairList(sourceIDs, targetIDs []string) [][]string {
 }
 
 func deterministicToolID(newMessageID, sourceToolID string) string {
-	return "toolu_" + hashPrefix(newMessageID+sourceToolID, 24)
+	return "toolu_" + md5Prefix(newMessageID+sourceToolID, 24)
 }
 
 func hashPrefix(value string, length int) string {

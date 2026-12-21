@@ -27,7 +27,7 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   `public.trash_items` 的 `TrashStore`，并把 Topic/Message/Thread/TopicComment/
   TopicDocument 的软删、恢复、硬删/purge 路径与注册表事务化联动，以及真实 PG 集成测试。
 - `api/`：`ConversationService` 现含 21 个 Topic RPC（`TopicHandler`，行为不变）、
-  19 个 Message RPC（`MessageHandler`）、6 个 Thread RPC（`ThreadHandler`）、6 个
+  58 个 Message RPC（`MessageHandler`，LOBE-823 新增 39 个）、6 个 Thread RPC（`ThreadHandler`）、6 个
   TopicShare RPC（`TopicShareHandler`）、8 个 TopicComment RPC（`TopicCommentHandler`）
   与 5 个 TopicDocument RPC（`TopicDocumentHandler`），由 `ConversationHandler` 组合挂载
   （共 65 RPC，行为不变）；新增独立 `TrashService` 6 个 RPC（`TrashHandler`：
@@ -77,7 +77,7 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - 本轮新增 `core/message.go`、`store/message_{records,scope,store,query,update,delete}.go`、
   `app/message_{ports,service}.go`、`api/message_{handler,mapping,errors}.go` 与
   `api/conversation_handler.go`；`proto/lobehub/v1/conversation/conversation.proto` 的
-  `ConversationService` 追加 19 个 Message RPC（GetMessageDetail/GetMessagesByIds/
+  `ConversationService` 追加 58 个 Message RPC（其中 LOBE-823 追加 39 个）（GetMessageDetail/GetMessagesByIds/
   GetMessages/GetMessagesBySessionId/GetMessageByClientId/GetTopicMessageTree/
   GetMessageChildren/CheckMessageDescendant/CreateMessage/BatchCreateMessages/UpdateMessage/
   UpdateMessageMetadata/DeleteMessage/DeleteMessages/DeleteAllMessages/SoftDeleteMessages/

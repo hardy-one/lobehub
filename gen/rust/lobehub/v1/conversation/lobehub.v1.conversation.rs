@@ -1170,6 +1170,12 @@ pub struct Message {
     pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(bool, optional, tag="33")]
     pub is_deleted: ::core::option::Option<bool>,
+    /// Related rows assembled from message_plugins / messages_files /
+    /// message_groups / message_translates / message_tts / message_queries /
+    /// message_query_chunks / message_chunks and task threads. Populated on read
+    /// RPCs; absent when no relation rows exist.
+    #[prost(message, optional, tag="34")]
+    pub relations: ::core::option::Option<MessageRelations>,
 }
 /// MessageCreateInput is the writable payload for CreateMessage /
 /// BatchCreateMessages. Ownership columns, accessed_at and the soft-delete pair
@@ -1548,6 +1554,992 @@ pub struct PurgeMessagesRequest {
 pub struct PurgeMessagesResponse {
     #[prost(string, repeated, tag="1")]
     pub removed_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// MessagePlugin mirrors one public.message_plugins row keyed by the message id.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessagePlugin {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub tool_call_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub api_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub arguments: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub state: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="8")]
+    pub error: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, tag="9")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="10")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub intervention: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="12")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// MessageRelatedFile is one messages_files link joined with its visible files
+/// row. When the referenced file is missing or outside caller scope, only the
+/// link identity is returned with inaccessible=true (tombstone), matching the
+/// baseline visibility guard.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageRelatedFile {
+    #[prost(string, tag="1")]
+    pub file_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int64, optional, tag="7")]
+    pub size: ::core::option::Option<i64>,
+    #[prost(string, optional, tag="8")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(bool, tag="10")]
+    pub inaccessible: bool,
+}
+/// MessageGroup mirrors one public.message_groups row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageGroup {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub parent_group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub parent_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="12")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="13")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="14")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// MessageTranslate mirrors one public.message_translates row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessageTranslate {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub from: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub to: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// MessageTTS mirrors one public.message_tts row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessageTts {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub content_md5: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub voice: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// MessageRagQuery mirrors one public.message_queries row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessageRagQuery {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub rewrite_query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub user_query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub embeddings_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub client_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// MessageRagChunk mirrors one message_query_chunks row joined with its chunk
+/// and visible file metadata.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageRagChunk {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub chunk_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub query_id: ::prost::alloc::string::String,
+    #[prost(double, optional, tag="5")]
+    pub similarity: ::core::option::Option<f64>,
+    #[prost(string, optional, tag="6")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub filename: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub file_url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub text: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// MessageTaskDetail mirrors the task thread relation attached to a task
+/// message (threads.source_message_id = message.id).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageTaskDetail {
+    #[prost(string, tag="1")]
+    pub thread_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+/// MessageRelations is the relation projection assembled for one message.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageRelations {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<MessagePlugin>,
+    #[prost(message, repeated, tag="2")]
+    pub files: ::prost::alloc::vec::Vec<MessageRelatedFile>,
+    #[prost(message, optional, tag="3")]
+    pub message_group: ::core::option::Option<MessageGroup>,
+    #[prost(message, optional, tag="4")]
+    pub translate: ::core::option::Option<MessageTranslate>,
+    #[prost(message, optional, tag="5")]
+    pub tts: ::core::option::Option<MessageTts>,
+    #[prost(message, repeated, tag="6")]
+    pub rag_queries: ::prost::alloc::vec::Vec<MessageRagQuery>,
+    #[prost(message, repeated, tag="7")]
+    pub rag_chunks: ::prost::alloc::vec::Vec<MessageRagChunk>,
+    #[prost(message, optional, tag="8")]
+    pub task_detail: ::core::option::Option<MessageTaskDetail>,
+}
+/// AddFilesToMessageRequest associates file ids with one message.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddFilesToMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub file_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AddFilesToMessageResponse {
+    #[prost(message, repeated, tag="1")]
+    pub files: ::prost::alloc::vec::Vec<MessageRelatedFile>,
+    #[prost(bool, tag="2")]
+    pub success: bool,
+}
+/// HeterogeneousToolStateSnapshot is the optimistic sequence carried by
+/// updateToolMessage snapshot writes.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HeterogeneousToolStateSnapshot {
+    #[prost(string, tag="1")]
+    pub operation_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub snapshot_seq: i32,
+}
+/// MessageBatchOperation is one discriminated batchMutate operation. `type` is
+/// createMessage, updateMessage or updateToolMessage; the matching payload field
+/// must be set.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessageBatchOperation {
+    #[prost(string, tag="1")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub message: ::core::option::Option<MessageCreateInput>,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub value: ::core::option::Option<MessageUpdateValue>,
+    #[prost(message, optional, tag="5")]
+    pub tool_message: ::core::option::Option<UpdateToolMessageValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchMutateRequest {
+    #[prost(message, repeated, tag="1")]
+    pub operations: ::prost::alloc::vec::Vec<MessageBatchOperation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BatchMutateResult {
+    #[prost(int32, tag="1")]
+    pub index: i32,
+    #[prost(string, tag="2")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub success: bool,
+    /// Fixed, safe description; never raw SQL or driver output.
+    #[prost(string, tag="5")]
+    pub error: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchMutateResponse {
+    #[prost(message, repeated, tag="1")]
+    pub results: ::prost::alloc::vec::Vec<BatchMutateResult>,
+    #[prost(bool, tag="2")]
+    pub success: bool,
+}
+/// MessagePluginUpdate is a tri-state patch for one message_plugins row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MessagePluginUpdate {
+    #[prost(message, optional, tag="1")]
+    pub tool_call_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="2")]
+    pub r#type: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="3")]
+    pub api_name: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="4")]
+    pub arguments: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub identifier: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="6")]
+    pub state: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="7")]
+    pub error: ::core::option::Option<NullableValue>,
+    #[prost(message, optional, tag="8")]
+    pub intervention: ::core::option::Option<NullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessagePluginRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<MessagePluginUpdate>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessagePluginResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<MessagePlugin>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdatePluginStateRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdatePluginStateResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<MessagePlugin>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdatePluginErrorRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdatePluginErrorResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<MessagePlugin>,
+}
+/// UpdateToolMessageValue mirrors the baseline updateToolMessage payload.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateToolMessageValue {
+    #[prost(string, optional, tag="1")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="3")]
+    pub plugin_error: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="4")]
+    pub plugin_state: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub heterogeneous_tool_state: ::core::option::Option<HeterogeneousToolStateSnapshot>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateToolMessageRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateToolMessageValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateToolMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<Message>,
+    #[prost(message, optional, tag="2")]
+    pub plugin: ::core::option::Option<MessagePlugin>,
+    #[prost(bool, tag="3")]
+    pub applied: bool,
+    #[prost(int32, tag="4")]
+    pub snapshot_seq: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateToolArgumentsRequest {
+    #[prost(string, tag="1")]
+    pub tool_call_id: ::prost::alloc::string::String,
+    /// String or JSON object; objects are serialized to a JSON string.
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateToolArgumentsResponse {
+    #[prost(message, optional, tag="1")]
+    pub parent_message: ::core::option::Option<Message>,
+    #[prost(message, optional, tag="2")]
+    pub plugin: ::core::option::Option<MessagePlugin>,
+    #[prost(bool, tag="3")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessageGroupMetadataRequest {
+    #[prost(string, tag="1")]
+    pub message_group_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMessageGroupMetadataResponse {
+    #[prost(message, optional, tag="1")]
+    pub message_group: ::core::option::Option<MessageGroup>,
+}
+/// Fail-closed request/response payloads for operations that depend on
+/// external model/RAG/agent-runtime services not present in the data plane.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMessageRagRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub rag_query_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="3")]
+    pub chunk_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMessageRagResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTranslateRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub from: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub to: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="5")]
+    pub clear: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTranslateResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTtsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub content_md5: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub file: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub voice: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="5")]
+    pub clear: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateTtsResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssertToolDispatchRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub api_name: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="5")]
+    pub credential_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub expected_device_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub assistant_message_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssertToolDispatchResponse {
+    #[prost(bool, tag="1")]
+    pub ok: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DiagnoseTopicRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DiagnoseTopicResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RepairTopicRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RepairTopicResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicPreviewsRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="3")]
+    pub topic_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicPreviewsResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessagesByCursorRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// backward (default) or forward.
+    #[prost(string, tag="5")]
+    pub direction: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="6")]
+    pub cursor: ::core::option::Option<MessageCursor>,
+    #[prost(int32, optional, tag="7")]
+    pub round_limit: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="8")]
+    pub count_budget: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessagesByCursorResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+    #[prost(bool, tag="2")]
+    pub has_more: bool,
+    #[prost(message, optional, tag="3")]
+    pub next_cursor: ::core::option::Option<MessageCursor>,
+    #[prost(string, tag="4")]
+    pub direction: ::prost::alloc::string::String,
+}
+/// MessageAnalyticsFilters mirrors the baseline messageAnalyticsSchema.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MessageAnalyticsFilters {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub role: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub start_date: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub end_date: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub range_start: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub range_end: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAllRequest {
+    #[prost(message, optional, tag="1")]
+    pub filters: ::core::option::Option<MessageAnalyticsFilters>,
+    #[prost(int32, optional, tag="2")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="3")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAllResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Message>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountRequest {
+    #[prost(message, optional, tag="1")]
+    pub filters: ::core::option::Option<MessageAnalyticsFilters>,
+    /// Accepted for contract parity; the native implementation always returns an
+    /// exact count.
+    #[prost(bool, optional, tag="2")]
+    pub approximate: ::core::option::Option<bool>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountResponse {
+    #[prost(int64, tag="1")]
+    pub count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountByTopicRequest {
+    #[prost(message, optional, tag="1")]
+    pub filters: ::core::option::Option<MessageAnalyticsFilters>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicMessageCount {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(int64, tag="2")]
+    pub count: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CountByTopicResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TopicMessageCount>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountWordsRequest {
+    #[prost(string, optional, tag="1")]
+    pub start_date: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub end_date: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub range_start: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub range_end: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountWordsResponse {
+    #[prost(int64, tag="1")]
+    pub count: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicStatsRequest {
+    #[prost(message, optional, tag="1")]
+    pub filters: ::core::option::Option<MessageAnalyticsFilters>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicStatsHistogramBucket {
+    #[prost(int64, tag="1")]
+    pub user_count: i64,
+    #[prost(int64, tag="2")]
+    pub topic_count: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TopicStatsResponse {
+    #[prost(int64, tag="1")]
+    pub topics: i64,
+    #[prost(int64, tag="2")]
+    pub total_messages: i64,
+    #[prost(double, tag="3")]
+    pub mean: f64,
+    #[prost(double, tag="4")]
+    pub median: f64,
+    #[prost(double, tag="5")]
+    pub p90: f64,
+    #[prost(double, tag="6")]
+    pub p99: f64,
+    #[prost(int64, tag="7")]
+    pub min: i64,
+    #[prost(int64, tag="8")]
+    pub max: i64,
+    #[prost(int64, tag="9")]
+    pub oneshot: i64,
+    #[prost(double, tag="10")]
+    pub oneshot_ratio: f64,
+    #[prost(message, repeated, tag="11")]
+    pub histogram: ::prost::alloc::vec::Vec<TopicStatsHistogramBucket>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RankModelsRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ModelRankItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(int64, tag="2")]
+    pub count: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RankModelsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ModelRankItem>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HeatmapPoint {
+    #[prost(string, tag="1")]
+    pub date: ::prost::alloc::string::String,
+    #[prost(int64, tag="2")]
+    pub count: i64,
+    #[prost(int32, tag="3")]
+    pub level: i32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetHeatmapsRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetHeatmapsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<HeatmapPoint>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTokenHeatmapsRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTokenHeatmapsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<HeatmapPoint>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetReasoningsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub message_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetReasoningsResponse {
+    #[prost(map="string, message", tag="1")]
+    pub reasonings: ::std::collections::HashMap<::prost::alloc::string::String, ::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMessageOriginRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMessageOriginResponse {
+    #[prost(bool, tag="1")]
+    pub found: bool,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub agent_sender: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetToolResultPayloadRequest {
+    #[prost(string, tag="1")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetToolResultPayloadResponse {
+    #[prost(bool, tag="1")]
+    pub found: bool,
+    #[prost(string, tag="2")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub plugin_state: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetToolResultPayloadsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub message_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ToolResultPayload {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub plugin_state: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetToolResultPayloadsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ToolResultPayload>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInterventionSnapshotRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub message_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct InterventionStatusEntry {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Absent when the message has no visible intervention card.
+    #[prost(string, optional, tag="2")]
+    pub status: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInterventionSnapshotResponse {
+    #[prost(string, tag="1")]
+    pub revision: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="2")]
+    pub statuses: ::prost::alloc::vec::Vec<InterventionStatusEntry>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SearchInTopicRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub keyword: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicMessageSearchMatch {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub snippet: ::prost::alloc::string::String,
+    #[prost(int32, tag="5")]
+    pub match_count: i32,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SearchInTopicResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TopicMessageSearchMatch>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SearchMessagesRequest {
+    #[prost(string, tag="1")]
+    pub keywords: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SearchMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Message>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SearchByKeywordRequest {
+    #[prost(string, tag="1")]
+    pub keywords: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="2")]
+    pub exact: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="3")]
+    pub include_automated_prompts: ::core::option::Option<bool>,
+    #[prost(string, repeated, tag="4")]
+    pub roles: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub start_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub end_date: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="9")]
+    pub limit: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="10")]
+    pub offset: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SearchByKeywordItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub role: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub snippet: ::prost::alloc::string::String,
+    #[prost(int64, tag="5")]
+    pub content_length: i64,
+    #[prost(string, optional, tag="6")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub topic_title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SearchByKeywordResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<SearchByKeywordItem>,
+    #[prost(bool, tag="2")]
+    pub has_more: bool,
+    #[prost(bool, tag="3")]
+    pub truncated: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveMessageQueryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveMessageQueryResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveMessagesByAssistantRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub session_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveMessagesByAssistantResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveMessagesByGroupRequest {
+    #[prost(string, tag="1")]
+    pub group_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveMessagesByGroupResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateCompressionGroupRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="5")]
+    pub message_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub source_group_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateCompressionGroupResponse {
+    #[prost(string, tag="1")]
+    pub message_group_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub existing_summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag="3")]
+    pub messages_to_summarize: ::prost::alloc::vec::Vec<Message>,
+    #[prost(bool, tag="4")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FinalizeCompressionRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub message_group_id: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="7")]
+    pub source_group_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FinalizeCompressionResponse {
+    #[prost(message, optional, tag="1")]
+    pub message_group: ::core::option::Option<MessageGroup>,
+    #[prost(bool, tag="2")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelCompressionRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub message_group_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelCompressionResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetCompressedGroupMembersRequest {
+    #[prost(string, tag="1")]
+    pub group_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub until_id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="4")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetCompressedGroupMembersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<Message>,
+    #[prost(string, optional, tag="2")]
+    pub next_until_id: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// NullableThreadType is the tri-state ThreadType counterpart. Present without
 /// value is rejected because threads.type is NOT NULL.

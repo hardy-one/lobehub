@@ -1,0 +1,151 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"sort"
+	"testing"
+)
+
+// minimal ports only used to satisfy NewBuiltinTools registration tests; all
+// six tool tests use richer fakes in their own files.
+
+type stubKnowledgeBasePort struct{ KnowledgeBasePort }
+type stubMemoryPort struct{ MemoryPort }
+type stubMessagePort struct{ MessagePort }
+type stubTaskPort struct{ TaskPort }
+type stubGoalPort struct{ GoalPort }
+
+func TestNewBuiltinToolsRequiresAllPorts(t *testing.T) {
+	base := BuiltinDependencies{
+		KnowledgeBase: &stubKnowledgeBasePort{},
+		Memory:        &stubMemoryPort{},
+		Message:       &stubMessagePort{},
+		Task:          &stubTaskPort{},
+		Goal:          &stubGoalPort{},
+	}
+	if tools, err := NewBuiltinTools(base); err != nil || len(tools) != 6 {
+		t.Fatalf("NewBuiltinTools base = %d tools, %v", len(tools), err)
+	}
+	for name, mutate := range map[string]func(*BuiltinDependencies){
+		"KnowledgeBase": func(d *BuiltinDependencies) { d.KnowledgeBase = nil },
+		"Memory":        func(d *BuiltinDependencies) { d.Memory = nil },
+		"Message":       func(d *BuiltinDependencies) { d.Message = nil },
+		"Task":          func(d *BuiltinDependencies) { d.Task = nil },
+		"Goal":          func(d *BuiltinDependencies) { d.Goal = nil },
+	} {
+		deps := base
+		mutate(&deps)
+		if _, err := NewBuiltinTools(deps); err == nil {
+			t.Fatalf("missing %s port accepted", name)
+		}
+	}
+}
+
+func TestBuiltinRegistryManifests(t *testing.T) {
+	registry, err := NewBuiltinRegistry(BuiltinDependencies{
+		KnowledgeBase: &stubKnowledgeBasePort{},
+		Memory:        &stubMemoryPort{},
+		Message:       &stubMessagePort{},
+		Task:          &stubTaskPort{},
+		Goal:          &stubGoalPort{},
+	})
+	if err != nil {
+		t.Fatalf("NewBuiltinRegistry: %v", err)
+	}
+	identifiers := registry.Identifiers()
+	want := append([]string(nil), BuiltinIdentifiers()...)
+	sort.Strings(want)
+	if len(identifiers) != len(want) {
+		t.Fatalf("identifiers = %#v, want %#v", identifiers, want)
+	}
+	for i := range want {
+		if identifiers[i] != want[i] {
+			t.Fatalf("identifiers = %#v, want %#v", identifiers, want)
+		}
+	}
+	if !registry.Has(LegacyGoalIdentifier) {
+		t.Fatal("legacy goal alias not registered")
+	}
+	manifests := registry.List()
+	if len(manifests) != 6 {
+		t.Fatalf("manifests = %d", len(manifests))
+	}
+	byID := map[string]Manifest{}
+	for _, manifest := range manifests {
+		byID[manifest.Identifier] = manifest
+		if manifest.Type != "builtin" {
+			t.Fatalf("%s type = %q", manifest.Identifier, manifest.Type)
+		}
+		if len(manifest.Actions) == 0 {
+			t.Fatalf("%s has no actions", manifest.Identifier)
+		}
+		if _, err := json.Marshal(manifest); err != nil {
+			t.Fatalf("%s manifest not JSON serializable: %v", manifest.Identifier, err)
+		}
+		for _, action := range manifest.Actions {
+			if action.Intervention.Normalized().Mode == "" {
+				t.Fatalf("%s.%s missing intervention mode", manifest.Identifier, action.Name)
+			}
+		}
+	}
+	for _, id := range []string{
+		KnowledgeBaseIdentifier, MemoryIdentifier, MessageIdentifier, TaskIdentifier, GoalIdentifier,
+	} {
+		if !byID[id].RequiresActor {
+			t.Fatalf("%s should require an actor", id)
+		}
+	}
+	if byID[CalculatorIdentifier].RequiresActor {
+		t.Fatal("calculator should not require an actor")
+	}
+	goalAction, ok := byID[GoalIdentifier].Action("createGoal")
+	if !ok {
+		t.Fatal("goal createGoal missing")
+	}
+	if goalAction.Intervention.Mode != InterventionAlways ||
+		goalAction.Intervention.Type != "goal_creation" {
+		t.Fatalf("goal intervention = %#v", goalAction.Intervention)
+	}
+	memorySearch, ok := byID[MemoryIdentifier].Action("searchUserMemory")
+	if !ok || memorySearch.MaxCallsPerOperation != 20 {
+		t.Fatalf("memory search manifest = %#v", memorySearch)
+	}
+}
+
+func TestBuiltinRegistryExecuteCalculatorThroughRegistry(t *testing.T) {
+	registry, err := NewBuiltinRegistry(BuiltinDependencies{
+		KnowledgeBase: &stubKnowledgeBasePort{},
+		Memory:        &stubMemoryPort{},
+		Message:       &stubMessagePort{},
+		Task:          &stubTaskPort{},
+		Goal:          &stubGoalPort{},
+	})
+	if err != nil {
+		t.Fatalf("NewBuiltinRegistry: %v", err)
+	}
+	result, err := registry.Execute(context.Background(), Call{
+		Identifier: CalculatorIdentifier,
+		Action:     "calculate",
+		Arguments:  json.RawMessage(`{"expression":"2 + 3 * 4"}`),
+		Scope:      Scope{Permissions: []string{PermissionCalculatorUse}},
+	})
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if !result.Success || result.Content != "14" {
+		t.Fatalf("result = %#v", result)
+	}
+
+	_, err = registry.Execute(context.Background(), Call{
+		Identifier: CalculatorIdentifier,
+		Action:     "calculate",
+		Arguments:  json.RawMessage(`{"expression":"2 + 2"}`),
+		Scope:      Scope{Permissions: []string{PermissionKnowledgeBaseRead}},
+	})
+	var toolErr *Error
+	if !errors.As(err, &toolErr) || toolErr.Code != ErrorCodePermissionDenied {
+		t.Fatalf("permission error = %v", err)
+	}
+}

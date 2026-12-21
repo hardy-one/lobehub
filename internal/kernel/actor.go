@@ -219,6 +219,7 @@ type ActorContext struct {
 	actingAgentID      string
 	spendOrigin        *SpendOrigin
 	heteroCapabilities []HeteroOperationCapability
+	operationID        string
 	clientIP           string
 	clientGeo          *ClientGeo
 	apiKeyScopes       []string
@@ -232,6 +233,7 @@ type actorConfig struct {
 	actingAgentID string
 	spendOrigin   *SpendOrigin
 	capabilities  []HeteroOperationCapability
+	operationID   string
 	clientIP      string
 	clientGeo     *ClientGeo
 }
@@ -313,6 +315,20 @@ func WithHeteroCapabilities(caps ...HeteroOperationCapability) ActorOption {
 	}
 }
 
+// WithHeteroOperationID records the verified internal operation token's
+// operation id. It is only accepted for PrincipalInternal and never populated
+// from client request fields.
+func WithHeteroOperationID(operationID string) ActorOption {
+	return func(c *actorConfig) error {
+		operationID = strings.TrimSpace(operationID)
+		if operationID == "" {
+			return errors.New("kernel: hetero operation id must not be empty")
+		}
+		c.operationID = operationID
+		return nil
+	}
+}
+
 // NewActorContext builds an immutable ActorContext from a verified principal
 // and explicit trusted options.
 func NewActorContext(principal AuthenticatedPrincipal, opts ...ActorOption) (*ActorContext, error) {
@@ -335,11 +351,15 @@ func NewActorContext(principal AuthenticatedPrincipal, opts ...ActorOption) (*Ac
 			return nil, fmt.Errorf("kernel: %s principal cannot carry server attribution or capabilities", principal.kind)
 		}
 	}
+	if cfg.operationID != "" && principal.kind != PrincipalInternal {
+		return nil, fmt.Errorf("kernel: %s principal cannot carry a hetero operation id", principal.kind)
+	}
 	ctx := &ActorContext{
 		principal:     principal.kind,
 		userID:        principal.userID,
 		workspaceID:   principal.workspaceID,
 		actingAgentID: cfg.actingAgentID,
+		operationID:   cfg.operationID,
 		clientIP:      cfg.clientIP,
 	}
 	if cfg.spendOrigin != nil {
@@ -429,6 +449,15 @@ func (a *ActorContext) HasHeteroCapability(cap HeteroOperationCapability) bool {
 		}
 	}
 	return false
+}
+
+// HeteroOperationID returns the verified hetero-operation id carried by an
+// internal operation token, or "" for every other principal.
+func (a *ActorContext) HeteroOperationID() string {
+	if a == nil {
+		return ""
+	}
+	return a.operationID
 }
 
 // ClientIP returns the edge-derived client IP.

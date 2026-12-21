@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AssociateTopicDocumentRequest, AssociateTopicDocumentResponse, BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CountTrashByTypeRequest, CountTrashByTypeResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicCommentRequest, CreateTopicCommentResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicCommentRequest, DeleteTopicCommentResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, DisassociateTopicDocumentRequest, DisassociateTopicDocumentResponse, EmptyTrashRequest, EmptyTrashResponse, EnableTopicShareRequest, EnableTopicShareResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicCommentRequest, GetTopicCommentResponse, GetTopicCommentSummaryRequest, GetTopicCommentSummaryResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicDocumentRequest, GetTopicDocumentResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, ListDocumentTopicsRequest, ListDocumentTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTopicCommentRepliesRequest, ListTopicCommentRepliesResponse, ListTopicCommentThreadsRequest, ListTopicCommentThreadsResponse, ListTopicDocumentsRequest, ListTopicDocumentsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, ListTrashItemsRequest, ListTrashItemsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, PurgeTrashItemsRequest, PurgeTrashItemsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicCommentRequest, RestoreTopicCommentResponse, RestoreTopicsRequest, RestoreTopicsResponse, RestoreTrashItemsRequest, RestoreTrashItemsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, TrashResourcesRequest, TrashResourcesResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicCommentRequest, UpdateTopicCommentResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
+import { AssociateTopicDocumentRequest, AssociateTopicDocumentResponse, BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, BatchMoveTopicsRequest, BatchMoveTopicsResponse, BranchTopicAtMessageRequest, BranchTopicAtMessageResponse, CancelRateLimitContinuationRequest, CancelRateLimitContinuationResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, ClaimLocalWorktreeCleanupsRequest, ClaimLocalWorktreeCleanupsResponse, CloneTopicRequest, CloneTopicResponse, CountTopicsRequest, CountTopicsResponse, CountTrashByTypeRequest, CountTrashByTypeResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicCommentRequest, CreateTopicCommentResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicCommentRequest, DeleteTopicCommentResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, DisassociateTopicDocumentRequest, DisassociateTopicDocumentResponse, DiscardOwnedWorktreeRequest, DiscardOwnedWorktreeResponse, EmptyTrashRequest, EmptyTrashResponse, EnableTopicShareRequest, EnableTopicShareResponse, ForkTopicRequest, ForkTopicResponse, GetMaxTaskDurationRequest, GetMaxTaskDurationResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicCommentRequest, GetTopicCommentResponse, GetTopicCommentSummaryRequest, GetTopicCommentSummaryResponse, GetTopicContextRequest, GetTopicContextResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicDocumentRequest, GetTopicDocumentResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, GetTopicTranscriptOperationRequest, GetTopicTranscriptOperationResponse, GetTopicTranscriptRequest, GetTopicTranscriptResponse, HasTopicFilesRequest, HasTopicFilesResponse, HasTopicsRequest, HasTopicsResponse, ImportTopicRequest, ImportTopicResponse, IssueWorktreeReceiptRequest, IssueWorktreeReceiptResponse, KeepOwnedWorktreeRequest, KeepOwnedWorktreeResponse, ListDocumentTopicsRequest, ListDocumentTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTopicCommentRepliesRequest, ListTopicCommentRepliesResponse, ListTopicCommentThreadsRequest, ListTopicCommentThreadsResponse, ListTopicDocumentsRequest, ListTopicDocumentsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, ListTrashItemsRequest, ListTrashItemsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, PurgeTrashItemsRequest, PurgeTrashItemsResponse, RankTopicsRequest, RankTopicsResponse, RecentTopicsRequest, RecentTopicsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, ReportOwnedWorktreeCleanupRequest, ReportOwnedWorktreeCleanupResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreOwnedWorktreeRequest, RestoreOwnedWorktreeResponse, RestoreTopicCommentRequest, RestoreTopicCommentResponse, RestoreTopicsRequest, RestoreTopicsResponse, RestoreTrashItemsRequest, RestoreTrashItemsResponse, SearchTopicsRequest, SearchTopicsResponse, SettleRunningOperationRequest, SettleRunningOperationResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, TrashResourcesRequest, TrashResourcesResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicCommentRequest, UpdateTopicCommentResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicModelRequest, UpdateTopicModelResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -279,6 +279,302 @@ export const ConversationService = {
       name: "PurgeTopics",
       I: PurgeTopicsRequest,
       O: PurgeTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Counts visible live topics in caller scope with optional agent, container
+     * and created-at date filters (baseline topic.countTopics / TopicModel.count).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CountTopics
+     */
+    countTopics: {
+      name: "CountTopics",
+      I: CountTopicsRequest,
+      O: CountTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports whether the caller has no visible live topics (baseline
+     * topic.hasTopics returns count === 0).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.HasTopics
+     */
+    hasTopics: {
+      name: "HasTopics",
+      I: HasTopicsRequest,
+      O: HasTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reports whether any visible live topic among ids has files attached to one
+     * of its messages in caller scope (baseline topic.hasTopicFiles).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.HasTopicFiles
+     */
+    hasTopicFiles: {
+      name: "HasTopicFiles",
+      I: HasTopicFilesRequest,
+      O: HasTopicFilesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Maximum completed agent-operation duration in seconds over the caller's
+     * visible operations created since one year ago (baseline
+     * topic.getMaxTaskDuration / AgentOperationModel.getMaxDurationSeconds).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetMaxTaskDuration
+     */
+    getMaxTaskDuration: {
+      name: "GetMaxTaskDuration",
+      I: GetMaxTaskDurationRequest,
+      O: GetMaxTaskDurationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Ranks visible topics by message count, highest first (baseline
+     * topic.rankTopics / TopicModel.rank). Only topics with at least one message
+     * are returned; limit defaults to 10 and is capped at 50 by the handler.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RankTopics
+     */
+    rankTopics: {
+      name: "RankTopics",
+      I: RankTopicsRequest,
+      O: RankTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns recent topics for the home view with their agent or group summary
+     * (baseline topic.recentTopics / TopicModel.queryRecent). Limit defaults to
+     * 12 and is capped at 50 by the handler.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RecentTopics
+     */
+    recentTopics: {
+      name: "RecentTopics",
+      I: RecentTopicsRequest,
+      O: RecentTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Searches visible topics by title and message content with BM25 (baseline
+     * topic.searchTopics / TopicModel.queryByKeyword).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SearchTopics
+     */
+    searchTopics: {
+      name: "SearchTopics",
+      I: SearchTopicsRequest,
+      O: SearchTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one viewable topic and a page of its transcript (baseline
+     * topic.getTopicTranscript). Workspace scope falls back to the caller's
+     * personal scope when the id is not in the workspace.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicTranscript
+     */
+    getTopicTranscript: {
+      name: "GetTopicTranscript",
+      I: GetTopicTranscriptRequest,
+      O: GetTopicTranscriptResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns the markdown topic context used by topic references (baseline
+     * topic.getTopicContext / TopicReferenceService.getTopicContext).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicContext
+     */
+    getTopicContext: {
+      name: "GetTopicContext",
+      I: GetTopicContextRequest,
+      O: GetTopicContextResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Reads a topic transcript under a verified hetero-operation token: the
+     * operation's own conversation and topic ids named in its user messages are
+     * reachable, everything else is refused (baseline
+     * topic.getTopicTranscriptOperation).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation
+     */
+    getTopicTranscriptOperation: {
+      name: "GetTopicTranscriptOperation",
+      I: GetTopicTranscriptOperationRequest,
+      O: GetTopicTranscriptOperationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Copies a visible topic and its messages into a new topic (baseline
+     * topic.cloneTopic / TopicRepository.duplicate).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CloneTopic
+     */
+    cloneTopic: {
+      name: "CloneTopic",
+      I: CloneTopicRequest,
+      O: CloneTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Copies the conversation prefix ending at one message of a visible topic
+     * into a new topic (baseline topic.forkTopic / TopicRepository.duplicate).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ForkTopic
+     */
+    forkTopic: {
+      name: "ForkTopic",
+      I: ForkTopicRequest,
+      O: ForkTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Copies the ancestor chain ending at one user message into a new topic with
+     * edited content (baseline topic.branchTopicAtMessage /
+     * TopicRepository.branchAtMessage).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BranchTopicAtMessage
+     */
+    branchTopicAtMessage: {
+      name: "BranchTopicAtMessage",
+      I: BranchTopicAtMessageRequest,
+      O: BranchTopicAtMessageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Imports a topic transcript from JSON into a new topic
+     * (baseline topic.importTopic / TopicImporterRepo.importTopic).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ImportTopic
+     */
+    importTopic: {
+      name: "ImportTopic",
+      I: ImportTopicRequest,
+      O: ImportTopicResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Switches a visible topic's pinned model and effort metadata atomically
+     * (baseline topic.updateTopicModel / TopicModel.updateModelPin).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateTopicModel
+     */
+    updateTopicModel: {
+      name: "UpdateTopicModel",
+      I: UpdateTopicModelRequest,
+      O: UpdateTopicModelResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves visible topics, their messages and threads to another agent in
+     * caller scope (baseline topic.batchMoveTopics /
+     * TopicRepository.batchMoveToAgent).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.BatchMoveTopics
+     */
+    batchMoveTopics: {
+      name: "BatchMoveTopics",
+      I: BatchMoveTopicsRequest,
+      O: BatchMoveTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Cancels an unclaimed rate-limit continuation (baseline
+     * topic.cancelRateLimitContinuation / TopicModel.cancelRateLimitContinuation).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation
+     */
+    cancelRateLimitContinuation: {
+      name: "CancelRateLimitContinuation",
+      I: CancelRateLimitContinuationRequest,
+      O: CancelRateLimitContinuationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Settles a topic's running-operation marker (baseline
+     * topic.settleRunningOperation / TopicModel.settleRunningOperation).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.SettleRunningOperation
+     */
+    settleRunningOperation: {
+      name: "SettleRunningOperation",
+      I: SettleRunningOperationRequest,
+      O: SettleRunningOperationResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Issues an owned-worktree creation receipt when the server has a signing
+     * secret (baseline topic.issueWorktreeReceipt).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt
+     */
+    issueWorktreeReceipt: {
+      name: "IssueWorktreeReceipt",
+      I: IssueWorktreeReceiptRequest,
+      O: IssueWorktreeReceiptResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Claims and starts a discard of a kept owned worktree (baseline
+     * topic.discardOwnedWorktree / WorktreeCleanupService.discard).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree
+     */
+    discardOwnedWorktree: {
+      name: "DiscardOwnedWorktree",
+      I: DiscardOwnedWorktreeRequest,
+      O: DiscardOwnedWorktreeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Marks an owned worktree as kept so it is never cleaned automatically
+     * (baseline topic.keepOwnedWorktree / WorktreeCleanupService.keep).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.KeepOwnedWorktree
+     */
+    keepOwnedWorktree: {
+      name: "KeepOwnedWorktree",
+      I: KeepOwnedWorktreeRequest,
+      O: KeepOwnedWorktreeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Claims owned-worktree cleanups that wait on a desktop device (baseline
+     * topic.claimLocalWorktreeCleanups / WorktreeCleanupService.claimLocalCleanups).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups
+     */
+    claimLocalWorktreeCleanups: {
+      name: "ClaimLocalWorktreeCleanups",
+      I: ClaimLocalWorktreeCleanupsRequest,
+      O: ClaimLocalWorktreeCleanupsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Records a device's owned-worktree cleanup result (baseline
+     * topic.reportOwnedWorktreeCleanup / WorktreeCleanupService.recordCleanupResult).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup
+     */
+    reportOwnedWorktreeCleanup: {
+      name: "ReportOwnedWorktreeCleanup",
+      I: ReportOwnedWorktreeCleanupRequest,
+      O: ReportOwnedWorktreeCleanupResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Restores a retired topic's owned worktree state before its next turn
+     * (baseline topic.restoreOwnedWorktree / WorktreeCleanupService.restore).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree
+     */
+    restoreOwnedWorktree: {
+      name: "RestoreOwnedWorktree",
+      I: RestoreOwnedWorktreeRequest,
+      O: RestoreOwnedWorktreeResponse,
       kind: MethodKind.Unary,
     },
     /**

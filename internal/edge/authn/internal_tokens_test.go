@@ -46,6 +46,9 @@ func TestHeteroOperationVerifierPositiveAndNegative(t *testing.T) {
 	if len(caps) != 2 || !result.Actor.HasHeteroCapability(kernel.CapAcceptanceEvidence) || !result.Actor.HasHeteroCapability(kernel.CapHeteroIngest) {
 		t.Fatalf("capabilities = %v", caps)
 	}
+	if result.Actor.HeteroOperationID() != "op_1" {
+		t.Fatalf("operation id = %q", result.Actor.HeteroOperationID())
+	}
 	if result.Actor.ActingAgentID() != "" || result.Actor.SpendOrigin() != nil {
 		t.Fatal("operation token must not carry acting agent or spend origin")
 	}

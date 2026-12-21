@@ -98,6 +98,78 @@ const (
 	// ConversationServicePurgeTopicsProcedure is the fully-qualified name of the ConversationService's
 	// PurgeTopics RPC.
 	ConversationServicePurgeTopicsProcedure = "/lobehub.v1.conversation.ConversationService/PurgeTopics"
+	// ConversationServiceCountTopicsProcedure is the fully-qualified name of the ConversationService's
+	// CountTopics RPC.
+	ConversationServiceCountTopicsProcedure = "/lobehub.v1.conversation.ConversationService/CountTopics"
+	// ConversationServiceHasTopicsProcedure is the fully-qualified name of the ConversationService's
+	// HasTopics RPC.
+	ConversationServiceHasTopicsProcedure = "/lobehub.v1.conversation.ConversationService/HasTopics"
+	// ConversationServiceHasTopicFilesProcedure is the fully-qualified name of the
+	// ConversationService's HasTopicFiles RPC.
+	ConversationServiceHasTopicFilesProcedure = "/lobehub.v1.conversation.ConversationService/HasTopicFiles"
+	// ConversationServiceGetMaxTaskDurationProcedure is the fully-qualified name of the
+	// ConversationService's GetMaxTaskDuration RPC.
+	ConversationServiceGetMaxTaskDurationProcedure = "/lobehub.v1.conversation.ConversationService/GetMaxTaskDuration"
+	// ConversationServiceRankTopicsProcedure is the fully-qualified name of the ConversationService's
+	// RankTopics RPC.
+	ConversationServiceRankTopicsProcedure = "/lobehub.v1.conversation.ConversationService/RankTopics"
+	// ConversationServiceRecentTopicsProcedure is the fully-qualified name of the ConversationService's
+	// RecentTopics RPC.
+	ConversationServiceRecentTopicsProcedure = "/lobehub.v1.conversation.ConversationService/RecentTopics"
+	// ConversationServiceSearchTopicsProcedure is the fully-qualified name of the ConversationService's
+	// SearchTopics RPC.
+	ConversationServiceSearchTopicsProcedure = "/lobehub.v1.conversation.ConversationService/SearchTopics"
+	// ConversationServiceGetTopicTranscriptProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicTranscript RPC.
+	ConversationServiceGetTopicTranscriptProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicTranscript"
+	// ConversationServiceGetTopicContextProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicContext RPC.
+	ConversationServiceGetTopicContextProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicContext"
+	// ConversationServiceGetTopicTranscriptOperationProcedure is the fully-qualified name of the
+	// ConversationService's GetTopicTranscriptOperation RPC.
+	ConversationServiceGetTopicTranscriptOperationProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicTranscriptOperation"
+	// ConversationServiceCloneTopicProcedure is the fully-qualified name of the ConversationService's
+	// CloneTopic RPC.
+	ConversationServiceCloneTopicProcedure = "/lobehub.v1.conversation.ConversationService/CloneTopic"
+	// ConversationServiceForkTopicProcedure is the fully-qualified name of the ConversationService's
+	// ForkTopic RPC.
+	ConversationServiceForkTopicProcedure = "/lobehub.v1.conversation.ConversationService/ForkTopic"
+	// ConversationServiceBranchTopicAtMessageProcedure is the fully-qualified name of the
+	// ConversationService's BranchTopicAtMessage RPC.
+	ConversationServiceBranchTopicAtMessageProcedure = "/lobehub.v1.conversation.ConversationService/BranchTopicAtMessage"
+	// ConversationServiceImportTopicProcedure is the fully-qualified name of the ConversationService's
+	// ImportTopic RPC.
+	ConversationServiceImportTopicProcedure = "/lobehub.v1.conversation.ConversationService/ImportTopic"
+	// ConversationServiceUpdateTopicModelProcedure is the fully-qualified name of the
+	// ConversationService's UpdateTopicModel RPC.
+	ConversationServiceUpdateTopicModelProcedure = "/lobehub.v1.conversation.ConversationService/UpdateTopicModel"
+	// ConversationServiceBatchMoveTopicsProcedure is the fully-qualified name of the
+	// ConversationService's BatchMoveTopics RPC.
+	ConversationServiceBatchMoveTopicsProcedure = "/lobehub.v1.conversation.ConversationService/BatchMoveTopics"
+	// ConversationServiceCancelRateLimitContinuationProcedure is the fully-qualified name of the
+	// ConversationService's CancelRateLimitContinuation RPC.
+	ConversationServiceCancelRateLimitContinuationProcedure = "/lobehub.v1.conversation.ConversationService/CancelRateLimitContinuation"
+	// ConversationServiceSettleRunningOperationProcedure is the fully-qualified name of the
+	// ConversationService's SettleRunningOperation RPC.
+	ConversationServiceSettleRunningOperationProcedure = "/lobehub.v1.conversation.ConversationService/SettleRunningOperation"
+	// ConversationServiceIssueWorktreeReceiptProcedure is the fully-qualified name of the
+	// ConversationService's IssueWorktreeReceipt RPC.
+	ConversationServiceIssueWorktreeReceiptProcedure = "/lobehub.v1.conversation.ConversationService/IssueWorktreeReceipt"
+	// ConversationServiceDiscardOwnedWorktreeProcedure is the fully-qualified name of the
+	// ConversationService's DiscardOwnedWorktree RPC.
+	ConversationServiceDiscardOwnedWorktreeProcedure = "/lobehub.v1.conversation.ConversationService/DiscardOwnedWorktree"
+	// ConversationServiceKeepOwnedWorktreeProcedure is the fully-qualified name of the
+	// ConversationService's KeepOwnedWorktree RPC.
+	ConversationServiceKeepOwnedWorktreeProcedure = "/lobehub.v1.conversation.ConversationService/KeepOwnedWorktree"
+	// ConversationServiceClaimLocalWorktreeCleanupsProcedure is the fully-qualified name of the
+	// ConversationService's ClaimLocalWorktreeCleanups RPC.
+	ConversationServiceClaimLocalWorktreeCleanupsProcedure = "/lobehub.v1.conversation.ConversationService/ClaimLocalWorktreeCleanups"
+	// ConversationServiceReportOwnedWorktreeCleanupProcedure is the fully-qualified name of the
+	// ConversationService's ReportOwnedWorktreeCleanup RPC.
+	ConversationServiceReportOwnedWorktreeCleanupProcedure = "/lobehub.v1.conversation.ConversationService/ReportOwnedWorktreeCleanup"
+	// ConversationServiceRestoreOwnedWorktreeProcedure is the fully-qualified name of the
+	// ConversationService's RestoreOwnedWorktree RPC.
+	ConversationServiceRestoreOwnedWorktreeProcedure = "/lobehub.v1.conversation.ConversationService/RestoreOwnedWorktree"
 	// ConversationServiceGetMessageDetailProcedure is the fully-qualified name of the
 	// ConversationService's GetMessageDetail RPC.
 	ConversationServiceGetMessageDetailProcedure = "/lobehub.v1.conversation.ConversationService/GetMessageDetail"
@@ -322,6 +394,86 @@ type ConversationServiceClient interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error)
+	// Counts visible live topics in caller scope with optional agent, container
+	// and created-at date filters (baseline topic.countTopics / TopicModel.count).
+	CountTopics(context.Context, *connect.Request[conversation.CountTopicsRequest]) (*connect.Response[conversation.CountTopicsResponse], error)
+	// Reports whether the caller has no visible live topics (baseline
+	// topic.hasTopics returns count === 0).
+	HasTopics(context.Context, *connect.Request[conversation.HasTopicsRequest]) (*connect.Response[conversation.HasTopicsResponse], error)
+	// Reports whether any visible live topic among ids has files attached to one
+	// of its messages in caller scope (baseline topic.hasTopicFiles).
+	HasTopicFiles(context.Context, *connect.Request[conversation.HasTopicFilesRequest]) (*connect.Response[conversation.HasTopicFilesResponse], error)
+	// Maximum completed agent-operation duration in seconds over the caller's
+	// visible operations created since one year ago (baseline
+	// topic.getMaxTaskDuration / AgentOperationModel.getMaxDurationSeconds).
+	GetMaxTaskDuration(context.Context, *connect.Request[conversation.GetMaxTaskDurationRequest]) (*connect.Response[conversation.GetMaxTaskDurationResponse], error)
+	// Ranks visible topics by message count, highest first (baseline
+	// topic.rankTopics / TopicModel.rank). Only topics with at least one message
+	// are returned; limit defaults to 10 and is capped at 50 by the handler.
+	RankTopics(context.Context, *connect.Request[conversation.RankTopicsRequest]) (*connect.Response[conversation.RankTopicsResponse], error)
+	// Returns recent topics for the home view with their agent or group summary
+	// (baseline topic.recentTopics / TopicModel.queryRecent). Limit defaults to
+	// 12 and is capped at 50 by the handler.
+	RecentTopics(context.Context, *connect.Request[conversation.RecentTopicsRequest]) (*connect.Response[conversation.RecentTopicsResponse], error)
+	// Searches visible topics by title and message content with BM25 (baseline
+	// topic.searchTopics / TopicModel.queryByKeyword).
+	SearchTopics(context.Context, *connect.Request[conversation.SearchTopicsRequest]) (*connect.Response[conversation.SearchTopicsResponse], error)
+	// Returns one viewable topic and a page of its transcript (baseline
+	// topic.getTopicTranscript). Workspace scope falls back to the caller's
+	// personal scope when the id is not in the workspace.
+	GetTopicTranscript(context.Context, *connect.Request[conversation.GetTopicTranscriptRequest]) (*connect.Response[conversation.GetTopicTranscriptResponse], error)
+	// Returns the markdown topic context used by topic references (baseline
+	// topic.getTopicContext / TopicReferenceService.getTopicContext).
+	GetTopicContext(context.Context, *connect.Request[conversation.GetTopicContextRequest]) (*connect.Response[conversation.GetTopicContextResponse], error)
+	// Reads a topic transcript under a verified hetero-operation token: the
+	// operation's own conversation and topic ids named in its user messages are
+	// reachable, everything else is refused (baseline
+	// topic.getTopicTranscriptOperation).
+	GetTopicTranscriptOperation(context.Context, *connect.Request[conversation.GetTopicTranscriptOperationRequest]) (*connect.Response[conversation.GetTopicTranscriptOperationResponse], error)
+	// Copies a visible topic and its messages into a new topic (baseline
+	// topic.cloneTopic / TopicRepository.duplicate).
+	CloneTopic(context.Context, *connect.Request[conversation.CloneTopicRequest]) (*connect.Response[conversation.CloneTopicResponse], error)
+	// Copies the conversation prefix ending at one message of a visible topic
+	// into a new topic (baseline topic.forkTopic / TopicRepository.duplicate).
+	ForkTopic(context.Context, *connect.Request[conversation.ForkTopicRequest]) (*connect.Response[conversation.ForkTopicResponse], error)
+	// Copies the ancestor chain ending at one user message into a new topic with
+	// edited content (baseline topic.branchTopicAtMessage /
+	// TopicRepository.branchAtMessage).
+	BranchTopicAtMessage(context.Context, *connect.Request[conversation.BranchTopicAtMessageRequest]) (*connect.Response[conversation.BranchTopicAtMessageResponse], error)
+	// Imports a topic transcript from JSON into a new topic
+	// (baseline topic.importTopic / TopicImporterRepo.importTopic).
+	ImportTopic(context.Context, *connect.Request[conversation.ImportTopicRequest]) (*connect.Response[conversation.ImportTopicResponse], error)
+	// Switches a visible topic's pinned model and effort metadata atomically
+	// (baseline topic.updateTopicModel / TopicModel.updateModelPin).
+	UpdateTopicModel(context.Context, *connect.Request[conversation.UpdateTopicModelRequest]) (*connect.Response[conversation.UpdateTopicModelResponse], error)
+	// Moves visible topics, their messages and threads to another agent in
+	// caller scope (baseline topic.batchMoveTopics /
+	// TopicRepository.batchMoveToAgent).
+	BatchMoveTopics(context.Context, *connect.Request[conversation.BatchMoveTopicsRequest]) (*connect.Response[conversation.BatchMoveTopicsResponse], error)
+	// Cancels an unclaimed rate-limit continuation (baseline
+	// topic.cancelRateLimitContinuation / TopicModel.cancelRateLimitContinuation).
+	CancelRateLimitContinuation(context.Context, *connect.Request[conversation.CancelRateLimitContinuationRequest]) (*connect.Response[conversation.CancelRateLimitContinuationResponse], error)
+	// Settles a topic's running-operation marker (baseline
+	// topic.settleRunningOperation / TopicModel.settleRunningOperation).
+	SettleRunningOperation(context.Context, *connect.Request[conversation.SettleRunningOperationRequest]) (*connect.Response[conversation.SettleRunningOperationResponse], error)
+	// Issues an owned-worktree creation receipt when the server has a signing
+	// secret (baseline topic.issueWorktreeReceipt).
+	IssueWorktreeReceipt(context.Context, *connect.Request[conversation.IssueWorktreeReceiptRequest]) (*connect.Response[conversation.IssueWorktreeReceiptResponse], error)
+	// Claims and starts a discard of a kept owned worktree (baseline
+	// topic.discardOwnedWorktree / WorktreeCleanupService.discard).
+	DiscardOwnedWorktree(context.Context, *connect.Request[conversation.DiscardOwnedWorktreeRequest]) (*connect.Response[conversation.DiscardOwnedWorktreeResponse], error)
+	// Marks an owned worktree as kept so it is never cleaned automatically
+	// (baseline topic.keepOwnedWorktree / WorktreeCleanupService.keep).
+	KeepOwnedWorktree(context.Context, *connect.Request[conversation.KeepOwnedWorktreeRequest]) (*connect.Response[conversation.KeepOwnedWorktreeResponse], error)
+	// Claims owned-worktree cleanups that wait on a desktop device (baseline
+	// topic.claimLocalWorktreeCleanups / WorktreeCleanupService.claimLocalCleanups).
+	ClaimLocalWorktreeCleanups(context.Context, *connect.Request[conversation.ClaimLocalWorktreeCleanupsRequest]) (*connect.Response[conversation.ClaimLocalWorktreeCleanupsResponse], error)
+	// Records a device's owned-worktree cleanup result (baseline
+	// topic.reportOwnedWorktreeCleanup / WorktreeCleanupService.recordCleanupResult).
+	ReportOwnedWorktreeCleanup(context.Context, *connect.Request[conversation.ReportOwnedWorktreeCleanupRequest]) (*connect.Response[conversation.ReportOwnedWorktreeCleanupResponse], error)
+	// Restores a retired topic's owned worktree state before its next turn
+	// (baseline topic.restoreOwnedWorktree / WorktreeCleanupService.restore).
+	RestoreOwnedWorktree(context.Context, *connect.Request[conversation.RestoreOwnedWorktreeRequest]) (*connect.Response[conversation.RestoreOwnedWorktreeResponse], error)
 	// Returns one visible live message by id (baseline
 	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
 	// NotFound.
@@ -607,6 +759,150 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+ConversationServicePurgeTopicsProcedure,
 			connect.WithSchema(conversationServiceMethods.ByName("PurgeTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		countTopics: connect.NewClient[conversation.CountTopicsRequest, conversation.CountTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceCountTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CountTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		hasTopics: connect.NewClient[conversation.HasTopicsRequest, conversation.HasTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceHasTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("HasTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		hasTopicFiles: connect.NewClient[conversation.HasTopicFilesRequest, conversation.HasTopicFilesResponse](
+			httpClient,
+			baseURL+ConversationServiceHasTopicFilesProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("HasTopicFiles")),
+			connect.WithClientOptions(opts...),
+		),
+		getMaxTaskDuration: connect.NewClient[conversation.GetMaxTaskDurationRequest, conversation.GetMaxTaskDurationResponse](
+			httpClient,
+			baseURL+ConversationServiceGetMaxTaskDurationProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetMaxTaskDuration")),
+			connect.WithClientOptions(opts...),
+		),
+		rankTopics: connect.NewClient[conversation.RankTopicsRequest, conversation.RankTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceRankTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RankTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		recentTopics: connect.NewClient[conversation.RecentTopicsRequest, conversation.RecentTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceRecentTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RecentTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		searchTopics: connect.NewClient[conversation.SearchTopicsRequest, conversation.SearchTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceSearchTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SearchTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicTranscript: connect.NewClient[conversation.GetTopicTranscriptRequest, conversation.GetTopicTranscriptResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicTranscriptProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicTranscript")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicContext: connect.NewClient[conversation.GetTopicContextRequest, conversation.GetTopicContextResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicContextProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicContext")),
+			connect.WithClientOptions(opts...),
+		),
+		getTopicTranscriptOperation: connect.NewClient[conversation.GetTopicTranscriptOperationRequest, conversation.GetTopicTranscriptOperationResponse](
+			httpClient,
+			baseURL+ConversationServiceGetTopicTranscriptOperationProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("GetTopicTranscriptOperation")),
+			connect.WithClientOptions(opts...),
+		),
+		cloneTopic: connect.NewClient[conversation.CloneTopicRequest, conversation.CloneTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceCloneTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CloneTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		forkTopic: connect.NewClient[conversation.ForkTopicRequest, conversation.ForkTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceForkTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ForkTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		branchTopicAtMessage: connect.NewClient[conversation.BranchTopicAtMessageRequest, conversation.BranchTopicAtMessageResponse](
+			httpClient,
+			baseURL+ConversationServiceBranchTopicAtMessageProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BranchTopicAtMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		importTopic: connect.NewClient[conversation.ImportTopicRequest, conversation.ImportTopicResponse](
+			httpClient,
+			baseURL+ConversationServiceImportTopicProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ImportTopic")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTopicModel: connect.NewClient[conversation.UpdateTopicModelRequest, conversation.UpdateTopicModelResponse](
+			httpClient,
+			baseURL+ConversationServiceUpdateTopicModelProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("UpdateTopicModel")),
+			connect.WithClientOptions(opts...),
+		),
+		batchMoveTopics: connect.NewClient[conversation.BatchMoveTopicsRequest, conversation.BatchMoveTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceBatchMoveTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("BatchMoveTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelRateLimitContinuation: connect.NewClient[conversation.CancelRateLimitContinuationRequest, conversation.CancelRateLimitContinuationResponse](
+			httpClient,
+			baseURL+ConversationServiceCancelRateLimitContinuationProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CancelRateLimitContinuation")),
+			connect.WithClientOptions(opts...),
+		),
+		settleRunningOperation: connect.NewClient[conversation.SettleRunningOperationRequest, conversation.SettleRunningOperationResponse](
+			httpClient,
+			baseURL+ConversationServiceSettleRunningOperationProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SettleRunningOperation")),
+			connect.WithClientOptions(opts...),
+		),
+		issueWorktreeReceipt: connect.NewClient[conversation.IssueWorktreeReceiptRequest, conversation.IssueWorktreeReceiptResponse](
+			httpClient,
+			baseURL+ConversationServiceIssueWorktreeReceiptProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("IssueWorktreeReceipt")),
+			connect.WithClientOptions(opts...),
+		),
+		discardOwnedWorktree: connect.NewClient[conversation.DiscardOwnedWorktreeRequest, conversation.DiscardOwnedWorktreeResponse](
+			httpClient,
+			baseURL+ConversationServiceDiscardOwnedWorktreeProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("DiscardOwnedWorktree")),
+			connect.WithClientOptions(opts...),
+		),
+		keepOwnedWorktree: connect.NewClient[conversation.KeepOwnedWorktreeRequest, conversation.KeepOwnedWorktreeResponse](
+			httpClient,
+			baseURL+ConversationServiceKeepOwnedWorktreeProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("KeepOwnedWorktree")),
+			connect.WithClientOptions(opts...),
+		),
+		claimLocalWorktreeCleanups: connect.NewClient[conversation.ClaimLocalWorktreeCleanupsRequest, conversation.ClaimLocalWorktreeCleanupsResponse](
+			httpClient,
+			baseURL+ConversationServiceClaimLocalWorktreeCleanupsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ClaimLocalWorktreeCleanups")),
+			connect.WithClientOptions(opts...),
+		),
+		reportOwnedWorktreeCleanup: connect.NewClient[conversation.ReportOwnedWorktreeCleanupRequest, conversation.ReportOwnedWorktreeCleanupResponse](
+			httpClient,
+			baseURL+ConversationServiceReportOwnedWorktreeCleanupProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ReportOwnedWorktreeCleanup")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreOwnedWorktree: connect.NewClient[conversation.RestoreOwnedWorktreeRequest, conversation.RestoreOwnedWorktreeResponse](
+			httpClient,
+			baseURL+ConversationServiceRestoreOwnedWorktreeProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("RestoreOwnedWorktree")),
 			connect.WithClientOptions(opts...),
 		),
 		getMessageDetail: connect.NewClient[conversation.GetMessageDetailRequest, conversation.GetMessageDetailResponse](
@@ -899,6 +1195,30 @@ type conversationServiceClient struct {
 	restoreTopics                *connect.Client[conversation.RestoreTopicsRequest, conversation.RestoreTopicsResponse]
 	listTrashedTopics            *connect.Client[conversation.ListTrashedTopicsRequest, conversation.ListTrashedTopicsResponse]
 	purgeTopics                  *connect.Client[conversation.PurgeTopicsRequest, conversation.PurgeTopicsResponse]
+	countTopics                  *connect.Client[conversation.CountTopicsRequest, conversation.CountTopicsResponse]
+	hasTopics                    *connect.Client[conversation.HasTopicsRequest, conversation.HasTopicsResponse]
+	hasTopicFiles                *connect.Client[conversation.HasTopicFilesRequest, conversation.HasTopicFilesResponse]
+	getMaxTaskDuration           *connect.Client[conversation.GetMaxTaskDurationRequest, conversation.GetMaxTaskDurationResponse]
+	rankTopics                   *connect.Client[conversation.RankTopicsRequest, conversation.RankTopicsResponse]
+	recentTopics                 *connect.Client[conversation.RecentTopicsRequest, conversation.RecentTopicsResponse]
+	searchTopics                 *connect.Client[conversation.SearchTopicsRequest, conversation.SearchTopicsResponse]
+	getTopicTranscript           *connect.Client[conversation.GetTopicTranscriptRequest, conversation.GetTopicTranscriptResponse]
+	getTopicContext              *connect.Client[conversation.GetTopicContextRequest, conversation.GetTopicContextResponse]
+	getTopicTranscriptOperation  *connect.Client[conversation.GetTopicTranscriptOperationRequest, conversation.GetTopicTranscriptOperationResponse]
+	cloneTopic                   *connect.Client[conversation.CloneTopicRequest, conversation.CloneTopicResponse]
+	forkTopic                    *connect.Client[conversation.ForkTopicRequest, conversation.ForkTopicResponse]
+	branchTopicAtMessage         *connect.Client[conversation.BranchTopicAtMessageRequest, conversation.BranchTopicAtMessageResponse]
+	importTopic                  *connect.Client[conversation.ImportTopicRequest, conversation.ImportTopicResponse]
+	updateTopicModel             *connect.Client[conversation.UpdateTopicModelRequest, conversation.UpdateTopicModelResponse]
+	batchMoveTopics              *connect.Client[conversation.BatchMoveTopicsRequest, conversation.BatchMoveTopicsResponse]
+	cancelRateLimitContinuation  *connect.Client[conversation.CancelRateLimitContinuationRequest, conversation.CancelRateLimitContinuationResponse]
+	settleRunningOperation       *connect.Client[conversation.SettleRunningOperationRequest, conversation.SettleRunningOperationResponse]
+	issueWorktreeReceipt         *connect.Client[conversation.IssueWorktreeReceiptRequest, conversation.IssueWorktreeReceiptResponse]
+	discardOwnedWorktree         *connect.Client[conversation.DiscardOwnedWorktreeRequest, conversation.DiscardOwnedWorktreeResponse]
+	keepOwnedWorktree            *connect.Client[conversation.KeepOwnedWorktreeRequest, conversation.KeepOwnedWorktreeResponse]
+	claimLocalWorktreeCleanups   *connect.Client[conversation.ClaimLocalWorktreeCleanupsRequest, conversation.ClaimLocalWorktreeCleanupsResponse]
+	reportOwnedWorktreeCleanup   *connect.Client[conversation.ReportOwnedWorktreeCleanupRequest, conversation.ReportOwnedWorktreeCleanupResponse]
+	restoreOwnedWorktree         *connect.Client[conversation.RestoreOwnedWorktreeRequest, conversation.RestoreOwnedWorktreeResponse]
 	getMessageDetail             *connect.Client[conversation.GetMessageDetailRequest, conversation.GetMessageDetailResponse]
 	getMessagesByIds             *connect.Client[conversation.GetMessagesByIdsRequest, conversation.GetMessagesByIdsResponse]
 	getMessages                  *connect.Client[conversation.GetMessagesRequest, conversation.GetMessagesResponse]
@@ -1053,6 +1373,130 @@ func (c *conversationServiceClient) ListTrashedTopics(ctx context.Context, req *
 // PurgeTopics calls lobehub.v1.conversation.ConversationService.PurgeTopics.
 func (c *conversationServiceClient) PurgeTopics(ctx context.Context, req *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error) {
 	return c.purgeTopics.CallUnary(ctx, req)
+}
+
+// CountTopics calls lobehub.v1.conversation.ConversationService.CountTopics.
+func (c *conversationServiceClient) CountTopics(ctx context.Context, req *connect.Request[conversation.CountTopicsRequest]) (*connect.Response[conversation.CountTopicsResponse], error) {
+	return c.countTopics.CallUnary(ctx, req)
+}
+
+// HasTopics calls lobehub.v1.conversation.ConversationService.HasTopics.
+func (c *conversationServiceClient) HasTopics(ctx context.Context, req *connect.Request[conversation.HasTopicsRequest]) (*connect.Response[conversation.HasTopicsResponse], error) {
+	return c.hasTopics.CallUnary(ctx, req)
+}
+
+// HasTopicFiles calls lobehub.v1.conversation.ConversationService.HasTopicFiles.
+func (c *conversationServiceClient) HasTopicFiles(ctx context.Context, req *connect.Request[conversation.HasTopicFilesRequest]) (*connect.Response[conversation.HasTopicFilesResponse], error) {
+	return c.hasTopicFiles.CallUnary(ctx, req)
+}
+
+// GetMaxTaskDuration calls lobehub.v1.conversation.ConversationService.GetMaxTaskDuration.
+func (c *conversationServiceClient) GetMaxTaskDuration(ctx context.Context, req *connect.Request[conversation.GetMaxTaskDurationRequest]) (*connect.Response[conversation.GetMaxTaskDurationResponse], error) {
+	return c.getMaxTaskDuration.CallUnary(ctx, req)
+}
+
+// RankTopics calls lobehub.v1.conversation.ConversationService.RankTopics.
+func (c *conversationServiceClient) RankTopics(ctx context.Context, req *connect.Request[conversation.RankTopicsRequest]) (*connect.Response[conversation.RankTopicsResponse], error) {
+	return c.rankTopics.CallUnary(ctx, req)
+}
+
+// RecentTopics calls lobehub.v1.conversation.ConversationService.RecentTopics.
+func (c *conversationServiceClient) RecentTopics(ctx context.Context, req *connect.Request[conversation.RecentTopicsRequest]) (*connect.Response[conversation.RecentTopicsResponse], error) {
+	return c.recentTopics.CallUnary(ctx, req)
+}
+
+// SearchTopics calls lobehub.v1.conversation.ConversationService.SearchTopics.
+func (c *conversationServiceClient) SearchTopics(ctx context.Context, req *connect.Request[conversation.SearchTopicsRequest]) (*connect.Response[conversation.SearchTopicsResponse], error) {
+	return c.searchTopics.CallUnary(ctx, req)
+}
+
+// GetTopicTranscript calls lobehub.v1.conversation.ConversationService.GetTopicTranscript.
+func (c *conversationServiceClient) GetTopicTranscript(ctx context.Context, req *connect.Request[conversation.GetTopicTranscriptRequest]) (*connect.Response[conversation.GetTopicTranscriptResponse], error) {
+	return c.getTopicTranscript.CallUnary(ctx, req)
+}
+
+// GetTopicContext calls lobehub.v1.conversation.ConversationService.GetTopicContext.
+func (c *conversationServiceClient) GetTopicContext(ctx context.Context, req *connect.Request[conversation.GetTopicContextRequest]) (*connect.Response[conversation.GetTopicContextResponse], error) {
+	return c.getTopicContext.CallUnary(ctx, req)
+}
+
+// GetTopicTranscriptOperation calls
+// lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation.
+func (c *conversationServiceClient) GetTopicTranscriptOperation(ctx context.Context, req *connect.Request[conversation.GetTopicTranscriptOperationRequest]) (*connect.Response[conversation.GetTopicTranscriptOperationResponse], error) {
+	return c.getTopicTranscriptOperation.CallUnary(ctx, req)
+}
+
+// CloneTopic calls lobehub.v1.conversation.ConversationService.CloneTopic.
+func (c *conversationServiceClient) CloneTopic(ctx context.Context, req *connect.Request[conversation.CloneTopicRequest]) (*connect.Response[conversation.CloneTopicResponse], error) {
+	return c.cloneTopic.CallUnary(ctx, req)
+}
+
+// ForkTopic calls lobehub.v1.conversation.ConversationService.ForkTopic.
+func (c *conversationServiceClient) ForkTopic(ctx context.Context, req *connect.Request[conversation.ForkTopicRequest]) (*connect.Response[conversation.ForkTopicResponse], error) {
+	return c.forkTopic.CallUnary(ctx, req)
+}
+
+// BranchTopicAtMessage calls lobehub.v1.conversation.ConversationService.BranchTopicAtMessage.
+func (c *conversationServiceClient) BranchTopicAtMessage(ctx context.Context, req *connect.Request[conversation.BranchTopicAtMessageRequest]) (*connect.Response[conversation.BranchTopicAtMessageResponse], error) {
+	return c.branchTopicAtMessage.CallUnary(ctx, req)
+}
+
+// ImportTopic calls lobehub.v1.conversation.ConversationService.ImportTopic.
+func (c *conversationServiceClient) ImportTopic(ctx context.Context, req *connect.Request[conversation.ImportTopicRequest]) (*connect.Response[conversation.ImportTopicResponse], error) {
+	return c.importTopic.CallUnary(ctx, req)
+}
+
+// UpdateTopicModel calls lobehub.v1.conversation.ConversationService.UpdateTopicModel.
+func (c *conversationServiceClient) UpdateTopicModel(ctx context.Context, req *connect.Request[conversation.UpdateTopicModelRequest]) (*connect.Response[conversation.UpdateTopicModelResponse], error) {
+	return c.updateTopicModel.CallUnary(ctx, req)
+}
+
+// BatchMoveTopics calls lobehub.v1.conversation.ConversationService.BatchMoveTopics.
+func (c *conversationServiceClient) BatchMoveTopics(ctx context.Context, req *connect.Request[conversation.BatchMoveTopicsRequest]) (*connect.Response[conversation.BatchMoveTopicsResponse], error) {
+	return c.batchMoveTopics.CallUnary(ctx, req)
+}
+
+// CancelRateLimitContinuation calls
+// lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation.
+func (c *conversationServiceClient) CancelRateLimitContinuation(ctx context.Context, req *connect.Request[conversation.CancelRateLimitContinuationRequest]) (*connect.Response[conversation.CancelRateLimitContinuationResponse], error) {
+	return c.cancelRateLimitContinuation.CallUnary(ctx, req)
+}
+
+// SettleRunningOperation calls lobehub.v1.conversation.ConversationService.SettleRunningOperation.
+func (c *conversationServiceClient) SettleRunningOperation(ctx context.Context, req *connect.Request[conversation.SettleRunningOperationRequest]) (*connect.Response[conversation.SettleRunningOperationResponse], error) {
+	return c.settleRunningOperation.CallUnary(ctx, req)
+}
+
+// IssueWorktreeReceipt calls lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt.
+func (c *conversationServiceClient) IssueWorktreeReceipt(ctx context.Context, req *connect.Request[conversation.IssueWorktreeReceiptRequest]) (*connect.Response[conversation.IssueWorktreeReceiptResponse], error) {
+	return c.issueWorktreeReceipt.CallUnary(ctx, req)
+}
+
+// DiscardOwnedWorktree calls lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree.
+func (c *conversationServiceClient) DiscardOwnedWorktree(ctx context.Context, req *connect.Request[conversation.DiscardOwnedWorktreeRequest]) (*connect.Response[conversation.DiscardOwnedWorktreeResponse], error) {
+	return c.discardOwnedWorktree.CallUnary(ctx, req)
+}
+
+// KeepOwnedWorktree calls lobehub.v1.conversation.ConversationService.KeepOwnedWorktree.
+func (c *conversationServiceClient) KeepOwnedWorktree(ctx context.Context, req *connect.Request[conversation.KeepOwnedWorktreeRequest]) (*connect.Response[conversation.KeepOwnedWorktreeResponse], error) {
+	return c.keepOwnedWorktree.CallUnary(ctx, req)
+}
+
+// ClaimLocalWorktreeCleanups calls
+// lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups.
+func (c *conversationServiceClient) ClaimLocalWorktreeCleanups(ctx context.Context, req *connect.Request[conversation.ClaimLocalWorktreeCleanupsRequest]) (*connect.Response[conversation.ClaimLocalWorktreeCleanupsResponse], error) {
+	return c.claimLocalWorktreeCleanups.CallUnary(ctx, req)
+}
+
+// ReportOwnedWorktreeCleanup calls
+// lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup.
+func (c *conversationServiceClient) ReportOwnedWorktreeCleanup(ctx context.Context, req *connect.Request[conversation.ReportOwnedWorktreeCleanupRequest]) (*connect.Response[conversation.ReportOwnedWorktreeCleanupResponse], error) {
+	return c.reportOwnedWorktreeCleanup.CallUnary(ctx, req)
+}
+
+// RestoreOwnedWorktree calls lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree.
+func (c *conversationServiceClient) RestoreOwnedWorktree(ctx context.Context, req *connect.Request[conversation.RestoreOwnedWorktreeRequest]) (*connect.Response[conversation.RestoreOwnedWorktreeResponse], error) {
+	return c.restoreOwnedWorktree.CallUnary(ctx, req)
 }
 
 // GetMessageDetail calls lobehub.v1.conversation.ConversationService.GetMessageDetail.
@@ -1352,6 +1796,86 @@ type ConversationServiceHandler interface {
 	// Permanently deletes trashed topics in caller scope and returns removed ids
 	// (baseline TopicModel.purge). Live rows are never touched.
 	PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error)
+	// Counts visible live topics in caller scope with optional agent, container
+	// and created-at date filters (baseline topic.countTopics / TopicModel.count).
+	CountTopics(context.Context, *connect.Request[conversation.CountTopicsRequest]) (*connect.Response[conversation.CountTopicsResponse], error)
+	// Reports whether the caller has no visible live topics (baseline
+	// topic.hasTopics returns count === 0).
+	HasTopics(context.Context, *connect.Request[conversation.HasTopicsRequest]) (*connect.Response[conversation.HasTopicsResponse], error)
+	// Reports whether any visible live topic among ids has files attached to one
+	// of its messages in caller scope (baseline topic.hasTopicFiles).
+	HasTopicFiles(context.Context, *connect.Request[conversation.HasTopicFilesRequest]) (*connect.Response[conversation.HasTopicFilesResponse], error)
+	// Maximum completed agent-operation duration in seconds over the caller's
+	// visible operations created since one year ago (baseline
+	// topic.getMaxTaskDuration / AgentOperationModel.getMaxDurationSeconds).
+	GetMaxTaskDuration(context.Context, *connect.Request[conversation.GetMaxTaskDurationRequest]) (*connect.Response[conversation.GetMaxTaskDurationResponse], error)
+	// Ranks visible topics by message count, highest first (baseline
+	// topic.rankTopics / TopicModel.rank). Only topics with at least one message
+	// are returned; limit defaults to 10 and is capped at 50 by the handler.
+	RankTopics(context.Context, *connect.Request[conversation.RankTopicsRequest]) (*connect.Response[conversation.RankTopicsResponse], error)
+	// Returns recent topics for the home view with their agent or group summary
+	// (baseline topic.recentTopics / TopicModel.queryRecent). Limit defaults to
+	// 12 and is capped at 50 by the handler.
+	RecentTopics(context.Context, *connect.Request[conversation.RecentTopicsRequest]) (*connect.Response[conversation.RecentTopicsResponse], error)
+	// Searches visible topics by title and message content with BM25 (baseline
+	// topic.searchTopics / TopicModel.queryByKeyword).
+	SearchTopics(context.Context, *connect.Request[conversation.SearchTopicsRequest]) (*connect.Response[conversation.SearchTopicsResponse], error)
+	// Returns one viewable topic and a page of its transcript (baseline
+	// topic.getTopicTranscript). Workspace scope falls back to the caller's
+	// personal scope when the id is not in the workspace.
+	GetTopicTranscript(context.Context, *connect.Request[conversation.GetTopicTranscriptRequest]) (*connect.Response[conversation.GetTopicTranscriptResponse], error)
+	// Returns the markdown topic context used by topic references (baseline
+	// topic.getTopicContext / TopicReferenceService.getTopicContext).
+	GetTopicContext(context.Context, *connect.Request[conversation.GetTopicContextRequest]) (*connect.Response[conversation.GetTopicContextResponse], error)
+	// Reads a topic transcript under a verified hetero-operation token: the
+	// operation's own conversation and topic ids named in its user messages are
+	// reachable, everything else is refused (baseline
+	// topic.getTopicTranscriptOperation).
+	GetTopicTranscriptOperation(context.Context, *connect.Request[conversation.GetTopicTranscriptOperationRequest]) (*connect.Response[conversation.GetTopicTranscriptOperationResponse], error)
+	// Copies a visible topic and its messages into a new topic (baseline
+	// topic.cloneTopic / TopicRepository.duplicate).
+	CloneTopic(context.Context, *connect.Request[conversation.CloneTopicRequest]) (*connect.Response[conversation.CloneTopicResponse], error)
+	// Copies the conversation prefix ending at one message of a visible topic
+	// into a new topic (baseline topic.forkTopic / TopicRepository.duplicate).
+	ForkTopic(context.Context, *connect.Request[conversation.ForkTopicRequest]) (*connect.Response[conversation.ForkTopicResponse], error)
+	// Copies the ancestor chain ending at one user message into a new topic with
+	// edited content (baseline topic.branchTopicAtMessage /
+	// TopicRepository.branchAtMessage).
+	BranchTopicAtMessage(context.Context, *connect.Request[conversation.BranchTopicAtMessageRequest]) (*connect.Response[conversation.BranchTopicAtMessageResponse], error)
+	// Imports a topic transcript from JSON into a new topic
+	// (baseline topic.importTopic / TopicImporterRepo.importTopic).
+	ImportTopic(context.Context, *connect.Request[conversation.ImportTopicRequest]) (*connect.Response[conversation.ImportTopicResponse], error)
+	// Switches a visible topic's pinned model and effort metadata atomically
+	// (baseline topic.updateTopicModel / TopicModel.updateModelPin).
+	UpdateTopicModel(context.Context, *connect.Request[conversation.UpdateTopicModelRequest]) (*connect.Response[conversation.UpdateTopicModelResponse], error)
+	// Moves visible topics, their messages and threads to another agent in
+	// caller scope (baseline topic.batchMoveTopics /
+	// TopicRepository.batchMoveToAgent).
+	BatchMoveTopics(context.Context, *connect.Request[conversation.BatchMoveTopicsRequest]) (*connect.Response[conversation.BatchMoveTopicsResponse], error)
+	// Cancels an unclaimed rate-limit continuation (baseline
+	// topic.cancelRateLimitContinuation / TopicModel.cancelRateLimitContinuation).
+	CancelRateLimitContinuation(context.Context, *connect.Request[conversation.CancelRateLimitContinuationRequest]) (*connect.Response[conversation.CancelRateLimitContinuationResponse], error)
+	// Settles a topic's running-operation marker (baseline
+	// topic.settleRunningOperation / TopicModel.settleRunningOperation).
+	SettleRunningOperation(context.Context, *connect.Request[conversation.SettleRunningOperationRequest]) (*connect.Response[conversation.SettleRunningOperationResponse], error)
+	// Issues an owned-worktree creation receipt when the server has a signing
+	// secret (baseline topic.issueWorktreeReceipt).
+	IssueWorktreeReceipt(context.Context, *connect.Request[conversation.IssueWorktreeReceiptRequest]) (*connect.Response[conversation.IssueWorktreeReceiptResponse], error)
+	// Claims and starts a discard of a kept owned worktree (baseline
+	// topic.discardOwnedWorktree / WorktreeCleanupService.discard).
+	DiscardOwnedWorktree(context.Context, *connect.Request[conversation.DiscardOwnedWorktreeRequest]) (*connect.Response[conversation.DiscardOwnedWorktreeResponse], error)
+	// Marks an owned worktree as kept so it is never cleaned automatically
+	// (baseline topic.keepOwnedWorktree / WorktreeCleanupService.keep).
+	KeepOwnedWorktree(context.Context, *connect.Request[conversation.KeepOwnedWorktreeRequest]) (*connect.Response[conversation.KeepOwnedWorktreeResponse], error)
+	// Claims owned-worktree cleanups that wait on a desktop device (baseline
+	// topic.claimLocalWorktreeCleanups / WorktreeCleanupService.claimLocalCleanups).
+	ClaimLocalWorktreeCleanups(context.Context, *connect.Request[conversation.ClaimLocalWorktreeCleanupsRequest]) (*connect.Response[conversation.ClaimLocalWorktreeCleanupsResponse], error)
+	// Records a device's owned-worktree cleanup result (baseline
+	// topic.reportOwnedWorktreeCleanup / WorktreeCleanupService.recordCleanupResult).
+	ReportOwnedWorktreeCleanup(context.Context, *connect.Request[conversation.ReportOwnedWorktreeCleanupRequest]) (*connect.Response[conversation.ReportOwnedWorktreeCleanupResponse], error)
+	// Restores a retired topic's owned worktree state before its next turn
+	// (baseline topic.restoreOwnedWorktree / WorktreeCleanupService.restore).
+	RestoreOwnedWorktree(context.Context, *connect.Request[conversation.RestoreOwnedWorktreeRequest]) (*connect.Response[conversation.RestoreOwnedWorktreeResponse], error)
 	// Returns one visible live message by id (baseline
 	// MessageModel.findById). Missing, soft-deleted or out-of-scope ids return
 	// NotFound.
@@ -1632,6 +2156,150 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		ConversationServicePurgeTopicsProcedure,
 		svc.PurgeTopics,
 		connect.WithSchema(conversationServiceMethods.ByName("PurgeTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCountTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceCountTopicsProcedure,
+		svc.CountTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("CountTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceHasTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceHasTopicsProcedure,
+		svc.HasTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("HasTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceHasTopicFilesHandler := connect.NewUnaryHandler(
+		ConversationServiceHasTopicFilesProcedure,
+		svc.HasTopicFiles,
+		connect.WithSchema(conversationServiceMethods.ByName("HasTopicFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetMaxTaskDurationHandler := connect.NewUnaryHandler(
+		ConversationServiceGetMaxTaskDurationProcedure,
+		svc.GetMaxTaskDuration,
+		connect.WithSchema(conversationServiceMethods.ByName("GetMaxTaskDuration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRankTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceRankTopicsProcedure,
+		svc.RankTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("RankTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRecentTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceRecentTopicsProcedure,
+		svc.RecentTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("RecentTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSearchTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceSearchTopicsProcedure,
+		svc.SearchTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("SearchTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicTranscriptHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicTranscriptProcedure,
+		svc.GetTopicTranscript,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicTranscript")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicContextHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicContextProcedure,
+		svc.GetTopicContext,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceGetTopicTranscriptOperationHandler := connect.NewUnaryHandler(
+		ConversationServiceGetTopicTranscriptOperationProcedure,
+		svc.GetTopicTranscriptOperation,
+		connect.WithSchema(conversationServiceMethods.ByName("GetTopicTranscriptOperation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCloneTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceCloneTopicProcedure,
+		svc.CloneTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("CloneTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceForkTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceForkTopicProcedure,
+		svc.ForkTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("ForkTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBranchTopicAtMessageHandler := connect.NewUnaryHandler(
+		ConversationServiceBranchTopicAtMessageProcedure,
+		svc.BranchTopicAtMessage,
+		connect.WithSchema(conversationServiceMethods.ByName("BranchTopicAtMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceImportTopicHandler := connect.NewUnaryHandler(
+		ConversationServiceImportTopicProcedure,
+		svc.ImportTopic,
+		connect.WithSchema(conversationServiceMethods.ByName("ImportTopic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceUpdateTopicModelHandler := connect.NewUnaryHandler(
+		ConversationServiceUpdateTopicModelProcedure,
+		svc.UpdateTopicModel,
+		connect.WithSchema(conversationServiceMethods.ByName("UpdateTopicModel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceBatchMoveTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceBatchMoveTopicsProcedure,
+		svc.BatchMoveTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("BatchMoveTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCancelRateLimitContinuationHandler := connect.NewUnaryHandler(
+		ConversationServiceCancelRateLimitContinuationProcedure,
+		svc.CancelRateLimitContinuation,
+		connect.WithSchema(conversationServiceMethods.ByName("CancelRateLimitContinuation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSettleRunningOperationHandler := connect.NewUnaryHandler(
+		ConversationServiceSettleRunningOperationProcedure,
+		svc.SettleRunningOperation,
+		connect.WithSchema(conversationServiceMethods.ByName("SettleRunningOperation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceIssueWorktreeReceiptHandler := connect.NewUnaryHandler(
+		ConversationServiceIssueWorktreeReceiptProcedure,
+		svc.IssueWorktreeReceipt,
+		connect.WithSchema(conversationServiceMethods.ByName("IssueWorktreeReceipt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceDiscardOwnedWorktreeHandler := connect.NewUnaryHandler(
+		ConversationServiceDiscardOwnedWorktreeProcedure,
+		svc.DiscardOwnedWorktree,
+		connect.WithSchema(conversationServiceMethods.ByName("DiscardOwnedWorktree")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceKeepOwnedWorktreeHandler := connect.NewUnaryHandler(
+		ConversationServiceKeepOwnedWorktreeProcedure,
+		svc.KeepOwnedWorktree,
+		connect.WithSchema(conversationServiceMethods.ByName("KeepOwnedWorktree")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceClaimLocalWorktreeCleanupsHandler := connect.NewUnaryHandler(
+		ConversationServiceClaimLocalWorktreeCleanupsProcedure,
+		svc.ClaimLocalWorktreeCleanups,
+		connect.WithSchema(conversationServiceMethods.ByName("ClaimLocalWorktreeCleanups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceReportOwnedWorktreeCleanupHandler := connect.NewUnaryHandler(
+		ConversationServiceReportOwnedWorktreeCleanupProcedure,
+		svc.ReportOwnedWorktreeCleanup,
+		connect.WithSchema(conversationServiceMethods.ByName("ReportOwnedWorktreeCleanup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceRestoreOwnedWorktreeHandler := connect.NewUnaryHandler(
+		ConversationServiceRestoreOwnedWorktreeProcedure,
+		svc.RestoreOwnedWorktree,
+		connect.WithSchema(conversationServiceMethods.ByName("RestoreOwnedWorktree")),
 		connect.WithHandlerOptions(opts...),
 	)
 	conversationServiceGetMessageDetailHandler := connect.NewUnaryHandler(
@@ -1942,6 +2610,54 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceListTrashedTopicsHandler.ServeHTTP(w, r)
 		case ConversationServicePurgeTopicsProcedure:
 			conversationServicePurgeTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceCountTopicsProcedure:
+			conversationServiceCountTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceHasTopicsProcedure:
+			conversationServiceHasTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceHasTopicFilesProcedure:
+			conversationServiceHasTopicFilesHandler.ServeHTTP(w, r)
+		case ConversationServiceGetMaxTaskDurationProcedure:
+			conversationServiceGetMaxTaskDurationHandler.ServeHTTP(w, r)
+		case ConversationServiceRankTopicsProcedure:
+			conversationServiceRankTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceRecentTopicsProcedure:
+			conversationServiceRecentTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceSearchTopicsProcedure:
+			conversationServiceSearchTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicTranscriptProcedure:
+			conversationServiceGetTopicTranscriptHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicContextProcedure:
+			conversationServiceGetTopicContextHandler.ServeHTTP(w, r)
+		case ConversationServiceGetTopicTranscriptOperationProcedure:
+			conversationServiceGetTopicTranscriptOperationHandler.ServeHTTP(w, r)
+		case ConversationServiceCloneTopicProcedure:
+			conversationServiceCloneTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceForkTopicProcedure:
+			conversationServiceForkTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceBranchTopicAtMessageProcedure:
+			conversationServiceBranchTopicAtMessageHandler.ServeHTTP(w, r)
+		case ConversationServiceImportTopicProcedure:
+			conversationServiceImportTopicHandler.ServeHTTP(w, r)
+		case ConversationServiceUpdateTopicModelProcedure:
+			conversationServiceUpdateTopicModelHandler.ServeHTTP(w, r)
+		case ConversationServiceBatchMoveTopicsProcedure:
+			conversationServiceBatchMoveTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceCancelRateLimitContinuationProcedure:
+			conversationServiceCancelRateLimitContinuationHandler.ServeHTTP(w, r)
+		case ConversationServiceSettleRunningOperationProcedure:
+			conversationServiceSettleRunningOperationHandler.ServeHTTP(w, r)
+		case ConversationServiceIssueWorktreeReceiptProcedure:
+			conversationServiceIssueWorktreeReceiptHandler.ServeHTTP(w, r)
+		case ConversationServiceDiscardOwnedWorktreeProcedure:
+			conversationServiceDiscardOwnedWorktreeHandler.ServeHTTP(w, r)
+		case ConversationServiceKeepOwnedWorktreeProcedure:
+			conversationServiceKeepOwnedWorktreeHandler.ServeHTTP(w, r)
+		case ConversationServiceClaimLocalWorktreeCleanupsProcedure:
+			conversationServiceClaimLocalWorktreeCleanupsHandler.ServeHTTP(w, r)
+		case ConversationServiceReportOwnedWorktreeCleanupProcedure:
+			conversationServiceReportOwnedWorktreeCleanupHandler.ServeHTTP(w, r)
+		case ConversationServiceRestoreOwnedWorktreeProcedure:
+			conversationServiceRestoreOwnedWorktreeHandler.ServeHTTP(w, r)
 		case ConversationServiceGetMessageDetailProcedure:
 			conversationServiceGetMessageDetailHandler.ServeHTTP(w, r)
 		case ConversationServiceGetMessagesByIdsProcedure:
@@ -2121,6 +2837,102 @@ func (UnimplementedConversationServiceHandler) ListTrashedTopics(context.Context
 
 func (UnimplementedConversationServiceHandler) PurgeTopics(context.Context, *connect.Request[conversation.PurgeTopicsRequest]) (*connect.Response[conversation.PurgeTopicsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.PurgeTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CountTopics(context.Context, *connect.Request[conversation.CountTopicsRequest]) (*connect.Response[conversation.CountTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CountTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) HasTopics(context.Context, *connect.Request[conversation.HasTopicsRequest]) (*connect.Response[conversation.HasTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.HasTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) HasTopicFiles(context.Context, *connect.Request[conversation.HasTopicFilesRequest]) (*connect.Response[conversation.HasTopicFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.HasTopicFiles is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetMaxTaskDuration(context.Context, *connect.Request[conversation.GetMaxTaskDurationRequest]) (*connect.Response[conversation.GetMaxTaskDurationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetMaxTaskDuration is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RankTopics(context.Context, *connect.Request[conversation.RankTopicsRequest]) (*connect.Response[conversation.RankTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RankTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RecentTopics(context.Context, *connect.Request[conversation.RecentTopicsRequest]) (*connect.Response[conversation.RecentTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RecentTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SearchTopics(context.Context, *connect.Request[conversation.SearchTopicsRequest]) (*connect.Response[conversation.SearchTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SearchTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicTranscript(context.Context, *connect.Request[conversation.GetTopicTranscriptRequest]) (*connect.Response[conversation.GetTopicTranscriptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicTranscript is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicContext(context.Context, *connect.Request[conversation.GetTopicContextRequest]) (*connect.Response[conversation.GetTopicContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicContext is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) GetTopicTranscriptOperation(context.Context, *connect.Request[conversation.GetTopicTranscriptOperationRequest]) (*connect.Response[conversation.GetTopicTranscriptOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopicTranscriptOperation is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CloneTopic(context.Context, *connect.Request[conversation.CloneTopicRequest]) (*connect.Response[conversation.CloneTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CloneTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ForkTopic(context.Context, *connect.Request[conversation.ForkTopicRequest]) (*connect.Response[conversation.ForkTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ForkTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BranchTopicAtMessage(context.Context, *connect.Request[conversation.BranchTopicAtMessageRequest]) (*connect.Response[conversation.BranchTopicAtMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BranchTopicAtMessage is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ImportTopic(context.Context, *connect.Request[conversation.ImportTopicRequest]) (*connect.Response[conversation.ImportTopicResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ImportTopic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) UpdateTopicModel(context.Context, *connect.Request[conversation.UpdateTopicModelRequest]) (*connect.Response[conversation.UpdateTopicModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.UpdateTopicModel is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) BatchMoveTopics(context.Context, *connect.Request[conversation.BatchMoveTopicsRequest]) (*connect.Response[conversation.BatchMoveTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.BatchMoveTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CancelRateLimitContinuation(context.Context, *connect.Request[conversation.CancelRateLimitContinuationRequest]) (*connect.Response[conversation.CancelRateLimitContinuationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CancelRateLimitContinuation is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SettleRunningOperation(context.Context, *connect.Request[conversation.SettleRunningOperationRequest]) (*connect.Response[conversation.SettleRunningOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.SettleRunningOperation is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) IssueWorktreeReceipt(context.Context, *connect.Request[conversation.IssueWorktreeReceiptRequest]) (*connect.Response[conversation.IssueWorktreeReceiptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.IssueWorktreeReceipt is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) DiscardOwnedWorktree(context.Context, *connect.Request[conversation.DiscardOwnedWorktreeRequest]) (*connect.Response[conversation.DiscardOwnedWorktreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DiscardOwnedWorktree is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) KeepOwnedWorktree(context.Context, *connect.Request[conversation.KeepOwnedWorktreeRequest]) (*connect.Response[conversation.KeepOwnedWorktreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.KeepOwnedWorktree is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ClaimLocalWorktreeCleanups(context.Context, *connect.Request[conversation.ClaimLocalWorktreeCleanupsRequest]) (*connect.Response[conversation.ClaimLocalWorktreeCleanupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ClaimLocalWorktreeCleanups is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) ReportOwnedWorktreeCleanup(context.Context, *connect.Request[conversation.ReportOwnedWorktreeCleanupRequest]) (*connect.Response[conversation.ReportOwnedWorktreeCleanupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ReportOwnedWorktreeCleanup is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) RestoreOwnedWorktree(context.Context, *connect.Request[conversation.RestoreOwnedWorktreeRequest]) (*connect.Response[conversation.RestoreOwnedWorktreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RestoreOwnedWorktree is not implemented"))
 }
 
 func (UnimplementedConversationServiceHandler) GetMessageDetail(context.Context, *connect.Request[conversation.GetMessageDetailRequest]) (*connect.Response[conversation.GetMessageDetailResponse], error) {

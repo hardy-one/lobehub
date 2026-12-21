@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	agentv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent/agentv1connect"
 	identityv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity/identityv1connect"
 	integrationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration/integrationv1connect"
+	knowledgev1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge/knowledgev1connect"
 	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
 	"github.com/hardy-one/lobehub-native/internal/platform/postgres/migrate"
 )
@@ -405,6 +407,21 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 	); err != nil {
 		t.Fatalf("insert test api key: %v", err)
 	}
+	const connectorID = "00000000-0000-0000-0000-000000007631"
+	if _, err := testDB.ExecContext(ctx, "DELETE FROM user_connectors WHERE id = $1::uuid", connectorID); err != nil {
+		t.Fatalf("delete stale test connector: %v", err)
+	}
+	if _, err := testDB.ExecContext(
+		ctx,
+		`INSERT INTO user_connectors (id, user_id, identifier, name, source_type, status, visibility)
+		 VALUES ($1::uuid, $2, $3, $4, 'custom', 'disconnected', 'public')`,
+		connectorID,
+		userID,
+		"lobe-core-e2e-connector",
+		"Lobe Core E2E Connector",
+	); err != nil {
+		t.Fatalf("insert test connector: %v", err)
+	}
 
 	configureRunEnv(t)
 
@@ -448,6 +465,10 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
 		{"integration.PluginService", integrationv1connect.PluginServiceListInstalledPluginsProcedure},
 		{"integration.SkillService", integrationv1connect.SkillServiceListSkillsProcedure},
+		{"knowledge.FileService", knowledgev1connect.FileServiceListFilesProcedure},
+		{"integration.ConnectorOAuthService", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure},
+		{"integration.ConnectorToolService", integrationv1connect.ConnectorToolServiceListConnectorToolsProcedure},
+		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
 	}
 
 	for _, service := range newServiceProcedures {
@@ -525,6 +546,32 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			t.Fatalf("authenticated NotificationService.ListNotifications response is not JSON: %s", body)
 		}
 	})
+	t.Run("api key authenticated new knowledge and connector services", func(t *testing.T) {
+		for _, request := range []struct {
+			name      string
+			procedure string
+			body      string
+		}{
+			{"FileService.ListFiles", knowledgev1connect.FileServiceListFilesProcedure, "{}"},
+			{"ConnectorOAuthService.ListConnectorLinks", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure, fmt.Sprintf(`{"connectorId":%q}`, connectorID)},
+			{"ConnectorToolService.QueryConnectorTools", integrationv1connect.ConnectorToolServiceQueryConnectorToolsProcedure, "{}"},
+			{"ConnectorScopeService.ListConfigurableConnectors", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure, "{}"},
+		} {
+			resp, body := postConnectJSONBody(
+				t,
+				client,
+				baseURL+request.procedure,
+				[]byte(request.body),
+				map[string]string{"X-API-Key": key},
+			)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("authenticated %s status = %d, want 200; body=%s", request.name, resp.StatusCode, body)
+			}
+			if !json.Valid(body) {
+				t.Fatalf("authenticated %s response is not JSON: %s", request.name, body)
+			}
+		}
+	})
 
 	t.Run("unknown path stays 404", func(t *testing.T) {
 		resp, _ := postConnectJSON(t, client, baseURL+"/lobehub.v1.unknown.UnknownService/Ping", nil)
@@ -548,5 +595,159 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), "lobe-core stopped") {
 		t.Fatalf("output does not record shutdown; output=%s", output.String())
+	}
+}
+
+func TestBinarySmokeNewServices(t *testing.T) {
+	ctx := context.Background()
+	const (
+		userID = "user_edge_cmdcore_bin"
+		keyID  = "ak_edge_cmdcore_bin"
+	)
+	key := "sk-lh-" + strings.Repeat("c", 58)
+	keyHash := authnstore.HashAPIKeyWithSecret(key, base64.StdEncoding.EncodeToString([]byte(testKeyRaw)))
+
+	if _, err := testDB.ExecContext(ctx, "DELETE FROM api_keys WHERE id = $1", keyID); err != nil {
+		t.Fatalf("delete stale api key: %v", err)
+	}
+	if _, err := testDB.ExecContext(ctx, "INSERT INTO users (id) VALUES ($1) ON CONFLICT (id) DO NOTHING", userID); err != nil {
+		t.Fatalf("insert test user: %v", err)
+	}
+	if _, err := testDB.ExecContext(
+		ctx,
+		`INSERT INTO api_keys (id, name, key, key_hash, user_id, enabled)
+		 VALUES ($1, $2, $3, $4, $5, true)`,
+		keyID,
+		"lobe-core binary smoke test key",
+		"encrypted-placeholder-binary",
+		keyHash,
+		userID,
+	); err != nil {
+		t.Fatalf("insert test api key: %v", err)
+	}
+	const connectorID = "00000000-0000-0000-0000-000000007632"
+	if _, err := testDB.ExecContext(ctx, "DELETE FROM user_connectors WHERE id = $1::uuid", connectorID); err != nil {
+		t.Fatalf("delete stale test connector: %v", err)
+	}
+	if _, err := testDB.ExecContext(
+		ctx,
+		`INSERT INTO user_connectors (id, user_id, identifier, name, source_type, status, visibility)
+		 VALUES ($1::uuid, $2, $3, $4, 'custom', 'disconnected', 'public')`,
+		connectorID,
+		userID,
+		"lobe-core-binary-connector",
+		"Lobe Core Binary Connector",
+	); err != nil {
+		t.Fatalf("insert test connector: %v", err)
+	}
+
+	binPath := t.TempDir() + "/lobe-core"
+	build := exec.Command("go", "build", "-o", binPath, ".")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build lobe-core: %v\n%s", err, out)
+	}
+
+	secret := base64.StdEncoding.EncodeToString([]byte(testKeyRaw))
+	cmd := exec.Command(binPath)
+	cmd.Env = []string{
+		"DATABASE_URL=" + testDSN,
+		"KEY_VAULTS_SECRET=" + secret,
+		"LOBE_CORE_ADDR=127.0.0.1:0",
+		"LOBE_CORE_SHUTDOWN_TIMEOUT=5s",
+		"LOBE_CORE_TRACING_DIR=" + t.TempDir(),
+	}
+	output := &syncBuffer{}
+	cmd.Stderr = output
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start lobe-core binary: %v", err)
+	}
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+	})
+
+	waitDone := make(chan error, 1)
+	go func() {
+		waitDone <- cmd.Wait()
+	}()
+	addr := waitForListeningAddr(t, output, waitDone)
+	baseURL := "http://" + addr
+	client := &http.Client{Timeout: 5 * time.Second}
+	waitForHealth(t, client, baseURL)
+
+	newServiceProcedures := []struct {
+		name      string
+		procedure string
+	}{
+		{"knowledge.FileService", knowledgev1connect.FileServiceListFilesProcedure},
+		{"integration.ConnectorOAuthService", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure},
+		{"integration.ConnectorToolService", integrationv1connect.ConnectorToolServiceListConnectorToolsProcedure},
+		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
+	}
+	for _, service := range newServiceProcedures {
+		t.Run(service.name, func(t *testing.T) {
+			resp, body := postConnectJSON(t, client, baseURL+service.procedure, nil)
+			if resp.StatusCode == http.StatusNotFound {
+				t.Fatalf("%s returned 404 for %s; service is not mounted", service.name, service.procedure)
+			}
+			if resp.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("%s status = %d, want 401; body=%s", service.name, resp.StatusCode, body)
+			}
+			var payload struct {
+				Code string `json:"code"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("%s response is not Connect JSON: %v; body=%s", service.name, err, body)
+			}
+			if payload.Code != "unauthenticated" {
+				t.Fatalf("%s Connect code = %q, want unauthenticated; body=%s", service.name, payload.Code, body)
+			}
+		})
+	}
+
+	for _, request := range []struct {
+		name      string
+		procedure string
+		body      string
+	}{
+		{"FileService.ListFiles", knowledgev1connect.FileServiceListFilesProcedure, "{}"},
+		{"ConnectorOAuthService.ListConnectorLinks", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure, fmt.Sprintf(`{"connectorId":%q}`, connectorID)},
+		{"ConnectorToolService.QueryConnectorTools", integrationv1connect.ConnectorToolServiceQueryConnectorToolsProcedure, "{}"},
+		{"ConnectorScopeService.ListConfigurableConnectors", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure, "{}"},
+	} {
+		t.Run("api key "+request.name, func(t *testing.T) {
+			resp, body := postConnectJSONBody(
+				t,
+				client,
+				baseURL+request.procedure,
+				[]byte(request.body),
+				map[string]string{"X-API-Key": key},
+			)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("authenticated %s status = %d, want 200; body=%s", request.name, resp.StatusCode, body)
+			}
+			if !json.Valid(body) {
+				t.Fatalf("authenticated %s response is not JSON: %s", request.name, body)
+			}
+		})
+	}
+
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatalf("send SIGTERM: %v", err)
+	}
+	select {
+	case err := <-waitDone:
+		if err != nil {
+			t.Fatalf("lobe-core binary exited with %v; output=%s", err, output.String())
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("lobe-core binary did not exit after SIGTERM")
+	}
+	if !strings.Contains(output.String(), "lobe-core stopped") {
+		t.Fatalf("binary output does not record shutdown; output=%s", output.String())
+	}
+	if strings.Contains(output.String(), secret) {
+		t.Fatal("binary output leaked KEY_VAULTS_SECRET")
 	}
 }

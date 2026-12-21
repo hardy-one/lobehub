@@ -2037,5 +2037,1186 @@ impl TrashResourceType {
         }
     }
 }
+/// NullableChannelStatus is the tri-state ChannelStatus patch wrapper. Status
+/// is NOT NULL, so a present wrapper without a value is rejected.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelStatus {
+    #[prost(enumeration="ChannelStatus", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelVisibility is the tri-state ChannelVisibility patch wrapper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelVisibility {
+    #[prost(enumeration="ChannelVisibility", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelMemberRole is the tri-state ChannelMemberRole patch wrapper.
+/// role is nullable for Agent members, so present without value clears it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelMemberRole {
+    #[prost(enumeration="ChannelMemberRole", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelMemberStatus is the tri-state ChannelMemberStatus wrapper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelMemberStatus {
+    #[prost(enumeration="ChannelMemberStatus", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelMessageKind is the tri-state ChannelMessageKind wrapper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelMessageKind {
+    #[prost(enumeration="ChannelMessageKind", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelMessageRoutingStatus is the tri-state routing status wrapper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelMessageRoutingStatus {
+    #[prost(enumeration="ChannelMessageRoutingStatus", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelMessageRoutingSource is the tri-state routing source wrapper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelMessageRoutingSource {
+    #[prost(enumeration="ChannelMessageRoutingSource", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableChannelThreadStatus is the tri-state ChannelThreadStatus wrapper.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableChannelThreadStatus {
+    #[prost(enumeration="ChannelThreadStatus", optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// NullableInt32 is the tri-state 32-bit integer counterpart of NullableString.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NullableInt32 {
+    #[prost(int32, optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+/// ChannelStringList preserves the distinction between an absent list and a
+/// present list (including an empty list) for patch fields.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ChannelStringList {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// Channel mirrors one public.channels row. Nullable columns use proto3
+/// optional so SQL NULL stays distinct from zero values; metadata/config decode
+/// into Struct only when stored jsonb is an object.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Channel {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub project_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(int32, tag="7")]
+    pub sequence: i32,
+    #[prost(enumeration="ChannelVisibility", tag="8")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="13")]
+    pub is_deleted: ::core::option::Option<bool>,
+    #[prost(enumeration="ChannelStatus", tag="14")]
+    pub status: i32,
+    #[prost(message, optional, tag="15")]
+    pub config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="16")]
+    pub peer_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub agent_pair_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="18")]
+    pub agent_pair_origin_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="19")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int64, tag="20")]
+    pub version: i64,
+}
+/// ChannelCreateInput is the writable payload for CreateChannel. Ownership
+/// columns (user_id/workspace_id), id generation (chn_<12>), sequence, version
+/// and timestamps are owned by the store.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelCreateInput {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub project_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(enumeration="ChannelVisibility", optional, tag="5")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="7")]
+    pub config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub peer_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub agent_pair_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub agent_pair_origin_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelStatus", optional, tag="12")]
+    pub status: ::core::option::Option<i32>,
+}
+/// ChannelUpdateValue is the partial update payload for UpdateChannel.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelUpdateValue {
+    #[prost(string, optional, tag="1")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub visibility: ::core::option::Option<NullableChannelVisibility>,
+    #[prost(message, optional, tag="3")]
+    pub status: ::core::option::Option<NullableChannelStatus>,
+    #[prost(message, optional, tag="4")]
+    pub project_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub agent_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="6")]
+    pub peer_user_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="7")]
+    pub agent_pair_key: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="8")]
+    pub agent_pair_origin_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="9")]
+    pub avatar: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="10")]
+    pub metadata: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="11")]
+    pub config: ::core::option::Option<NullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateChannelRequest {
+    #[prost(message, optional, tag="1")]
+    pub input: ::core::option::Option<ChannelCreateInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateChannelResponse {
+    #[prost(message, optional, tag="1")]
+    pub channel: ::core::option::Option<Channel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetChannelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetChannelResponse {
+    #[prost(message, optional, tag="1")]
+    pub channel: ::core::option::Option<Channel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelsRequest {
+    #[prost(enumeration="ChannelVisibility", optional, tag="1")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(enumeration="ChannelStatus", optional, tag="2")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="3")]
+    pub project_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMemberRole", optional, tag="5")]
+    pub member_role: ::core::option::Option<i32>,
+    /// Zero-based page index (default 0).
+    #[prost(int32, optional, tag="6")]
+    pub current: ::core::option::Option<i32>,
+    /// Page size (default 50; present must be 1..100).
+    #[prost(int32, optional, tag="7")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Channel>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<ChannelUpdateValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelResponse {
+    #[prost(message, optional, tag="1")]
+    pub channel: ::core::option::Option<Channel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreChannelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreChannelResponse {
+    #[prost(message, optional, tag="1")]
+    pub channel: ::core::option::Option<Channel>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeChannelRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeChannelResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// ChannelMember mirrors one public.channel_members row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelMember {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ChannelMemberActorType", tag="3")]
+    pub actor_type: i32,
+    #[prost(string, optional, tag="4")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMemberRole", optional, tag="5")]
+    pub role: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="6")]
+    pub last_read_sequence: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="7")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="9")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="10")]
+    pub config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="11")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(enumeration="ChannelMemberStatus", tag="14")]
+    pub status: i32,
+    #[prost(message, optional, tag="15")]
+    pub pinned_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="16")]
+    pub section_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="17")]
+    pub pinned: bool,
+    #[prost(bool, tag="18")]
+    pub hidden: bool,
+    #[prost(int32, optional, tag="19")]
+    pub section_sort: ::core::option::Option<i32>,
+    #[prost(int64, tag="20")]
+    pub version: i64,
+    #[prost(string, optional, tag="21")]
+    pub remark: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="22")]
+    pub nickname: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AddChannelMemberRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ChannelMemberActorType", tag="2")]
+    pub actor_type: i32,
+    #[prost(string, optional, tag="3")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMemberRole", optional, tag="4")]
+    pub role: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="5")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub config: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AddChannelMemberResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<ChannelMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetChannelMemberRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub member_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetChannelMemberResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<ChannelMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelMembersRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ChannelMemberActorType", optional, tag="2")]
+    pub actor_type: ::core::option::Option<i32>,
+    #[prost(enumeration="ChannelMemberRole", optional, tag="3")]
+    pub role: ::core::option::Option<i32>,
+    #[prost(enumeration="ChannelMemberStatus", optional, tag="4")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="5")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="6")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelMembersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ChannelMember>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// ChannelMemberUpdateValue is the partial update payload for
+/// UpdateChannelMember. actor_type, user_id, agent_id and channel_id are
+/// immutable identity columns and cannot be patched.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelMemberUpdateValue {
+    #[prost(message, optional, tag="1")]
+    pub role: ::core::option::Option<NullableChannelMemberRole>,
+    #[prost(message, optional, tag="2")]
+    pub status: ::core::option::Option<NullableChannelMemberStatus>,
+    #[prost(message, optional, tag="3")]
+    pub name: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="4")]
+    pub description: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="5")]
+    pub config: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="7")]
+    pub last_read_sequence: ::core::option::Option<NullableInt32>,
+    #[prost(message, optional, tag="8")]
+    pub pinned_at: ::core::option::Option<NullableTimestamp>,
+    #[prost(message, optional, tag="9")]
+    pub section_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="10")]
+    pub pinned: ::core::option::Option<NullableBool>,
+    #[prost(message, optional, tag="11")]
+    pub hidden: ::core::option::Option<NullableBool>,
+    #[prost(message, optional, tag="12")]
+    pub section_sort: ::core::option::Option<NullableInt32>,
+    #[prost(message, optional, tag="13")]
+    pub remark: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="14")]
+    pub nickname: ::core::option::Option<NullableString>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelMemberRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub member_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub value: ::core::option::Option<ChannelMemberUpdateValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelMemberResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<ChannelMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveChannelMemberRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub member_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveChannelMemberResponse {
+    #[prost(int64, tag="1")]
+    pub removed: i64,
+}
+/// ChannelMessage mirrors one public.channel_messages row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelMessage {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="4")]
+    pub sequence: i32,
+    #[prost(enumeration="ChannelMessageKind", tag="5")]
+    pub kind: i32,
+    #[prost(string, tag="6")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="9")]
+    pub mentions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="10")]
+    pub request_key: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="11")]
+    pub reply_to_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMessageRoutingStatus", tag="12")]
+    pub routing_status: i32,
+    #[prost(enumeration="ChannelMessageRoutingSource", optional, tag="13")]
+    pub routing_source: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="14")]
+    pub routing_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="15")]
+    pub routing_attempt: i32,
+    #[prost(string, repeated, tag="16")]
+    pub recipient_member_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="17")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="18")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int64, tag="19")]
+    pub version: i64,
+}
+/// ChannelMessageCreateInput is the writable payload for CreateChannelMessage.
+/// id is optional (SQL generates a UUID when empty); the caller becomes
+/// user_id, and sequence/version/created_at are store-owned.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelMessageCreateInput {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(enumeration="ChannelMessageKind", optional, tag="4")]
+    pub kind: ::core::option::Option<i32>,
+    #[prost(string, repeated, tag="5")]
+    pub mentions: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub request_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub reply_to_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMessageRoutingStatus", optional, tag="8")]
+    pub routing_status: ::core::option::Option<i32>,
+    #[prost(enumeration="ChannelMessageRoutingSource", optional, tag="9")]
+    pub routing_source: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="10")]
+    pub routing_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="11")]
+    pub routing_attempt: ::core::option::Option<i32>,
+    #[prost(string, repeated, tag="12")]
+    pub recipient_member_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub input: ::core::option::Option<ChannelMessageCreateInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateChannelMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<ChannelMessage>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetChannelMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<ChannelMessage>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelMessagesRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    /// Absent lists all timeline and thread messages; present empty lists the
+    /// main timeline (thread_id IS NULL); non-empty selects one thread.
+    #[prost(string, optional, tag="2")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMessageKind", optional, tag="3")]
+    pub kind: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="4")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ChannelMessageRoutingStatus", optional, tag="6")]
+    pub routing_status: ::core::option::Option<i32>,
+    /// Exclusive upper bound on sequence.
+    #[prost(int32, optional, tag="7")]
+    pub before_sequence: ::core::option::Option<i32>,
+    /// Default 50; present must be 1..200.
+    #[prost(int32, optional, tag="8")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelMessagesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ChannelMessage>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// ChannelMessageUpdateValue is the partial update payload for
+/// UpdateChannelMessage.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelMessageUpdateValue {
+    #[prost(message, optional, tag="1")]
+    pub content: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="2")]
+    pub kind: ::core::option::Option<NullableChannelMessageKind>,
+    #[prost(message, optional, tag="3")]
+    pub mentions: ::core::option::Option<ChannelStringList>,
+    #[prost(message, optional, tag="4")]
+    pub recipient_member_ids: ::core::option::Option<ChannelStringList>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<NullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub value: ::core::option::Option<ChannelMessageUpdateValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub message: ::core::option::Option<ChannelMessage>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelMessageResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// ChannelThread mirrors one public.channel_threads row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelThread {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub root_message_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="4")]
+    pub root_sequence: i32,
+    #[prost(string, repeated, tag="5")]
+    pub follower_member_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="7")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="9")]
+    pub is_deleted: ::core::option::Option<bool>,
+    #[prost(enumeration="ChannelThreadStatus", tag="10")]
+    pub status: i32,
+    #[prost(int64, tag="11")]
+    pub version: i64,
+    #[prost(string, optional, tag="12")]
+    pub created_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelThreadCreateInput {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub root_message_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="3")]
+    pub follower_member_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(enumeration="ChannelThreadStatus", optional, tag="5")]
+    pub status: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateChannelThreadRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub input: ::core::option::Option<ChannelThreadCreateInput>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateChannelThreadResponse {
+    #[prost(message, optional, tag="1")]
+    pub thread: ::core::option::Option<ChannelThread>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetChannelThreadRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub thread_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetChannelThreadResponse {
+    #[prost(message, optional, tag="1")]
+    pub thread: ::core::option::Option<ChannelThread>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelThreadsRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ChannelThreadStatus", optional, tag="2")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="3")]
+    pub created_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="4")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="5")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelThreadsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ChannelThread>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelThreadUpdateValue {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<NullableChannelThreadStatus>,
+    #[prost(message, optional, tag="2")]
+    pub follower_member_ids: ::core::option::Option<ChannelStringList>,
+    #[prost(message, optional, tag="3")]
+    pub metadata: ::core::option::Option<NullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelThreadRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub thread_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub value: ::core::option::Option<ChannelThreadUpdateValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateChannelThreadResponse {
+    #[prost(message, optional, tag="1")]
+    pub thread: ::core::option::Option<ChannelThread>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelThreadRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub thread_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelThreadResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// ChannelMessageReaction mirrors one public.channel_message_reactions row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ChannelMessageReaction {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub member_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub emoji: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddChannelMessageReactionRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub emoji: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddChannelMessageReactionResponse {
+    #[prost(message, optional, tag="1")]
+    pub reaction: ::core::option::Option<ChannelMessageReaction>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveChannelMessageReactionRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub emoji: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveChannelMessageReactionResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelMessageReactionsRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelMessageReactionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ChannelMessageReaction>,
+}
+/// ChannelMessagePin mirrors one public.channel_message_pins row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ChannelMessagePin {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub pinned_by_member_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub pinned_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PinChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PinChannelMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub pin: ::core::option::Option<ChannelMessagePin>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnpinChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnpinChannelMessageResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelMessagePinsRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelMessagePinsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ChannelMessagePin>,
+}
+/// ChannelMessageFavorite mirrors one public.channel_message_favorites row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ChannelMessageFavorite {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub channel_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub snapshot: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FavoriteChannelMessageRequest {
+    #[prost(string, tag="1")]
+    pub channel_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub message_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FavoriteChannelMessageResponse {
+    #[prost(message, optional, tag="1")]
+    pub favorite: ::core::option::Option<ChannelMessageFavorite>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelMessageFavoriteRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteChannelMessageFavoriteResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListChannelMessageFavoritesRequest {
+    #[prost(string, optional, tag="1")]
+    pub channel_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="2")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="3")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListChannelMessageFavoritesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ChannelMessageFavorite>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// ChannelStatus mirrors ChannelStatus in packages/types/src/channel.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelStatus {
+    Unspecified = 0,
+    Active = 1,
+    Archived = 2,
+}
+impl ChannelStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_STATUS_UNSPECIFIED",
+            Self::Active => "CHANNEL_STATUS_ACTIVE",
+            Self::Archived => "CHANNEL_STATUS_ARCHIVED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_STATUS_ACTIVE" => Some(Self::Active),
+            "CHANNEL_STATUS_ARCHIVED" => Some(Self::Archived),
+            _ => None,
+        }
+    }
+}
+/// ChannelVisibility mirrors ChannelVisibility in packages/types/src/channel.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl ChannelVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_VISIBILITY_UNSPECIFIED",
+            Self::Private => "CHANNEL_VISIBILITY_PRIVATE",
+            Self::Public => "CHANNEL_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "CHANNEL_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// ChannelMemberActorType mirrors ChannelMemberActorType.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelMemberActorType {
+    Unspecified = 0,
+    User = 1,
+    Agent = 2,
+}
+impl ChannelMemberActorType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_MEMBER_ACTOR_TYPE_UNSPECIFIED",
+            Self::User => "CHANNEL_MEMBER_ACTOR_TYPE_USER",
+            Self::Agent => "CHANNEL_MEMBER_ACTOR_TYPE_AGENT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_MEMBER_ACTOR_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_MEMBER_ACTOR_TYPE_USER" => Some(Self::User),
+            "CHANNEL_MEMBER_ACTOR_TYPE_AGENT" => Some(Self::Agent),
+            _ => None,
+        }
+    }
+}
+/// ChannelMemberRole mirrors ChannelMemberRole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelMemberRole {
+    Unspecified = 0,
+    Owner = 1,
+    Admin = 2,
+    Member = 3,
+}
+impl ChannelMemberRole {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_MEMBER_ROLE_UNSPECIFIED",
+            Self::Owner => "CHANNEL_MEMBER_ROLE_OWNER",
+            Self::Admin => "CHANNEL_MEMBER_ROLE_ADMIN",
+            Self::Member => "CHANNEL_MEMBER_ROLE_MEMBER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_MEMBER_ROLE_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_MEMBER_ROLE_OWNER" => Some(Self::Owner),
+            "CHANNEL_MEMBER_ROLE_ADMIN" => Some(Self::Admin),
+            "CHANNEL_MEMBER_ROLE_MEMBER" => Some(Self::Member),
+            _ => None,
+        }
+    }
+}
+/// ChannelMemberStatus mirrors ChannelMemberStatus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelMemberStatus {
+    Unspecified = 0,
+    Active = 1,
+    Left = 2,
+    Removed = 3,
+}
+impl ChannelMemberStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_MEMBER_STATUS_UNSPECIFIED",
+            Self::Active => "CHANNEL_MEMBER_STATUS_ACTIVE",
+            Self::Left => "CHANNEL_MEMBER_STATUS_LEFT",
+            Self::Removed => "CHANNEL_MEMBER_STATUS_REMOVED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_MEMBER_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_MEMBER_STATUS_ACTIVE" => Some(Self::Active),
+            "CHANNEL_MEMBER_STATUS_LEFT" => Some(Self::Left),
+            "CHANNEL_MEMBER_STATUS_REMOVED" => Some(Self::Removed),
+            _ => None,
+        }
+    }
+}
+/// ChannelMessageKind mirrors CHANNEL_MESSAGE_KINDS in
+/// packages/types/src/channelAsk.ts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelMessageKind {
+    Unspecified = 0,
+    Text = 1,
+    Contact = 2,
+    Ask = 3,
+    Error = 4,
+    DeviceGrant = 5,
+    AgentAccess = 6,
+    Voice = 7,
+    Digest = 8,
+    Decision = 9,
+}
+impl ChannelMessageKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_MESSAGE_KIND_UNSPECIFIED",
+            Self::Text => "CHANNEL_MESSAGE_KIND_TEXT",
+            Self::Contact => "CHANNEL_MESSAGE_KIND_CONTACT",
+            Self::Ask => "CHANNEL_MESSAGE_KIND_ASK",
+            Self::Error => "CHANNEL_MESSAGE_KIND_ERROR",
+            Self::DeviceGrant => "CHANNEL_MESSAGE_KIND_DEVICE_GRANT",
+            Self::AgentAccess => "CHANNEL_MESSAGE_KIND_AGENT_ACCESS",
+            Self::Voice => "CHANNEL_MESSAGE_KIND_VOICE",
+            Self::Digest => "CHANNEL_MESSAGE_KIND_DIGEST",
+            Self::Decision => "CHANNEL_MESSAGE_KIND_DECISION",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_MESSAGE_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_MESSAGE_KIND_TEXT" => Some(Self::Text),
+            "CHANNEL_MESSAGE_KIND_CONTACT" => Some(Self::Contact),
+            "CHANNEL_MESSAGE_KIND_ASK" => Some(Self::Ask),
+            "CHANNEL_MESSAGE_KIND_ERROR" => Some(Self::Error),
+            "CHANNEL_MESSAGE_KIND_DEVICE_GRANT" => Some(Self::DeviceGrant),
+            "CHANNEL_MESSAGE_KIND_AGENT_ACCESS" => Some(Self::AgentAccess),
+            "CHANNEL_MESSAGE_KIND_VOICE" => Some(Self::Voice),
+            "CHANNEL_MESSAGE_KIND_DIGEST" => Some(Self::Digest),
+            "CHANNEL_MESSAGE_KIND_DECISION" => Some(Self::Decision),
+            _ => None,
+        }
+    }
+}
+/// ChannelMessageRoutingStatus mirrors ChannelMessageRoutingStatus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelMessageRoutingStatus {
+    Unspecified = 0,
+    Assigned = 1,
+    Directed = 2,
+    Pending = 3,
+    Reply = 4,
+    Skipped = 5,
+    Unassigned = 6,
+}
+impl ChannelMessageRoutingStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_MESSAGE_ROUTING_STATUS_UNSPECIFIED",
+            Self::Assigned => "CHANNEL_MESSAGE_ROUTING_STATUS_ASSIGNED",
+            Self::Directed => "CHANNEL_MESSAGE_ROUTING_STATUS_DIRECTED",
+            Self::Pending => "CHANNEL_MESSAGE_ROUTING_STATUS_PENDING",
+            Self::Reply => "CHANNEL_MESSAGE_ROUTING_STATUS_REPLY",
+            Self::Skipped => "CHANNEL_MESSAGE_ROUTING_STATUS_SKIPPED",
+            Self::Unassigned => "CHANNEL_MESSAGE_ROUTING_STATUS_UNASSIGNED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_MESSAGE_ROUTING_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_MESSAGE_ROUTING_STATUS_ASSIGNED" => Some(Self::Assigned),
+            "CHANNEL_MESSAGE_ROUTING_STATUS_DIRECTED" => Some(Self::Directed),
+            "CHANNEL_MESSAGE_ROUTING_STATUS_PENDING" => Some(Self::Pending),
+            "CHANNEL_MESSAGE_ROUTING_STATUS_REPLY" => Some(Self::Reply),
+            "CHANNEL_MESSAGE_ROUTING_STATUS_SKIPPED" => Some(Self::Skipped),
+            "CHANNEL_MESSAGE_ROUTING_STATUS_UNASSIGNED" => Some(Self::Unassigned),
+            _ => None,
+        }
+    }
+}
+/// ChannelMessageRoutingSource mirrors ChannelMessageRoutingSource.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelMessageRoutingSource {
+    Unspecified = 0,
+    Decision = 1,
+    Explicit = 2,
+    Fallback = 3,
+}
+impl ChannelMessageRoutingSource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_MESSAGE_ROUTING_SOURCE_UNSPECIFIED",
+            Self::Decision => "CHANNEL_MESSAGE_ROUTING_SOURCE_DECISION",
+            Self::Explicit => "CHANNEL_MESSAGE_ROUTING_SOURCE_EXPLICIT",
+            Self::Fallback => "CHANNEL_MESSAGE_ROUTING_SOURCE_FALLBACK",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_MESSAGE_ROUTING_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_MESSAGE_ROUTING_SOURCE_DECISION" => Some(Self::Decision),
+            "CHANNEL_MESSAGE_ROUTING_SOURCE_EXPLICIT" => Some(Self::Explicit),
+            "CHANNEL_MESSAGE_ROUTING_SOURCE_FALLBACK" => Some(Self::Fallback),
+            _ => None,
+        }
+    }
+}
+/// ChannelThreadStatus mirrors ChannelThreadStatus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ChannelThreadStatus {
+    Unspecified = 0,
+    Active = 1,
+    Archived = 2,
+}
+impl ChannelThreadStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHANNEL_THREAD_STATUS_UNSPECIFIED",
+            Self::Active => "CHANNEL_THREAD_STATUS_ACTIVE",
+            Self::Archived => "CHANNEL_THREAD_STATUS_ARCHIVED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHANNEL_THREAD_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHANNEL_THREAD_STATUS_ACTIVE" => Some(Self::Active),
+            "CHANNEL_THREAD_STATUS_ARCHIVED" => Some(Self::Archived),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.conversation.tonic.rs");
 // @@protoc_insertion_point(module)

@@ -458,3 +458,67 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   （agent/knowledge roots 不在本 service 枚举/列表中）；无 workspace owner/admin RBAC、
   无后台定时过期清理 worker/S3 清理；TopicComment 仅 moderation 路径可恢复；
   TopicDocument 采用暂存行实现（非基线 junction 行为）。
+
+## 11. ChannelService ConnectRPC（L3 conversation 域 F，LOBE-776）
+
+### 11.1 文件与挂载
+
+- `proto/lobehub/v1/conversation/channel.proto` 定义独立 `ChannelService`（31 个 unary
+  RPC）与 Channel 域消息/枚举；`gen/go`（pb+grpc+connect）、`gen/rust`（prost+tonic）、
+  `gen/ts`（pb+connect）生成物随提交，`make gen-check` 零差异。既有
+  `ConversationService` 65 RPC 与 `TrashService` 6 RPC 行为不变。
+- `channel_handler.go`：`ChannelHandler` 实现生成的 `ChannelServiceHandler`，
+  `NewChannelHandler(db)`、`Handler`/`Mount` 挂载
+  `/lobehub.v1.conversation.ChannelService/*`；每请求从 `kernel.ActorContext` 构造
+  scoped `store.ChannelStore` 并经 `app.ChannelService` 调用。
+- `channel_mapping.go`：proto ↔ store 映射（Channel/Member/Message/Thread/Reaction/
+  Pin/Favorite 全列、创建输入、tri-state patch、query 参数、JSONB Struct/JSON array、
+  timestamp 校验、分页/limit 限额与枚举双向转换）。
+- `channel_errors.go`：store sentinel → Connect 码（固定安全文案，不转发 SQL/绑定值/
+  cause）。
+
+| RPC 组 | RPC | 行为 / 说明 |
+| --- | --- | --- |
+| channel | `CreateChannel`/`GetChannel`/`ListChannels`/`UpdateChannel`/`DeleteChannel`/`RestoreChannel`/`PurgeChannel` | 创建自动写 caller owner 成员；列表支持 visibility/status/project/agent/memberRole 过滤与 current/pageSize（max 100）；更新/软删/恢复/purge 需 owner/admin 或 owner；direct 频道强制 private；缺失引用 NotFound，唯一冲突 AlreadyExists，非成员/跨域 NotFound，角色不足 PermissionDenied |
+| member | `AddChannelMember`/`GetChannelMember`/`ListChannelMembers`/`UpdateChannelMember`/`RemoveChannelMember` | 增/改/删需 owner/admin（仅 owner 可授 owner）；个人字段可自助；成员过滤 actorType/role/status + 分页；移除/重激活保留成员行；last active owner 守卫 |
+| message | `CreateChannelMessage`/`GetChannelMessage`/`ListChannelMessages`/`UpdateChannelMessage`/`DeleteChannelMessage` | 发送方固定为 actor（user）；sequence 在 channel 行锁下递增；requestKey 冲突 AlreadyExists；列表支持 thread 三态/kind/userId/agentId/routingStatus/beforeSequence/limit（1..200）；编辑/删除需作者或 owner/admin；archived 频道发送 FailedPrecondition；删除根消息级联 thread/thread 消息/reaction/pin 且 favorite SET NULL |
+| thread | `CreateChannelThread`/`GetChannelThread`/`ListChannelThreads`/`UpdateChannelThread`/`DeleteChannelThread` | root 必须属于同频道消息且 live thread 每 root 唯一；归档 thread 拒绝回复 FailedPrecondition；更新/软删需创建者或 owner/admin |
+| reaction | `AddChannelMessageReaction`/`RemoveChannelMessageReaction`/`ListChannelMessageReactions` | 以 caller 活跃成员身份写入/删除 emoji；重复 reaction AlreadyExists；移除不存在/越域 NotFound |
+| pin | `PinChannelMessage`/`UnpinChannelMessage`/`ListChannelMessagePins` | 仅主时间线消息可 pin；每频道上限 5（FailedPrecondition），重复 pin AlreadyExists；列表按 pinned_at 升序 |
+| favorite | `FavoriteChannelMessage`/`DeleteChannelMessageFavorite`/`ListChannelMessageFavorites` | 服务端生成消息快照（channelTitle/content/kind/sequence/metadata 等）；按 user_id 隔离；重复 favorite AlreadyExists；删除/列表仅本人可见；频道 purge 后仍可读快照 |
+
+### 11.2 Actor、作用域与错误码
+
+- 31 个 RPC 先 `resolveActor`：缺失 actor、anonymous、无 UserID 或非法 principal →
+  Unauthenticated `"authentication required"`；nil DB → Internal `"internal error"`。
+  请求体不包含 caller user/workspace；`X-User-Id`/`X-Workspace-Id` 伪造头无效。
+- personal actor 仅访问 `workspace_id IS NULL` 的频道，workspace actor 仅访问同
+  workspace 频道；每个频道操作还要求 active user 成员。非成员/跨域/隐藏统一 NotFound；
+  成员存在但角色不足 PermissionDenied；archived channel/thread、pin 超限
+  FailedPrecondition；唯一冲突 AlreadyExists；缺失引用/成员/thread/reply NotFound；
+  参数/枚举/分页/limit/清空 NOT NULL 字段等 InvalidArgument。
+- 映射：Channel 全列；ChannelMember 全列（含 config/metadata/pinned/hidden/section/
+  lastReadSequence/version/remark/nickname）；ChannelMessage 全列（mentions/
+  recipientMemberIds/requestKey/routing*/metadata/version）；ChannelThread 全列
+  （followerMemberIds/metadata/isDeleted/status/version/createdByUserId）；Reaction/Pin/
+  Favorite 全列（favorite snapshot → Struct）。未知存储枚举/非法 timestamp 映射失败返回
+  通用 Internal。
+- Handler 参数校验：nil request/input/value、空 id/channelId/memberId/messageId/
+  threadId、空 title/content/emoji、未知/UNSPECIFIED 枚举、current<0、pageSize 不在
+  1..100、limit 不在 1..200、Nullable 清空 NOT NULL 字段（status/visibility/kind/
+  description/pinned/hidden）等 → InvalidArgument 固定安全文案，不泄露 SQL/store cause。
+
+### 11.3 真实 PG 测试与缺口
+
+- `channel_handler_auth_test.go`：31 RPC 缺失 actor/匿名 → Unauthenticated；nil DB →
+  通用 Internal；48 项非法参数矩阵 → InvalidArgument 且不泄露内部细节。
+- `channel_handler_pg_test.go`：真实 PG 全流程（频道 CRUD/过滤/分页/归档/软删/恢复/
+  purge、owner/admin/member 权限、成员加入/提升/退出/再激活/过滤、伪造头无效、
+  personal/workspace 隔离、direct 约束与缺失引用、消息 sequence/requestKey 冲突/编辑
+  归属/删除、thread 创建/归档拦截/软删、reaction、pin 上限 5、favorite 快照/用户隔离、
+  删除 root 级联与 purge 后 favorite 保留）。
+- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 `ChannelService`；无实时
+  WebSocket/SSE 推送、gateway 连接、`channel_jobs` 路由执行、`channel_sections`/
+  `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
+  AgentRuntime；未实现 Agent 身份发消息/回复、workspace 成员/RBAC 校验、统一跨域
+  TrashService 的 channel 注册。

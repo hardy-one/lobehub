@@ -575,9 +575,16 @@ type FileDeleteOptions struct {
     RestrictToCreator bool   // 对齐 deleteMany 的 restrictToCreator
 }
 
+type FileObjectDeleter interface {
+    DeleteFileObject(ctx context.Context, storedURL string) error
+}
+
+type ObjectCleanupError struct { Err error } // Error() 固定文案；Unwrap() 暴露原因
+
 type FileHardDeleteOptions struct {
-    RestrictToCreator bool   // workspace 批量硬删仅限本人创建的行
-    RemoveGlobalFile  *bool  // nil → true；false 保留 global_files
+    RestrictToCreator bool              // workspace 批量硬删仅限本人创建的行
+    RemoveGlobalFile  *bool             // nil → true；false 保留 global_files
+    ObjectDeleter     FileObjectDeleter // 非 nil 时在事务提交前删除 Released 行对应对象
 }
 
 type FileHardDeleteResult struct {
@@ -648,7 +655,10 @@ func (s *FileWriteStore) QueryFiles(ctx context.Context, params QueryFilesParams
   `knowledge_base_files` / `file_shares` / `files_to_sessions` / `messages_files` 等并置空
   `file_uploads.file_id`），最后在 `RemoveGlobalFile` 默认 true 时删除无剩余文件且无
   `custom_emojis` 引用的 `global_files`。结果返回 `Deleted` / `GlobalFilesDeleted` /
-  `Released`（可交调用方清理存储对象的行）；实际 S3 删除仍在调用方/后续层。
+  `Released`（其 backing object 已无数据库引用的行）。传入 `ObjectDeleter` 时，store 在事务提交前
+  对 `Released` 行的 `files.url` 去重后逐个调用 `DeleteFileObject`（`internal://` / 外部 URL / 空值
+  的跳过规则由 adapter 决定）；任一调用失败会回滚整个事务并返回 `*ObjectCleanupError`，使行与对象
+  保持可重试。`ObjectDeleter == nil` 时保持旧行为，仅返回 `Released` 供调用方清理。
 - `QueryFiles` 对齐 `FileModel.query` 核心列表谓词：scope + `is_deleted IS NOT TRUE` +
   `libraryVisibleFile(source, metadata) OR ownChatAttachment(source, user_id, caller)`（隐藏 source
   仅本人 `chat-attachment` 可见，`agentShare` 恒排除）+ 分类 / 名称 / visibility / 排序；额外提供
@@ -1680,6 +1690,7 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
 | `TestFileWriteStoreHardDeleteCascadeAndGlobalFiles`    | 软删保留行与 KB link；`HardDeleteFile` 物理删文件 + KB link FK 级联 + chunks/embeddings/document\_chunks/file\_chunks + 镜像 `source_type='file'` 文档 + `async_tasks` + unreferenced `global_files`；非 file 文档 `file_id` 置空、`file_uploads.file_id` 置空；`Released` 仅含 global object 被回收的行；共享 hash 在仍有现存行时保留、custom emoji 引用时保留；批量硬删去重 / 缺失忽略 / 两个共享文件最后删除才回收 global；无 hash 文件不回收 global |
 | `TestFileWriteStoreHardDeleteScopeAndGlobalFileOption` | personal / workspace / 跨 workspace / 他人 private / agentShare / 已软删隔离；`RemoveGlobalFile=false` 保留 global 且 `Released` 空；`RestrictToCreator` 只删本人行，非限制 workspace 成员可删可见 public 行；owner 可删本人 private |
 | `TestFileWriteStoreHardDeleteNilDBAndContext`          | nil store / nil DB → `ErrNilDB`；空批量短路不查库（关闭连接池）；取消 context → `context.Canceled` 且不删行                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `TestFileWriteStoreHardDeleteObjectDeleterTransactionBoundary` | `ObjectDeleter` 失败返回 `*ObjectCleanupError`（固定安全消息）并回滚 files / global_files；重试成功；批量 `Released` 相同 URL 去重后只删一次；`RemoveGlobalFile=false` 不调用 deleter 且保留 global；`internal://` 等 URL 由 adapter 决定跳过 |
 
 ## 7. 明确未做 / 已知差异与限制
 
@@ -1990,7 +2001,8 @@ B = `document_breadcrumb.go` + `document_breadcrumb_test.go`（祖先链 CTE / �
     `is_deleted = true` + `deleted_at = Clock`（`trashStamp` 契约），不改 `updated_at`、不物理删除、
     不级联上述关联与 S3 对象），LOBE-754 新增 `HardDeleteFile` / `HardDeleteFiles` 对齐基线级联。
     软删行保留数据，`FileStore{IncludeTrashed: true}` 可读回；本层仍不提供回收站 restore / purge /
-    `trash_items` 登记。硬删只返回需调用方清理的 `Released` 行，不执行实际 S3 删除。
+    `trash_items` 登记。硬删在传入 `FileHardDeleteOptions.ObjectDeleter` 时于事务提交前删除
+    `Released` 行对应对象（失败回滚可重试）；未传 deleter 时仅返回 `Released` 行。
 74. **写路径套用 ordinary `agentShare` provenance，比基线 `update` 更严**：基线 `FileModel.update`
     只套 `ownership()`（含 `is_deleted IS NOT TRUE`，但不排除 `agentShare`）；本层
     `UpdateFile` / `DeleteFile` / `DeleteFiles` 为与 `FileStore` ordinary scope 一致，额外排除

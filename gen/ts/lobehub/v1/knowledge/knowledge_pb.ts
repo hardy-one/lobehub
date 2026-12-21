@@ -1193,6 +1193,8 @@ export class Document extends Message<Document> {
   filename?: string;
 
   /**
+   * Stored source. GetDocument resolves file-backed sources to an access URL.
+   *
    * @generated from field: string source = 13;
    */
   source = "";

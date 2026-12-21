@@ -1411,19 +1411,20 @@ func (x *KnowledgeBaseFile) GetCreatedAt() *timestamppb.Timestamp {
 // and editor_data keep JSON presence: nil => unset, non-nil map (including
 // `{}`) => a Struct message. pages is a JSON array value.
 type Document struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	KnowledgeBaseId  *string                `protobuf:"bytes,2,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3,oneof" json:"knowledge_base_id,omitempty"`
-	ParentId         *string                `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
-	FileId           *string                `protobuf:"bytes,4,opt,name=file_id,json=fileId,proto3,oneof" json:"file_id,omitempty"`
-	FileType         string                 `protobuf:"bytes,5,opt,name=file_type,json=fileType,proto3" json:"file_type,omitempty"`
-	UserId           string                 `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	WorkspaceId      *string                `protobuf:"bytes,7,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
-	Visibility       DocumentVisibility     `protobuf:"varint,8,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.DocumentVisibility" json:"visibility,omitempty"`
-	Title            *string                `protobuf:"bytes,9,opt,name=title,proto3,oneof" json:"title,omitempty"`
-	Description      *string                `protobuf:"bytes,10,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Content          *string                `protobuf:"bytes,11,opt,name=content,proto3,oneof" json:"content,omitempty"`
-	Filename         *string                `protobuf:"bytes,12,opt,name=filename,proto3,oneof" json:"filename,omitempty"`
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	KnowledgeBaseId *string                `protobuf:"bytes,2,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3,oneof" json:"knowledge_base_id,omitempty"`
+	ParentId        *string                `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	FileId          *string                `protobuf:"bytes,4,opt,name=file_id,json=fileId,proto3,oneof" json:"file_id,omitempty"`
+	FileType        string                 `protobuf:"bytes,5,opt,name=file_type,json=fileType,proto3" json:"file_type,omitempty"`
+	UserId          string                 `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	WorkspaceId     *string                `protobuf:"bytes,7,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Visibility      DocumentVisibility     `protobuf:"varint,8,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.DocumentVisibility" json:"visibility,omitempty"`
+	Title           *string                `protobuf:"bytes,9,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Description     *string                `protobuf:"bytes,10,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Content         *string                `protobuf:"bytes,11,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	Filename        *string                `protobuf:"bytes,12,opt,name=filename,proto3,oneof" json:"filename,omitempty"`
+	// Stored source. GetDocument resolves file-backed sources to an access URL.
 	Source           string                 `protobuf:"bytes,13,opt,name=source,proto3" json:"source,omitempty"`
 	SourceType       string                 `protobuf:"bytes,14,opt,name=source_type,json=sourceType,proto3" json:"source_type,omitempty"`
 	ClientId         *string                `protobuf:"bytes,15,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`

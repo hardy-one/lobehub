@@ -35,8 +35,10 @@ const (
 //
 // It reserves a storage pathname, issues presigned single or multipart upload
 // credentials, tracks the reservation state machine, and atomically creates
-// public.files metadata when an upload completes. Object bytes travel directly
-// to S3; this service does not stream upload bodies.
+// public.files metadata when an upload completes. Object bytes normally travel
+// directly to S3 through the presigned URL; CompleteUpload can also write an
+// optional content payload through the server-side object storage adapter for
+// callers that cannot upload directly.
 //
 // Every RPC derives user_id and workspace_id exclusively from the verified
 // kernel.ActorContext injected by the edge authn layer.
@@ -52,7 +54,10 @@ type UploadServiceClient interface {
 	UpdateUploadPart(ctx context.Context, in *UpdateUploadPartRequest, opts ...grpc.CallOption) (*UpdateUploadPartResponse, error)
 	// Finalizes the uploaded object, verifies its size, and atomically creates
 	// the files metadata row and settled upload state. Repeating CompleteUpload
-	// for a settled upload returns the existing file without a duplicate.
+	// for a settled upload returns the existing file without a duplicate. When
+	// content is supplied for a single upload, the object is written through
+	// the configured object storage adapter before settlement; a write failure
+	// leaves the reservation active and creates no file metadata.
 	CompleteUpload(ctx context.Context, in *CompleteUploadRequest, opts ...grpc.CallOption) (*CompleteUploadResponse, error)
 	// Aborts an active upload, removes its multipart/uploaded object, and marks
 	// the reservation released. Terminal releases are idempotent; settled uploads
@@ -138,8 +143,10 @@ func (c *uploadServiceClient) ListUploads(ctx context.Context, in *ListUploadsRe
 //
 // It reserves a storage pathname, issues presigned single or multipart upload
 // credentials, tracks the reservation state machine, and atomically creates
-// public.files metadata when an upload completes. Object bytes travel directly
-// to S3; this service does not stream upload bodies.
+// public.files metadata when an upload completes. Object bytes normally travel
+// directly to S3 through the presigned URL; CompleteUpload can also write an
+// optional content payload through the server-side object storage adapter for
+// callers that cannot upload directly.
 //
 // Every RPC derives user_id and workspace_id exclusively from the verified
 // kernel.ActorContext injected by the edge authn layer.
@@ -155,7 +162,10 @@ type UploadServiceServer interface {
 	UpdateUploadPart(context.Context, *UpdateUploadPartRequest) (*UpdateUploadPartResponse, error)
 	// Finalizes the uploaded object, verifies its size, and atomically creates
 	// the files metadata row and settled upload state. Repeating CompleteUpload
-	// for a settled upload returns the existing file without a duplicate.
+	// for a settled upload returns the existing file without a duplicate. When
+	// content is supplied for a single upload, the object is written through
+	// the configured object storage adapter before settlement; a write failure
+	// leaves the reservation active and creates no file metadata.
 	CompleteUpload(context.Context, *CompleteUploadRequest) (*CompleteUploadResponse, error)
 	// Aborts an active upload, removes its multipart/uploaded object, and marks
 	// the reservation released. Terminal releases are idempotent; settled uploads

@@ -65,7 +65,10 @@ type UploadServiceClient interface {
 	UpdateUploadPart(context.Context, *connect.Request[knowledge.UpdateUploadPartRequest]) (*connect.Response[knowledge.UpdateUploadPartResponse], error)
 	// Finalizes the uploaded object, verifies its size, and atomically creates
 	// the files metadata row and settled upload state. Repeating CompleteUpload
-	// for a settled upload returns the existing file without a duplicate.
+	// for a settled upload returns the existing file without a duplicate. When
+	// content is supplied for a single upload, the object is written through
+	// the configured object storage adapter before settlement; a write failure
+	// leaves the reservation active and creates no file metadata.
 	CompleteUpload(context.Context, *connect.Request[knowledge.CompleteUploadRequest]) (*connect.Response[knowledge.CompleteUploadResponse], error)
 	// Aborts an active upload, removes its multipart/uploaded object, and marks
 	// the reservation released. Terminal releases are idempotent; settled uploads
@@ -178,7 +181,10 @@ type UploadServiceHandler interface {
 	UpdateUploadPart(context.Context, *connect.Request[knowledge.UpdateUploadPartRequest]) (*connect.Response[knowledge.UpdateUploadPartResponse], error)
 	// Finalizes the uploaded object, verifies its size, and atomically creates
 	// the files metadata row and settled upload state. Repeating CompleteUpload
-	// for a settled upload returns the existing file without a duplicate.
+	// for a settled upload returns the existing file without a duplicate. When
+	// content is supplied for a single upload, the object is written through
+	// the configured object storage adapter before settlement; a write failure
+	// leaves the reservation active and creates no file metadata.
 	CompleteUpload(context.Context, *connect.Request[knowledge.CompleteUploadRequest]) (*connect.Response[knowledge.CompleteUploadResponse], error)
 	// Aborts an active upload, removes its multipart/uploaded object, and marks
 	// the reservation released. Terminal releases are idempotent; settled uploads

@@ -345,3 +345,105 @@ func TestFileWriteStoreHardDeleteNilDBAndContext(t *testing.T) {
 		t.Fatalf("canceled hard delete removed the row")
 	}
 }
+
+type recordingFileObjectDeleter struct {
+	urls    []string
+	failURL string
+	failErr error
+}
+
+func (d *recordingFileObjectDeleter) DeleteFileObject(
+	_ context.Context,
+	storedURL string,
+) error {
+	if d.failURL != "" && storedURL == d.failURL {
+		return d.failErr
+	}
+	d.urls = append(d.urls, storedURL)
+	return nil
+}
+
+func TestFileWriteStoreHardDeleteObjectDeleterTransactionBoundary(t *testing.T) {
+	resetDatabase(t)
+	insertUser(t, "alice")
+	insertGlobalFile(t, "hash_obj_a", "alice")
+	insertGlobalFile(t, "hash_obj_b", "alice")
+	insertGlobalFile(t, "hash_obj_shared", "alice")
+	insertGlobalFile(t, "hash_obj_internal", "alice")
+	insertFileRow(t, fileFixture{
+		ID: "file_obj_a", UserID: "alice", FileHash: "hash_obj_a", URL: "files/a.txt",
+	})
+	insertFileRow(t, fileFixture{
+		ID: "file_obj_b", UserID: "alice", FileHash: "hash_obj_b", URL: "files/b.txt",
+	})
+	insertFileRow(t, fileFixture{
+		ID: "file_obj_shared_1", UserID: "alice", FileHash: "hash_obj_shared", URL: "files/shared.txt",
+	})
+	insertFileRow(t, fileFixture{
+		ID: "file_obj_shared_2", UserID: "alice", FileHash: "hash_obj_shared", URL: "files/shared.txt",
+	})
+	insertFileRow(t, fileFixture{
+		ID: "file_obj_internal", UserID: "alice", FileHash: "hash_obj_internal", URL: "internal://doc_1",
+	})
+
+	ctx := testContext(t)
+	alice := newFileWriteStore("alice", nil, nil)
+	deleter := &recordingFileObjectDeleter{
+		failURL: "files/a.txt",
+		failErr: errors.New("storage unavailable"),
+	}
+	_, err := alice.HardDeleteFile(ctx, "file_obj_a", store.FileHardDeleteOptions{
+		ObjectDeleter: deleter,
+	})
+	var cleanupErr *store.ObjectCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("HardDeleteFile object failure = %v, want ObjectCleanupError", err)
+	}
+	if cleanupErr.Error() != "knowledge/store: delete released file object" {
+		t.Fatalf("ObjectCleanupError message = %q", cleanupErr.Error())
+	}
+	if count := countRows(t, "files", "id = 'file_obj_a'"); count != 1 {
+		t.Fatalf("failed object cleanup left %d file rows, want 1", count)
+	}
+	if count := countRows(t, "global_files", "hash_id = 'hash_obj_a'"); count != 1 {
+		t.Fatalf("failed object cleanup left %d global rows, want 1", count)
+	}
+
+	deleter.failURL = ""
+	result, err := alice.HardDeleteFile(ctx, "file_obj_a", store.FileHardDeleteOptions{
+		ObjectDeleter: deleter,
+	})
+	if err != nil || result.Deleted != 1 ||
+		!slices.Equal(deleter.urls, []string{"files/a.txt"}) {
+		t.Fatalf("HardDeleteFile retry = (%+v, %v), deleted urls=%v", result, err, deleter.urls)
+	}
+
+	// Batch release deduplicates identical object URLs and passes internal
+	// document sources through for the adapter to skip.
+	deleter.urls = nil
+	batch, err := alice.HardDeleteFiles(ctx, []string{
+		"file_obj_b", "file_obj_shared_1", "file_obj_shared_2",
+	}, store.FileHardDeleteOptions{ObjectDeleter: deleter})
+	if err != nil || batch.Deleted != 3 || len(batch.Released) != 3 {
+		t.Fatalf("HardDeleteFiles batch = (%+v, %v)", batch, err)
+	}
+	slices.Sort(deleter.urls)
+	if !slices.Equal(deleter.urls, []string{"files/b.txt", "files/shared.txt"}) {
+		t.Fatalf("deleted object urls = %v", deleter.urls)
+	}
+
+	deleter.urls = nil
+	removeFalse := false
+	internalResult, err := alice.HardDeleteFile(ctx, "file_obj_internal", store.FileHardDeleteOptions{
+		RemoveGlobalFile: &removeFalse,
+		ObjectDeleter:    deleter,
+	})
+	if err != nil || internalResult.Deleted != 1 || len(internalResult.Released) != 0 ||
+		len(deleter.urls) != 0 {
+		t.Fatalf("RemoveGlobalFile=false = (%+v, %v), deleted urls=%v",
+			internalResult, err, deleter.urls)
+	}
+	if count := countRows(t, "global_files", "hash_id = 'hash_obj_internal'"); count != 1 {
+		t.Fatalf("RemoveGlobalFile=false global rows = %d, want 1", count)
+	}
+}

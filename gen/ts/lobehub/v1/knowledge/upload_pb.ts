@@ -668,6 +668,21 @@ export class CompleteUploadRequest extends Message<CompleteUploadRequest> {
    */
   embeddingTaskId?: string;
 
+  /**
+   * Optional object bytes written server-side for a single upload. The length
+   * must equal the reserved size. Unset keeps the presigned-upload flow.
+   *
+   * @generated from field: optional bytes content = 18;
+   */
+  content?: Uint8Array;
+
+  /**
+   * Optional object Content-Type used with a server-side content write.
+   *
+   * @generated from field: optional string content_type = 19;
+   */
+  contentType?: string;
+
   constructor(data?: PartialMessage<CompleteUploadRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -693,6 +708,8 @@ export class CompleteUploadRequest extends Message<CompleteUploadRequest> {
     { no: 15, name: "knowledge_base_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
     { no: 16, name: "chunk_task_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
     { no: 17, name: "embedding_task_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 18, name: "content", kind: "scalar", T: 12 /* ScalarType.BYTES */, opt: true },
+    { no: 19, name: "content_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompleteUploadRequest {

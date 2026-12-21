@@ -83,7 +83,11 @@ type KnowledgeServiceClient interface {
 	RemoveFilesFromKnowledgeBase(ctx context.Context, in *RemoveFilesFromKnowledgeBaseRequest, opts ...grpc.CallOption) (*RemoveFilesFromKnowledgeBaseResponse, error)
 	// Returns one document visible in the caller's scope with its complete
 	// content and editor state (baseline getDocumentById). Missing,
-	// soft-deleted or out-of-scope rows return NotFound.
+	// soft-deleted or out-of-scope rows return NotFound. For file-backed
+	// documents (source_type=file or file_id set) whose stored source is not an
+	// absolute http(s) URL, the returned document.source is resolved through
+	// the configured FileURLAccessor (proxy or presigned URL), matching the
+	// baseline.
 	GetDocument(ctx context.Context, in *GetDocumentRequest, opts ...grpc.CallOption) (*GetDocumentResponse, error)
 	// Lists reverse-chronological history versions for a visible document
 	// (baseline listDocumentHistory), optionally including the synthetic head.
@@ -405,7 +409,11 @@ type KnowledgeServiceServer interface {
 	RemoveFilesFromKnowledgeBase(context.Context, *RemoveFilesFromKnowledgeBaseRequest) (*RemoveFilesFromKnowledgeBaseResponse, error)
 	// Returns one document visible in the caller's scope with its complete
 	// content and editor state (baseline getDocumentById). Missing,
-	// soft-deleted or out-of-scope rows return NotFound.
+	// soft-deleted or out-of-scope rows return NotFound. For file-backed
+	// documents (source_type=file or file_id set) whose stored source is not an
+	// absolute http(s) URL, the returned document.source is resolved through
+	// the configured FileURLAccessor (proxy or presigned URL), matching the
+	// baseline.
 	GetDocument(context.Context, *GetDocumentRequest) (*GetDocumentResponse, error)
 	// Lists reverse-chronological history versions for a visible document
 	// (baseline listDocumentHistory), optionally including the synthetic head.

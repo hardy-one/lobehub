@@ -36,7 +36,10 @@ service FileService {
 
   // Deletes one visible live ordinary file. The default mode is the baseline
   // physical delete with chunk/mirror-document/task/global-file cascades;
-  // SOFT stamps is_deleted + deleted_at instead.
+  // SOFT stamps is_deleted + deleted_at instead. When object storage is
+  // configured, the backing objects of released rows are deleted inside the
+  // hard-delete transaction; a delete failure rolls the database changes back
+  // so the operation can be retried.
   rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
 
   // Batch form of DeleteFile. Duplicate ids are collapsed. The baseline
@@ -192,8 +195,9 @@ message DeleteFileRequest {
 message DeleteFileResponse {
   int64 deleted = 1;
   int64 global_files_deleted = 2;
-  // Rows whose backing object no longer has a database reference. Stored
-  // object deletion is outside this RPC.
+  // Rows whose backing object no longer has a database reference. The stored
+  // object is removed when object storage is configured; otherwise callers
+  // may remove it from the returned url.
   repeated ReleasedFileObject released_objects = 3;
 }
 
@@ -210,8 +214,9 @@ message DeleteFilesRequest {
 message DeleteFilesResponse {
   int64 deleted = 1;
   int64 global_files_deleted = 2;
-  // Rows whose backing object no longer has a database reference. Stored
-  // object deletion is outside this RPC.
+  // Rows whose backing object no longer has a database reference. The stored
+  // object is removed when object storage is configured; otherwise callers
+  // may remove it from the returned url.
   repeated ReleasedFileObject released_objects = 3;
 }
 

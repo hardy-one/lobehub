@@ -68,7 +68,10 @@ type FileServiceClient interface {
 	UpdateFile(context.Context, *connect.Request[knowledge.UpdateFileRequest]) (*connect.Response[knowledge.UpdateFileResponse], error)
 	// Deletes one visible live ordinary file. The default mode is the baseline
 	// physical delete with chunk/mirror-document/task/global-file cascades;
-	// SOFT stamps is_deleted + deleted_at instead.
+	// SOFT stamps is_deleted + deleted_at instead. When object storage is
+	// configured, the backing objects of released rows are deleted inside the
+	// hard-delete transaction; a delete failure rolls the database changes back
+	// so the operation can be retried.
 	DeleteFile(context.Context, *connect.Request[knowledge.DeleteFileRequest]) (*connect.Response[knowledge.DeleteFileResponse], error)
 	// Batch form of DeleteFile. Duplicate ids are collapsed. The baseline
 	// physical mode accepts restrict_to_creator and remove_global_file.
@@ -199,7 +202,10 @@ type FileServiceHandler interface {
 	UpdateFile(context.Context, *connect.Request[knowledge.UpdateFileRequest]) (*connect.Response[knowledge.UpdateFileResponse], error)
 	// Deletes one visible live ordinary file. The default mode is the baseline
 	// physical delete with chunk/mirror-document/task/global-file cascades;
-	// SOFT stamps is_deleted + deleted_at instead.
+	// SOFT stamps is_deleted + deleted_at instead. When object storage is
+	// configured, the backing objects of released rows are deleted inside the
+	// hard-delete transaction; a delete failure rolls the database changes back
+	// so the operation can be retried.
 	DeleteFile(context.Context, *connect.Request[knowledge.DeleteFileRequest]) (*connect.Response[knowledge.DeleteFileResponse], error)
 	// Batch form of DeleteFile. Duplicate ids are collapsed. The baseline
 	// physical mode accepts restrict_to_creator and remove_global_file.

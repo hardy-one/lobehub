@@ -129,7 +129,11 @@ type KnowledgeServiceClient interface {
 	RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error)
 	// Returns one document visible in the caller's scope with its complete
 	// content and editor state (baseline getDocumentById). Missing,
-	// soft-deleted or out-of-scope rows return NotFound.
+	// soft-deleted or out-of-scope rows return NotFound. For file-backed
+	// documents (source_type=file or file_id set) whose stored source is not an
+	// absolute http(s) URL, the returned document.source is resolved through
+	// the configured FileURLAccessor (proxy or presigned URL), matching the
+	// baseline.
 	GetDocument(context.Context, *connect.Request[knowledge.GetDocumentRequest]) (*connect.Response[knowledge.GetDocumentResponse], error)
 	// Lists reverse-chronological history versions for a visible document
 	// (baseline listDocumentHistory), optionally including the synthetic head.
@@ -496,7 +500,11 @@ type KnowledgeServiceHandler interface {
 	RemoveFilesFromKnowledgeBase(context.Context, *connect.Request[knowledge.RemoveFilesFromKnowledgeBaseRequest]) (*connect.Response[knowledge.RemoveFilesFromKnowledgeBaseResponse], error)
 	// Returns one document visible in the caller's scope with its complete
 	// content and editor state (baseline getDocumentById). Missing,
-	// soft-deleted or out-of-scope rows return NotFound.
+	// soft-deleted or out-of-scope rows return NotFound. For file-backed
+	// documents (source_type=file or file_id set) whose stored source is not an
+	// absolute http(s) URL, the returned document.source is resolved through
+	// the configured FileURLAccessor (proxy or presigned URL), matching the
+	// baseline.
 	GetDocument(context.Context, *connect.Request[knowledge.GetDocumentRequest]) (*connect.Response[knowledge.GetDocumentResponse], error)
 	// Lists reverse-chronological history versions for a visible document
 	// (baseline listDocumentHistory), optionally including the synthetic head.

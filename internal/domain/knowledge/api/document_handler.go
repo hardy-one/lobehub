@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	knowledgev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
@@ -112,7 +114,58 @@ func (h *KnowledgeBaseHandler) GetDocument(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, internalError()
 	}
+	if documentSourceNeedsResolution(rec) {
+		resolved, resolveErr := h.resolveDocumentSource(ctx, *rec)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		document.Source = resolved
+	}
 	return connect.NewResponse(&knowledgev1.GetDocumentResponse{Document: document}), nil
+}
+
+// documentSourceNeedsResolution mirrors the baseline getDocumentById guard:
+// only file-backed documents whose stored source is not an absolute http(s)
+// URL are resolved through the file URL accessor.
+func documentSourceNeedsResolution(rec *store.DocumentRecord) bool {
+	if rec == nil || rec.Source == "" {
+		return false
+	}
+	if rec.SourceType != "file" && rec.FileID == "" {
+		return false
+	}
+	lower := strings.ToLower(rec.Source)
+	return !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://")
+}
+
+// resolveDocumentSource mirrors FileService.getFileAccessUrl({ fileId, id,
+// url }) for a document source: production callers receive the /f/{id} proxy
+// URL using file_id (falling back to the document id); development callers
+// receive the public or SigV4 presigned URL for the stored key.
+func (h *KnowledgeBaseHandler) resolveDocumentSource(
+	ctx context.Context,
+	rec store.DocumentRecord,
+) (string, error) {
+	if h == nil || h.urlAccessor == nil {
+		return "", newConnectError(
+			connect.CodeFailedPrecondition, "object storage is not configured",
+		)
+	}
+	fileID := rec.FileID
+	if fileID == "" {
+		fileID = rec.ID
+	}
+	resolved, err := h.urlAccessor.GetFileAccessURL(ctx, core.AttachmentFileRecord{
+		ID:       fileID,
+		FileType: rec.FileType,
+		Name:     rec.Filename,
+		URL:      rec.Source,
+		Metadata: rec.Metadata,
+	})
+	if err != nil {
+		return "", mapFileURLError(err)
+	}
+	return resolved, nil
 }
 
 // ListDocumentHistory returns a reverse-chronological page of history for a

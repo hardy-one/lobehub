@@ -1091,6 +1091,7 @@ type ObjectStorage interface {
   与分页 ListParts、预签名无网络且使用注入 clock、404 分类、500 脱敏、缺凭据/禁用错误、取消/超时、
   env 与 KeyVaults 凭据（含 session token），以及 fake 内存实现；
 - 缺口：不部署真实 S3 集群、不做 edge HTTP multipart 流式路由、病毒扫描或对象生命周期后台任务。
+  LOBE-791 已补充一次性清理函数 `SweepExpiredUploads`（见 §18），周期调度仍留给装配层。
 
 ## 16. LOBE-777 knowledge 入库管线 C：上传 Complete → Document → chunks
 
@@ -1306,3 +1307,48 @@ fake generator；OpenAI-compatible adapter 仅补充批量协议支持）、向�
 中间件（`checkEmbeddingUsage`）、用户记忆/Expertise 自动抽取、edge/cmd 装配；`file_chunks`
 仍不由 ingest 写入（embedding 源为 `document_chunks`，缺失时回退 `file_chunks`）；取消的
 in-flight DB 写入依赖 PostgreSQL 事务回滚，未额外实现 30s in-flight grace 等待。
+
+## 18. LOBE-791：对象写入/删除闭环与过期上传清理
+
+新增 `upload_object_store.go` / `upload_object_store_test.go`，把对象存储端口接到
+`CompleteUpload`、`FileService` 硬删与过期上传清理：
+
+```go
+func StoredObjectKey(storedURL string) (string, bool)
+func (s *S3ObjectStorage) ResolveObjectKey(storedURL string) (string, bool)
+
+type FileObjectDeleter struct{ ... }
+func NewFileObjectDeleter(objectStorage ObjectStorage) *FileObjectDeleter
+func (d *FileObjectDeleter) DeleteFileObject(ctx context.Context, storedURL string) error
+
+func WriteUploadObject(ctx, objectStorage, pathname, content []byte, contentType string) error
+func DeleteUploadObject(ctx, objectStorage, pathname, multipartUploadID string) error
+
+type UploadSweepOptions struct {
+    BatchSize         int
+    Clock             func() time.Time
+    SessionTTL        time.Duration
+    CleanupLease      time.Duration
+    TerminalRetention time.Duration
+}
+func WithUploadSweepClock(clock func() time.Time) UploadSweepOption
+type UploadSweepResult struct { Claimed, Expired, Failed int; Deleted int64 }
+func SweepExpiredUploads(ctx, db, actor app.Actor, objectStorage ObjectStorage, opts ...UploadSweepOption) (UploadSweepResult, error)
+```
+
+- `StoredObjectKey` / `S3ObjectStorage.ResolveObjectKey`：把 `files.url` 归一为对象 key；跳过
+  空值、`internal://`、`/f/{id}` 代理 URL 与不属于当前 bucket/endpoint 的外部 URL，避免硬删
+  误删外部站点路径。
+- `FileObjectDeleter` 实现 `store.FileObjectDeleter`，供 `FileWriteStore.HardDeleteFile(s)` 在
+  事务提交前调用；`ErrObjectStorageDisabled` 与已缺失对象按幂等 no-op 处理（无托管对象存储时
+  退化为 DB-only 删除），凭据缺失/网络失败原样返回由 API 映射为明确错误。
+- `WriteUploadObject` 通过 `ObjectStorage.PutObject` 写入 `CompleteUploadRequest.content`，
+  `DeleteUploadObject` 复用 `AbortUpload` / `SweepExpiredUploads` 的 multipart abort + object
+  delete 逻辑（缺失 multipart/object 幂等忽略）。
+- `SweepExpiredUploads` 镜像基线 `sweepFileUploads`：按 actor scope `ClaimExpired` → 删除
+  multipart/object → `MarkExpired` → `DeleteTerminal`；单个清理失败保留 `cleaning` 并计入
+  `Failed`，lease 过期后下次 sweep 重试；无对象存储时 fail closed（`ErrObjectStorageDisabled`）。
+- 测试：`upload_object_store_test.go` 覆盖 URL→key 解析（path-style / virtual-host / 外部 URL /
+  proxy / internal）、`FileObjectDeleter`（跳过/幂等/失败/禁用）、真实 PG + in-memory 的
+  `SweepExpiredUploads`（过期单对象/multipart、非过期保留、stale cleaning、terminal 清理、失败
+  cleaning 重试、取消/无存储），以及真实 PG + httptest fake S3 的 DELETE 请求验证。

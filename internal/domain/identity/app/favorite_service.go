@@ -96,6 +96,9 @@ func mapFavoriteStoreError(operation string, err error) error {
 	if errors.Is(err, store.ErrFavoriteLimitReached) {
 		return badRequest("A sidebar holds at most 1000 favorites")
 	}
+	if errors.Is(err, store.ErrDataNotFound) {
+		return notFoundMessage("favorite not found")
+	}
 	if errors.Is(err, store.ErrDataInvalidArgument) {
 		return badRequest(strings.TrimPrefix(err.Error(), store.ErrDataInvalidArgument.Error()+": "))
 	}
@@ -314,4 +317,79 @@ func (s *FavoriteService) CountFavorites(ctx context.Context, actor FavoriteActo
 		return 0, mapFavoriteStoreError("count favorites", err)
 	}
 	return count, nil
+}
+
+// ReorderFavorites stores the caller's sidebar order.
+func (s *FavoriteService) ReorderFavorites(ctx context.Context, actor FavoriteActor, ids []string) error {
+	normalized, err := s.authorizeActor(ctx, actor)
+	if err != nil {
+		return err
+	}
+	if len(ids) > store.FavoriteLimit {
+		return badRequest("ids must contain at most 1000 entries")
+	}
+	for _, id := range ids {
+		if strings.TrimSpace(id) == "" {
+			return badRequest("id must be a valid uuid")
+		}
+		if _, parseErr := uuid.Parse(id); parseErr != nil {
+			return badRequest("id must be a valid uuid")
+		}
+	}
+	if err := s.storeFor(normalized).Reorder(ctx, ids); err != nil {
+		return mapFavoriteStoreError("reorder favorites", err)
+	}
+	return nil
+}
+
+// UpdateFavoriteInput carries one partial favorite update. Icon is tri-state:
+// Set=false leaves the column unchanged, Set=true with nil clears it, and
+// Set=true with a value sets it.
+type UpdateFavoriteInput struct {
+	ID    string
+	Icon  store.Optional[*string]
+	Path  store.Optional[string]
+	Title store.Optional[string]
+}
+
+// UpdateFavorite applies a partial update to one favorite in the caller's sidebar.
+func (s *FavoriteService) UpdateFavorite(ctx context.Context, actor FavoriteActor, input UpdateFavoriteInput) (*store.FavoriteRecord, error) {
+	normalized, err := s.authorizeActor(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(input.ID) == "" {
+		return nil, badRequest("id is required")
+	}
+	if _, parseErr := uuid.Parse(input.ID); parseErr != nil {
+		return nil, badRequest("id must be a valid uuid")
+	}
+	if !input.Icon.Set && !input.Path.Set && !input.Title.Set {
+		return nil, badRequest("value must contain at least one field")
+	}
+	params := store.FavoriteUpdateParams{ID: input.ID}
+	if input.Icon.Set {
+		if err := validateFavoriteIcon(input.Icon.Value); err != nil {
+			return nil, err
+		}
+		params.Icon = store.SetOptional(input.Icon.Value)
+	}
+	if input.Path.Set {
+		if err := validateFavoritePath(input.Path.Value); err != nil {
+			return nil, err
+		}
+		params.Path = store.SetOptional(input.Path.Value)
+	}
+	if input.Title.Set {
+		title, err := toFavoriteTitle(input.Title.Value)
+		if err != nil {
+			return nil, err
+		}
+		params.Title = store.SetOptional(title)
+	}
+	record, err := s.storeFor(normalized).Update(ctx, params)
+	if err != nil {
+		return nil, mapFavoriteStoreError("update favorite", err)
+	}
+	return record, nil
 }

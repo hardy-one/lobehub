@@ -408,3 +408,23 @@ func (s *OAuthServerService) ConsumeDeviceCode(
 	}
 	return rec, nil
 }
+
+// CleanupExpiredOAuthArtifacts deletes expired authorization-server artifacts
+// for the actor's user and workspace scope at the service clock.
+func (s *OAuthServerService) CleanupExpiredOAuthArtifacts(
+	ctx context.Context,
+	actor OAuthServerActor,
+) (*store.OAuthCleanupResult, error) {
+	normalized, err := s.authorize(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.storeFor(normalized).CleanupExpired(ctx)
+	if err != nil {
+		return nil, mapOAuthServerStoreError("cleanup expired oauth artifacts", "oauth artifact", err)
+	}
+	if err := oauthServerInternalIfNil("cleanup expired oauth artifacts", result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}

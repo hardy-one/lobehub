@@ -1912,6 +1912,43 @@ pub struct CountFavoritesResponse {
     #[prost(int64, tag="1")]
     pub count: i64,
 }
+/// FavoriteStringPatch is a tri-state patch for nullable text fields: absent
+/// message leaves the column unchanged, present message without value clears it
+/// to SQL NULL, and a present value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FavoriteStringPatch {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReorderFavoritesRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReorderFavoritesResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateFavoriteValue {
+    #[prost(message, optional, tag="1")]
+    pub icon: ::core::option::Option<FavoriteStringPatch>,
+    #[prost(string, optional, tag="2")]
+    pub path: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateFavoriteRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateFavoriteValue>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateFavoriteResponse {
+    #[prost(message, optional, tag="1")]
+    pub favorite: ::core::option::Option<Favorite>,
+}
 /// ResourceTransferRequest mirrors one public.resource_transfer_requests row.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ResourceTransferRequest {
@@ -3065,6 +3102,34 @@ pub struct ConsumeDeviceCodeRequest {
 pub struct ConsumeDeviceCodeResponse {
     #[prost(message, optional, tag="1")]
     pub record: ::core::option::Option<OauthDeviceCode>,
+}
+/// CleanupExpiredOAuthArtifactsRequest is empty; the actor supplies the user
+/// and workspace scope and the service clock supplies the expiry cutoff.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CleanupExpiredOAuthArtifactsRequest {
+}
+/// CleanupExpiredOAuthArtifactsResponse reports how many expired rows were
+/// deleted per artifact table.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CleanupExpiredOAuthArtifactsResponse {
+    #[prost(int64, tag="1")]
+    pub authorization_codes_deleted: i64,
+    #[prost(int64, tag="2")]
+    pub access_tokens_deleted: i64,
+    #[prost(int64, tag="3")]
+    pub refresh_tokens_deleted: i64,
+    #[prost(int64, tag="4")]
+    pub grants_deleted: i64,
+    #[prost(int64, tag="5")]
+    pub consents_deleted: i64,
+    #[prost(int64, tag="6")]
+    pub interactions_deleted: i64,
+    #[prost(int64, tag="7")]
+    pub sessions_deleted: i64,
+    #[prost(int64, tag="8")]
+    pub device_codes_deleted: i64,
+    #[prost(int64, tag="9")]
+    pub total_deleted: i64,
 }
 /// OauthDeviceCodeStatus is the derived device-code lifecycle state at the
 /// query clock. Expiry takes precedence over every other state.

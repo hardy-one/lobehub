@@ -469,7 +469,7 @@ make gen-check
 
 - `auth_handler_auth_test.go`（离线）：31 RPC 缺失/匿名 actor → Unauthenticated；nil DB 全部 → 固定 Internal；30 类缺参/空 patch/非法时间戳/分页边界 → InvalidArgument。
 - `auth_handler_pg_test.go`（真实 PG17）：资料确保/创建/三态更新/清空/唯一冲突/删除、账号限制与敏感响应检查（protojson 不含 token/hash）、会话分页/过期/更新/清理/隔离、验证 owner 过滤/consume/过期/跨用户拒绝、passkey CRUD/全局唯一、2FA 开关同步与响应脱敏。
-- 缺口：未接 `internal/edge/server` 默认路由与 `cmd/lobe-core`（仅提供 `Mount`/`NewAuthHandler`）；未实现登录/注册/OAuth 回调、WebAuthn 验签、通知、头像上传；验证归属为启发式（`public.verifications` 无 user_id）；`accounts` 无 `(provider_id, account_id)` 唯一约束；`two_factor` 无 `verified` 列；profile 管理仅 self scope，无 admin 跨用户管理 RPC。
+- 装配：handler 已由 `internal/edge/assembly/runtime.go` 挂载到 edge ConnectRPC mux。缺口：未实现登录/注册/OAuth 回调、WebAuthn 验签、通知、头像上传；验证归属为启发式（`public.verifications` 无 user_id），`DeleteUserProfile` 按该启发式清理；`accounts` 无 `(provider_id, account_id)` 唯一约束；`two_factor` 无 `verified` 列；profile 管理仅 self scope，无 admin 跨用户管理 RPC。
 
 ## 11. OIDC / handoff / notification / push token ConnectRPC（L3 identity C，LOBE-749）
 
@@ -491,35 +491,37 @@ make gen-check
 
 真实 PG17 测试复用 `main_test.go` 临时库 `lobe_native_identity_api_*`，结束 `DROP DATABASE ... WITH (FORCE)` 并核对残留，不触碰 `lobechat_test_hl`：
 
-- `oauth_app_handler_pg_test.go`：web/device 创建与默认值、secret 只返回一次且 DB 加密、List/Get 不泄漏、issue_secret=false + rotate、三态更新/校验、启用禁用、删除级联、跨用户/跨 workspace 隔离、workspace 成员读/admin 写/非成员拒绝、machine client creator guard、未认证拒绝。
+- `oauth_app_handler_pg_test.go`：web/device 创建与默认值、secret 只返回一次且 DB 加密、List/Get 不泄漏、issue_secret=false + rotate、三态更新/校验、启用禁用、删除级联（consents + authorization codes + grants/tokens/device codes）、跨用户/跨 workspace 隔离、workspace 成员读/admin 写/非成员拒绝、machine client creator guard、未认证拒绝。
 - `oauth_handoff_handler_pg_test.go`：公开创建幂等/冲突/不回显 payload、exists、错误 client 不消费、fetch 一次性消费、5 分钟边界与 cleanup。
 - `notification_handler_pg_test.go`：创建/去重、列表分页/过滤/cursor、计数、已读/归档/删除、delivery 创建/状态三态更新/列表、跨用户隔离、workspace 作用域与成员守卫。
 - `push_token_handler_pg_test.go`：注册/upsert/响应脱敏、Lobot 校验、无效输入、唯一索引作用域、注销匹配/幂等、跨用户隔离、未认证拒绝。
 
-缺口：handler 尚未加入 `internal/edge/server` 默认路由、`cmd/lobe-core` 装配或 OpenAPI/edge 路由层；`withScopedPermission`/API key scope 守卫、OIDC 授权/回调/token 交换、通知/推送发送、notification 实时流均不在本切片。后续装配任务需挂载 4 个 handler 并由 edge authn 注入已验证 `ActorContext`。
+装配：4 个 handler 已由 `internal/edge/assembly/runtime.go` 挂载。缺口：`withScopedPermission`/API key scope 守卫、OIDC 授权/回调/token 交换、通知/推送发送、notification 实时流均不在本切片。
 
 ## 12. OAuth/OIDC 授权服务 ConnectRPC（L3 identity 域 D，LOBE-778）
 
-新增独立 `proto/lobehub/v1/identity/oauth_server.proto`（不改 `oidc.proto`/`oauth_handoff` RPC 语义），生成 Go/TS/Rust + Connect 文件；`api/oauth_server_handler.go`、`oauth_server_flow_handler.go`、`oauth_server_mapping.go` 实现 `OauthServerService` 31 个 unary RPC：
+新增独立 `proto/lobehub/v1/identity/oauth_server.proto`（不改 `oidc.proto`/`oauth_handoff` RPC 语义），生成 Go/TS/Rust + Connect 文件；`api/oauth_server_handler.go`、`oauth_server_flow_handler.go`、`oauth_server_mapping.go` 实现 `OauthServerService` 32 个 unary RPC：
 
 - 授权码：`CreateAuthorizationCode` / `ConsumeAuthorizationCode`（明文 `code` 仅 Create 返回一次；Consume 响应无明文；过期/重放/错误 client/user 映射）。
 - 访问/刷新令牌：`IssueAccessToken` / `ValidateAccessToken` / `RevokeAccessToken`；`IssueRefreshToken` / `ValidateRefreshToken` / `RotateRefreshToken` / `RevokeRefreshToken`（令牌明文仅 Issue/Rotate 返回一次；`Validate*` 返回 `active` + 元数据记录，无明文；`Revoke*` 越权/缺失返回 `revoked=false`）。
 - 授权/同意：`UpsertGrant` / `GetGrant` / `ListGrants` / `RevokeGrant`；`GrantConsent` / `GetConsent` / `ListConsents` / `RevokeConsent`。
 - 交互/会话：`CreateInteraction` / `GetInteraction` / `UpdateInteraction` / `DeleteInteraction`；`CreateOauthSession` / `GetOauthSession` / `UpdateOauthSession` / `ListOauthSessions` / `DeleteOauthSession`（`interaction_id`/`session_id` 明文仅在 Create 返回一次）。
 - 设备码：`CreateDeviceCode`（一次返回 `device_code` + `user_code` + record）/ `PollDeviceCode`（派生 `OauthDeviceCodeStatus`）/ `ApproveDeviceCode` / `DenyDeviceCode` / `ConsumeDeviceCode`。
+- 过期清理：`CleanupExpiredOAuthArtifacts`（按 actor user/workspace client scope 清理过期 authorization codes/access tokens/refresh tokens/grants/consents/sessions/device codes，并清理已过期且无 owner 列的 interactions；返回各表计数与总数）。
 
 ### 12.1 映射与边界
 
 - records 直接映射八张表列（`id` 为存储哈希、`grant_id`/`consumed_at`/`user_id`/`expires_at` 按 nullable 映射 `optional`；`OauthDeviceCode` 不暴露 `user_code` 明文或哈希）。
 - handler 每个 RPC 先 `resolveDataActor(ctx)`（无 actor/匿名 → `Unauthenticated "authentication required"`），请求体无 caller user/workspace；时间戳缺失/非法 → `InvalidArgument`；`mapAppError` 映射 InvalidArgument/NotFound/PermissionDenied/FailedPrecondition/AlreadyExists/Unauthenticated/Internal；Internal 固定 `"internal error"`，不泄漏 SQL/hash/secret/token。
-- 缺口：handler 提供 `Handler`/`Mount`/`NewOauthServerHandler(WithService)` 但未加入 `internal/edge/server` 默认路由或 `cmd/lobe-core`；未实现授权/令牌/设备 HTTP 路由、审计日志、限流/tracing、API key scope 守卫。
+- 装配：handler 提供 `Handler`/`Mount`/`NewOauthServerHandler(WithService)`，已由 `internal/edge/assembly/runtime.go` 挂载。缺口：未实现授权/令牌/设备 HTTP 路由、审计日志、限流/tracing、API key scope 守卫；`oidc_interactions` 无 user/workspace 列，过期清理只删过期行。
 
 ### 12.2 真实 PG 与离线测试
 
 - `oauth_server_handler_pg_test.go`：授权码/access/refresh 全生命周期（明文仅一次、protojson 不含明文、hash 落库、过期边界、错误 client/user NotFound、重放 FailedPrecondition、grace/reuse family 撤销、revoke）。
 - `oauth_server_grants_pg_test.go`：grants upsert/冲突/列表过滤/撤销级联、consents upsert/归一化/隔离、first-party 跨用户独立行、workspace 客户端成员/跨 workspace 隔离、非成员 PermissionDenied、disabled client FailedPrecondition。
 - `oauth_server_flow_pg_test.go`：interaction/session 哈希 capability、过期/删除、跨用户会话隔离、protojson 无明文 id；device code create/poll/approve/deny/consume/expired/reuse 撤销与跨 client/user/workspace 隔离。
-- `oauth_server_handler_auth_test.go`（离线）：31 RPC 无 actor 全部 `Unauthenticated "authentication required"`；29 类缺参/非法输入 `InvalidArgument`；nil DB/nil service 固定 `Internal "internal error"`。
+- `oauth_server_handler_auth_test.go`（离线）：32 RPC 无 actor 全部 `Unauthenticated "authentication required"`；缺参/非法输入 `InvalidArgument`；nil DB/nil service 固定 `Internal "internal error"`。
+- `oauth_server_cleanup_pg_test.go`（真实 PG17）：过期 artifact 清理计数、未过期行保留、跨用户隔离；`oauth_server_store_test.go`/`oauth_server_handler_pg_test.go` 覆盖其余生命周期。
 - `oauth_server_test_support_test.go`：测试服务/客户端与 PG fixture helpers。
 
 真实 PG17 临时库前缀 `lobe_native_identity_api_*`，结束 DROP + 残留检查，不触碰 `lobechat_test_hl`。
@@ -528,7 +530,7 @@ make gen-check
 
 新增独立 `proto/lobehub/v1/identity/identity_resources.proto`（不改既有 Auth/ApiKey/OIDC/notification/permission proto 与服务），定义：
 
-- `FavoriteService`（6 unary RPC）：`AddFavorite` / `RemoveFavorite` / `RemoveFavoriteByTarget` / `ListFavorites` / `CheckFavorite` / `CountFavorites`。
+- `FavoriteService`（8 unary RPC）：`AddFavorite` / `RemoveFavorite` / `RemoveFavoriteByTarget` / `ListFavorites` / `CheckFavorite` / `CountFavorites` / `ReorderFavorites` / `UpdateFavorite`。
 - `ResourceTransferRequestService`（6 unary RPC）：`CreateTransferRequest` / `GetTransferRequest` / `ListTransferRequests` / `ApproveTransferRequest` / `RejectTransferRequest` / `CancelTransferRequest`。
 
 生成物（`make gen`）：`gen/go/lobehub/v1/identity/{identity_resources.pb.go,identity_resources_grpc.pb.go,identityv1connect/identity_resources.connect.go}`、`gen/ts/lobehub/v1/identity/{identity_resources_pb.ts,identity_resources_connect.ts}`、`gen/rust/lobehub/v1/identity/lobehub.v1.identity{.rs,.tonic.rs}`。
@@ -537,7 +539,7 @@ make gen-check
 
 | 文件 | 职责 |
 | --- | --- |
-| `favorite_handler.go` | `FavoriteHandler`：`NewFavoriteHandler(db, opts...)` / `NewFavoriteHandlerWithService(svc)`、`Handler`/`Mount`、6 RPC 协议校验与调用 |
+| `favorite_handler.go` | `FavoriteHandler`：`NewFavoriteHandler(db, opts...)` / `NewFavoriteHandlerWithService(svc)`、`Handler`/`Mount`、8 RPC 协议校验与调用 |
 | `transfer_request_handler.go` | `TransferRequestHandler`：`NewTransferRequestHandler(WithService)`、`Handler`/`Mount`、6 RPC 协议校验与调用 |
 | `identity_resources_mapping.go` | `FavoriteActor`/`TransferActor` 从 kernel actor 映射；`FavoriteType`、`TransferResourceType`、`TransferRequestStatus` 枚举双向映射；store record → proto（Timestamp/optional/Struct） |
 
@@ -549,21 +551,31 @@ make gen-check
 
 ### 13.2 Actor、错误码与安全边界
 
-- 全部 12 RPC 先 `resolveDataActor(ctx)`：无 `kernel.ActorContext` / 匿名 / 空 user / 非法 principal → `Unauthenticated "authentication required"`；请求体与 `X-User-Id`/`X-Workspace-Id` 等头不参与身份或作用域。
+- 全部 14 RPC 先 `resolveDataActor(ctx)`：无 `kernel.ActorContext` / 匿名 / 空 user / 非法 principal → `Unauthenticated "authentication required"`；请求体与 `X-User-Id`/`X-Workspace-Id` 等头不参与身份或作用域。
 - 映射复用 `mapAppError`：`BAD_REQUEST → InvalidArgument`（Favorite 上限为 `"A sidebar holds at most 1000 favorites"`；Transfer personal/类型不支持/recipient 校验等），`NOT_FOUND → NotFound`（Favorite 删除/检查为空按幂等 false；Transfer 非 party/跨 workspace/私有或删除资源/缺失请求统一安全 NotFound），`FORBIDDEN → PermissionDenied`，`ALREADY_EXISTS → AlreadyExists`（重复 pending 请求），`FAILED_PRECONDITION → FailedPrecondition`（过期/已解决/资源变化），`UNAUTHENTICATED → Unauthenticated`，nil service / nil DB / store/SQL 未知故障 → 固定 `Internal "internal error"`（不包含 SQL、cause 或资源元数据）。
 - 奖励/响应不含调用者越权数据：Favorite 永远按 caller user + workspace 过滤；Transfer Get/List 仅返回 party 请求行，不附加资源标题等摘要；私有/软删/跨 workspace 资源创建请求按 NotFound 隐藏；审批仅 recipient 且事务内复核成员状态与资源归属。
 
 ### 13.3 真实 PG 与离线测试
 
 - `favorite_handler_pg_test.go`（真实 PG17）：Add 截断 title/刷新幂等保留 id/sort_order/created_at、第二项 sort_order=-1、List 排序/过滤/分页/total、Check 存在/缺失、Count 全量/过滤、跨用户隔离、workspace 与 personal sidebar 隔离、Remove/RemoveByTarget 幂等与越权、workspace 存活；非成员 PermissionDenied、11 类参数校验 InvalidArgument、1000 上限刷新仍成功与基线错误消息。
-- `transfer_request_handler_pg_test.go`（真实 PG17）：personal/非成员拒绝；owner/member creator/group 创建成功与默认 TTL/options/previous_owner；重复 pending AlreadyExists；member 转移他人资源 PermissionDenied；private/deleted/跨 workspace/缺失 NotFound（含 primary owner 不可见他人 private）；recipient 为 initiator/inactive/viewer 校验；List/Get party 隔离、过滤/分页/total；Reject/Cancel/Approve 状态迁移、越权 NotFound、终态 FailedPrecondition、Approve 后资源 owner 不变（迁移执行不在范围）；过期 lazy stamp、过期后替换、资源 owner 变化失效取消（stale）、recipient 降级 viewer/移除拒绝。
-- `identity_resources_handler_auth_test.go`（离线）：12 RPC 无 actor / 匿名 → Unauthenticated；nil service / nil DB → 固定 Internal。
+- `transfer_request_handler_pg_test.go`（真实 PG17）：personal/非成员拒绝；owner/member creator/group 创建成功与默认 TTL/options/previous_owner；重复 pending AlreadyExists；member 转移他人资源 PermissionDenied；private/deleted/跨 workspace/缺失 NotFound（含 primary owner 不可见他人 private）；recipient 为 initiator/inactive/viewer 校验；List/Get party 隔离、过滤/分页/total；Reject/Cancel/Approve 状态迁移、越权 NotFound、终态 FailedPrecondition；Approve 后资源 owner 迁移到 recipient、linked notification settle、recipient 获得 transfer 权限而旧 owner 失去；过期 lazy stamp、过期后替换、资源 owner 变化失效取消（stale）、recipient 降级 viewer/移除拒绝。
+- `favorite_update_reorder_pg_test.go`、`transfer_request_lifecycle_pg_test.go`（真实 PG17）：Favorite Reorder/Update（icon 三态、跨用户 NotFound、校验）；Transfer 强行触发失败的事务回滚（owner/请求状态/notification 均不变）与 agentGroup 整体迁移（group、rosters、owned agents 迁移，referenced agent 留原 owner）。
+- `identity_resources_handler_auth_test.go`（离线）：14 RPC 无 actor / 匿名 → Unauthenticated；nil service / nil DB → 固定 Internal。
 - `identity_resources_test_support_test.go`：`startFavoriteClient` / `startTransferRequestClient`。
 
 真实 PG 复用 `main_test.go` 临时库前缀 `lobe_native_identity_api_*`，结束 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`；运行 `go test -p 1 -count=1 ./internal/domain/identity/...`。
 
 ### 13.4 缺口与边界
 
-- 两个 handler 仅提供 `Handler`/`Mount`/构造器，未接入 `internal/edge/server` 默认路由或 `cmd/lobe-core`（未改 LOBE-780 装配）；未修改既有 Auth/ApiKey/OIDC RPC。
-- `ApproveTransferRequest` 只完成状态迁移与前置权限复核，不执行跨域资源所有权重写/历史迁移/复制/权限重写；通知/邮件发送、后台过期清理 worker、审计集成/audit log、限流/tracing、API key scope 守卫未实现。
-- 成员转移仅支持 agent / agentGroup（与基线一致），document/file/knowledgeBase 枚举保留但创建返回 InvalidArgument；Get 不提供调用方查询任意 request 的管理员视图；Favorite 未提供 reorder/update RPC（schema sort_order 由 Add 插入顺序维护）。
+- 两个 handler 已由 `internal/edge/assembly/runtime.go` 挂载；未修改既有 Auth/ApiKey/OIDC RPC。
+- `ApproveTransferRequest` 在单事务内完成状态迁移、成员/资源/代转权限复核、资源 owner 迁移（agent/agentGroup）与 linked notification settle；失败/资源变化/guards（share、pending job、owned group、hidden member）按基线回滚或取消。深度历史 backfill（agent_history_jobs 异步迁移）、跨域文档/连接器/expertise/VFS 全量重挂仍属 agent 域异步任务，不执行真实通知发送。后台过期清理 worker、审计集成/audit log、限流/tracing、API key scope 守卫未实现。
+- 成员转移仅支持 agent / agentGroup（与基线一致），document/file/knowledgeBase 枚举保留但创建返回 InvalidArgument；Get 不提供调用方查询任意 request 的管理员视图；Favorite 已补 Reorder/Update，list 暂不附加 task status join。
+
+
+## 14. LOBE-825 Identity 生命周期收尾（转移/收藏/删除/OIDC 清理）
+
+- **Transfer**：`store.TransferRequestStore.Approve` 改为单事务执行：锁请求行 → 复核 recipient 活跃成员/非 viewer → 在同一事务内锁资源行（agents/chat_groups）并复核 owner/workspace/软删，代转请求通过 `store.LoadPermissionContextTx` 在事务内重跑 initiator transfer 权限；执行 agent/chat_group owner 迁移（chat_groups_agents 同步，owned member agents、cron jobs/bot providers 禁用并重归属、labels/account bindings/knowledge mounts/file mounts/document bindings/agent spaces 尽力迁移；private agent 解除他人 group/project/task 关联）→ 请求置 accepted/expired/cancelled → 按 `notifications.metadata.transfer.requestId` settle 未读通知。共享链接、owned group、pending transfer/copy job、隐藏 member 等 guard 失败整体回滚；stale 资源/代转权限失效会条件取消请求并 settle。`Reject`/`Cancel`/lazy expiry/invalidate 同样在事务内 settle 关联通知。
+- **Favorite**：新增 `FavoriteService.ReorderFavorites` / `UpdateFavorite`（`identity_resources.proto` + 生成物），`FavoriteStore.Reorder` 复刻基线顺序（未列出的收藏按原顺序排在前面、列表内 id 按请求顺序、越权 id 忽略、不更新 updated_at），`FavoriteStore.Update` 支持 path/title/icon 三态 patch、保留 sort_order/created_at、跨用户/缺失返回 NotFound。
+- **DeleteUserProfile**：`store.UserProfileStore.Delete` 单事务清理（待处理 agent transfer job 阻止删除 → FailedPrecondition）：goals、share-visitor topics（`topics.sender_id`）、personal/agent channels、digest channel_messages、personal agent_account_pools/task_labels、project environments（共享环境归还项目 owner、无实例环境随项目删除）、OIDC client 级 artifacts（含 pending device codes）+ user sessions、按启发式归属清理 verifications，最后删除 users 走 schema 级联。`oidc_clients` 的 `DeleteOauthApp` 级联补齐 `oidc_authorization_codes`。
+- **OIDC 清理**：`OauthServerService.CleanupExpiredOAuthArtifacts` 在单事务内按 actor user/workspace client scope 删除过期 authorization codes/access tokens/refresh tokens/grants/consents/sessions/device codes（未绑定 device code 按可见 client 判断），并删除已过期 interactions（无 owner 列，仅删过期行）；响应返回各表计数与 total。
+- **测试/门禁**：见 `docs/development/native-layer3-identity-lifecycle-report.md`。

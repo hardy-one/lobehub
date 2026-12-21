@@ -162,6 +162,8 @@ func mapAuthStoreError(operation string, err error) error {
 		return alreadyExists("two factor already exists")
 	case errors.Is(err, store.ErrAuthConflict):
 		return alreadyExists("resource already exists")
+	case errors.Is(err, store.ErrAuthPendingTransfer):
+		return failedPrecondition("account deletion is blocked by a pending transfer")
 	case errors.Is(err, store.ErrAuthReferenceViolation):
 		return failedPrecondition("referenced user does not exist")
 	case errors.Is(err, store.ErrAuthInvalidInput):

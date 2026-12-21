@@ -139,8 +139,12 @@ type AuthServiceClient interface {
 	CreateUserProfile(context.Context, *connect.Request[identity.CreateUserProfileRequest]) (*connect.Response[identity.CreateUserProfileResponse], error)
 	// Applies a partial update to the caller's public.users profile row.
 	UpdateUserProfile(context.Context, *connect.Request[identity.UpdateUserProfileRequest]) (*connect.Response[identity.UpdateUserProfileResponse], error)
-	// Deletes the caller's public.users row. Schema foreign keys cascade to
-	// accounts, auth_sessions, passkey and two_factor.
+	// Deletes the caller's public.users row after applying the baseline account
+	// deletion cleanup (share-visitor topics, personal channels/digests,
+	// personal pools/labels, project environments) and cascading accounts,
+	// auth_sessions, passkey, two_factor, favorites, notifications, OIDC
+	// artifacts, and caller-owned verifications. A pending agent transfer job
+	// touching the user blocks deletion with FailedPrecondition.
 	DeleteUserProfile(context.Context, *connect.Request[identity.DeleteUserProfileRequest]) (*connect.Response[identity.DeleteUserProfileResponse], error)
 	// Lists the caller's Better Auth accounts ordered by created_at ASC, id ASC.
 	ListUserAccounts(context.Context, *connect.Request[identity.ListUserAccountsRequest]) (*connect.Response[identity.ListUserAccountsResponse], error)
@@ -606,8 +610,12 @@ type AuthServiceHandler interface {
 	CreateUserProfile(context.Context, *connect.Request[identity.CreateUserProfileRequest]) (*connect.Response[identity.CreateUserProfileResponse], error)
 	// Applies a partial update to the caller's public.users profile row.
 	UpdateUserProfile(context.Context, *connect.Request[identity.UpdateUserProfileRequest]) (*connect.Response[identity.UpdateUserProfileResponse], error)
-	// Deletes the caller's public.users row. Schema foreign keys cascade to
-	// accounts, auth_sessions, passkey and two_factor.
+	// Deletes the caller's public.users row after applying the baseline account
+	// deletion cleanup (share-visitor topics, personal channels/digests,
+	// personal pools/labels, project environments) and cascading accounts,
+	// auth_sessions, passkey, two_factor, favorites, notifications, OIDC
+	// artifacts, and caller-owned verifications. A pending agent transfer job
+	// touching the user blocks deletion with FailedPrecondition.
 	DeleteUserProfile(context.Context, *connect.Request[identity.DeleteUserProfileRequest]) (*connect.Response[identity.DeleteUserProfileResponse], error)
 	// Lists the caller's Better Auth accounts ordered by created_at ASC, id ASC.
 	ListUserAccounts(context.Context, *connect.Request[identity.ListUserAccountsRequest]) (*connect.Response[identity.ListUserAccountsResponse], error)

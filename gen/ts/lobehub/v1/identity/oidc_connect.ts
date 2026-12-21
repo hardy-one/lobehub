@@ -104,7 +104,8 @@ export const OauthAppService = {
       kind: MethodKind.Unary,
     },
     /**
-     * Deletes one visible client and its grants/tokens/consents/device codes.
+     * Deletes one visible client and all its client-scoped artifacts
+     * (authorization codes, grants, tokens, device codes and consents).
      *
      * @generated from rpc lobehub.v1.identity.OauthAppService.DeleteOauthApp
      */

@@ -163,6 +163,13 @@ service OauthServerService {
   // user and client. Replaying a consumed code revokes the grant's artifacts
   // and fails with FailedPrecondition.
   rpc ConsumeDeviceCode(ConsumeDeviceCodeRequest) returns (ConsumeDeviceCodeResponse);
+
+  // Deletes expired authorization-server artifacts at the caller's clock:
+  // the caller's expired authorization codes, access/refresh tokens, grants,
+  // consents, sessions and device codes, plus expired interactions (which have
+  // no owner column and are only removed once expired). Unexpired rows and
+  // other users' rows are untouched.
+  rpc CleanupExpiredOAuthArtifacts(CleanupExpiredOAuthArtifactsRequest) returns (CleanupExpiredOAuthArtifactsResponse);
 }
 
 // OauthAuthorizationCode mirrors one public.oidc_authorization_codes row. Its
@@ -650,4 +657,22 @@ message ConsumeDeviceCodeRequest {
 // ConsumeDeviceCodeResponse returns the consumed metadata record.
 message ConsumeDeviceCodeResponse {
   OauthDeviceCode record = 1;
+}
+
+// CleanupExpiredOAuthArtifactsRequest is empty; the actor supplies the user
+// and workspace scope and the service clock supplies the expiry cutoff.
+message CleanupExpiredOAuthArtifactsRequest {}
+
+// CleanupExpiredOAuthArtifactsResponse reports how many expired rows were
+// deleted per artifact table.
+message CleanupExpiredOAuthArtifactsResponse {
+  int64 authorization_codes_deleted = 1;
+  int64 access_tokens_deleted = 2;
+  int64 refresh_tokens_deleted = 3;
+  int64 grants_deleted = 4;
+  int64 consents_deleted = 5;
+  int64 interactions_deleted = 6;
+  int64 sessions_deleted = 7;
+  int64 device_codes_deleted = 8;
+  int64 total_deleted = 9;
 }

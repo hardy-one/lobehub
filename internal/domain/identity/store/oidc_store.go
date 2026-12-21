@@ -559,6 +559,7 @@ func (s *OIDCClientStore) Delete(ctx context.Context, id string) (bool, error) {
 		"oidc_grants",
 		"oidc_refresh_tokens",
 		"oidc_access_tokens",
+		"oidc_authorization_codes",
 		"oidc_device_codes",
 		"oidc_consents",
 	} {

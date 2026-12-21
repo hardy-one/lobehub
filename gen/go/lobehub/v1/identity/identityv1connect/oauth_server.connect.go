@@ -126,6 +126,9 @@ const (
 	// OauthServerServiceConsumeDeviceCodeProcedure is the fully-qualified name of the
 	// OauthServerService's ConsumeDeviceCode RPC.
 	OauthServerServiceConsumeDeviceCodeProcedure = "/lobehub.v1.identity.OauthServerService/ConsumeDeviceCode"
+	// OauthServerServiceCleanupExpiredOAuthArtifactsProcedure is the fully-qualified name of the
+	// OauthServerService's CleanupExpiredOAuthArtifacts RPC.
+	OauthServerServiceCleanupExpiredOAuthArtifactsProcedure = "/lobehub.v1.identity.OauthServerService/CleanupExpiredOAuthArtifacts"
 )
 
 // OauthServerServiceClient is a client for the lobehub.v1.identity.OauthServerService service.
@@ -230,6 +233,12 @@ type OauthServerServiceClient interface {
 	// user and client. Replaying a consumed code revokes the grant's artifacts
 	// and fails with FailedPrecondition.
 	ConsumeDeviceCode(context.Context, *connect.Request[identity.ConsumeDeviceCodeRequest]) (*connect.Response[identity.ConsumeDeviceCodeResponse], error)
+	// Deletes expired authorization-server artifacts at the caller's clock:
+	// the caller's expired authorization codes, access/refresh tokens, grants,
+	// consents, sessions and device codes, plus expired interactions (which have
+	// no owner column and are only removed once expired). Unexpired rows and
+	// other users' rows are untouched.
+	CleanupExpiredOAuthArtifacts(context.Context, *connect.Request[identity.CleanupExpiredOAuthArtifactsRequest]) (*connect.Response[identity.CleanupExpiredOAuthArtifactsResponse], error)
 }
 
 // NewOauthServerServiceClient constructs a client for the lobehub.v1.identity.OauthServerService
@@ -429,42 +438,49 @@ func NewOauthServerServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(oauthServerServiceMethods.ByName("ConsumeDeviceCode")),
 			connect.WithClientOptions(opts...),
 		),
+		cleanupExpiredOAuthArtifacts: connect.NewClient[identity.CleanupExpiredOAuthArtifactsRequest, identity.CleanupExpiredOAuthArtifactsResponse](
+			httpClient,
+			baseURL+OauthServerServiceCleanupExpiredOAuthArtifactsProcedure,
+			connect.WithSchema(oauthServerServiceMethods.ByName("CleanupExpiredOAuthArtifacts")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // oauthServerServiceClient implements OauthServerServiceClient.
 type oauthServerServiceClient struct {
-	createAuthorizationCode  *connect.Client[identity.CreateAuthorizationCodeRequest, identity.CreateAuthorizationCodeResponse]
-	consumeAuthorizationCode *connect.Client[identity.ConsumeAuthorizationCodeRequest, identity.ConsumeAuthorizationCodeResponse]
-	issueAccessToken         *connect.Client[identity.IssueAccessTokenRequest, identity.IssueAccessTokenResponse]
-	validateAccessToken      *connect.Client[identity.ValidateAccessTokenRequest, identity.ValidateAccessTokenResponse]
-	revokeAccessToken        *connect.Client[identity.RevokeAccessTokenRequest, identity.RevokeAccessTokenResponse]
-	issueRefreshToken        *connect.Client[identity.IssueRefreshTokenRequest, identity.IssueRefreshTokenResponse]
-	validateRefreshToken     *connect.Client[identity.ValidateRefreshTokenRequest, identity.ValidateRefreshTokenResponse]
-	rotateRefreshToken       *connect.Client[identity.RotateRefreshTokenRequest, identity.RotateRefreshTokenResponse]
-	revokeRefreshToken       *connect.Client[identity.RevokeRefreshTokenRequest, identity.RevokeRefreshTokenResponse]
-	upsertGrant              *connect.Client[identity.UpsertGrantRequest, identity.UpsertGrantResponse]
-	getGrant                 *connect.Client[identity.GetGrantRequest, identity.GetGrantResponse]
-	listGrants               *connect.Client[identity.ListGrantsRequest, identity.ListGrantsResponse]
-	revokeGrant              *connect.Client[identity.RevokeGrantRequest, identity.RevokeGrantResponse]
-	grantConsent             *connect.Client[identity.GrantConsentRequest, identity.GrantConsentResponse]
-	getConsent               *connect.Client[identity.GetConsentRequest, identity.GetConsentResponse]
-	listConsents             *connect.Client[identity.ListConsentsRequest, identity.ListConsentsResponse]
-	revokeConsent            *connect.Client[identity.RevokeConsentRequest, identity.RevokeConsentResponse]
-	createInteraction        *connect.Client[identity.CreateInteractionRequest, identity.CreateInteractionResponse]
-	getInteraction           *connect.Client[identity.GetInteractionRequest, identity.GetInteractionResponse]
-	updateInteraction        *connect.Client[identity.UpdateInteractionRequest, identity.UpdateInteractionResponse]
-	deleteInteraction        *connect.Client[identity.DeleteInteractionRequest, identity.DeleteInteractionResponse]
-	createOauthSession       *connect.Client[identity.CreateOauthSessionRequest, identity.CreateOauthSessionResponse]
-	getOauthSession          *connect.Client[identity.GetOauthSessionRequest, identity.GetOauthSessionResponse]
-	updateOauthSession       *connect.Client[identity.UpdateOauthSessionRequest, identity.UpdateOauthSessionResponse]
-	listOauthSessions        *connect.Client[identity.ListOauthSessionsRequest, identity.ListOauthSessionsResponse]
-	deleteOauthSession       *connect.Client[identity.DeleteOauthSessionRequest, identity.DeleteOauthSessionResponse]
-	createDeviceCode         *connect.Client[identity.CreateDeviceCodeRequest, identity.CreateDeviceCodeResponse]
-	pollDeviceCode           *connect.Client[identity.PollDeviceCodeRequest, identity.PollDeviceCodeResponse]
-	approveDeviceCode        *connect.Client[identity.ApproveDeviceCodeRequest, identity.ApproveDeviceCodeResponse]
-	denyDeviceCode           *connect.Client[identity.DenyDeviceCodeRequest, identity.DenyDeviceCodeResponse]
-	consumeDeviceCode        *connect.Client[identity.ConsumeDeviceCodeRequest, identity.ConsumeDeviceCodeResponse]
+	createAuthorizationCode      *connect.Client[identity.CreateAuthorizationCodeRequest, identity.CreateAuthorizationCodeResponse]
+	consumeAuthorizationCode     *connect.Client[identity.ConsumeAuthorizationCodeRequest, identity.ConsumeAuthorizationCodeResponse]
+	issueAccessToken             *connect.Client[identity.IssueAccessTokenRequest, identity.IssueAccessTokenResponse]
+	validateAccessToken          *connect.Client[identity.ValidateAccessTokenRequest, identity.ValidateAccessTokenResponse]
+	revokeAccessToken            *connect.Client[identity.RevokeAccessTokenRequest, identity.RevokeAccessTokenResponse]
+	issueRefreshToken            *connect.Client[identity.IssueRefreshTokenRequest, identity.IssueRefreshTokenResponse]
+	validateRefreshToken         *connect.Client[identity.ValidateRefreshTokenRequest, identity.ValidateRefreshTokenResponse]
+	rotateRefreshToken           *connect.Client[identity.RotateRefreshTokenRequest, identity.RotateRefreshTokenResponse]
+	revokeRefreshToken           *connect.Client[identity.RevokeRefreshTokenRequest, identity.RevokeRefreshTokenResponse]
+	upsertGrant                  *connect.Client[identity.UpsertGrantRequest, identity.UpsertGrantResponse]
+	getGrant                     *connect.Client[identity.GetGrantRequest, identity.GetGrantResponse]
+	listGrants                   *connect.Client[identity.ListGrantsRequest, identity.ListGrantsResponse]
+	revokeGrant                  *connect.Client[identity.RevokeGrantRequest, identity.RevokeGrantResponse]
+	grantConsent                 *connect.Client[identity.GrantConsentRequest, identity.GrantConsentResponse]
+	getConsent                   *connect.Client[identity.GetConsentRequest, identity.GetConsentResponse]
+	listConsents                 *connect.Client[identity.ListConsentsRequest, identity.ListConsentsResponse]
+	revokeConsent                *connect.Client[identity.RevokeConsentRequest, identity.RevokeConsentResponse]
+	createInteraction            *connect.Client[identity.CreateInteractionRequest, identity.CreateInteractionResponse]
+	getInteraction               *connect.Client[identity.GetInteractionRequest, identity.GetInteractionResponse]
+	updateInteraction            *connect.Client[identity.UpdateInteractionRequest, identity.UpdateInteractionResponse]
+	deleteInteraction            *connect.Client[identity.DeleteInteractionRequest, identity.DeleteInteractionResponse]
+	createOauthSession           *connect.Client[identity.CreateOauthSessionRequest, identity.CreateOauthSessionResponse]
+	getOauthSession              *connect.Client[identity.GetOauthSessionRequest, identity.GetOauthSessionResponse]
+	updateOauthSession           *connect.Client[identity.UpdateOauthSessionRequest, identity.UpdateOauthSessionResponse]
+	listOauthSessions            *connect.Client[identity.ListOauthSessionsRequest, identity.ListOauthSessionsResponse]
+	deleteOauthSession           *connect.Client[identity.DeleteOauthSessionRequest, identity.DeleteOauthSessionResponse]
+	createDeviceCode             *connect.Client[identity.CreateDeviceCodeRequest, identity.CreateDeviceCodeResponse]
+	pollDeviceCode               *connect.Client[identity.PollDeviceCodeRequest, identity.PollDeviceCodeResponse]
+	approveDeviceCode            *connect.Client[identity.ApproveDeviceCodeRequest, identity.ApproveDeviceCodeResponse]
+	denyDeviceCode               *connect.Client[identity.DenyDeviceCodeRequest, identity.DenyDeviceCodeResponse]
+	consumeDeviceCode            *connect.Client[identity.ConsumeDeviceCodeRequest, identity.ConsumeDeviceCodeResponse]
+	cleanupExpiredOAuthArtifacts *connect.Client[identity.CleanupExpiredOAuthArtifactsRequest, identity.CleanupExpiredOAuthArtifactsResponse]
 }
 
 // CreateAuthorizationCode calls lobehub.v1.identity.OauthServerService.CreateAuthorizationCode.
@@ -622,6 +638,12 @@ func (c *oauthServerServiceClient) ConsumeDeviceCode(ctx context.Context, req *c
 	return c.consumeDeviceCode.CallUnary(ctx, req)
 }
 
+// CleanupExpiredOAuthArtifacts calls
+// lobehub.v1.identity.OauthServerService.CleanupExpiredOAuthArtifacts.
+func (c *oauthServerServiceClient) CleanupExpiredOAuthArtifacts(ctx context.Context, req *connect.Request[identity.CleanupExpiredOAuthArtifactsRequest]) (*connect.Response[identity.CleanupExpiredOAuthArtifactsResponse], error) {
+	return c.cleanupExpiredOAuthArtifacts.CallUnary(ctx, req)
+}
+
 // OauthServerServiceHandler is an implementation of the lobehub.v1.identity.OauthServerService
 // service.
 type OauthServerServiceHandler interface {
@@ -725,6 +747,12 @@ type OauthServerServiceHandler interface {
 	// user and client. Replaying a consumed code revokes the grant's artifacts
 	// and fails with FailedPrecondition.
 	ConsumeDeviceCode(context.Context, *connect.Request[identity.ConsumeDeviceCodeRequest]) (*connect.Response[identity.ConsumeDeviceCodeResponse], error)
+	// Deletes expired authorization-server artifacts at the caller's clock:
+	// the caller's expired authorization codes, access/refresh tokens, grants,
+	// consents, sessions and device codes, plus expired interactions (which have
+	// no owner column and are only removed once expired). Unexpired rows and
+	// other users' rows are untouched.
+	CleanupExpiredOAuthArtifacts(context.Context, *connect.Request[identity.CleanupExpiredOAuthArtifactsRequest]) (*connect.Response[identity.CleanupExpiredOAuthArtifactsResponse], error)
 }
 
 // NewOauthServerServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -920,6 +948,12 @@ func NewOauthServerServiceHandler(svc OauthServerServiceHandler, opts ...connect
 		connect.WithSchema(oauthServerServiceMethods.ByName("ConsumeDeviceCode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	oauthServerServiceCleanupExpiredOAuthArtifactsHandler := connect.NewUnaryHandler(
+		OauthServerServiceCleanupExpiredOAuthArtifactsProcedure,
+		svc.CleanupExpiredOAuthArtifacts,
+		connect.WithSchema(oauthServerServiceMethods.ByName("CleanupExpiredOAuthArtifacts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.identity.OauthServerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OauthServerServiceCreateAuthorizationCodeProcedure:
@@ -984,6 +1018,8 @@ func NewOauthServerServiceHandler(svc OauthServerServiceHandler, opts ...connect
 			oauthServerServiceDenyDeviceCodeHandler.ServeHTTP(w, r)
 		case OauthServerServiceConsumeDeviceCodeProcedure:
 			oauthServerServiceConsumeDeviceCodeHandler.ServeHTTP(w, r)
+		case OauthServerServiceCleanupExpiredOAuthArtifactsProcedure:
+			oauthServerServiceCleanupExpiredOAuthArtifactsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1115,4 +1151,8 @@ func (UnimplementedOauthServerServiceHandler) DenyDeviceCode(context.Context, *c
 
 func (UnimplementedOauthServerServiceHandler) ConsumeDeviceCode(context.Context, *connect.Request[identity.ConsumeDeviceCodeRequest]) (*connect.Response[identity.ConsumeDeviceCodeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.OauthServerService.ConsumeDeviceCode is not implemented"))
+}
+
+func (UnimplementedOauthServerServiceHandler) CleanupExpiredOAuthArtifacts(context.Context, *connect.Request[identity.CleanupExpiredOAuthArtifactsRequest]) (*connect.Response[identity.CleanupExpiredOAuthArtifactsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.identity.OauthServerService.CleanupExpiredOAuthArtifacts is not implemented"))
 }

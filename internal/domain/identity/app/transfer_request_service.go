@@ -104,6 +104,22 @@ func mapTransferStoreError(operation string, err error) error {
 		return badRequest("The recipient is not an active member of this workspace")
 	case errors.Is(err, store.ErrTransferRecipientViewer):
 		return badRequest("The recipient cannot own resources in this workspace")
+	case errors.Is(err, store.ErrTransferRequestStale):
+		return failedPrecondition("The resource changed since this request was created")
+	case errors.Is(err, store.ErrTransferInitiatorStale):
+		return failedPrecondition("The initiator's authority changed since this request was created")
+	case errors.Is(err, store.ErrTransferUnsupported):
+		return badRequest("Member transfer is not supported for this resource yet")
+	case errors.Is(err, store.ErrTransferAgentOwnedByGroup):
+		return failedPrecondition("This agent belongs to a chat group and cannot be handed over on its own")
+	case errors.Is(err, store.ErrTransferSharedBlocked):
+		return failedPrecondition("This agent cannot be transferred while a share link exists, including paused links.")
+	case errors.Is(err, store.ErrTransferInProgress):
+		return failedPrecondition("A previous transfer of this agent is still migrating its history")
+	case errors.Is(err, store.ErrTransferCopyInProgress):
+		return failedPrecondition("A previous copy of this agent is still duplicating its history")
+	case errors.Is(err, store.ErrTransferGroupHiddenMember):
+		return badRequest("The group references a member agent the recipient cannot access")
 	case errors.Is(err, store.ErrDataInvalidArgument):
 		return badRequest(strings.TrimPrefix(err.Error(), store.ErrDataInvalidArgument.Error()+": "))
 	}
@@ -348,10 +364,10 @@ func (s *TransferRequestService) revalidateTransferResource(
 	return nil
 }
 
-// ApproveTransferRequest accepts one pending request as its recipient. It
-// re-validates recipient membership and resource ownership; a stale resource
-// retires the request as cancelled. Resource ownership itself is not rewritten
-// here (cross-domain migration is outside this service).
+// ApproveTransferRequest accepts one pending request as its recipient. The
+// store performs recipient membership, resource ownership and reassignment
+// authority checks, resource owner migration and linked notification settling
+// in one transaction.
 func (s *TransferRequestService) ApproveTransferRequest(ctx context.Context, actor TransferActor, id string) (*store.TransferRequestRecord, error) {
 	normalized, err := s.authorizeActor(ctx, actor)
 	if err != nil {
@@ -363,27 +379,7 @@ func (s *TransferRequestService) ApproveTransferRequest(ctx context.Context, act
 	if _, parseErr := uuid.Parse(id); parseErr != nil {
 		return nil, badRequest("id must be a valid uuid")
 	}
-	storeFor := s.storeFor(normalized.WorkspaceID)
-	record, err := storeFor.GetByIDForUser(ctx, id, normalized.UserID)
-	if err != nil {
-		return nil, mapTransferStoreError("get transfer request", err)
-	}
-	if record.RecipientID == nil || *record.RecipientID != normalized.UserID {
-		return nil, notFoundMessage("Transfer request not found")
-	}
-	if record.Status == "expired" {
-		return nil, failedPrecondition("This transfer request expired")
-	}
-	if record.Status != "pending" {
-		return nil, failedPrecondition("This transfer request was already resolved")
-	}
-	if staleErr := s.revalidateTransferResource(ctx, normalized, record); staleErr != nil {
-		if _, invalidateErr := storeFor.InvalidateRequest(ctx, record.ID); invalidateErr != nil {
-			return nil, mapTransferStoreError("invalidate stale transfer request", invalidateErr)
-		}
-		return nil, staleErr
-	}
-	updated, err := storeFor.Approve(ctx, id, normalized.UserID)
+	updated, err := s.storeFor(normalized.WorkspaceID).Approve(ctx, id, normalized.UserID)
 	if err != nil {
 		return nil, mapTransferStoreError("approve transfer request", err)
 	}

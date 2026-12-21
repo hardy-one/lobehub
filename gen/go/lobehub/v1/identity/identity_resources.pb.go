@@ -960,6 +960,289 @@ func (x *CountFavoritesResponse) GetCount() int64 {
 	return 0
 }
 
+// FavoriteStringPatch is a tri-state patch for nullable text fields: absent
+// message leaves the column unchanged, present message without value clears it
+// to SQL NULL, and a present value sets it.
+type FavoriteStringPatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         *string                `protobuf:"bytes,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FavoriteStringPatch) Reset() {
+	*x = FavoriteStringPatch{}
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FavoriteStringPatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FavoriteStringPatch) ProtoMessage() {}
+
+func (x *FavoriteStringPatch) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FavoriteStringPatch.ProtoReflect.Descriptor instead.
+func (*FavoriteStringPatch) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FavoriteStringPatch) GetValue() string {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return ""
+}
+
+type ReorderFavoritesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderFavoritesRequest) Reset() {
+	*x = ReorderFavoritesRequest{}
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderFavoritesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderFavoritesRequest) ProtoMessage() {}
+
+func (x *ReorderFavoritesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderFavoritesRequest.ProtoReflect.Descriptor instead.
+func (*ReorderFavoritesRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ReorderFavoritesRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type ReorderFavoritesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderFavoritesResponse) Reset() {
+	*x = ReorderFavoritesResponse{}
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderFavoritesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderFavoritesResponse) ProtoMessage() {}
+
+func (x *ReorderFavoritesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderFavoritesResponse.ProtoReflect.Descriptor instead.
+func (*ReorderFavoritesResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{15}
+}
+
+type UpdateFavoriteValue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Icon          *FavoriteStringPatch   `protobuf:"bytes,1,opt,name=icon,proto3" json:"icon,omitempty"`
+	Path          *string                `protobuf:"bytes,2,opt,name=path,proto3,oneof" json:"path,omitempty"`
+	Title         *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateFavoriteValue) Reset() {
+	*x = UpdateFavoriteValue{}
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateFavoriteValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateFavoriteValue) ProtoMessage() {}
+
+func (x *UpdateFavoriteValue) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateFavoriteValue.ProtoReflect.Descriptor instead.
+func (*UpdateFavoriteValue) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *UpdateFavoriteValue) GetIcon() *FavoriteStringPatch {
+	if x != nil {
+		return x.Icon
+	}
+	return nil
+}
+
+func (x *UpdateFavoriteValue) GetPath() string {
+	if x != nil && x.Path != nil {
+		return *x.Path
+	}
+	return ""
+}
+
+func (x *UpdateFavoriteValue) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+type UpdateFavoriteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Value         *UpdateFavoriteValue   `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateFavoriteRequest) Reset() {
+	*x = UpdateFavoriteRequest{}
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateFavoriteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateFavoriteRequest) ProtoMessage() {}
+
+func (x *UpdateFavoriteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateFavoriteRequest.ProtoReflect.Descriptor instead.
+func (*UpdateFavoriteRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *UpdateFavoriteRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateFavoriteRequest) GetValue() *UpdateFavoriteValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+type UpdateFavoriteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Favorite      *Favorite              `protobuf:"bytes,1,opt,name=favorite,proto3" json:"favorite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateFavoriteResponse) Reset() {
+	*x = UpdateFavoriteResponse{}
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateFavoriteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateFavoriteResponse) ProtoMessage() {}
+
+func (x *UpdateFavoriteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateFavoriteResponse.ProtoReflect.Descriptor instead.
+func (*UpdateFavoriteResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *UpdateFavoriteResponse) GetFavorite() *Favorite {
+	if x != nil {
+		return x.Favorite
+	}
+	return nil
+}
+
 // ResourceTransferRequest mirrors one public.resource_transfer_requests row.
 type ResourceTransferRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -983,7 +1266,7 @@ type ResourceTransferRequest struct {
 
 func (x *ResourceTransferRequest) Reset() {
 	*x = ResourceTransferRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[13]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -995,7 +1278,7 @@ func (x *ResourceTransferRequest) String() string {
 func (*ResourceTransferRequest) ProtoMessage() {}
 
 func (x *ResourceTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[13]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1008,7 +1291,7 @@ func (x *ResourceTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceTransferRequest.ProtoReflect.Descriptor instead.
 func (*ResourceTransferRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{13}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResourceTransferRequest) GetId() string {
@@ -1121,7 +1404,7 @@ type CreateTransferRequestRequest struct {
 
 func (x *CreateTransferRequestRequest) Reset() {
 	*x = CreateTransferRequestRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[14]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1416,7 @@ func (x *CreateTransferRequestRequest) String() string {
 func (*CreateTransferRequestRequest) ProtoMessage() {}
 
 func (x *CreateTransferRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[14]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1429,7 @@ func (x *CreateTransferRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTransferRequestRequest.ProtoReflect.Descriptor instead.
 func (*CreateTransferRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{14}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateTransferRequestRequest) GetResourceType() TransferResourceType {
@@ -1186,7 +1469,7 @@ type CreateTransferRequestResponse struct {
 
 func (x *CreateTransferRequestResponse) Reset() {
 	*x = CreateTransferRequestResponse{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[15]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1198,7 +1481,7 @@ func (x *CreateTransferRequestResponse) String() string {
 func (*CreateTransferRequestResponse) ProtoMessage() {}
 
 func (x *CreateTransferRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[15]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1211,7 +1494,7 @@ func (x *CreateTransferRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTransferRequestResponse.ProtoReflect.Descriptor instead.
 func (*CreateTransferRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{15}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateTransferRequestResponse) GetRequest() *ResourceTransferRequest {
@@ -1230,7 +1513,7 @@ type GetTransferRequestRequest struct {
 
 func (x *GetTransferRequestRequest) Reset() {
 	*x = GetTransferRequestRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[16]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1242,7 +1525,7 @@ func (x *GetTransferRequestRequest) String() string {
 func (*GetTransferRequestRequest) ProtoMessage() {}
 
 func (x *GetTransferRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[16]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1255,7 +1538,7 @@ func (x *GetTransferRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransferRequestRequest.ProtoReflect.Descriptor instead.
 func (*GetTransferRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{16}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetTransferRequestRequest) GetId() string {
@@ -1274,7 +1557,7 @@ type GetTransferRequestResponse struct {
 
 func (x *GetTransferRequestResponse) Reset() {
 	*x = GetTransferRequestResponse{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[17]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1286,7 +1569,7 @@ func (x *GetTransferRequestResponse) String() string {
 func (*GetTransferRequestResponse) ProtoMessage() {}
 
 func (x *GetTransferRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[17]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1299,7 +1582,7 @@ func (x *GetTransferRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTransferRequestResponse.ProtoReflect.Descriptor instead.
 func (*GetTransferRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{17}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetTransferRequestResponse) GetRequest() *ResourceTransferRequest {
@@ -1323,7 +1606,7 @@ type ListTransferRequestsRequest struct {
 
 func (x *ListTransferRequestsRequest) Reset() {
 	*x = ListTransferRequestsRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[18]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1335,7 +1618,7 @@ func (x *ListTransferRequestsRequest) String() string {
 func (*ListTransferRequestsRequest) ProtoMessage() {}
 
 func (x *ListTransferRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[18]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1348,7 +1631,7 @@ func (x *ListTransferRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransferRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListTransferRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{18}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListTransferRequestsRequest) GetStatus() TransferRequestStatus {
@@ -1389,7 +1672,7 @@ type ListTransferRequestsResponse struct {
 
 func (x *ListTransferRequestsResponse) Reset() {
 	*x = ListTransferRequestsResponse{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[19]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1401,7 +1684,7 @@ func (x *ListTransferRequestsResponse) String() string {
 func (*ListTransferRequestsResponse) ProtoMessage() {}
 
 func (x *ListTransferRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[19]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1414,7 +1697,7 @@ func (x *ListTransferRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransferRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListTransferRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{19}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListTransferRequestsResponse) GetItems() []*ResourceTransferRequest {
@@ -1440,7 +1723,7 @@ type ApproveTransferRequestRequest struct {
 
 func (x *ApproveTransferRequestRequest) Reset() {
 	*x = ApproveTransferRequestRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[20]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1452,7 +1735,7 @@ func (x *ApproveTransferRequestRequest) String() string {
 func (*ApproveTransferRequestRequest) ProtoMessage() {}
 
 func (x *ApproveTransferRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[20]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1465,7 +1748,7 @@ func (x *ApproveTransferRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveTransferRequestRequest.ProtoReflect.Descriptor instead.
 func (*ApproveTransferRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{20}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ApproveTransferRequestRequest) GetId() string {
@@ -1484,7 +1767,7 @@ type ApproveTransferRequestResponse struct {
 
 func (x *ApproveTransferRequestResponse) Reset() {
 	*x = ApproveTransferRequestResponse{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[21]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1496,7 +1779,7 @@ func (x *ApproveTransferRequestResponse) String() string {
 func (*ApproveTransferRequestResponse) ProtoMessage() {}
 
 func (x *ApproveTransferRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[21]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1509,7 +1792,7 @@ func (x *ApproveTransferRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveTransferRequestResponse.ProtoReflect.Descriptor instead.
 func (*ApproveTransferRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{21}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ApproveTransferRequestResponse) GetRequest() *ResourceTransferRequest {
@@ -1528,7 +1811,7 @@ type RejectTransferRequestRequest struct {
 
 func (x *RejectTransferRequestRequest) Reset() {
 	*x = RejectTransferRequestRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[22]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1540,7 +1823,7 @@ func (x *RejectTransferRequestRequest) String() string {
 func (*RejectTransferRequestRequest) ProtoMessage() {}
 
 func (x *RejectTransferRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[22]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1553,7 +1836,7 @@ func (x *RejectTransferRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectTransferRequestRequest.ProtoReflect.Descriptor instead.
 func (*RejectTransferRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{22}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RejectTransferRequestRequest) GetId() string {
@@ -1572,7 +1855,7 @@ type RejectTransferRequestResponse struct {
 
 func (x *RejectTransferRequestResponse) Reset() {
 	*x = RejectTransferRequestResponse{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[23]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1584,7 +1867,7 @@ func (x *RejectTransferRequestResponse) String() string {
 func (*RejectTransferRequestResponse) ProtoMessage() {}
 
 func (x *RejectTransferRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[23]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1597,7 +1880,7 @@ func (x *RejectTransferRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectTransferRequestResponse.ProtoReflect.Descriptor instead.
 func (*RejectTransferRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{23}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RejectTransferRequestResponse) GetRequest() *ResourceTransferRequest {
@@ -1616,7 +1899,7 @@ type CancelTransferRequestRequest struct {
 
 func (x *CancelTransferRequestRequest) Reset() {
 	*x = CancelTransferRequestRequest{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[24]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1628,7 +1911,7 @@ func (x *CancelTransferRequestRequest) String() string {
 func (*CancelTransferRequestRequest) ProtoMessage() {}
 
 func (x *CancelTransferRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[24]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1641,7 +1924,7 @@ func (x *CancelTransferRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTransferRequestRequest.ProtoReflect.Descriptor instead.
 func (*CancelTransferRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{24}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CancelTransferRequestRequest) GetId() string {
@@ -1660,7 +1943,7 @@ type CancelTransferRequestResponse struct {
 
 func (x *CancelTransferRequestResponse) Reset() {
 	*x = CancelTransferRequestResponse{}
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[25]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1672,7 +1955,7 @@ func (x *CancelTransferRequestResponse) String() string {
 func (*CancelTransferRequestResponse) ProtoMessage() {}
 
 func (x *CancelTransferRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[25]
+	mi := &file_lobehub_v1_identity_identity_resources_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1685,7 +1968,7 @@ func (x *CancelTransferRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTransferRequestResponse.ProtoReflect.Descriptor instead.
 func (*CancelTransferRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{25}
+	return file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CancelTransferRequestResponse) GetRequest() *ResourceTransferRequest {
@@ -1760,7 +2043,24 @@ const file_lobehub_v1_identity_identity_resources_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\x0e2!.lobehub.v1.identity.FavoriteTypeH\x00R\x04type\x88\x01\x01B\a\n" +
 	"\x05_type\".\n" +
 	"\x16CountFavoritesResponse\x12\x14\n" +
-	"\x05count\x18\x01 \x01(\x03R\x05count\"\xbe\x06\n" +
+	"\x05count\x18\x01 \x01(\x03R\x05count\":\n" +
+	"\x13FavoriteStringPatch\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
+	"\x06_value\"+\n" +
+	"\x17ReorderFavoritesRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"\x1a\n" +
+	"\x18ReorderFavoritesResponse\"\x9a\x01\n" +
+	"\x13UpdateFavoriteValue\x12<\n" +
+	"\x04icon\x18\x01 \x01(\v2(.lobehub.v1.identity.FavoriteStringPatchR\x04icon\x12\x17\n" +
+	"\x04path\x18\x02 \x01(\tH\x00R\x04path\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x01R\x05title\x88\x01\x01B\a\n" +
+	"\x05_pathB\b\n" +
+	"\x06_title\"g\n" +
+	"\x15UpdateFavoriteRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12>\n" +
+	"\x05value\x18\x02 \x01(\v2(.lobehub.v1.identity.UpdateFavoriteValueR\x05value\"S\n" +
+	"\x16UpdateFavoriteResponse\x129\n" +
+	"\bfavorite\x18\x01 \x01(\v2\x1d.lobehub.v1.identity.FavoriteR\bfavorite\"\xbe\x06\n" +
 	"\x17ResourceTransferRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12N\n" +
 	"\rresource_type\x18\x02 \x01(\x0e2).lobehub.v1.identity.TransferResourceTypeR\fresourceType\x12\x1f\n" +
@@ -1854,14 +2154,16 @@ const file_lobehub_v1_identity_identity_resources_proto_rawDesc = "" +
 	" TRANSFER_REQUEST_STATUS_ACCEPTED\x10\x02\x12$\n" +
 	" TRANSFER_REQUEST_STATUS_DECLINED\x10\x03\x12%\n" +
 	"!TRANSFER_REQUEST_STATUS_CANCELLED\x10\x04\x12#\n" +
-	"\x1fTRANSFER_REQUEST_STATUS_EXPIRED\x10\x052\x9d\x05\n" +
+	"\x1fTRANSFER_REQUEST_STATUS_EXPIRED\x10\x052\xf9\x06\n" +
 	"\x0fFavoriteService\x12`\n" +
 	"\vAddFavorite\x12'.lobehub.v1.identity.AddFavoriteRequest\x1a(.lobehub.v1.identity.AddFavoriteResponse\x12i\n" +
 	"\x0eRemoveFavorite\x12*.lobehub.v1.identity.RemoveFavoriteRequest\x1a+.lobehub.v1.identity.RemoveFavoriteResponse\x12\x81\x01\n" +
 	"\x16RemoveFavoriteByTarget\x122.lobehub.v1.identity.RemoveFavoriteByTargetRequest\x1a3.lobehub.v1.identity.RemoveFavoriteByTargetResponse\x12f\n" +
 	"\rListFavorites\x12).lobehub.v1.identity.ListFavoritesRequest\x1a*.lobehub.v1.identity.ListFavoritesResponse\x12f\n" +
 	"\rCheckFavorite\x12).lobehub.v1.identity.CheckFavoriteRequest\x1a*.lobehub.v1.identity.CheckFavoriteResponse\x12i\n" +
-	"\x0eCountFavorites\x12*.lobehub.v1.identity.CountFavoritesRequest\x1a+.lobehub.v1.identity.CountFavoritesResponse2\x98\x06\n" +
+	"\x0eCountFavorites\x12*.lobehub.v1.identity.CountFavoritesRequest\x1a+.lobehub.v1.identity.CountFavoritesResponse\x12o\n" +
+	"\x10ReorderFavorites\x12,.lobehub.v1.identity.ReorderFavoritesRequest\x1a-.lobehub.v1.identity.ReorderFavoritesResponse\x12i\n" +
+	"\x0eUpdateFavorite\x12*.lobehub.v1.identity.UpdateFavoriteRequest\x1a+.lobehub.v1.identity.UpdateFavoriteResponse2\x98\x06\n" +
 	"\x1eResourceTransferRequestService\x12~\n" +
 	"\x15CreateTransferRequest\x121.lobehub.v1.identity.CreateTransferRequestRequest\x1a2.lobehub.v1.identity.CreateTransferRequestResponse\x12u\n" +
 	"\x12GetTransferRequest\x12..lobehub.v1.identity.GetTransferRequestRequest\x1a/.lobehub.v1.identity.GetTransferRequestResponse\x12{\n" +
@@ -1883,7 +2185,7 @@ func file_lobehub_v1_identity_identity_resources_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_identity_identity_resources_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_lobehub_v1_identity_identity_resources_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_lobehub_v1_identity_identity_resources_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_lobehub_v1_identity_identity_resources_proto_goTypes = []any{
 	(FavoriteType)(0),                      // 0: lobehub.v1.identity.FavoriteType
 	(TransferResourceType)(0),              // 1: lobehub.v1.identity.TransferResourceType
@@ -1901,27 +2203,33 @@ var file_lobehub_v1_identity_identity_resources_proto_goTypes = []any{
 	(*CheckFavoriteResponse)(nil),          // 13: lobehub.v1.identity.CheckFavoriteResponse
 	(*CountFavoritesRequest)(nil),          // 14: lobehub.v1.identity.CountFavoritesRequest
 	(*CountFavoritesResponse)(nil),         // 15: lobehub.v1.identity.CountFavoritesResponse
-	(*ResourceTransferRequest)(nil),        // 16: lobehub.v1.identity.ResourceTransferRequest
-	(*CreateTransferRequestRequest)(nil),   // 17: lobehub.v1.identity.CreateTransferRequestRequest
-	(*CreateTransferRequestResponse)(nil),  // 18: lobehub.v1.identity.CreateTransferRequestResponse
-	(*GetTransferRequestRequest)(nil),      // 19: lobehub.v1.identity.GetTransferRequestRequest
-	(*GetTransferRequestResponse)(nil),     // 20: lobehub.v1.identity.GetTransferRequestResponse
-	(*ListTransferRequestsRequest)(nil),    // 21: lobehub.v1.identity.ListTransferRequestsRequest
-	(*ListTransferRequestsResponse)(nil),   // 22: lobehub.v1.identity.ListTransferRequestsResponse
-	(*ApproveTransferRequestRequest)(nil),  // 23: lobehub.v1.identity.ApproveTransferRequestRequest
-	(*ApproveTransferRequestResponse)(nil), // 24: lobehub.v1.identity.ApproveTransferRequestResponse
-	(*RejectTransferRequestRequest)(nil),   // 25: lobehub.v1.identity.RejectTransferRequestRequest
-	(*RejectTransferRequestResponse)(nil),  // 26: lobehub.v1.identity.RejectTransferRequestResponse
-	(*CancelTransferRequestRequest)(nil),   // 27: lobehub.v1.identity.CancelTransferRequestRequest
-	(*CancelTransferRequestResponse)(nil),  // 28: lobehub.v1.identity.CancelTransferRequestResponse
-	(*timestamppb.Timestamp)(nil),          // 29: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                // 30: google.protobuf.Struct
+	(*FavoriteStringPatch)(nil),            // 16: lobehub.v1.identity.FavoriteStringPatch
+	(*ReorderFavoritesRequest)(nil),        // 17: lobehub.v1.identity.ReorderFavoritesRequest
+	(*ReorderFavoritesResponse)(nil),       // 18: lobehub.v1.identity.ReorderFavoritesResponse
+	(*UpdateFavoriteValue)(nil),            // 19: lobehub.v1.identity.UpdateFavoriteValue
+	(*UpdateFavoriteRequest)(nil),          // 20: lobehub.v1.identity.UpdateFavoriteRequest
+	(*UpdateFavoriteResponse)(nil),         // 21: lobehub.v1.identity.UpdateFavoriteResponse
+	(*ResourceTransferRequest)(nil),        // 22: lobehub.v1.identity.ResourceTransferRequest
+	(*CreateTransferRequestRequest)(nil),   // 23: lobehub.v1.identity.CreateTransferRequestRequest
+	(*CreateTransferRequestResponse)(nil),  // 24: lobehub.v1.identity.CreateTransferRequestResponse
+	(*GetTransferRequestRequest)(nil),      // 25: lobehub.v1.identity.GetTransferRequestRequest
+	(*GetTransferRequestResponse)(nil),     // 26: lobehub.v1.identity.GetTransferRequestResponse
+	(*ListTransferRequestsRequest)(nil),    // 27: lobehub.v1.identity.ListTransferRequestsRequest
+	(*ListTransferRequestsResponse)(nil),   // 28: lobehub.v1.identity.ListTransferRequestsResponse
+	(*ApproveTransferRequestRequest)(nil),  // 29: lobehub.v1.identity.ApproveTransferRequestRequest
+	(*ApproveTransferRequestResponse)(nil), // 30: lobehub.v1.identity.ApproveTransferRequestResponse
+	(*RejectTransferRequestRequest)(nil),   // 31: lobehub.v1.identity.RejectTransferRequestRequest
+	(*RejectTransferRequestResponse)(nil),  // 32: lobehub.v1.identity.RejectTransferRequestResponse
+	(*CancelTransferRequestRequest)(nil),   // 33: lobehub.v1.identity.CancelTransferRequestRequest
+	(*CancelTransferRequestResponse)(nil),  // 34: lobehub.v1.identity.CancelTransferRequestResponse
+	(*timestamppb.Timestamp)(nil),          // 35: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                // 36: google.protobuf.Struct
 }
 var file_lobehub_v1_identity_identity_resources_proto_depIdxs = []int32{
 	0,  // 0: lobehub.v1.identity.Favorite.type:type_name -> lobehub.v1.identity.FavoriteType
-	29, // 1: lobehub.v1.identity.Favorite.accessed_at:type_name -> google.protobuf.Timestamp
-	29, // 2: lobehub.v1.identity.Favorite.created_at:type_name -> google.protobuf.Timestamp
-	29, // 3: lobehub.v1.identity.Favorite.updated_at:type_name -> google.protobuf.Timestamp
+	35, // 1: lobehub.v1.identity.Favorite.accessed_at:type_name -> google.protobuf.Timestamp
+	35, // 2: lobehub.v1.identity.Favorite.created_at:type_name -> google.protobuf.Timestamp
+	35, // 3: lobehub.v1.identity.Favorite.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: lobehub.v1.identity.AddFavoriteRequest.type:type_name -> lobehub.v1.identity.FavoriteType
 	3,  // 5: lobehub.v1.identity.AddFavoriteResponse.favorite:type_name -> lobehub.v1.identity.Favorite
 	0,  // 6: lobehub.v1.identity.RemoveFavoriteByTargetRequest.type:type_name -> lobehub.v1.identity.FavoriteType
@@ -1930,53 +2238,60 @@ var file_lobehub_v1_identity_identity_resources_proto_depIdxs = []int32{
 	0,  // 9: lobehub.v1.identity.CheckFavoriteRequest.type:type_name -> lobehub.v1.identity.FavoriteType
 	3,  // 10: lobehub.v1.identity.CheckFavoriteResponse.favorite:type_name -> lobehub.v1.identity.Favorite
 	0,  // 11: lobehub.v1.identity.CountFavoritesRequest.type:type_name -> lobehub.v1.identity.FavoriteType
-	1,  // 12: lobehub.v1.identity.ResourceTransferRequest.resource_type:type_name -> lobehub.v1.identity.TransferResourceType
-	2,  // 13: lobehub.v1.identity.ResourceTransferRequest.status:type_name -> lobehub.v1.identity.TransferRequestStatus
-	30, // 14: lobehub.v1.identity.ResourceTransferRequest.options:type_name -> google.protobuf.Struct
-	29, // 15: lobehub.v1.identity.ResourceTransferRequest.expires_at:type_name -> google.protobuf.Timestamp
-	29, // 16: lobehub.v1.identity.ResourceTransferRequest.resolved_at:type_name -> google.protobuf.Timestamp
-	29, // 17: lobehub.v1.identity.ResourceTransferRequest.accessed_at:type_name -> google.protobuf.Timestamp
-	29, // 18: lobehub.v1.identity.ResourceTransferRequest.created_at:type_name -> google.protobuf.Timestamp
-	29, // 19: lobehub.v1.identity.ResourceTransferRequest.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 20: lobehub.v1.identity.CreateTransferRequestRequest.resource_type:type_name -> lobehub.v1.identity.TransferResourceType
-	30, // 21: lobehub.v1.identity.CreateTransferRequestRequest.options:type_name -> google.protobuf.Struct
-	16, // 22: lobehub.v1.identity.CreateTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
-	16, // 23: lobehub.v1.identity.GetTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
-	2,  // 24: lobehub.v1.identity.ListTransferRequestsRequest.status:type_name -> lobehub.v1.identity.TransferRequestStatus
-	1,  // 25: lobehub.v1.identity.ListTransferRequestsRequest.resource_type:type_name -> lobehub.v1.identity.TransferResourceType
-	16, // 26: lobehub.v1.identity.ListTransferRequestsResponse.items:type_name -> lobehub.v1.identity.ResourceTransferRequest
-	16, // 27: lobehub.v1.identity.ApproveTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
-	16, // 28: lobehub.v1.identity.RejectTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
-	16, // 29: lobehub.v1.identity.CancelTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
-	4,  // 30: lobehub.v1.identity.FavoriteService.AddFavorite:input_type -> lobehub.v1.identity.AddFavoriteRequest
-	6,  // 31: lobehub.v1.identity.FavoriteService.RemoveFavorite:input_type -> lobehub.v1.identity.RemoveFavoriteRequest
-	8,  // 32: lobehub.v1.identity.FavoriteService.RemoveFavoriteByTarget:input_type -> lobehub.v1.identity.RemoveFavoriteByTargetRequest
-	10, // 33: lobehub.v1.identity.FavoriteService.ListFavorites:input_type -> lobehub.v1.identity.ListFavoritesRequest
-	12, // 34: lobehub.v1.identity.FavoriteService.CheckFavorite:input_type -> lobehub.v1.identity.CheckFavoriteRequest
-	14, // 35: lobehub.v1.identity.FavoriteService.CountFavorites:input_type -> lobehub.v1.identity.CountFavoritesRequest
-	17, // 36: lobehub.v1.identity.ResourceTransferRequestService.CreateTransferRequest:input_type -> lobehub.v1.identity.CreateTransferRequestRequest
-	19, // 37: lobehub.v1.identity.ResourceTransferRequestService.GetTransferRequest:input_type -> lobehub.v1.identity.GetTransferRequestRequest
-	21, // 38: lobehub.v1.identity.ResourceTransferRequestService.ListTransferRequests:input_type -> lobehub.v1.identity.ListTransferRequestsRequest
-	23, // 39: lobehub.v1.identity.ResourceTransferRequestService.ApproveTransferRequest:input_type -> lobehub.v1.identity.ApproveTransferRequestRequest
-	25, // 40: lobehub.v1.identity.ResourceTransferRequestService.RejectTransferRequest:input_type -> lobehub.v1.identity.RejectTransferRequestRequest
-	27, // 41: lobehub.v1.identity.ResourceTransferRequestService.CancelTransferRequest:input_type -> lobehub.v1.identity.CancelTransferRequestRequest
-	5,  // 42: lobehub.v1.identity.FavoriteService.AddFavorite:output_type -> lobehub.v1.identity.AddFavoriteResponse
-	7,  // 43: lobehub.v1.identity.FavoriteService.RemoveFavorite:output_type -> lobehub.v1.identity.RemoveFavoriteResponse
-	9,  // 44: lobehub.v1.identity.FavoriteService.RemoveFavoriteByTarget:output_type -> lobehub.v1.identity.RemoveFavoriteByTargetResponse
-	11, // 45: lobehub.v1.identity.FavoriteService.ListFavorites:output_type -> lobehub.v1.identity.ListFavoritesResponse
-	13, // 46: lobehub.v1.identity.FavoriteService.CheckFavorite:output_type -> lobehub.v1.identity.CheckFavoriteResponse
-	15, // 47: lobehub.v1.identity.FavoriteService.CountFavorites:output_type -> lobehub.v1.identity.CountFavoritesResponse
-	18, // 48: lobehub.v1.identity.ResourceTransferRequestService.CreateTransferRequest:output_type -> lobehub.v1.identity.CreateTransferRequestResponse
-	20, // 49: lobehub.v1.identity.ResourceTransferRequestService.GetTransferRequest:output_type -> lobehub.v1.identity.GetTransferRequestResponse
-	22, // 50: lobehub.v1.identity.ResourceTransferRequestService.ListTransferRequests:output_type -> lobehub.v1.identity.ListTransferRequestsResponse
-	24, // 51: lobehub.v1.identity.ResourceTransferRequestService.ApproveTransferRequest:output_type -> lobehub.v1.identity.ApproveTransferRequestResponse
-	26, // 52: lobehub.v1.identity.ResourceTransferRequestService.RejectTransferRequest:output_type -> lobehub.v1.identity.RejectTransferRequestResponse
-	28, // 53: lobehub.v1.identity.ResourceTransferRequestService.CancelTransferRequest:output_type -> lobehub.v1.identity.CancelTransferRequestResponse
-	42, // [42:54] is the sub-list for method output_type
-	30, // [30:42] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	16, // 12: lobehub.v1.identity.UpdateFavoriteValue.icon:type_name -> lobehub.v1.identity.FavoriteStringPatch
+	19, // 13: lobehub.v1.identity.UpdateFavoriteRequest.value:type_name -> lobehub.v1.identity.UpdateFavoriteValue
+	3,  // 14: lobehub.v1.identity.UpdateFavoriteResponse.favorite:type_name -> lobehub.v1.identity.Favorite
+	1,  // 15: lobehub.v1.identity.ResourceTransferRequest.resource_type:type_name -> lobehub.v1.identity.TransferResourceType
+	2,  // 16: lobehub.v1.identity.ResourceTransferRequest.status:type_name -> lobehub.v1.identity.TransferRequestStatus
+	36, // 17: lobehub.v1.identity.ResourceTransferRequest.options:type_name -> google.protobuf.Struct
+	35, // 18: lobehub.v1.identity.ResourceTransferRequest.expires_at:type_name -> google.protobuf.Timestamp
+	35, // 19: lobehub.v1.identity.ResourceTransferRequest.resolved_at:type_name -> google.protobuf.Timestamp
+	35, // 20: lobehub.v1.identity.ResourceTransferRequest.accessed_at:type_name -> google.protobuf.Timestamp
+	35, // 21: lobehub.v1.identity.ResourceTransferRequest.created_at:type_name -> google.protobuf.Timestamp
+	35, // 22: lobehub.v1.identity.ResourceTransferRequest.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 23: lobehub.v1.identity.CreateTransferRequestRequest.resource_type:type_name -> lobehub.v1.identity.TransferResourceType
+	36, // 24: lobehub.v1.identity.CreateTransferRequestRequest.options:type_name -> google.protobuf.Struct
+	22, // 25: lobehub.v1.identity.CreateTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
+	22, // 26: lobehub.v1.identity.GetTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
+	2,  // 27: lobehub.v1.identity.ListTransferRequestsRequest.status:type_name -> lobehub.v1.identity.TransferRequestStatus
+	1,  // 28: lobehub.v1.identity.ListTransferRequestsRequest.resource_type:type_name -> lobehub.v1.identity.TransferResourceType
+	22, // 29: lobehub.v1.identity.ListTransferRequestsResponse.items:type_name -> lobehub.v1.identity.ResourceTransferRequest
+	22, // 30: lobehub.v1.identity.ApproveTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
+	22, // 31: lobehub.v1.identity.RejectTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
+	22, // 32: lobehub.v1.identity.CancelTransferRequestResponse.request:type_name -> lobehub.v1.identity.ResourceTransferRequest
+	4,  // 33: lobehub.v1.identity.FavoriteService.AddFavorite:input_type -> lobehub.v1.identity.AddFavoriteRequest
+	6,  // 34: lobehub.v1.identity.FavoriteService.RemoveFavorite:input_type -> lobehub.v1.identity.RemoveFavoriteRequest
+	8,  // 35: lobehub.v1.identity.FavoriteService.RemoveFavoriteByTarget:input_type -> lobehub.v1.identity.RemoveFavoriteByTargetRequest
+	10, // 36: lobehub.v1.identity.FavoriteService.ListFavorites:input_type -> lobehub.v1.identity.ListFavoritesRequest
+	12, // 37: lobehub.v1.identity.FavoriteService.CheckFavorite:input_type -> lobehub.v1.identity.CheckFavoriteRequest
+	14, // 38: lobehub.v1.identity.FavoriteService.CountFavorites:input_type -> lobehub.v1.identity.CountFavoritesRequest
+	17, // 39: lobehub.v1.identity.FavoriteService.ReorderFavorites:input_type -> lobehub.v1.identity.ReorderFavoritesRequest
+	20, // 40: lobehub.v1.identity.FavoriteService.UpdateFavorite:input_type -> lobehub.v1.identity.UpdateFavoriteRequest
+	23, // 41: lobehub.v1.identity.ResourceTransferRequestService.CreateTransferRequest:input_type -> lobehub.v1.identity.CreateTransferRequestRequest
+	25, // 42: lobehub.v1.identity.ResourceTransferRequestService.GetTransferRequest:input_type -> lobehub.v1.identity.GetTransferRequestRequest
+	27, // 43: lobehub.v1.identity.ResourceTransferRequestService.ListTransferRequests:input_type -> lobehub.v1.identity.ListTransferRequestsRequest
+	29, // 44: lobehub.v1.identity.ResourceTransferRequestService.ApproveTransferRequest:input_type -> lobehub.v1.identity.ApproveTransferRequestRequest
+	31, // 45: lobehub.v1.identity.ResourceTransferRequestService.RejectTransferRequest:input_type -> lobehub.v1.identity.RejectTransferRequestRequest
+	33, // 46: lobehub.v1.identity.ResourceTransferRequestService.CancelTransferRequest:input_type -> lobehub.v1.identity.CancelTransferRequestRequest
+	5,  // 47: lobehub.v1.identity.FavoriteService.AddFavorite:output_type -> lobehub.v1.identity.AddFavoriteResponse
+	7,  // 48: lobehub.v1.identity.FavoriteService.RemoveFavorite:output_type -> lobehub.v1.identity.RemoveFavoriteResponse
+	9,  // 49: lobehub.v1.identity.FavoriteService.RemoveFavoriteByTarget:output_type -> lobehub.v1.identity.RemoveFavoriteByTargetResponse
+	11, // 50: lobehub.v1.identity.FavoriteService.ListFavorites:output_type -> lobehub.v1.identity.ListFavoritesResponse
+	13, // 51: lobehub.v1.identity.FavoriteService.CheckFavorite:output_type -> lobehub.v1.identity.CheckFavoriteResponse
+	15, // 52: lobehub.v1.identity.FavoriteService.CountFavorites:output_type -> lobehub.v1.identity.CountFavoritesResponse
+	18, // 53: lobehub.v1.identity.FavoriteService.ReorderFavorites:output_type -> lobehub.v1.identity.ReorderFavoritesResponse
+	21, // 54: lobehub.v1.identity.FavoriteService.UpdateFavorite:output_type -> lobehub.v1.identity.UpdateFavoriteResponse
+	24, // 55: lobehub.v1.identity.ResourceTransferRequestService.CreateTransferRequest:output_type -> lobehub.v1.identity.CreateTransferRequestResponse
+	26, // 56: lobehub.v1.identity.ResourceTransferRequestService.GetTransferRequest:output_type -> lobehub.v1.identity.GetTransferRequestResponse
+	28, // 57: lobehub.v1.identity.ResourceTransferRequestService.ListTransferRequests:output_type -> lobehub.v1.identity.ListTransferRequestsResponse
+	30, // 58: lobehub.v1.identity.ResourceTransferRequestService.ApproveTransferRequest:output_type -> lobehub.v1.identity.ApproveTransferRequestResponse
+	32, // 59: lobehub.v1.identity.ResourceTransferRequestService.RejectTransferRequest:output_type -> lobehub.v1.identity.RejectTransferRequestResponse
+	34, // 60: lobehub.v1.identity.ResourceTransferRequestService.CancelTransferRequest:output_type -> lobehub.v1.identity.CancelTransferRequestResponse
+	47, // [47:61] is the sub-list for method output_type
+	33, // [33:47] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_identity_identity_resources_proto_init() }
@@ -1990,15 +2305,17 @@ func file_lobehub_v1_identity_identity_resources_proto_init() {
 	file_lobehub_v1_identity_identity_resources_proto_msgTypes[10].OneofWrappers = []any{}
 	file_lobehub_v1_identity_identity_resources_proto_msgTypes[11].OneofWrappers = []any{}
 	file_lobehub_v1_identity_identity_resources_proto_msgTypes[13].OneofWrappers = []any{}
-	file_lobehub_v1_identity_identity_resources_proto_msgTypes[14].OneofWrappers = []any{}
-	file_lobehub_v1_identity_identity_resources_proto_msgTypes[18].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_resources_proto_msgTypes[16].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_resources_proto_msgTypes[19].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_resources_proto_msgTypes[20].OneofWrappers = []any{}
+	file_lobehub_v1_identity_identity_resources_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_identity_identity_resources_proto_rawDesc), len(file_lobehub_v1_identity_identity_resources_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   26,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

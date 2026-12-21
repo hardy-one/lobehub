@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddFavoriteRequest, AddFavoriteResponse, ApproveTransferRequestRequest, ApproveTransferRequestResponse, CancelTransferRequestRequest, CancelTransferRequestResponse, CheckFavoriteRequest, CheckFavoriteResponse, CountFavoritesRequest, CountFavoritesResponse, CreateTransferRequestRequest, CreateTransferRequestResponse, GetTransferRequestRequest, GetTransferRequestResponse, ListFavoritesRequest, ListFavoritesResponse, ListTransferRequestsRequest, ListTransferRequestsResponse, RejectTransferRequestRequest, RejectTransferRequestResponse, RemoveFavoriteByTargetRequest, RemoveFavoriteByTargetResponse, RemoveFavoriteRequest, RemoveFavoriteResponse } from "./identity_resources_pb.js";
+import { AddFavoriteRequest, AddFavoriteResponse, ApproveTransferRequestRequest, ApproveTransferRequestResponse, CancelTransferRequestRequest, CancelTransferRequestResponse, CheckFavoriteRequest, CheckFavoriteResponse, CountFavoritesRequest, CountFavoritesResponse, CreateTransferRequestRequest, CreateTransferRequestResponse, GetTransferRequestRequest, GetTransferRequestResponse, ListFavoritesRequest, ListFavoritesResponse, ListTransferRequestsRequest, ListTransferRequestsResponse, RejectTransferRequestRequest, RejectTransferRequestResponse, RemoveFavoriteByTargetRequest, RemoveFavoriteByTargetResponse, RemoveFavoriteRequest, RemoveFavoriteResponse, ReorderFavoritesRequest, ReorderFavoritesResponse, UpdateFavoriteRequest, UpdateFavoriteResponse } from "./identity_resources_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -93,6 +93,33 @@ export const FavoriteService = {
       O: CountFavoritesResponse,
       kind: MethodKind.Unary,
     },
+    /**
+     * Reorders the caller's sidebar. Ids outside the caller's sidebar are
+     * ignored; favorites omitted from ids keep their place ahead of the listed
+     * ones, matching FavoriteModel.reorder. At most FAVORITE_LIMIT (1000) ids
+     * are accepted.
+     *
+     * @generated from rpc lobehub.v1.identity.FavoriteService.ReorderFavorites
+     */
+    reorderFavorites: {
+      name: "ReorderFavorites",
+      I: ReorderFavoritesRequest,
+      O: ReorderFavoritesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a partial update (path/title/icon) to one favorite in the caller's
+     * sidebar, matching FavoriteModel.update. Missing or out-of-scope ids return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.identity.FavoriteService.UpdateFavorite
+     */
+    updateFavorite: {
+      name: "UpdateFavorite",
+      I: UpdateFavoriteRequest,
+      O: UpdateFavoriteResponse,
+      kind: MethodKind.Unary,
+    },
   }
 } as const;
 
@@ -104,8 +131,10 @@ export const FavoriteService = {
  * user id and workspace id exclusively from the verified kernel.ActorContext.
  * The lifecycle is pending -> accepted | declined | cancelled | expired;
  * expiry is lazy (stamped by the first read/transition past expires_at).
- * Approving the request does not rewrite the underlying resource's ownership
- * column; that cross-domain migration is outside this service.
+ * Approving a request atomically flips it to accepted, re-validates membership,
+ * resource ownership and transfer authority, rewrites the resource ownership
+ * (agents / chat_groups) and settles linked transfer notifications in one
+ * transaction; a stale resource or failed guard rolls back every write.
  *
  * @generated from service lobehub.v1.identity.ResourceTransferRequestService
  */

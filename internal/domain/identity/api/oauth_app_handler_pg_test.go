@@ -247,6 +247,9 @@ func TestOauthAppHandlerPGPersonalSecretsAndLifecycle(t *testing.T) {
 	}
 	execSQL(t, `INSERT INTO oidc_consents (user_id, client_id, scopes)
 		VALUES ('owner_1', $1, ARRAY['openid'])`, web.GetId())
+	execSQL(t, `INSERT INTO oidc_authorization_codes
+		(id, data, expires_at, user_id, client_id)
+		VALUES ('auth_code_hash', '{}'::jsonb, now() + interval '5 minutes', 'owner_1', $1)`, web.GetId())
 	deleted, err := owner.DeleteOauthApp(ctx, connect.NewRequest(
 		&identityv1.DeleteOauthAppRequest{Id: web.GetId()}))
 	if err != nil || !deleted.Msg.GetDeleted() {
@@ -257,11 +260,13 @@ func TestOauthAppHandlerPGPersonalSecretsAndLifecycle(t *testing.T) {
 	if err != nil || deletedAgain.Msg.GetDeleted() {
 		t.Fatalf("second DeleteOauthApp = %+v, %v", deletedAgain, err)
 	}
-	var childCount int
-	if err := testDB.QueryRowContext(ctx,
-		`SELECT count(*) FROM oidc_consents WHERE client_id = $1`, web.GetId()).Scan(&childCount); err != nil ||
-		childCount != 0 {
-		t.Fatalf("oidc_consents count = %d, %v", childCount, err)
+	for _, table := range []string{"oidc_consents", "oidc_authorization_codes"} {
+		var childCount int
+		if err := testDB.QueryRowContext(ctx,
+			`SELECT count(*) FROM `+table+` WHERE client_id = $1`, web.GetId()).Scan(&childCount); err != nil ||
+			childCount != 0 {
+			t.Fatalf("%s count = %d, %v", table, childCount, err)
+		}
 	}
 
 	// Unauthenticated requests fail before any database access.

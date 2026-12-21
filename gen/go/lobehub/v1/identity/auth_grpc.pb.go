@@ -85,8 +85,12 @@ type AuthServiceClient interface {
 	CreateUserProfile(ctx context.Context, in *CreateUserProfileRequest, opts ...grpc.CallOption) (*CreateUserProfileResponse, error)
 	// Applies a partial update to the caller's public.users profile row.
 	UpdateUserProfile(ctx context.Context, in *UpdateUserProfileRequest, opts ...grpc.CallOption) (*UpdateUserProfileResponse, error)
-	// Deletes the caller's public.users row. Schema foreign keys cascade to
-	// accounts, auth_sessions, passkey and two_factor.
+	// Deletes the caller's public.users row after applying the baseline account
+	// deletion cleanup (share-visitor topics, personal channels/digests,
+	// personal pools/labels, project environments) and cascading accounts,
+	// auth_sessions, passkey, two_factor, favorites, notifications, OIDC
+	// artifacts, and caller-owned verifications. A pending agent transfer job
+	// touching the user blocks deletion with FailedPrecondition.
 	DeleteUserProfile(ctx context.Context, in *DeleteUserProfileRequest, opts ...grpc.CallOption) (*DeleteUserProfileResponse, error)
 	// Lists the caller's Better Auth accounts ordered by created_at ASC, id ASC.
 	ListUserAccounts(ctx context.Context, in *ListUserAccountsRequest, opts ...grpc.CallOption) (*ListUserAccountsResponse, error)
@@ -501,8 +505,12 @@ type AuthServiceServer interface {
 	CreateUserProfile(context.Context, *CreateUserProfileRequest) (*CreateUserProfileResponse, error)
 	// Applies a partial update to the caller's public.users profile row.
 	UpdateUserProfile(context.Context, *UpdateUserProfileRequest) (*UpdateUserProfileResponse, error)
-	// Deletes the caller's public.users row. Schema foreign keys cascade to
-	// accounts, auth_sessions, passkey and two_factor.
+	// Deletes the caller's public.users row after applying the baseline account
+	// deletion cleanup (share-visitor topics, personal channels/digests,
+	// personal pools/labels, project environments) and cascading accounts,
+	// auth_sessions, passkey, two_factor, favorites, notifications, OIDC
+	// artifacts, and caller-owned verifications. A pending agent transfer job
+	// touching the user blocks deletion with FailedPrecondition.
 	DeleteUserProfile(context.Context, *DeleteUserProfileRequest) (*DeleteUserProfileResponse, error)
 	// Lists the caller's Better Auth accounts ordered by created_at ASC, id ASC.
 	ListUserAccounts(context.Context, *ListUserAccountsRequest) (*ListUserAccountsResponse, error)

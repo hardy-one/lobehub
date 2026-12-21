@@ -50,7 +50,8 @@ service OauthAppService {
   // NotFound.
   rpc RotateOauthAppSecret(RotateOauthAppSecretRequest) returns (RotateOauthAppSecretResponse);
 
-  // Deletes one visible client and its grants/tokens/consents/device codes.
+  // Deletes one visible client and all its client-scoped artifacts
+  // (authorization codes, grants, tokens, device codes and consents).
   rpc DeleteOauthApp(DeleteOauthAppRequest) returns (DeleteOauthAppResponse);
 }
 

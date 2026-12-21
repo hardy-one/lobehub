@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, Struct, Timestamp } from "@bufbuild/protobuf";
+import { Message, proto3, protoInt64, Struct, Timestamp } from "@bufbuild/protobuf";
 
 /**
  * OauthDeviceCodeStatus is the derived device-code lifecycle state at the
@@ -3418,6 +3418,128 @@ export class ConsumeDeviceCodeResponse extends Message<ConsumeDeviceCodeResponse
 
   static equals(a: ConsumeDeviceCodeResponse | PlainMessage<ConsumeDeviceCodeResponse> | undefined, b: ConsumeDeviceCodeResponse | PlainMessage<ConsumeDeviceCodeResponse> | undefined): boolean {
     return proto3.util.equals(ConsumeDeviceCodeResponse, a, b);
+  }
+}
+
+/**
+ * CleanupExpiredOAuthArtifactsRequest is empty; the actor supplies the user
+ * and workspace scope and the service clock supplies the expiry cutoff.
+ *
+ * @generated from message lobehub.v1.identity.CleanupExpiredOAuthArtifactsRequest
+ */
+export class CleanupExpiredOAuthArtifactsRequest extends Message<CleanupExpiredOAuthArtifactsRequest> {
+  constructor(data?: PartialMessage<CleanupExpiredOAuthArtifactsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.CleanupExpiredOAuthArtifactsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CleanupExpiredOAuthArtifactsRequest {
+    return new CleanupExpiredOAuthArtifactsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CleanupExpiredOAuthArtifactsRequest {
+    return new CleanupExpiredOAuthArtifactsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CleanupExpiredOAuthArtifactsRequest {
+    return new CleanupExpiredOAuthArtifactsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CleanupExpiredOAuthArtifactsRequest | PlainMessage<CleanupExpiredOAuthArtifactsRequest> | undefined, b: CleanupExpiredOAuthArtifactsRequest | PlainMessage<CleanupExpiredOAuthArtifactsRequest> | undefined): boolean {
+    return proto3.util.equals(CleanupExpiredOAuthArtifactsRequest, a, b);
+  }
+}
+
+/**
+ * CleanupExpiredOAuthArtifactsResponse reports how many expired rows were
+ * deleted per artifact table.
+ *
+ * @generated from message lobehub.v1.identity.CleanupExpiredOAuthArtifactsResponse
+ */
+export class CleanupExpiredOAuthArtifactsResponse extends Message<CleanupExpiredOAuthArtifactsResponse> {
+  /**
+   * @generated from field: int64 authorization_codes_deleted = 1;
+   */
+  authorizationCodesDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 access_tokens_deleted = 2;
+   */
+  accessTokensDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 refresh_tokens_deleted = 3;
+   */
+  refreshTokensDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 grants_deleted = 4;
+   */
+  grantsDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 consents_deleted = 5;
+   */
+  consentsDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 interactions_deleted = 6;
+   */
+  interactionsDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 sessions_deleted = 7;
+   */
+  sessionsDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 device_codes_deleted = 8;
+   */
+  deviceCodesDeleted = protoInt64.zero;
+
+  /**
+   * @generated from field: int64 total_deleted = 9;
+   */
+  totalDeleted = protoInt64.zero;
+
+  constructor(data?: PartialMessage<CleanupExpiredOAuthArtifactsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.CleanupExpiredOAuthArtifactsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "authorization_codes_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "access_tokens_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 3, name: "refresh_tokens_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "grants_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 5, name: "consents_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 6, name: "interactions_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 7, name: "sessions_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 8, name: "device_codes_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 9, name: "total_deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CleanupExpiredOAuthArtifactsResponse {
+    return new CleanupExpiredOAuthArtifactsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CleanupExpiredOAuthArtifactsResponse {
+    return new CleanupExpiredOAuthArtifactsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CleanupExpiredOAuthArtifactsResponse {
+    return new CleanupExpiredOAuthArtifactsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CleanupExpiredOAuthArtifactsResponse | PlainMessage<CleanupExpiredOAuthArtifactsResponse> | undefined, b: CleanupExpiredOAuthArtifactsResponse | PlainMessage<CleanupExpiredOAuthArtifactsResponse> | undefined): boolean {
+    return proto3.util.equals(CleanupExpiredOAuthArtifactsResponse, a, b);
   }
 }
 

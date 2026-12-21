@@ -520,3 +520,11 @@ func GenerateAPIKey(prefix string) (string, error)
 - `transfer_request_store_test.go`：创建/默认 TTL/options、重复 pending 唯一冲突、party/跨 workspace 隔离、列表排序/过滤/分页、Reject/Cancel/Approve 状态迁移与越权 NotFound、重复迁移 `ErrTransferRequestNotPending`、removed/viewer recipient 审批拒绝、lazy expiry（读/列表/迁移）、过期后同资源重新创建、orphan recipient 不阻塞替换且不可审批、InvalidateRequest/InvalidateForResources、workspace 级联与 FK SET NULL。
 
 运行：`go test -p 1 -count=1 ./internal/domain/identity/store`。
+
+
+## 12. LOBE-825 生命周期 store 收尾
+
+- `TransferRequestStore.Approve`（`transfer_request_approve.go`）：单事务锁请求/recipient membership/资源行，事务内 `LoadPermissionContextTx` 复核代转权限，执行 agent/agentGroup 归属迁移（chat_groups_agents、owned agents、cron/bot 禁用重归属、labels/account bindings/mounts/doc bindings/spaces 尽力迁移；private agent 解除他人 group/project/task），并 settle `notifications.metadata.transfer.requestId`；`transfer_request_notifications.go` 统一处理 expire/settle。新增 sentinel：`ErrTransferRequestStale`/`ErrTransferInitiatorStale`/`ErrTransferUnsupported`/`ErrTransferAgentOwnedByGroup`/`ErrTransferSharedBlocked`/`ErrTransferInProgress`/`ErrTransferCopyInProgress`/`ErrTransferGroupHiddenMember`。
+- `FavoriteStore.Reorder` / `Update`：基线排序/局部更新语义，新增 `ErrDataNotFound` 表示跨 scope/缺失更新。
+- `UserProfileStore.Delete`（`user_profile_delete.go`）：单事务账户清理与级联（pending transfer job 守卫 `ErrAuthPendingTransfer`、share-visitor topics、personal/agent channels、digest messages、personal pools/labels、project environments、OIDC client artifacts/sessions、verifications 启发式清理、users 级联）。
+- `OIDCClientStore.Delete` 级联补齐 `oidc_authorization_codes`；`OAuthServerStore.CleanupExpired`（`oauth_server_cleanup.go`）按 actor scope 删除过期 OAuth/OIDC artifacts 并返回分表计数。

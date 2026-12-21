@@ -10,6 +10,7 @@ import (
 	identityv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity"
 	identityv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity/identityv1connect"
 	"github.com/hardy-one/lobehub-native/internal/domain/identity/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/identity/store"
 )
 
 // FavoriteHandler adapts the FavoriteService ConnectRPCs to the app layer.
@@ -251,4 +252,70 @@ func (h *FavoriteHandler) CountFavorites(
 		return nil, mapAppError(err)
 	}
 	return connect.NewResponse(&identityv1.CountFavoritesResponse{Count: count}), nil
+}
+
+// ReorderFavorites stores the caller's sidebar order.
+func (h *FavoriteHandler) ReorderFavorites(
+	ctx context.Context,
+	req *connect.Request[identityv1.ReorderFavoritesRequest],
+) (*connect.Response[identityv1.ReorderFavoritesResponse], error) {
+	actor, err := resolveDataActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if h == nil || h.service == nil {
+		return nil, internalError()
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	if err := h.service.ReorderFavorites(ctx, favoriteActorFromKernel(actor), req.Msg.GetIds()); err != nil {
+		return nil, mapAppError(err)
+	}
+	return connect.NewResponse(&identityv1.ReorderFavoritesResponse{}), nil
+}
+
+// UpdateFavorite applies a partial update to one favorite.
+func (h *FavoriteHandler) UpdateFavorite(
+	ctx context.Context,
+	req *connect.Request[identityv1.UpdateFavoriteRequest],
+) (*connect.Response[identityv1.UpdateFavoriteResponse], error) {
+	actor, err := resolveDataActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if h == nil || h.service == nil {
+		return nil, internalError()
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	if msg.Value == nil {
+		return nil, invalidArgument("value is required")
+	}
+	input := app.UpdateFavoriteInput{ID: msg.GetId()}
+	if msg.Value.Icon != nil {
+		if msg.Value.Icon.Value == nil {
+			input.Icon = store.SetOptional[*string](nil)
+		} else {
+			icon := msg.Value.Icon.GetValue()
+			input.Icon = store.SetOptional(&icon)
+		}
+	}
+	if msg.Value.Path != nil {
+		input.Path = store.SetOptional(msg.Value.GetPath())
+	}
+	if msg.Value.Title != nil {
+		input.Title = store.SetOptional(msg.Value.GetTitle())
+	}
+	record, err := h.service.UpdateFavorite(ctx, favoriteActorFromKernel(actor), input)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	favorite, err := toProtoFavorite(*record)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&identityv1.UpdateFavoriteResponse{Favorite: favorite}), nil
 }

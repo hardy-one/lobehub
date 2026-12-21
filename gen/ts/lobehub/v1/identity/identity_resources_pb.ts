@@ -790,6 +790,244 @@ export class CountFavoritesResponse extends Message<CountFavoritesResponse> {
 }
 
 /**
+ * FavoriteStringPatch is a tri-state patch for nullable text fields: absent
+ * message leaves the column unchanged, present message without value clears it
+ * to SQL NULL, and a present value sets it.
+ *
+ * @generated from message lobehub.v1.identity.FavoriteStringPatch
+ */
+export class FavoriteStringPatch extends Message<FavoriteStringPatch> {
+  /**
+   * @generated from field: optional string value = 1;
+   */
+  value?: string;
+
+  constructor(data?: PartialMessage<FavoriteStringPatch>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.FavoriteStringPatch";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "value", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): FavoriteStringPatch {
+    return new FavoriteStringPatch().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): FavoriteStringPatch {
+    return new FavoriteStringPatch().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): FavoriteStringPatch {
+    return new FavoriteStringPatch().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: FavoriteStringPatch | PlainMessage<FavoriteStringPatch> | undefined, b: FavoriteStringPatch | PlainMessage<FavoriteStringPatch> | undefined): boolean {
+    return proto3.util.equals(FavoriteStringPatch, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.identity.ReorderFavoritesRequest
+ */
+export class ReorderFavoritesRequest extends Message<ReorderFavoritesRequest> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  constructor(data?: PartialMessage<ReorderFavoritesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.ReorderFavoritesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReorderFavoritesRequest {
+    return new ReorderFavoritesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReorderFavoritesRequest {
+    return new ReorderFavoritesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReorderFavoritesRequest {
+    return new ReorderFavoritesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReorderFavoritesRequest | PlainMessage<ReorderFavoritesRequest> | undefined, b: ReorderFavoritesRequest | PlainMessage<ReorderFavoritesRequest> | undefined): boolean {
+    return proto3.util.equals(ReorderFavoritesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.identity.ReorderFavoritesResponse
+ */
+export class ReorderFavoritesResponse extends Message<ReorderFavoritesResponse> {
+  constructor(data?: PartialMessage<ReorderFavoritesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.ReorderFavoritesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReorderFavoritesResponse {
+    return new ReorderFavoritesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReorderFavoritesResponse {
+    return new ReorderFavoritesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReorderFavoritesResponse {
+    return new ReorderFavoritesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReorderFavoritesResponse | PlainMessage<ReorderFavoritesResponse> | undefined, b: ReorderFavoritesResponse | PlainMessage<ReorderFavoritesResponse> | undefined): boolean {
+    return proto3.util.equals(ReorderFavoritesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.identity.UpdateFavoriteValue
+ */
+export class UpdateFavoriteValue extends Message<UpdateFavoriteValue> {
+  /**
+   * @generated from field: lobehub.v1.identity.FavoriteStringPatch icon = 1;
+   */
+  icon?: FavoriteStringPatch;
+
+  /**
+   * @generated from field: optional string path = 2;
+   */
+  path?: string;
+
+  /**
+   * @generated from field: optional string title = 3;
+   */
+  title?: string;
+
+  constructor(data?: PartialMessage<UpdateFavoriteValue>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.UpdateFavoriteValue";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "icon", kind: "message", T: FavoriteStringPatch },
+    { no: 2, name: "path", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateFavoriteValue {
+    return new UpdateFavoriteValue().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateFavoriteValue {
+    return new UpdateFavoriteValue().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateFavoriteValue {
+    return new UpdateFavoriteValue().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateFavoriteValue | PlainMessage<UpdateFavoriteValue> | undefined, b: UpdateFavoriteValue | PlainMessage<UpdateFavoriteValue> | undefined): boolean {
+    return proto3.util.equals(UpdateFavoriteValue, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.identity.UpdateFavoriteRequest
+ */
+export class UpdateFavoriteRequest extends Message<UpdateFavoriteRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: lobehub.v1.identity.UpdateFavoriteValue value = 2;
+   */
+  value?: UpdateFavoriteValue;
+
+  constructor(data?: PartialMessage<UpdateFavoriteRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.UpdateFavoriteRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "value", kind: "message", T: UpdateFavoriteValue },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateFavoriteRequest {
+    return new UpdateFavoriteRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateFavoriteRequest {
+    return new UpdateFavoriteRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateFavoriteRequest {
+    return new UpdateFavoriteRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateFavoriteRequest | PlainMessage<UpdateFavoriteRequest> | undefined, b: UpdateFavoriteRequest | PlainMessage<UpdateFavoriteRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateFavoriteRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.identity.UpdateFavoriteResponse
+ */
+export class UpdateFavoriteResponse extends Message<UpdateFavoriteResponse> {
+  /**
+   * @generated from field: lobehub.v1.identity.Favorite favorite = 1;
+   */
+  favorite?: Favorite;
+
+  constructor(data?: PartialMessage<UpdateFavoriteResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.identity.UpdateFavoriteResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "favorite", kind: "message", T: Favorite },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateFavoriteResponse {
+    return new UpdateFavoriteResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateFavoriteResponse {
+    return new UpdateFavoriteResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateFavoriteResponse {
+    return new UpdateFavoriteResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateFavoriteResponse | PlainMessage<UpdateFavoriteResponse> | undefined, b: UpdateFavoriteResponse | PlainMessage<UpdateFavoriteResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateFavoriteResponse, a, b);
+  }
+}
+
+/**
  * ResourceTransferRequest mirrors one public.resource_transfer_requests row.
  *
  * @generated from message lobehub.v1.identity.ResourceTransferRequest

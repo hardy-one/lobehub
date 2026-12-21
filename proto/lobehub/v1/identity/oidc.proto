@@ -1,0 +1,276 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// OauthAppService is the ConnectRPC contract for OIDC client configuration
+// backed by public.oidc_clients. It mirrors the OidcClientModel lifecycle used
+// by the baseline `oauthApp` lambda router (apps/server/src/routers/lambda/
+// oauthApp.ts): create, list, get, update, enable/disable, rotate secret and
+// delete.
+//
+// Every RPC derives its actor and scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Request messages never
+// carry a caller user id or workspace id. Personal mode owns rows with
+// workspace_id IS NULL; workspace mode addresses rows in that workspace.
+//
+// The stored client_secret is encrypted with the KeyVaults gatekeeper and is
+// never returned. CreateOauthApp and RotateOauthAppSecret return the plaintext
+// secret exactly once; every read path exposes only has_secret.
+//
+// The OIDC authorization endpoint, token exchange and dynamic client
+// registration flows are outside this service.
+service OauthAppService {
+  // Creates an OIDC client in caller scope. Device apps are public clients;
+  // web apps are confidential clients and may issue a client secret once.
+  rpc CreateOauthApp(CreateOauthAppRequest) returns (CreateOauthAppResponse);
+
+  // Lists visible clients in caller scope ordered by created_at DESC, id DESC.
+  // Responses never include the stored or plaintext client secret.
+  rpc ListOauthApps(ListOauthAppsRequest) returns (ListOauthAppsResponse);
+
+  // Returns one visible client by id. Missing or out-of-scope clients return
+  // NotFound.
+  rpc GetOauthAppById(GetOauthAppByIdRequest) returns (GetOauthAppByIdResponse);
+
+  // Applies a partial update to one visible client. Redirect URIs are only
+  // applied to web apps; device apps keep an empty redirect_uris list.
+  rpc UpdateOauthApp(UpdateOauthAppRequest) returns (UpdateOauthAppResponse);
+
+  // Enables or disables one visible client. Re-enabling a client_credentials
+  // app created by another user is refused with PermissionDenied.
+  rpc SetOauthAppEnabled(SetOauthAppEnabledRequest) returns (SetOauthAppEnabledResponse);
+
+  // Rotates the secret of a visible confidential (web) client and returns the
+  // new plaintext exactly once. Public clients and missing clients return
+  // NotFound.
+  rpc RotateOauthAppSecret(RotateOauthAppSecretRequest) returns (RotateOauthAppSecretResponse);
+
+  // Deletes one visible client and its grants/tokens/consents/device codes.
+  rpc DeleteOauthApp(DeleteOauthAppRequest) returns (DeleteOauthAppResponse);
+}
+
+// OauthHandoffService is the ConnectRPC contract for public.oauth_handoffs,
+// the short-lived one-time handoff used to pass an OAuth authorization code
+// from the browser callback to a desktop client (baseline
+// OAuthHandoffModel and `/oidc/handoff`).
+//
+// The table has no user_id or workspace_id column. Isolation is enforced by
+// the unguessable (id, client) pair plus the five-minute TTL, and every record
+// is consumed at most once. The service is therefore deliberately public: the
+// desktop poller runs before sign-in and the browser callback has no session.
+// The payload is only ever returned by FetchAndConsumeOauthHandoff, never by
+// create/exists/cleanup responses or errors.
+service OauthHandoffService {
+  // Creates a handoff record. Re-creating the same (id, client) pair is
+  // idempotent and returns the existing record metadata; reusing an id with a
+  // different client returns AlreadyExists.
+  rpc CreateOauthHandoff(CreateOauthHandoffRequest) returns (CreateOauthHandoffResponse);
+
+  // Atomically fetches and deletes one unexpired (id, client) handoff and
+  // returns its payload exactly once. Missing, expired or already-consumed
+  // handoffs return NotFound.
+  rpc FetchAndConsumeOauthHandoff(FetchAndConsumeOauthHandoffRequest) returns (FetchAndConsumeOauthHandoffResponse);
+
+  // Reports whether an unexpired (id, client) handoff exists without consuming
+  // it.
+  rpc OauthHandoffExists(OauthHandoffExistsRequest) returns (OauthHandoffExistsResponse);
+
+  // Deletes every handoff created before the five-minute TTL cutoff and
+  // returns the removed row count.
+  rpc CleanupExpiredOauthHandoffs(CleanupExpiredOauthHandoffsRequest) returns (CleanupExpiredOauthHandoffsResponse);
+}
+
+// OauthAppType mirrors the baseline oauthApp.create `type` input.
+enum OauthAppType {
+  OAUTH_APP_TYPE_UNSPECIFIED = 0;
+  OAUTH_APP_TYPE_DEVICE = 1;
+  OAUTH_APP_TYPE_WEB = 2;
+}
+
+// OauthApp mirrors one public.oidc_clients row without the secret column.
+message OauthApp {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  bool has_secret = 4;
+  repeated string redirect_uris = 5;
+  repeated string grants = 6;
+  repeated string response_types = 7;
+  repeated string scopes = 8;
+  optional string token_endpoint_auth_method = 9;
+  optional string application_type = 10;
+  optional string client_uri = 11;
+  optional string logo_uri = 12;
+  optional string policy_uri = 13;
+  optional string tos_uri = 14;
+  bool is_first_party = 15;
+  optional string user_id = 16;
+  optional string workspace_id = 17;
+  optional bool enabled = 18;
+  optional google.protobuf.Timestamp last_used_at = 19;
+  google.protobuf.Timestamp accessed_at = 20;
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp updated_at = 22;
+}
+
+// OauthAppStringPatch is a tri-state patch for nullable text fields: absent
+// message leaves the column unchanged, present message without value clears it
+// to SQL NULL, and a present value sets it.
+message OauthAppStringPatch {
+  optional string value = 1;
+}
+
+// OauthAppRedirectUrisPatch replaces the redirect_uris list. A present patch
+// with an empty list is rejected.
+message OauthAppRedirectUrisPatch {
+  repeated string values = 1;
+}
+
+// OauthAppScopesPatch replaces the scopes list. A present patch with an empty
+// list is rejected.
+message OauthAppScopesPatch {
+  repeated string values = 1;
+}
+
+// CreateOauthAppRequest mirrors oauthApp.create input. An empty type selects
+// device; absent issue_secret defaults to true.
+message CreateOauthAppRequest {
+  string name = 1;
+  optional string description = 2;
+  optional string logo_uri = 3;
+  repeated string redirect_uris = 4;
+  repeated string scopes = 5;
+  OauthAppType type = 6;
+  optional bool issue_secret = 7;
+}
+
+// CreateOauthAppResponse returns the created client and, for a confidential
+// web client when issue_secret was true, the plaintext secret exactly once.
+message CreateOauthAppResponse {
+  OauthApp app = 1;
+  optional string client_secret = 2;
+}
+
+// ListOauthAppsRequest is empty; scope comes from the verified actor.
+message ListOauthAppsRequest {}
+
+// ListOauthAppsResponse lists visible clients without secrets.
+message ListOauthAppsResponse {
+  repeated OauthApp items = 1;
+}
+
+// GetOauthAppByIdRequest looks up one visible client by id.
+message GetOauthAppByIdRequest {
+  string id = 1;
+}
+
+// GetOauthAppByIdResponse carries one visible client without its secret.
+message GetOauthAppByIdResponse {
+  OauthApp app = 1;
+}
+
+// UpdateOauthAppValue is the partial update applied by UpdateOauthApp.
+message UpdateOauthAppValue {
+  optional string name = 1;
+  OauthAppStringPatch description = 2;
+  OauthAppStringPatch logo_uri = 3;
+  OauthAppRedirectUrisPatch redirect_uris = 4;
+  OauthAppScopesPatch scopes = 5;
+}
+
+// UpdateOauthAppRequest applies a partial update to one visible client.
+message UpdateOauthAppRequest {
+  string id = 1;
+  UpdateOauthAppValue value = 2;
+}
+
+// UpdateOauthAppResponse returns the updated client without its secret.
+message UpdateOauthAppResponse {
+  OauthApp app = 1;
+}
+
+// SetOauthAppEnabledRequest toggles one visible client.
+message SetOauthAppEnabledRequest {
+  string id = 1;
+  bool enabled = 2;
+}
+
+// SetOauthAppEnabledResponse returns the updated client without its secret.
+message SetOauthAppEnabledResponse {
+  OauthApp app = 1;
+}
+
+// RotateOauthAppSecretRequest rotates one confidential client secret.
+message RotateOauthAppSecretRequest {
+  string id = 1;
+}
+
+// RotateOauthAppSecretResponse returns the new plaintext secret exactly once.
+message RotateOauthAppSecretResponse {
+  string client_secret = 1;
+}
+
+// DeleteOauthAppRequest deletes one visible client by id.
+message DeleteOauthAppRequest {
+  string id = 1;
+}
+
+// DeleteOauthAppResponse reports whether a client row was removed.
+message DeleteOauthAppResponse {
+  bool deleted = 1;
+}
+
+// CreateOauthHandoffRequest stores one handoff payload.
+message CreateOauthHandoffRequest {
+  string id = 1;
+  string client = 2;
+  google.protobuf.Struct payload = 3;
+}
+
+// CreateOauthHandoffResponse returns record metadata only; the payload is
+// never echoed here.
+message CreateOauthHandoffResponse {
+  string id = 1;
+  string client = 2;
+  bool created = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// FetchAndConsumeOauthHandoffRequest claims one handoff by (id, client).
+message FetchAndConsumeOauthHandoffRequest {
+  string id = 1;
+  string client = 2;
+}
+
+// FetchAndConsumeOauthHandoffResponse returns the consumed payload once.
+message FetchAndConsumeOauthHandoffResponse {
+  string id = 1;
+  string client = 2;
+  google.protobuf.Struct payload = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// OauthHandoffExistsRequest checks one handoff without consuming it.
+message OauthHandoffExistsRequest {
+  string id = 1;
+  string client = 2;
+}
+
+// OauthHandoffExistsResponse reports whether an unexpired handoff exists.
+message OauthHandoffExistsResponse {
+  bool exists = 1;
+}
+
+// CleanupExpiredOauthHandoffsRequest is empty.
+message CleanupExpiredOauthHandoffsRequest {}
+
+// CleanupExpiredOauthHandoffsResponse reports how many expired rows were
+// deleted.
+message CleanupExpiredOauthHandoffsResponse {
+  int64 deleted = 1;
+}

@@ -1,0 +1,253 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// NotificationService is the ConnectRPC contract for public.notifications and
+// public.notification_deliveries. It mirrors NotificationModel
+// (packages/database/src/models/notification.ts) and the baseline
+// `notification` lambda router, extended with the write-side create/delete
+// and delivery tracking operations named by this delivery.
+//
+// Every RPC derives its actor and inbox scope exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Personal mode (no
+// workspace on the actor) only sees rows with workspace_id IS NULL; workspace
+// mode only sees rows of that workspace. Request messages never carry a caller
+// user id or workspace id.
+//
+// Real email/SMS/push sending and notification realtime streams are outside
+// this service; only persisted state is managed.
+service NotificationService {
+  // Lists active (non-archived) notifications in caller scope ordered by
+  // created_at DESC, id DESC with composite cursor pagination.
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+
+  // Returns per-category read/total/unread counts of active notifications in
+  // caller scope.
+  rpc GetNotificationNavigationCounts(GetNotificationNavigationCountsRequest) returns (GetNotificationNavigationCountsResponse);
+
+  // Returns the active unread notification count in caller scope.
+  rpc GetNotificationUnreadCount(GetNotificationUnreadCountRequest) returns (GetNotificationUnreadCountResponse);
+
+  // Marks up to 100 visible notifications as read.
+  rpc MarkNotificationsAsRead(MarkNotificationsAsReadRequest) returns (MarkNotificationsAsReadResponse);
+
+  // Marks every active unread notification in caller scope as read.
+  rpc MarkAllNotificationsAsRead(MarkAllNotificationsAsReadRequest) returns (MarkAllNotificationsAsReadResponse);
+
+  // Archives one visible notification.
+  rpc ArchiveNotification(ArchiveNotificationRequest) returns (ArchiveNotificationResponse);
+
+  // Archives every active notification in caller scope.
+  rpc ArchiveAllNotifications(ArchiveAllNotificationsRequest) returns (ArchiveAllNotificationsResponse);
+
+  // Creates one notification in caller scope. A duplicate (user_id,
+  // dedupe_key) pair is a no-op and returns created=false.
+  rpc CreateNotification(CreateNotificationRequest) returns (CreateNotificationResponse);
+
+  // Hard-deletes one visible notification (deliveries cascade).
+  rpc DeleteNotification(DeleteNotificationRequest) returns (DeleteNotificationResponse);
+
+  // Creates one delivery row for a notification owned by the caller scope.
+  rpc CreateNotificationDelivery(CreateNotificationDeliveryRequest) returns (CreateNotificationDeliveryResponse);
+
+  // Updates the lifecycle status of one delivery belonging to a notification
+  // owned by the caller scope.
+  rpc UpdateNotificationDeliveryStatus(UpdateNotificationDeliveryStatusRequest) returns (UpdateNotificationDeliveryStatusResponse);
+
+  // Lists deliveries of one notification owned by the caller scope ordered by
+  // created_at ASC, id ASC.
+  rpc ListNotificationDeliveries(ListNotificationDeliveriesRequest) returns (ListNotificationDeliveriesResponse);
+}
+
+// Notification mirrors one public.notifications row.
+message Notification {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string category = 4;
+  string type = 5;
+  string title = 6;
+  string content = 7;
+  optional string context = 8;
+  google.protobuf.Struct metadata = 9;
+  optional string dedupe_key = 10;
+  optional string action_url = 11;
+  bool is_read = 12;
+  bool is_archived = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// NotificationDelivery mirrors one public.notification_deliveries row.
+message NotificationDelivery {
+  string id = 1;
+  string notification_id = 2;
+  string channel = 3;
+  string status = 4;
+  optional string provider_message_id = 5;
+  optional string failed_reason = 6;
+  optional google.protobuf.Timestamp sent_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+// NotificationCategoryCount is one row of the navigation count rollup.
+message NotificationCategoryCount {
+  string category = 1;
+  int64 read_count = 2;
+  int64 total_count = 3;
+  int64 unread_count = 4;
+}
+
+// ListNotificationsRequest mirrors the baseline notification.list input.
+// limit defaults to 20 and must be between 1 and 50; cursor must be a uuid.
+message ListNotificationsRequest {
+  optional string category = 1;
+  optional string cursor = 2;
+  optional bool is_read = 3;
+  optional int32 limit = 4;
+  bool unread_only = 5;
+}
+
+// ListNotificationsResponse lists visible active notifications.
+message ListNotificationsResponse {
+  repeated Notification items = 1;
+}
+
+// GetNotificationNavigationCountsRequest is empty.
+message GetNotificationNavigationCountsRequest {}
+
+// GetNotificationNavigationCountsResponse carries the per-category counts.
+message GetNotificationNavigationCountsResponse {
+  repeated NotificationCategoryCount items = 1;
+}
+
+// GetNotificationUnreadCountRequest is empty.
+message GetNotificationUnreadCountRequest {}
+
+// GetNotificationUnreadCountResponse carries the unread count.
+message GetNotificationUnreadCountResponse {
+  int64 unread_count = 1;
+}
+
+// MarkNotificationsAsReadRequest marks up to 100 visible notifications read.
+message MarkNotificationsAsReadRequest {
+  repeated string ids = 1;
+}
+
+// MarkNotificationsAsReadResponse reports the updated row count.
+message MarkNotificationsAsReadResponse {
+  int64 updated = 1;
+}
+
+// MarkAllNotificationsAsReadRequest is empty.
+message MarkAllNotificationsAsReadRequest {}
+
+// MarkAllNotificationsAsReadResponse reports the updated row count.
+message MarkAllNotificationsAsReadResponse {
+  int64 updated = 1;
+}
+
+// ArchiveNotificationRequest archives one visible notification.
+message ArchiveNotificationRequest {
+  string id = 1;
+}
+
+// ArchiveNotificationResponse reports whether a row was archived.
+message ArchiveNotificationResponse {
+  bool archived = 1;
+}
+
+// ArchiveAllNotificationsRequest is empty.
+message ArchiveAllNotificationsRequest {}
+
+// ArchiveAllNotificationsResponse reports the updated row count.
+message ArchiveAllNotificationsResponse {
+  int64 updated = 1;
+}
+
+// CreateNotificationRequest creates a notification in caller scope.
+message CreateNotificationRequest {
+  string category = 1;
+  string type = 2;
+  string title = 3;
+  string content = 4;
+  optional string context = 5;
+  google.protobuf.Struct metadata = 6;
+  optional string dedupe_key = 7;
+  optional string action_url = 8;
+}
+
+// CreateNotificationResponse returns the created row, or no notification when
+// the (user_id, dedupe_key) pair already existed (created=false).
+message CreateNotificationResponse {
+  optional Notification notification = 1;
+  bool created = 2;
+}
+
+// DeleteNotificationRequest deletes one visible notification.
+message DeleteNotificationRequest {
+  string id = 1;
+}
+
+// DeleteNotificationResponse reports whether a row was removed.
+message DeleteNotificationResponse {
+  bool deleted = 1;
+}
+
+// CreateNotificationDeliveryRequest creates one delivery row.
+message CreateNotificationDeliveryRequest {
+  string notification_id = 1;
+  string channel = 2;
+  string status = 3;
+  optional string provider_message_id = 4;
+  optional string failed_reason = 5;
+  optional google.protobuf.Timestamp sent_at = 6;
+}
+
+// CreateNotificationDeliveryResponse returns the created delivery row.
+message CreateNotificationDeliveryResponse {
+  NotificationDelivery delivery = 1;
+}
+
+// NotificationDeliveryStringPatch is a tri-state patch for nullable text
+// fields: absent leaves the column unchanged, present without value clears it
+// to SQL NULL, and a present value sets it.
+message NotificationDeliveryStringPatch {
+  optional string value = 1;
+}
+
+// NotificationDeliveryTimestampPatch is a tri-state patch for nullable
+// timestamps.
+message NotificationDeliveryTimestampPatch {
+  google.protobuf.Timestamp value = 1;
+}
+
+// UpdateNotificationDeliveryStatusRequest updates one delivery's status and
+// optional provider/failure details.
+message UpdateNotificationDeliveryStatusRequest {
+  string id = 1;
+  string status = 2;
+  NotificationDeliveryStringPatch provider_message_id = 3;
+  NotificationDeliveryStringPatch failed_reason = 4;
+  NotificationDeliveryTimestampPatch sent_at = 5;
+}
+
+// UpdateNotificationDeliveryStatusResponse returns the updated delivery row.
+message UpdateNotificationDeliveryStatusResponse {
+  NotificationDelivery delivery = 1;
+}
+
+// ListNotificationDeliveriesRequest lists deliveries of one notification.
+message ListNotificationDeliveriesRequest {
+  string notification_id = 1;
+}
+
+// ListNotificationDeliveriesResponse lists the notification's deliveries.
+message ListNotificationDeliveriesResponse {
+  repeated NotificationDelivery items = 1;
+}

@@ -425,3 +425,41 @@ func GenerateAPIKey(prefix string) (string, error)
 - `verification_store_test.go`：owner 过滤与分页、uid/email/JSON 归属、更新、guarded/expired Consume 事务语义、按 id/identifier/expired 删除、nil DB。
 - `passkey_store_test.go`：引号驼峰列 CRUD、全局 credential id 唯一、分页、跨用户隔离、外键、nil DB。
 - `two_factor_store_test.go`：Get/Set/Delete、users 开关同步、隔离、参数校验、nil DB。
+
+## 9. OIDC / OAuth handoff / Notification / Push token store（L3 identity C，LOBE-749）
+
+新增文件：
+
+- `oidc_store.go`：`OIDCClientStore`，覆盖 `public.oidc_clients` 的 Create/List/FindByID/Update/SetEnabled/RotateSecret/Delete。
+- `oauth_handoff_store.go`：`OAuthHandoffStore`，覆盖 `public.oauth_handoffs` 的 Create/FetchAndConsume/Exists/CleanupExpired。
+- `notification_store.go`：`NotificationStore`，覆盖 `public.notifications` 与 `public.notification_deliveries` 的列表/计数/已读/归档/创建/删除及 delivery 创建/状态更新/列表。
+- `push_token_store.go`：`PushTokenStore`，覆盖 `public.push_tokens` 的 Register（upsert）与 Unregister。
+- `workspace_access.go`：`ActiveWorkspaceRole(ctx, db, userID, workspaceID)`，按活跃 `workspace_members`（`deleted_at IS NULL` + workspace 存在）返回原始角色；供 app 层 workspace 读成员/写管理员守卫使用。
+- `data_errors.go` / `data_support.go`：统一 typed data errors（冲突/外键/非法输入/未找到/数据库故障）与 JSON 辅助，不把 SQL 文本、绑定值、secret/payload 放入错误。
+
+### 9.1 表 → store 行为与安全边界
+
+| store | 真实表/关键列 | 规则 |
+| --- | --- | --- |
+| `OIDCClientStore` | `oidc_clients`；从不 SELECT `client_secret`，只计算 `has_secret` | 个人 `user_id=caller AND workspace_id IS NULL`；workspace `workspace_id=ws`（reads/writes 由 app 再做成员/管理员校验）；`Create` 生成 `lca_<24 nanoid>`，`IssueSecret` 时生成 32 字节 CSPRNG `lcs_<base64url>` 并用 `platform/crypto.KeyVaultsGateKeeper` AES-GCM 加密写 `client_secret`，明文只一次性返回；`List` 按 `created_at DESC, id DESC`；`Update` 仅 web 应用写 `redirect_uris`，三态清 NULL 描述/logo；`RotateSecret` 仅 `token_endpoint_auth_method LIKE 'client_secret%'`，返回新明文一次；`Delete` 在事务中删 `oidc_grants/oidc_refresh_tokens/oidc_access_tokens/oidc_device_codes/oidc_consents` 后删父行 |
+| `OAuthHandoffStore` | `oauth_handoffs(id, client, payload, created_at)` | 无 user/workspace 列；同 `(id, client)` 重建幂等返回已有元数据，同 id 异 client 返回 `ErrOAuthHandoffIDTaken`；`FetchAndConsume` 用单条 `DELETE ... WHERE id/client AND created_at > now-5m RETURNING` 原子消费；`Exists` 同 TTL；`CleanupExpired` 删除 `created_at < now-5m` 的行并返回数量 |
+| `NotificationStore` | `notifications`、`notification_deliveries` | 所有查询强制 `user_id=caller`，再按 nil workspace（`workspace_id IS NULL`）或 workspace id 过滤；列表仅 `is_archived=false`，支持 category/isRead/unreadOnly/复合 cursor（`created_at DESC, id DESC`，跨 scope cursor 忽略）；`Create` 使用 `ON CONFLICT (user_id, dedupe_key) DO NOTHING`，冲突返回 `(nil,false,nil)`，nil dedupe 可重复；`MarkAsRead` 最多 100；`Archive`/`Delete` 按 scope；delivery 创建/更新/列表均通过父 notification scope 校验，父不可见返回 `ErrDataNotFound`，删除父行依靠 FK cascade |
+| `PushTokenStore` | `push_tokens` | 所有操作固定 `user_id=caller`；`Register` 按唯一索引 `(user_id, device_id)` upsert，刷新 token/元数据/last_seen_at 并保留 id/created_at；返回值结构体不包含 `expo_token`/`live_activity_push_to_start_token`；`Unregister` 可选匹配 `expo_token`，匹配后删除，未匹配或不存在返回 `false` |
+
+`StoreDataError` 只携带 operation/kind/SQLSTATE/constraint；唯一冲突按 `oidc_clients_pkey`、`oauth_handoffs_pkey`、`notifications_pkey`、`notification_deliveries_pkey`、`push_tokens_pkey`、`idx_push_tokens_user_device` 分类，绝不拼接 SQL text 或 secret/token/payload。
+
+### 9.2 真实 PG 测试
+
+`main_test.go` 临时库前缀 `lobe_native_identity_store_*`，结束 `DROP DATABASE ... WITH (FORCE)` 并检查同前缀残留，不触碰 `lobechat_test_hl`：
+
+- `oidc_store_test.go`：个人 CRUD、secret 生成/加密/轮换、has_secret 不泄漏、web/device 区别、三态更新、list 排序、启用禁用、级联删除子表、workspace 隔离与 `ActiveWorkspaceRole` 矩阵。
+- `oauth_handoff_store_test.go`：幂等重建、同 id 异 client 冲突、错误 client 不消费、一次性消费、5 分钟精确边界、cleanup 严格小于 cutoff。
+- `notification_store_test.go`：创建/去重/列表过滤/复合 cursor/分页、计数、已读/归档/删除、delivery 状态三态 patch 与父 scope、跨用户/个人/workspace 隔离。
+- `push_token_store_test.go`：注册/ upsert 保留 id/created_at、唯一索引 23505 约束验证、跨用户同 device、非法 APNs 环境、带/不带 token 注销与跨用户隔离。
+
+### 9.3 缺口（本层）
+
+- OIDC store 本身不执行 workspace 成员/管理员角色校验（由 app 层做）；`Delete` 按基线 `OidcClientModel.delete` 删除 5 张子表，**不**删除 `oidc_authorization_codes` 与 `oidc_sessions`（基线同口径，后续装配可按 OIDC provider 需求补齐）。
+- `oidc_clients.client_secret` 仅有加密写入与轮换，不提供解密读取 API（OIDC token endpoint 不在本轮，后续 provider 需通过受控 decrypt 路径接入）。
+- Notification 无 `countLinkedToTransfers`、无 retention cron、无实时事件/实际发送；delivery 仅持久化状态，不调用 Resend/APNs/FCM。
+- Push token 无 APNs/FCM 投递、无 Live Activity 业务注册表（`push_live_activities` 不在本切片）、无公开未认证 unregister 路由。

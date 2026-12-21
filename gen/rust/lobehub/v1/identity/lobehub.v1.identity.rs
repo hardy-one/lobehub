@@ -1802,5 +1802,616 @@ impl SessionGroupVisibility {
         }
     }
 }
+/// Notification mirrors one public.notifications row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Notification {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub category: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub context: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="10")]
+    pub dedupe_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub action_url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="12")]
+    pub is_read: bool,
+    #[prost(bool, tag="13")]
+    pub is_archived: bool,
+    #[prost(message, optional, tag="14")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// NotificationDelivery mirrors one public.notification_deliveries row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NotificationDelivery {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub notification_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub channel: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub provider_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub failed_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub sent_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// NotificationCategoryCount is one row of the navigation count rollup.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NotificationCategoryCount {
+    #[prost(string, tag="1")]
+    pub category: ::prost::alloc::string::String,
+    #[prost(int64, tag="2")]
+    pub read_count: i64,
+    #[prost(int64, tag="3")]
+    pub total_count: i64,
+    #[prost(int64, tag="4")]
+    pub unread_count: i64,
+}
+/// ListNotificationsRequest mirrors the baseline notification.list input.
+/// limit defaults to 20 and must be between 1 and 50; cursor must be a uuid.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListNotificationsRequest {
+    #[prost(string, optional, tag="1")]
+    pub category: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub cursor: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="3")]
+    pub is_read: ::core::option::Option<bool>,
+    #[prost(int32, optional, tag="4")]
+    pub limit: ::core::option::Option<i32>,
+    #[prost(bool, tag="5")]
+    pub unread_only: bool,
+}
+/// ListNotificationsResponse lists visible active notifications.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListNotificationsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Notification>,
+}
+/// GetNotificationNavigationCountsRequest is empty.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetNotificationNavigationCountsRequest {
+}
+/// GetNotificationNavigationCountsResponse carries the per-category counts.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetNotificationNavigationCountsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<NotificationCategoryCount>,
+}
+/// GetNotificationUnreadCountRequest is empty.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetNotificationUnreadCountRequest {
+}
+/// GetNotificationUnreadCountResponse carries the unread count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetNotificationUnreadCountResponse {
+    #[prost(int64, tag="1")]
+    pub unread_count: i64,
+}
+/// MarkNotificationsAsReadRequest marks up to 100 visible notifications read.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkNotificationsAsReadRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// MarkNotificationsAsReadResponse reports the updated row count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkNotificationsAsReadResponse {
+    #[prost(int64, tag="1")]
+    pub updated: i64,
+}
+/// MarkAllNotificationsAsReadRequest is empty.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkAllNotificationsAsReadRequest {
+}
+/// MarkAllNotificationsAsReadResponse reports the updated row count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkAllNotificationsAsReadResponse {
+    #[prost(int64, tag="1")]
+    pub updated: i64,
+}
+/// ArchiveNotificationRequest archives one visible notification.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ArchiveNotificationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// ArchiveNotificationResponse reports whether a row was archived.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ArchiveNotificationResponse {
+    #[prost(bool, tag="1")]
+    pub archived: bool,
+}
+/// ArchiveAllNotificationsRequest is empty.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ArchiveAllNotificationsRequest {
+}
+/// ArchiveAllNotificationsResponse reports the updated row count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ArchiveAllNotificationsResponse {
+    #[prost(int64, tag="1")]
+    pub updated: i64,
+}
+/// CreateNotificationRequest creates a notification in caller scope.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateNotificationRequest {
+    #[prost(string, tag="1")]
+    pub category: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub context: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="7")]
+    pub dedupe_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub action_url: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// CreateNotificationResponse returns the created row, or no notification when
+/// the (user_id, dedupe_key) pair already existed (created=false).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateNotificationResponse {
+    #[prost(message, optional, tag="1")]
+    pub notification: ::core::option::Option<Notification>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+/// DeleteNotificationRequest deletes one visible notification.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteNotificationRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// DeleteNotificationResponse reports whether a row was removed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteNotificationResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// CreateNotificationDeliveryRequest creates one delivery row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateNotificationDeliveryRequest {
+    #[prost(string, tag="1")]
+    pub notification_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub channel: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub provider_message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub failed_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub sent_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateNotificationDeliveryResponse returns the created delivery row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateNotificationDeliveryResponse {
+    #[prost(message, optional, tag="1")]
+    pub delivery: ::core::option::Option<NotificationDelivery>,
+}
+/// NotificationDeliveryStringPatch is a tri-state patch for nullable text
+/// fields: absent leaves the column unchanged, present without value clears it
+/// to SQL NULL, and a present value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NotificationDeliveryStringPatch {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// NotificationDeliveryTimestampPatch is a tri-state patch for nullable
+/// timestamps.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct NotificationDeliveryTimestampPatch {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UpdateNotificationDeliveryStatusRequest updates one delivery's status and
+/// optional provider/failure details.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateNotificationDeliveryStatusRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub provider_message_id: ::core::option::Option<NotificationDeliveryStringPatch>,
+    #[prost(message, optional, tag="4")]
+    pub failed_reason: ::core::option::Option<NotificationDeliveryStringPatch>,
+    #[prost(message, optional, tag="5")]
+    pub sent_at: ::core::option::Option<NotificationDeliveryTimestampPatch>,
+}
+/// UpdateNotificationDeliveryStatusResponse returns the updated delivery row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateNotificationDeliveryStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub delivery: ::core::option::Option<NotificationDelivery>,
+}
+/// ListNotificationDeliveriesRequest lists deliveries of one notification.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListNotificationDeliveriesRequest {
+    #[prost(string, tag="1")]
+    pub notification_id: ::prost::alloc::string::String,
+}
+/// ListNotificationDeliveriesResponse lists the notification's deliveries.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListNotificationDeliveriesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<NotificationDelivery>,
+}
+/// OauthApp mirrors one public.oidc_clients row without the secret column.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthApp {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="4")]
+    pub has_secret: bool,
+    #[prost(string, repeated, tag="5")]
+    pub redirect_uris: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub grants: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="7")]
+    pub response_types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="8")]
+    pub scopes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub token_endpoint_auth_method: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub application_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub client_uri: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub logo_uri: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub policy_uri: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub tos_uri: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="15")]
+    pub is_first_party: bool,
+    #[prost(string, optional, tag="16")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="18")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="19")]
+    pub last_used_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="22")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthAppStringPatch is a tri-state patch for nullable text fields: absent
+/// message leaves the column unchanged, present message without value clears it
+/// to SQL NULL, and a present value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthAppStringPatch {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// OauthAppRedirectUrisPatch replaces the redirect_uris list. A present patch
+/// with an empty list is rejected.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthAppRedirectUrisPatch {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// OauthAppScopesPatch replaces the scopes list. A present patch with an empty
+/// list is rejected.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthAppScopesPatch {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// CreateOauthAppRequest mirrors oauthApp.create input. An empty type selects
+/// device; absent issue_secret defaults to true.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateOauthAppRequest {
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub logo_uri: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="4")]
+    pub redirect_uris: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="5")]
+    pub scopes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(enumeration="OauthAppType", tag="6")]
+    pub r#type: i32,
+    #[prost(bool, optional, tag="7")]
+    pub issue_secret: ::core::option::Option<bool>,
+}
+/// CreateOauthAppResponse returns the created client and, for a confidential
+/// web client when issue_secret was true, the plaintext secret exactly once.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateOauthAppResponse {
+    #[prost(message, optional, tag="1")]
+    pub app: ::core::option::Option<OauthApp>,
+    #[prost(string, optional, tag="2")]
+    pub client_secret: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// ListOauthAppsRequest is empty; scope comes from the verified actor.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListOauthAppsRequest {
+}
+/// ListOauthAppsResponse lists visible clients without secrets.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListOauthAppsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<OauthApp>,
+}
+/// GetOauthAppByIdRequest looks up one visible client by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetOauthAppByIdRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetOauthAppByIdResponse carries one visible client without its secret.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetOauthAppByIdResponse {
+    #[prost(message, optional, tag="1")]
+    pub app: ::core::option::Option<OauthApp>,
+}
+/// UpdateOauthAppValue is the partial update applied by UpdateOauthApp.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateOauthAppValue {
+    #[prost(string, optional, tag="1")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="2")]
+    pub description: ::core::option::Option<OauthAppStringPatch>,
+    #[prost(message, optional, tag="3")]
+    pub logo_uri: ::core::option::Option<OauthAppStringPatch>,
+    #[prost(message, optional, tag="4")]
+    pub redirect_uris: ::core::option::Option<OauthAppRedirectUrisPatch>,
+    #[prost(message, optional, tag="5")]
+    pub scopes: ::core::option::Option<OauthAppScopesPatch>,
+}
+/// UpdateOauthAppRequest applies a partial update to one visible client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateOauthAppRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub value: ::core::option::Option<UpdateOauthAppValue>,
+}
+/// UpdateOauthAppResponse returns the updated client without its secret.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateOauthAppResponse {
+    #[prost(message, optional, tag="1")]
+    pub app: ::core::option::Option<OauthApp>,
+}
+/// SetOauthAppEnabledRequest toggles one visible client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetOauthAppEnabledRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub enabled: bool,
+}
+/// SetOauthAppEnabledResponse returns the updated client without its secret.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetOauthAppEnabledResponse {
+    #[prost(message, optional, tag="1")]
+    pub app: ::core::option::Option<OauthApp>,
+}
+/// RotateOauthAppSecretRequest rotates one confidential client secret.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RotateOauthAppSecretRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// RotateOauthAppSecretResponse returns the new plaintext secret exactly once.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RotateOauthAppSecretResponse {
+    #[prost(string, tag="1")]
+    pub client_secret: ::prost::alloc::string::String,
+}
+/// DeleteOauthAppRequest deletes one visible client by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteOauthAppRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// DeleteOauthAppResponse reports whether a client row was removed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteOauthAppResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// CreateOauthHandoffRequest stores one handoff payload.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateOauthHandoffRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub payload: ::core::option::Option<::prost_types::Struct>,
+}
+/// CreateOauthHandoffResponse returns record metadata only; the payload is
+/// never echoed here.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateOauthHandoffResponse {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub created: bool,
+    #[prost(message, optional, tag="4")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// FetchAndConsumeOauthHandoffRequest claims one handoff by (id, client).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FetchAndConsumeOauthHandoffRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client: ::prost::alloc::string::String,
+}
+/// FetchAndConsumeOauthHandoffResponse returns the consumed payload once.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FetchAndConsumeOauthHandoffResponse {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub payload: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthHandoffExistsRequest checks one handoff without consuming it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthHandoffExistsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client: ::prost::alloc::string::String,
+}
+/// OauthHandoffExistsResponse reports whether an unexpired handoff exists.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthHandoffExistsResponse {
+    #[prost(bool, tag="1")]
+    pub exists: bool,
+}
+/// CleanupExpiredOauthHandoffsRequest is empty.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CleanupExpiredOauthHandoffsRequest {
+}
+/// CleanupExpiredOauthHandoffsResponse reports how many expired rows were
+/// deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CleanupExpiredOauthHandoffsResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// OauthAppType mirrors the baseline oauthApp.create `type` input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum OauthAppType {
+    Unspecified = 0,
+    Device = 1,
+    Web = 2,
+}
+impl OauthAppType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "OAUTH_APP_TYPE_UNSPECIFIED",
+            Self::Device => "OAUTH_APP_TYPE_DEVICE",
+            Self::Web => "OAUTH_APP_TYPE_WEB",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "OAUTH_APP_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "OAUTH_APP_TYPE_DEVICE" => Some(Self::Device),
+            "OAUTH_APP_TYPE_WEB" => Some(Self::Web),
+            _ => None,
+        }
+    }
+}
+/// PushToken mirrors one public.push_tokens row without the token columns.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PushToken {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub device_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub app: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub apns_environment: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub app_version: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub locale: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub last_seen_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// RegisterPushTokenRequest mirrors the baseline pushToken.register input.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RegisterPushTokenRequest {
+    #[prost(string, tag="1")]
+    pub device_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub expo_token: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub app: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub app_version: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub locale: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub apns_environment: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub live_activity_push_to_start_token: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// RegisterPushTokenResponse returns the stored registration metadata without
+/// any token value.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RegisterPushTokenResponse {
+    #[prost(message, optional, tag="1")]
+    pub token: ::core::option::Option<PushToken>,
+}
+/// UnregisterPushTokenRequest removes one device registration.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnregisterPushTokenRequest {
+    #[prost(string, tag="1")]
+    pub device_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub expo_token: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// UnregisterPushTokenResponse mirrors the baseline `{ success: true }` shape.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnregisterPushTokenResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
 include!("lobehub.v1.identity.tonic.rs");
 // @@protoc_insertion_point(module)

@@ -11,6 +11,17 @@ import (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	const query = `TRUNCATE TABLE
+		push_tokens,
+		notification_deliveries,
+		notifications,
+		oauth_handoffs,
+		oidc_consents,
+		oidc_grants,
+		oidc_refresh_tokens,
+		oidc_access_tokens,
+		oidc_device_codes,
+		oidc_authorization_codes,
+		oidc_clients,
 		api_keys,
 		agent_share_grants,
 		agent_shares,

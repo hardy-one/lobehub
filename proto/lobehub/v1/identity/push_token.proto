@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package lobehub.v1.identity;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity;identityv1";
+
+// PushTokenService is the ConnectRPC contract for public.push_tokens, the
+// mobile push registrations described by PushTokenModel
+// (packages/database/src/models/pushToken.ts) and the baseline `pushToken`
+// lambda router.
+//
+// Every RPC derives its actor exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer. Rows are strictly
+// scoped to the actor's user id; request messages never carry a caller user
+// id. The unique (user_id, device_id) index makes Register an upsert.
+//
+// Push token values are credentials: responses never echo expo_token or
+// live_activity_push_to_start_token. APNs/FCM delivery, the public legacy
+// unregister path and ActivityKit live-activity registrations are outside this
+// service.
+service PushTokenService {
+  // Registers or refreshes the caller's push token for one device (upsert by
+  // user_id + device_id).
+  rpc RegisterPushToken(RegisterPushTokenRequest) returns (RegisterPushTokenResponse);
+
+  // Removes the caller's registration for one device. When expo_token is
+  // supplied it must also match, so a stale token cannot delete a newer one.
+  rpc UnregisterPushToken(UnregisterPushTokenRequest) returns (UnregisterPushTokenResponse);
+}
+
+// PushToken mirrors one public.push_tokens row without the token columns.
+message PushToken {
+  string id = 1;
+  string user_id = 2;
+  string device_id = 3;
+  string platform = 4;
+  string app = 5;
+  optional string apns_environment = 6;
+  optional string app_version = 7;
+  optional string locale = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp last_seen_at = 10;
+}
+
+// RegisterPushTokenRequest mirrors the baseline pushToken.register input.
+message RegisterPushTokenRequest {
+  string device_id = 1;
+  string expo_token = 2;
+  string platform = 3;
+  optional string app = 4;
+  optional string app_version = 5;
+  optional string locale = 6;
+  optional string apns_environment = 7;
+  optional string live_activity_push_to_start_token = 8;
+}
+
+// RegisterPushTokenResponse returns the stored registration metadata without
+// any token value.
+message RegisterPushTokenResponse {
+  PushToken token = 1;
+}
+
+// UnregisterPushTokenRequest removes one device registration.
+message UnregisterPushTokenRequest {
+  string device_id = 1;
+  optional string expo_token = 2;
+}
+
+// UnregisterPushTokenResponse mirrors the baseline `{ success: true }` shape.
+message UnregisterPushTokenResponse {
+  bool success = 1;
+}

@@ -1,0 +1,123 @@
+{
+  "name": "wall-clock deadline sets forceFinish=time_limit and finishes with timeout",
+  "initialState": {
+    "operationId": "op_wall_clock",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 1,
+    "timeLimit": {
+      "deadline": "2026-01-02T03:05:00Z",
+      "timeoutMs": 60000
+    },
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "run for a minute"
+      }
+    ],
+    "usage": {},
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "llm_result",
+        "now": "2026-01-02T03:05:00Z",
+        "llm": {
+          "assistantMessageId": "assistant_1",
+          "content": "arrived after deadline",
+          "usage": {
+            "llmCalls": 1
+          }
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_wall_clock",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "done",
+          "stepCount": 1,
+          "llmCalls": 1,
+          "timeLimit": {
+            "deadline": "2026-01-02T03:05:00Z",
+            "timeoutMs": 60000
+          },
+          "forceFinish": true,
+          "forceFinishReason": "time_limit",
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run for a minute"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "arrived after deadline"
+            }
+          ],
+          "usage": {
+            "llmCalls": 1
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:05:00Z"
+        },
+        "instructions": [
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "timeout",
+              "reasonDetail": "Force finish: LLM produced final text response after its time limit"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_wall_clock",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:05:00Z",
+            "kind": "llm_result"
+          },
+          {
+            "type": "force_finish",
+            "operationId": "op_wall_clock",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:05:00Z",
+            "reason": "time_limit",
+            "stepCount": 2,
+            "deadline": "2026-01-02T03:05:00Z",
+            "timeLimitMs": 60000
+          },
+          {
+            "type": "llm_result",
+            "operationId": "op_wall_clock",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:05:00Z",
+            "assistantMessageId": "assistant_1",
+            "content": "arrived after deadline",
+            "usage": {
+              "llmCalls": 1
+            }
+          },
+          {
+            "type": "done",
+            "operationId": "op_wall_clock",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:05:00Z",
+            "reason": "timeout",
+            "reasonDetail": "Force finish: LLM produced final text response after its time limit"
+          }
+        ]
+      }
+    }
+  ]
+}

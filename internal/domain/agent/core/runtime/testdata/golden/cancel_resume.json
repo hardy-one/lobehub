@@ -1,0 +1,195 @@
+{
+  "name": "cancel settles pending tools and resume continues with call_llm",
+  "initialState": {
+    "operationId": "op_cancel",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "waiting_for_async_tool",
+    "stepCount": 3,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "run tools"
+      },
+      {
+        "id": "assistant_1",
+        "role": "assistant",
+        "content": "calling tools"
+      }
+    ],
+    "usage": {},
+    "pendingTools": [
+      {
+        "id": "c1",
+        "identifier": "tool",
+        "apiName": "first"
+      },
+      {
+        "id": "c2",
+        "identifier": "tool",
+        "apiName": "second"
+      }
+    ],
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "cancel",
+        "now": "2026-01-02T03:05:00Z",
+        "cancel": {
+          "reason": "user pressed stop",
+          "canResume": true
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_cancel",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "interrupted",
+          "stepCount": 3,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "calling tools"
+            }
+          ],
+          "usage": {},
+          "interruption": {
+            "reason": "user pressed stop",
+            "interruptedAt": "2026-01-02T03:05:00Z",
+            "canResume": true
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:05:00Z"
+        },
+        "instructions": [
+          {
+            "type": "resolve_blocked_tools",
+            "payload": {
+              "parentMessageId": "assistant_1",
+              "toolsCalling": [
+                {
+                  "id": "c1",
+                  "identifier": "tool",
+                  "apiName": "first"
+                },
+                {
+                  "id": "c2",
+                  "identifier": "tool",
+                  "apiName": "second"
+                }
+              ],
+              "blockedContent": "Operation cancelled by user.",
+              "blockedReason": "user_aborted"
+            }
+          },
+          {
+            "type": "finish",
+            "payload": {
+              "reason": "user_aborted",
+              "reasonDetail": "user pressed stop"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "interrupted",
+            "operationId": "op_cancel",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:05:00Z",
+            "reason": "user pressed stop",
+            "canResume": true
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "resume",
+        "now": "2026-01-02T03:05:10Z",
+        "resume": {
+          "reason": "continue"
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_cancel",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 4,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "run tools"
+            },
+            {
+              "id": "assistant_1",
+              "role": "assistant",
+              "content": "calling tools"
+            }
+          ],
+          "usage": {},
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:05:10Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "assistant_1",
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "run tools"
+                },
+                {
+                  "id": "assistant_1",
+                  "role": "assistant",
+                  "content": "calling tools"
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_cancel",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:05:10Z",
+            "kind": "resume"
+          },
+          {
+            "type": "resumed",
+            "operationId": "op_cancel",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:05:10Z",
+            "reason": "continue",
+            "resumedFromStep": 3
+          }
+        ]
+      }
+    }
+  ]
+}

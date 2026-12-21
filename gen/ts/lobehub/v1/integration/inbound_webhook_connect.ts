@@ -3,23 +3,25 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CreateInboundWebhookRequest, CreateInboundWebhookResponse, DeleteInboundWebhookRequest, DeleteInboundWebhookResponse, GetInboundWebhookRequest, GetInboundWebhookResponse, ListInboundWebhooksRequest, ListInboundWebhooksResponse, RotateInboundWebhookSecretRequest, RotateInboundWebhookSecretResponse, UpdateInboundWebhookRequest, UpdateInboundWebhookResponse } from "./inbound_webhook_pb.js";
+import { CreateInboundWebhookRequest, CreateInboundWebhookResponse, DeleteInboundWebhookRequest, DeleteInboundWebhookResponse, GetInboundWebhookRequest, GetInboundWebhookResponse, ListInboundWebhooksRequest, ListInboundWebhooksResponse, MergeInboundWebhookStateRequest, MergeInboundWebhookStateResponse, ReleaseInboundWebhookWakeRequest, ReleaseInboundWebhookWakeResponse, ReserveInboundWebhookWakeRequest, ReserveInboundWebhookWakeResponse, RotateInboundWebhookSecretRequest, RotateInboundWebhookSecretResponse, UpdateInboundWebhookRequest, UpdateInboundWebhookResponse } from "./inbound_webhook_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
  * InboundWebhookService exposes the public.inbound_webhooks lifecycle
- * (create, get, list, update, delete, find-by-id and secret rotation) for the
- * integration context. Actor and workspace scope come from the verified
- * kernel.ActorContext. Personal rows are scoped to their creator; workspace
- * reads return the workspace's rows and workspace writes require an active
- * member, owner or admin role (viewers are rejected).
+ * (create, get, list, update, delete, find-by-id, secret rotation and
+ * persisted runtime rules) for the integration context. Actor and workspace
+ * scope come from the verified kernel.ActorContext. Personal rows are scoped
+ * to their creator; workspace reads return the workspace's rows and workspace
+ * writes require an active member, owner or admin role (viewers are rejected).
  *
  * Secrets are encrypted through the keyvault port before reaching the store
  * and are never returned by Get, List or Update. The plaintext token appears
  * only in the Create and RotateInboundWebhookSecret responses, mirroring the
- * baseline "shown once" contract; records expose only has_secret. HTTP
- * receiver routes, gateway delivery, messenger dispatch, agent permission
- * checks and per-kind Zod schema validation are out of scope for this revision.
+ * baseline "shown once" contract; records expose only has_secret. Per-kind
+ * config/state/verification schemas, generic identifier uniqueness, channel
+ * delivery scope checks, create quotas, wake reservation/release and state
+ * merge are enforced; HTTP receiver routes, gateway delivery, maintenance
+ * scheduling and external platform calls remain out of scope.
  *
  * @generated from service lobehub.v1.integration.InboundWebhookService
  */
@@ -29,7 +31,9 @@ export const InboundWebhookService = {
     /**
      * Creates one inbound webhook with a fresh key when secret is omitted; the
      * plaintext key is returned only in this response. Workspace writes require
-     * an active member or higher role.
+     * an active member or higher role. Per-kind config/verification/state and
+     * channel targets are validated, generic identifiers are made unique per
+     * agent, and per-creator/topic/workspace quotas are enforced.
      *
      * @generated from rpc lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook
      */
@@ -65,7 +69,9 @@ export const InboundWebhookService = {
     /**
      * Patches name, instructions, config and status. In a workspace changing
      * what the webhook runs requires the creator; pausing/resuming or changing
-     * status is also allowed to workspace owners/admins.
+     * status is also allowed to workspace owners/admins. Generic config updates
+     * validate per-kind schema/channel targets and keep the fixed identifier; an
+     * MCP Events subscription accepts only a name change.
      *
      * @generated from rpc lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhook
      */
@@ -87,8 +93,8 @@ export const InboundWebhookService = {
       kind: MethodKind.Unary,
     },
     /**
-     * Replaces the webhook secret with a fresh generated token (or the supplied
-     * secret) and returns the plaintext once. The previous token stops
+     * Replaces a generic webhook secret with a fresh generated token (or the
+     * supplied secret) and returns the plaintext once. The previous token stops
      * authenticating immediately.
      *
      * @generated from rpc lobehub.v1.integration.InboundWebhookService.RotateInboundWebhookSecret
@@ -97,6 +103,44 @@ export const InboundWebhookService = {
       name: "RotateInboundWebhookSecret",
       I: RotateInboundWebhookSecretRequest,
       O: RotateInboundWebhookSecretResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Merges state keys into one scoped webhook, validating the kind state schema
+     * and optionally applying compare-and-set expectations (absent vs explicit
+     * null preserved). Returns updated=false without error when an expectation
+     * no longer holds.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.MergeInboundWebhookState
+     */
+    mergeInboundWebhookState: {
+      name: "MergeInboundWebhookState",
+      I: MergeInboundWebhookStateRequest,
+      O: MergeInboundWebhookStateResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Atomically reserves one agent run in the webhook's rolling window (default
+     * 30 runs per 10 minutes) and returns the window fence.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.ReserveInboundWebhookWake
+     */
+    reserveInboundWebhookWake: {
+      name: "ReserveInboundWebhookWake",
+      I: ReserveInboundWebhookWakeRequest,
+      O: ReserveInboundWebhookWakeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one reservation fenced by the exact window when execution never
+     * started.
+     *
+     * @generated from rpc lobehub.v1.integration.InboundWebhookService.ReleaseInboundWebhookWake
+     */
+    releaseInboundWebhookWake: {
+      name: "ReleaseInboundWebhookWake",
+      I: ReleaseInboundWebhookWakeRequest,
+      O: ReleaseInboundWebhookWakeResponse,
       kind: MethodKind.Unary,
     },
   }

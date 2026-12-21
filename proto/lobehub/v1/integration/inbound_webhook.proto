@@ -9,22 +9,26 @@ import "lobehub/v1/integration/integration.proto";
 option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
 
 // InboundWebhookService exposes the public.inbound_webhooks lifecycle
-// (create, get, list, update, delete, find-by-id and secret rotation) for the
-// integration context. Actor and workspace scope come from the verified
-// kernel.ActorContext. Personal rows are scoped to their creator; workspace
-// reads return the workspace's rows and workspace writes require an active
-// member, owner or admin role (viewers are rejected).
+// (create, get, list, update, delete, find-by-id, secret rotation and
+// persisted runtime rules) for the integration context. Actor and workspace
+// scope come from the verified kernel.ActorContext. Personal rows are scoped
+// to their creator; workspace reads return the workspace's rows and workspace
+// writes require an active member, owner or admin role (viewers are rejected).
 //
 // Secrets are encrypted through the keyvault port before reaching the store
 // and are never returned by Get, List or Update. The plaintext token appears
 // only in the Create and RotateInboundWebhookSecret responses, mirroring the
-// baseline "shown once" contract; records expose only has_secret. HTTP
-// receiver routes, gateway delivery, messenger dispatch, agent permission
-// checks and per-kind Zod schema validation are out of scope for this revision.
+// baseline "shown once" contract; records expose only has_secret. Per-kind
+// config/state/verification schemas, generic identifier uniqueness, channel
+// delivery scope checks, create quotas, wake reservation/release and state
+// merge are enforced; HTTP receiver routes, gateway delivery, maintenance
+// scheduling and external platform calls remain out of scope.
 service InboundWebhookService {
   // Creates one inbound webhook with a fresh key when secret is omitted; the
   // plaintext key is returned only in this response. Workspace writes require
-  // an active member or higher role.
+  // an active member or higher role. Per-kind config/verification/state and
+  // channel targets are validated, generic identifiers are made unique per
+  // agent, and per-creator/topic/workspace quotas are enforced.
   rpc CreateInboundWebhook(CreateInboundWebhookRequest) returns (CreateInboundWebhookResponse);
 
   // Returns one scoped webhook by id without its secret.
@@ -36,18 +40,33 @@ service InboundWebhookService {
 
   // Patches name, instructions, config and status. In a workspace changing
   // what the webhook runs requires the creator; pausing/resuming or changing
-  // status is also allowed to workspace owners/admins.
+  // status is also allowed to workspace owners/admins. Generic config updates
+  // validate per-kind schema/channel targets and keep the fixed identifier; an
+  // MCP Events subscription accepts only a name change.
   rpc UpdateInboundWebhook(UpdateInboundWebhookRequest) returns (UpdateInboundWebhookResponse);
 
   // Hard-deletes one scoped webhook (baseline inboundWebhook.delete).
   rpc DeleteInboundWebhook(DeleteInboundWebhookRequest) returns (DeleteInboundWebhookResponse);
 
-  // Replaces the webhook secret with a fresh generated token (or the supplied
-  // secret) and returns the plaintext once. The previous token stops
+  // Replaces a generic webhook secret with a fresh generated token (or the
+  // supplied secret) and returns the plaintext once. The previous token stops
   // authenticating immediately.
   rpc RotateInboundWebhookSecret(RotateInboundWebhookSecretRequest) returns (RotateInboundWebhookSecretResponse);
-}
 
+  // Merges state keys into one scoped webhook, validating the kind state schema
+  // and optionally applying compare-and-set expectations (absent vs explicit
+  // null preserved). Returns updated=false without error when an expectation
+  // no longer holds.
+  rpc MergeInboundWebhookState(MergeInboundWebhookStateRequest) returns (MergeInboundWebhookStateResponse);
+
+  // Atomically reserves one agent run in the webhook's rolling window (default
+  // 30 runs per 10 minutes) and returns the window fence.
+  rpc ReserveInboundWebhookWake(ReserveInboundWebhookWakeRequest) returns (ReserveInboundWebhookWakeResponse);
+
+  // Returns one reservation fenced by the exact window when execution never
+  // started.
+  rpc ReleaseInboundWebhookWake(ReleaseInboundWebhookWakeRequest) returns (ReleaseInboundWebhookWakeResponse);
+}
 // InboundWebhookKind mirrors INBOUND_WEBHOOK_KINDS.
 enum InboundWebhookKind {
   INBOUND_WEBHOOK_KIND_UNSPECIFIED = 0;
@@ -98,6 +117,9 @@ message InboundWebhook {
   google.protobuf.Timestamp accessed_at = 22;
   google.protobuf.Timestamp created_at = 23;
   google.protobuf.Timestamp updated_at = 24;
+  // How the Agent knows the webhook: the fixed generic identifier, or the MCP
+  // Events event name. Renaming for people leaves this unchanged.
+  string identifier = 25;
 }
 
 message CreateInboundWebhookRequest {
@@ -172,4 +194,49 @@ message RotateInboundWebhookSecretRequest {
 message RotateInboundWebhookSecretResponse {
   InboundWebhook webhook = 1;
   string secret = 2;
+}
+
+// InboundWebhookStateExpectation is one mergeStateIf comparison. When
+// expect_absent is true the JSON key must be absent; otherwise expected holds
+// the JSON value to compare (an explicit protobuf NullValue compares JSON null,
+// distinct from an absent key).
+message InboundWebhookStateExpectation {
+  string key = 1;
+  bool expect_absent = 2;
+  google.protobuf.Value expected = 3;
+}
+
+message MergeInboundWebhookStateRequest {
+  string id = 1;
+  google.protobuf.Struct patch = 2;
+  repeated InboundWebhookStateExpectation expect = 3;
+}
+
+message MergeInboundWebhookStateResponse {
+  InboundWebhook webhook = 1;
+  bool updated = 2;
+}
+
+message ReserveInboundWebhookWakeRequest {
+  string id = 1;
+  // Optional overrides of the baseline 30-runs window; omitted/0 uses defaults.
+  optional int32 limit = 2;
+  optional int64 window_ms = 3;
+}
+
+message ReserveInboundWebhookWakeResponse {
+  InboundWebhook webhook = 1;
+  bool reserved = 2;
+  // Exact wake_window_started_at fence to pass to ReleaseInboundWebhookWake.
+  string wake_window = 3;
+}
+
+message ReleaseInboundWebhookWakeRequest {
+  string id = 1;
+  string wake_window = 2;
+}
+
+message ReleaseInboundWebhookWakeResponse {
+  InboundWebhook webhook = 1;
+  bool released = 2;
 }

@@ -208,8 +208,11 @@ type InboundWebhook struct {
 	AccessedAt          *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
 	CreatedAt           *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// How the Agent knows the webhook: the fixed generic identifier, or the MCP
+	// Events event name. Renaming for people leaves this unchanged.
+	Identifier    string `protobuf:"bytes,25,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InboundWebhook) Reset() {
@@ -408,6 +411,13 @@ func (x *InboundWebhook) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *InboundWebhook) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
+	}
+	return ""
 }
 
 type CreateInboundWebhookRequest struct {
@@ -1118,6 +1128,408 @@ func (x *RotateInboundWebhookSecretResponse) GetSecret() string {
 	return ""
 }
 
+// InboundWebhookStateExpectation is one mergeStateIf comparison. When
+// expect_absent is true the JSON key must be absent; otherwise expected holds
+// the JSON value to compare (an explicit protobuf NullValue compares JSON null,
+// distinct from an absent key).
+type InboundWebhookStateExpectation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	ExpectAbsent  bool                   `protobuf:"varint,2,opt,name=expect_absent,json=expectAbsent,proto3" json:"expect_absent,omitempty"`
+	Expected      *structpb.Value        `protobuf:"bytes,3,opt,name=expected,proto3" json:"expected,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InboundWebhookStateExpectation) Reset() {
+	*x = InboundWebhookStateExpectation{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InboundWebhookStateExpectation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InboundWebhookStateExpectation) ProtoMessage() {}
+
+func (x *InboundWebhookStateExpectation) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InboundWebhookStateExpectation.ProtoReflect.Descriptor instead.
+func (*InboundWebhookStateExpectation) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *InboundWebhookStateExpectation) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *InboundWebhookStateExpectation) GetExpectAbsent() bool {
+	if x != nil {
+		return x.ExpectAbsent
+	}
+	return false
+}
+
+func (x *InboundWebhookStateExpectation) GetExpected() *structpb.Value {
+	if x != nil {
+		return x.Expected
+	}
+	return nil
+}
+
+type MergeInboundWebhookStateRequest struct {
+	state         protoimpl.MessageState            `protogen:"open.v1"`
+	Id            string                            `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Patch         *structpb.Struct                  `protobuf:"bytes,2,opt,name=patch,proto3" json:"patch,omitempty"`
+	Expect        []*InboundWebhookStateExpectation `protobuf:"bytes,3,rep,name=expect,proto3" json:"expect,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MergeInboundWebhookStateRequest) Reset() {
+	*x = MergeInboundWebhookStateRequest{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MergeInboundWebhookStateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MergeInboundWebhookStateRequest) ProtoMessage() {}
+
+func (x *MergeInboundWebhookStateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MergeInboundWebhookStateRequest.ProtoReflect.Descriptor instead.
+func (*MergeInboundWebhookStateRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *MergeInboundWebhookStateRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MergeInboundWebhookStateRequest) GetPatch() *structpb.Struct {
+	if x != nil {
+		return x.Patch
+	}
+	return nil
+}
+
+func (x *MergeInboundWebhookStateRequest) GetExpect() []*InboundWebhookStateExpectation {
+	if x != nil {
+		return x.Expect
+	}
+	return nil
+}
+
+type MergeInboundWebhookStateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Webhook       *InboundWebhook        `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	Updated       bool                   `protobuf:"varint,2,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MergeInboundWebhookStateResponse) Reset() {
+	*x = MergeInboundWebhookStateResponse{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MergeInboundWebhookStateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MergeInboundWebhookStateResponse) ProtoMessage() {}
+
+func (x *MergeInboundWebhookStateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MergeInboundWebhookStateResponse.ProtoReflect.Descriptor instead.
+func (*MergeInboundWebhookStateResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *MergeInboundWebhookStateResponse) GetWebhook() *InboundWebhook {
+	if x != nil {
+		return x.Webhook
+	}
+	return nil
+}
+
+func (x *MergeInboundWebhookStateResponse) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
+type ReserveInboundWebhookWakeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Optional overrides of the baseline 30-runs window; omitted/0 uses defaults.
+	Limit         *int32 `protobuf:"varint,2,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	WindowMs      *int64 `protobuf:"varint,3,opt,name=window_ms,json=windowMs,proto3,oneof" json:"window_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReserveInboundWebhookWakeRequest) Reset() {
+	*x = ReserveInboundWebhookWakeRequest{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReserveInboundWebhookWakeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReserveInboundWebhookWakeRequest) ProtoMessage() {}
+
+func (x *ReserveInboundWebhookWakeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReserveInboundWebhookWakeRequest.ProtoReflect.Descriptor instead.
+func (*ReserveInboundWebhookWakeRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ReserveInboundWebhookWakeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReserveInboundWebhookWakeRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+func (x *ReserveInboundWebhookWakeRequest) GetWindowMs() int64 {
+	if x != nil && x.WindowMs != nil {
+		return *x.WindowMs
+	}
+	return 0
+}
+
+type ReserveInboundWebhookWakeResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Webhook  *InboundWebhook        `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	Reserved bool                   `protobuf:"varint,2,opt,name=reserved,proto3" json:"reserved,omitempty"`
+	// Exact wake_window_started_at fence to pass to ReleaseInboundWebhookWake.
+	WakeWindow    string `protobuf:"bytes,3,opt,name=wake_window,json=wakeWindow,proto3" json:"wake_window,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReserveInboundWebhookWakeResponse) Reset() {
+	*x = ReserveInboundWebhookWakeResponse{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReserveInboundWebhookWakeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReserveInboundWebhookWakeResponse) ProtoMessage() {}
+
+func (x *ReserveInboundWebhookWakeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReserveInboundWebhookWakeResponse.ProtoReflect.Descriptor instead.
+func (*ReserveInboundWebhookWakeResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ReserveInboundWebhookWakeResponse) GetWebhook() *InboundWebhook {
+	if x != nil {
+		return x.Webhook
+	}
+	return nil
+}
+
+func (x *ReserveInboundWebhookWakeResponse) GetReserved() bool {
+	if x != nil {
+		return x.Reserved
+	}
+	return false
+}
+
+func (x *ReserveInboundWebhookWakeResponse) GetWakeWindow() string {
+	if x != nil {
+		return x.WakeWindow
+	}
+	return ""
+}
+
+type ReleaseInboundWebhookWakeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WakeWindow    string                 `protobuf:"bytes,2,opt,name=wake_window,json=wakeWindow,proto3" json:"wake_window,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseInboundWebhookWakeRequest) Reset() {
+	*x = ReleaseInboundWebhookWakeRequest{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseInboundWebhookWakeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseInboundWebhookWakeRequest) ProtoMessage() {}
+
+func (x *ReleaseInboundWebhookWakeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseInboundWebhookWakeRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseInboundWebhookWakeRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ReleaseInboundWebhookWakeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReleaseInboundWebhookWakeRequest) GetWakeWindow() string {
+	if x != nil {
+		return x.WakeWindow
+	}
+	return ""
+}
+
+type ReleaseInboundWebhookWakeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Webhook       *InboundWebhook        `protobuf:"bytes,1,opt,name=webhook,proto3" json:"webhook,omitempty"`
+	Released      bool                   `protobuf:"varint,2,opt,name=released,proto3" json:"released,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseInboundWebhookWakeResponse) Reset() {
+	*x = ReleaseInboundWebhookWakeResponse{}
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseInboundWebhookWakeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseInboundWebhookWakeResponse) ProtoMessage() {}
+
+func (x *ReleaseInboundWebhookWakeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseInboundWebhookWakeResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseInboundWebhookWakeResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ReleaseInboundWebhookWakeResponse) GetWebhook() *InboundWebhook {
+	if x != nil {
+		return x.Webhook
+	}
+	return nil
+}
+
+func (x *ReleaseInboundWebhookWakeResponse) GetReleased() bool {
+	if x != nil {
+		return x.Released
+	}
+	return false
+}
+
 var File_lobehub_v1_integration_inbound_webhook_proto protoreflect.FileDescriptor
 
 const file_lobehub_v1_integration_inbound_webhook_proto_rawDesc = "" +
@@ -1125,7 +1537,7 @@ const file_lobehub_v1_integration_inbound_webhook_proto_rawDesc = "" +
 	",lobehub/v1/integration/inbound_webhook.proto\x12\x16lobehub.v1.integration\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(lobehub/v1/integration/integration.proto\"q\n" +
 	"\x1cNullableInboundWebhookStatus\x12G\n" +
 	"\x05value\x18\x01 \x01(\x0e2,.lobehub.v1.integration.InboundWebhookStatusH\x00R\x05value\x88\x01\x01B\b\n" +
-	"\x06_value\"\xdf\t\n" +
+	"\x06_value\"\xff\t\n" +
 	"\x0eInboundWebhook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12&\n" +
@@ -1158,7 +1570,10 @@ const file_lobehub_v1_integration_inbound_webhook_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0f\n" +
+	"updated_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\x19 \x01(\tR\n" +
+	"identifierB\x0f\n" +
 	"\r_workspace_idB\a\n" +
 	"\x05_nameB\v\n" +
 	"\t_topic_idB\x0f\n" +
@@ -1223,7 +1638,37 @@ const file_lobehub_v1_integration_inbound_webhook_proto_rawDesc = "" +
 	"\a_secret\"~\n" +
 	"\"RotateInboundWebhookSecretResponse\x12@\n" +
 	"\awebhook\x18\x01 \x01(\v2&.lobehub.v1.integration.InboundWebhookR\awebhook\x12\x16\n" +
-	"\x06secret\x18\x02 \x01(\tR\x06secret*\x81\x01\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secret\"\x8b\x01\n" +
+	"\x1eInboundWebhookStateExpectation\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12#\n" +
+	"\rexpect_absent\x18\x02 \x01(\bR\fexpectAbsent\x122\n" +
+	"\bexpected\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\bexpected\"\xb0\x01\n" +
+	"\x1fMergeInboundWebhookStateRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
+	"\x05patch\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x05patch\x12N\n" +
+	"\x06expect\x18\x03 \x03(\v26.lobehub.v1.integration.InboundWebhookStateExpectationR\x06expect\"~\n" +
+	" MergeInboundWebhookStateResponse\x12@\n" +
+	"\awebhook\x18\x01 \x01(\v2&.lobehub.v1.integration.InboundWebhookR\awebhook\x12\x18\n" +
+	"\aupdated\x18\x02 \x01(\bR\aupdated\"\x87\x01\n" +
+	" ReserveInboundWebhookWakeRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\x05limit\x18\x02 \x01(\x05H\x00R\x05limit\x88\x01\x01\x12 \n" +
+	"\twindow_ms\x18\x03 \x01(\x03H\x01R\bwindowMs\x88\x01\x01B\b\n" +
+	"\x06_limitB\f\n" +
+	"\n" +
+	"_window_ms\"\xa2\x01\n" +
+	"!ReserveInboundWebhookWakeResponse\x12@\n" +
+	"\awebhook\x18\x01 \x01(\v2&.lobehub.v1.integration.InboundWebhookR\awebhook\x12\x1a\n" +
+	"\breserved\x18\x02 \x01(\bR\breserved\x12\x1f\n" +
+	"\vwake_window\x18\x03 \x01(\tR\n" +
+	"wakeWindow\"S\n" +
+	" ReleaseInboundWebhookWakeRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vwake_window\x18\x02 \x01(\tR\n" +
+	"wakeWindow\"\x81\x01\n" +
+	"!ReleaseInboundWebhookWakeResponse\x12@\n" +
+	"\awebhook\x18\x01 \x01(\v2&.lobehub.v1.integration.InboundWebhookR\awebhook\x12\x1a\n" +
+	"\breleased\x18\x02 \x01(\bR\breleased*\x81\x01\n" +
 	"\x12InboundWebhookKind\x12$\n" +
 	" INBOUND_WEBHOOK_KIND_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cINBOUND_WEBHOOK_KIND_GENERIC\x10\x01\x12#\n" +
@@ -1235,14 +1680,17 @@ const file_lobehub_v1_integration_inbound_webhook_proto_rawDesc = "" +
 	"\x1cINBOUND_WEBHOOK_STATUS_ERROR\x10\x03\x12%\n" +
 	"!INBOUND_WEBHOOK_STATUS_TERMINATED\x10\x04\x12#\n" +
 	"\x1fINBOUND_WEBHOOK_STATUS_DELETING\x10\x05\x12!\n" +
-	"\x1dINBOUND_WEBHOOK_STATUS_PAUSED\x10\x062\xb3\x06\n" +
+	"\x1dINBOUND_WEBHOOK_STATUS_PAUSED\x10\x062\xe9\t\n" +
 	"\x15InboundWebhookService\x12\x81\x01\n" +
 	"\x14CreateInboundWebhook\x123.lobehub.v1.integration.CreateInboundWebhookRequest\x1a4.lobehub.v1.integration.CreateInboundWebhookResponse\x12x\n" +
 	"\x11GetInboundWebhook\x120.lobehub.v1.integration.GetInboundWebhookRequest\x1a1.lobehub.v1.integration.GetInboundWebhookResponse\x12~\n" +
 	"\x13ListInboundWebhooks\x122.lobehub.v1.integration.ListInboundWebhooksRequest\x1a3.lobehub.v1.integration.ListInboundWebhooksResponse\x12\x81\x01\n" +
 	"\x14UpdateInboundWebhook\x123.lobehub.v1.integration.UpdateInboundWebhookRequest\x1a4.lobehub.v1.integration.UpdateInboundWebhookResponse\x12\x81\x01\n" +
 	"\x14DeleteInboundWebhook\x123.lobehub.v1.integration.DeleteInboundWebhookRequest\x1a4.lobehub.v1.integration.DeleteInboundWebhookResponse\x12\x93\x01\n" +
-	"\x1aRotateInboundWebhookSecret\x129.lobehub.v1.integration.RotateInboundWebhookSecretRequest\x1a:.lobehub.v1.integration.RotateInboundWebhookSecretResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
+	"\x1aRotateInboundWebhookSecret\x129.lobehub.v1.integration.RotateInboundWebhookSecretRequest\x1a:.lobehub.v1.integration.RotateInboundWebhookSecretResponse\x12\x8d\x01\n" +
+	"\x18MergeInboundWebhookState\x127.lobehub.v1.integration.MergeInboundWebhookStateRequest\x1a8.lobehub.v1.integration.MergeInboundWebhookStateResponse\x12\x90\x01\n" +
+	"\x19ReserveInboundWebhookWake\x128.lobehub.v1.integration.ReserveInboundWebhookWakeRequest\x1a9.lobehub.v1.integration.ReserveInboundWebhookWakeResponse\x12\x90\x01\n" +
+	"\x19ReleaseInboundWebhookWake\x128.lobehub.v1.integration.ReleaseInboundWebhookWakeRequest\x1a9.lobehub.v1.integration.ReleaseInboundWebhookWakeResponseBQZOgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1b\x06proto3"
 
 var (
 	file_lobehub_v1_integration_inbound_webhook_proto_rawDescOnce sync.Once
@@ -1257,7 +1705,7 @@ func file_lobehub_v1_integration_inbound_webhook_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_integration_inbound_webhook_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_lobehub_v1_integration_inbound_webhook_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_lobehub_v1_integration_inbound_webhook_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_lobehub_v1_integration_inbound_webhook_proto_goTypes = []any{
 	(InboundWebhookKind)(0),                    // 0: lobehub.v1.integration.InboundWebhookKind
 	(InboundWebhookStatus)(0),                  // 1: lobehub.v1.integration.InboundWebhookStatus
@@ -1275,56 +1723,76 @@ var file_lobehub_v1_integration_inbound_webhook_proto_goTypes = []any{
 	(*DeleteInboundWebhookResponse)(nil),       // 13: lobehub.v1.integration.DeleteInboundWebhookResponse
 	(*RotateInboundWebhookSecretRequest)(nil),  // 14: lobehub.v1.integration.RotateInboundWebhookSecretRequest
 	(*RotateInboundWebhookSecretResponse)(nil), // 15: lobehub.v1.integration.RotateInboundWebhookSecretResponse
-	(*structpb.Struct)(nil),                    // 16: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),              // 17: google.protobuf.Timestamp
-	(*NullableString)(nil),                     // 18: lobehub.v1.integration.NullableString
-	(*NullableStruct)(nil),                     // 19: lobehub.v1.integration.NullableStruct
+	(*InboundWebhookStateExpectation)(nil),     // 16: lobehub.v1.integration.InboundWebhookStateExpectation
+	(*MergeInboundWebhookStateRequest)(nil),    // 17: lobehub.v1.integration.MergeInboundWebhookStateRequest
+	(*MergeInboundWebhookStateResponse)(nil),   // 18: lobehub.v1.integration.MergeInboundWebhookStateResponse
+	(*ReserveInboundWebhookWakeRequest)(nil),   // 19: lobehub.v1.integration.ReserveInboundWebhookWakeRequest
+	(*ReserveInboundWebhookWakeResponse)(nil),  // 20: lobehub.v1.integration.ReserveInboundWebhookWakeResponse
+	(*ReleaseInboundWebhookWakeRequest)(nil),   // 21: lobehub.v1.integration.ReleaseInboundWebhookWakeRequest
+	(*ReleaseInboundWebhookWakeResponse)(nil),  // 22: lobehub.v1.integration.ReleaseInboundWebhookWakeResponse
+	(*structpb.Struct)(nil),                    // 23: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),              // 24: google.protobuf.Timestamp
+	(*NullableString)(nil),                     // 25: lobehub.v1.integration.NullableString
+	(*NullableStruct)(nil),                     // 26: lobehub.v1.integration.NullableStruct
+	(*structpb.Value)(nil),                     // 27: google.protobuf.Value
 }
 var file_lobehub_v1_integration_inbound_webhook_proto_depIdxs = []int32{
 	1,  // 0: lobehub.v1.integration.NullableInboundWebhookStatus.value:type_name -> lobehub.v1.integration.InboundWebhookStatus
 	0,  // 1: lobehub.v1.integration.InboundWebhook.kind:type_name -> lobehub.v1.integration.InboundWebhookKind
 	1,  // 2: lobehub.v1.integration.InboundWebhook.status:type_name -> lobehub.v1.integration.InboundWebhookStatus
-	16, // 3: lobehub.v1.integration.InboundWebhook.verification:type_name -> google.protobuf.Struct
-	16, // 4: lobehub.v1.integration.InboundWebhook.config:type_name -> google.protobuf.Struct
-	16, // 5: lobehub.v1.integration.InboundWebhook.state:type_name -> google.protobuf.Struct
-	17, // 6: lobehub.v1.integration.InboundWebhook.next_maintenance_at:type_name -> google.protobuf.Timestamp
-	17, // 7: lobehub.v1.integration.InboundWebhook.last_delivery_at:type_name -> google.protobuf.Timestamp
-	17, // 8: lobehub.v1.integration.InboundWebhook.wake_window_started_at:type_name -> google.protobuf.Timestamp
-	17, // 9: lobehub.v1.integration.InboundWebhook.accessed_at:type_name -> google.protobuf.Timestamp
-	17, // 10: lobehub.v1.integration.InboundWebhook.created_at:type_name -> google.protobuf.Timestamp
-	17, // 11: lobehub.v1.integration.InboundWebhook.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 3: lobehub.v1.integration.InboundWebhook.verification:type_name -> google.protobuf.Struct
+	23, // 4: lobehub.v1.integration.InboundWebhook.config:type_name -> google.protobuf.Struct
+	23, // 5: lobehub.v1.integration.InboundWebhook.state:type_name -> google.protobuf.Struct
+	24, // 6: lobehub.v1.integration.InboundWebhook.next_maintenance_at:type_name -> google.protobuf.Timestamp
+	24, // 7: lobehub.v1.integration.InboundWebhook.last_delivery_at:type_name -> google.protobuf.Timestamp
+	24, // 8: lobehub.v1.integration.InboundWebhook.wake_window_started_at:type_name -> google.protobuf.Timestamp
+	24, // 9: lobehub.v1.integration.InboundWebhook.accessed_at:type_name -> google.protobuf.Timestamp
+	24, // 10: lobehub.v1.integration.InboundWebhook.created_at:type_name -> google.protobuf.Timestamp
+	24, // 11: lobehub.v1.integration.InboundWebhook.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 12: lobehub.v1.integration.CreateInboundWebhookRequest.kind:type_name -> lobehub.v1.integration.InboundWebhookKind
 	1,  // 13: lobehub.v1.integration.CreateInboundWebhookRequest.status:type_name -> lobehub.v1.integration.InboundWebhookStatus
-	16, // 14: lobehub.v1.integration.CreateInboundWebhookRequest.verification:type_name -> google.protobuf.Struct
-	16, // 15: lobehub.v1.integration.CreateInboundWebhookRequest.config:type_name -> google.protobuf.Struct
+	23, // 14: lobehub.v1.integration.CreateInboundWebhookRequest.verification:type_name -> google.protobuf.Struct
+	23, // 15: lobehub.v1.integration.CreateInboundWebhookRequest.config:type_name -> google.protobuf.Struct
 	3,  // 16: lobehub.v1.integration.CreateInboundWebhookResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
 	3,  // 17: lobehub.v1.integration.GetInboundWebhookResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
 	0,  // 18: lobehub.v1.integration.ListInboundWebhooksRequest.kind:type_name -> lobehub.v1.integration.InboundWebhookKind
 	3,  // 19: lobehub.v1.integration.ListInboundWebhooksResponse.items:type_name -> lobehub.v1.integration.InboundWebhook
-	18, // 20: lobehub.v1.integration.UpdateInboundWebhookRequest.name:type_name -> lobehub.v1.integration.NullableString
-	18, // 21: lobehub.v1.integration.UpdateInboundWebhookRequest.instructions:type_name -> lobehub.v1.integration.NullableString
+	25, // 20: lobehub.v1.integration.UpdateInboundWebhookRequest.name:type_name -> lobehub.v1.integration.NullableString
+	25, // 21: lobehub.v1.integration.UpdateInboundWebhookRequest.instructions:type_name -> lobehub.v1.integration.NullableString
 	2,  // 22: lobehub.v1.integration.UpdateInboundWebhookRequest.status:type_name -> lobehub.v1.integration.NullableInboundWebhookStatus
-	19, // 23: lobehub.v1.integration.UpdateInboundWebhookRequest.config:type_name -> lobehub.v1.integration.NullableStruct
-	18, // 24: lobehub.v1.integration.UpdateInboundWebhookRequest.topic_id:type_name -> lobehub.v1.integration.NullableString
+	26, // 23: lobehub.v1.integration.UpdateInboundWebhookRequest.config:type_name -> lobehub.v1.integration.NullableStruct
+	25, // 24: lobehub.v1.integration.UpdateInboundWebhookRequest.topic_id:type_name -> lobehub.v1.integration.NullableString
 	3,  // 25: lobehub.v1.integration.UpdateInboundWebhookResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
 	3,  // 26: lobehub.v1.integration.RotateInboundWebhookSecretResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
-	4,  // 27: lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook:input_type -> lobehub.v1.integration.CreateInboundWebhookRequest
-	6,  // 28: lobehub.v1.integration.InboundWebhookService.GetInboundWebhook:input_type -> lobehub.v1.integration.GetInboundWebhookRequest
-	8,  // 29: lobehub.v1.integration.InboundWebhookService.ListInboundWebhooks:input_type -> lobehub.v1.integration.ListInboundWebhooksRequest
-	10, // 30: lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhook:input_type -> lobehub.v1.integration.UpdateInboundWebhookRequest
-	12, // 31: lobehub.v1.integration.InboundWebhookService.DeleteInboundWebhook:input_type -> lobehub.v1.integration.DeleteInboundWebhookRequest
-	14, // 32: lobehub.v1.integration.InboundWebhookService.RotateInboundWebhookSecret:input_type -> lobehub.v1.integration.RotateInboundWebhookSecretRequest
-	5,  // 33: lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook:output_type -> lobehub.v1.integration.CreateInboundWebhookResponse
-	7,  // 34: lobehub.v1.integration.InboundWebhookService.GetInboundWebhook:output_type -> lobehub.v1.integration.GetInboundWebhookResponse
-	9,  // 35: lobehub.v1.integration.InboundWebhookService.ListInboundWebhooks:output_type -> lobehub.v1.integration.ListInboundWebhooksResponse
-	11, // 36: lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhook:output_type -> lobehub.v1.integration.UpdateInboundWebhookResponse
-	13, // 37: lobehub.v1.integration.InboundWebhookService.DeleteInboundWebhook:output_type -> lobehub.v1.integration.DeleteInboundWebhookResponse
-	15, // 38: lobehub.v1.integration.InboundWebhookService.RotateInboundWebhookSecret:output_type -> lobehub.v1.integration.RotateInboundWebhookSecretResponse
-	33, // [33:39] is the sub-list for method output_type
-	27, // [27:33] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	27, // 27: lobehub.v1.integration.InboundWebhookStateExpectation.expected:type_name -> google.protobuf.Value
+	23, // 28: lobehub.v1.integration.MergeInboundWebhookStateRequest.patch:type_name -> google.protobuf.Struct
+	16, // 29: lobehub.v1.integration.MergeInboundWebhookStateRequest.expect:type_name -> lobehub.v1.integration.InboundWebhookStateExpectation
+	3,  // 30: lobehub.v1.integration.MergeInboundWebhookStateResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
+	3,  // 31: lobehub.v1.integration.ReserveInboundWebhookWakeResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
+	3,  // 32: lobehub.v1.integration.ReleaseInboundWebhookWakeResponse.webhook:type_name -> lobehub.v1.integration.InboundWebhook
+	4,  // 33: lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook:input_type -> lobehub.v1.integration.CreateInboundWebhookRequest
+	6,  // 34: lobehub.v1.integration.InboundWebhookService.GetInboundWebhook:input_type -> lobehub.v1.integration.GetInboundWebhookRequest
+	8,  // 35: lobehub.v1.integration.InboundWebhookService.ListInboundWebhooks:input_type -> lobehub.v1.integration.ListInboundWebhooksRequest
+	10, // 36: lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhook:input_type -> lobehub.v1.integration.UpdateInboundWebhookRequest
+	12, // 37: lobehub.v1.integration.InboundWebhookService.DeleteInboundWebhook:input_type -> lobehub.v1.integration.DeleteInboundWebhookRequest
+	14, // 38: lobehub.v1.integration.InboundWebhookService.RotateInboundWebhookSecret:input_type -> lobehub.v1.integration.RotateInboundWebhookSecretRequest
+	17, // 39: lobehub.v1.integration.InboundWebhookService.MergeInboundWebhookState:input_type -> lobehub.v1.integration.MergeInboundWebhookStateRequest
+	19, // 40: lobehub.v1.integration.InboundWebhookService.ReserveInboundWebhookWake:input_type -> lobehub.v1.integration.ReserveInboundWebhookWakeRequest
+	21, // 41: lobehub.v1.integration.InboundWebhookService.ReleaseInboundWebhookWake:input_type -> lobehub.v1.integration.ReleaseInboundWebhookWakeRequest
+	5,  // 42: lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook:output_type -> lobehub.v1.integration.CreateInboundWebhookResponse
+	7,  // 43: lobehub.v1.integration.InboundWebhookService.GetInboundWebhook:output_type -> lobehub.v1.integration.GetInboundWebhookResponse
+	9,  // 44: lobehub.v1.integration.InboundWebhookService.ListInboundWebhooks:output_type -> lobehub.v1.integration.ListInboundWebhooksResponse
+	11, // 45: lobehub.v1.integration.InboundWebhookService.UpdateInboundWebhook:output_type -> lobehub.v1.integration.UpdateInboundWebhookResponse
+	13, // 46: lobehub.v1.integration.InboundWebhookService.DeleteInboundWebhook:output_type -> lobehub.v1.integration.DeleteInboundWebhookResponse
+	15, // 47: lobehub.v1.integration.InboundWebhookService.RotateInboundWebhookSecret:output_type -> lobehub.v1.integration.RotateInboundWebhookSecretResponse
+	18, // 48: lobehub.v1.integration.InboundWebhookService.MergeInboundWebhookState:output_type -> lobehub.v1.integration.MergeInboundWebhookStateResponse
+	20, // 49: lobehub.v1.integration.InboundWebhookService.ReserveInboundWebhookWake:output_type -> lobehub.v1.integration.ReserveInboundWebhookWakeResponse
+	22, // 50: lobehub.v1.integration.InboundWebhookService.ReleaseInboundWebhookWake:output_type -> lobehub.v1.integration.ReleaseInboundWebhookWakeResponse
+	42, // [42:51] is the sub-list for method output_type
+	33, // [33:42] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_integration_inbound_webhook_proto_init() }
@@ -1338,13 +1806,14 @@ func file_lobehub_v1_integration_inbound_webhook_proto_init() {
 	file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[2].OneofWrappers = []any{}
 	file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[6].OneofWrappers = []any{}
 	file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[12].OneofWrappers = []any{}
+	file_lobehub_v1_integration_inbound_webhook_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_integration_inbound_webhook_proto_rawDesc), len(file_lobehub_v1_integration_inbound_webhook_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -20,6 +20,7 @@ const (
 	ErrorKindConflict           ErrorKind = "CONFLICT"
 	ErrorKindFailedPrecondition ErrorKind = "FAILED_PRECONDITION"
 	ErrorKindUnavailable        ErrorKind = "UNAVAILABLE"
+	ErrorKindRateLimited        ErrorKind = "RATE_LIMITED"
 	ErrorKindInternal           ErrorKind = "INTERNAL"
 )
 
@@ -101,6 +102,10 @@ func unavailable(message string) *Error {
 	return &Error{kind: ErrorKindUnavailable, message: message}
 }
 
+func rateLimited(message string) *Error {
+	return &Error{kind: ErrorKindRateLimited, message: message}
+}
+
 func internalError(operation string, cause error) *Error {
 	wrapped := cause
 	if operation != "" {
@@ -147,6 +152,14 @@ func mapStoreError(operation string, err error) error {
 		return conflict("device already exists in this scope")
 	case errors.Is(err, store.ErrWebhookDedupeConflict):
 		return conflict("webhook dedupe key already exists")
+	case errors.Is(err, store.ErrWebhookLimitUser):
+		return rateLimited("inbound webhook user subscription limit reached")
+	case errors.Is(err, store.ErrWebhookLimitTopic):
+		return rateLimited("inbound webhook topic subscription limit reached")
+	case errors.Is(err, store.ErrWebhookLimitWorkspace):
+		return rateLimited("inbound webhook workspace subscription limit reached")
+	case errors.Is(err, store.ErrWebhookChannelUnavailable):
+		return badRequest("channel delivery target is unavailable")
 	case errors.Is(err, store.ErrConnectorConflict):
 		return conflict("connector already exists")
 	case errors.Is(err, store.ErrConnectorLinkNotFound):

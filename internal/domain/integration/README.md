@@ -71,9 +71,23 @@
   LOBE-796 `mcp` 包完成远程 HTTP/SSE MCP 的 URL/SSRF 校验、KeyVault 凭据解密、
   `tools/list` 同步与 `tools/call` 结果/错误映射；不新增表或字段。详见
   `MCP_REMOTE_CONNECT_DELIVERY.md`。
+- 第十三批（inbound webhook 运行期规则补齐，LOBE-811）：补齐 `InboundWebhookService`
+  的 per-kind config/state/verification schema 校验、generic identifier 生成/唯一化与
+  长度约束、channel delivery/route 作用域与权限校验、create limit（creator/topic/
+  workspace 按活跃成员）、wake 配额原子预留/释放与 state merge（含 CAS 缺失 vs 显式
+  null）；新增 3 个向后兼容 RPC（`MergeInboundWebhookState`、
+  `ReserveInboundWebhookWake`、`ReleaseInboundWebhookWake`）并重生成 Go/Rust/TS
+  生成物。不新增表/迁移，不实现 HTTP receiver/gateway 投递。详见
+  `INBOUND_WEBHOOK_RULES_DELIVERY.md`。
 
 ## 基线与范围
 
+- 本次 inbound webhook 规则 worktree：
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-webhook-rules-w`，分支
+  `refactor/native-layer3-integration-webhook-rules-w`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  基线 SHA `c00222018c004d63433e8b76f6635ab235ab3723` 创建；未 push。交付报告见
+  `INBOUND_WEBHOOK_RULES_DELIVERY.md`。
 - 远程 MCP 接线 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-mcp-connect-s`，
   分支 `refactor/native-layer3-integration-mcp-connect-s`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -185,9 +199,9 @@
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避；`InferConnectorToolCRUDType`（远程 MCP 工具名 → read/write/update/delete）；域 F 的 agent mail 必填字段、方向枚举、分页上限与 thread 选择器校验。 |
-| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`AgentMailStore`、`MembershipStore`；远程 MCP 复用的 `ConnectorScopeStore.GetRunVisibleByID` / `GetVisibleCredentialsCiphertext`；作用域谓词与错误分类。 |
-| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；`ConnectorToolService` 同时承载远程 MCP `tools/list` 同步与 `tools/call`（SSRF 校验、KeyVault 解密、HTTP/SSE 传输选择、结果与错误脱敏）；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
+| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；inbound webhook per-kind config/state/verification schema（strict 未知字段拒绝、nested deliveryStatus 未知字段剥离、ISO refreshBefore）、generic/mcp payload 纯解析（content-type/body/header 过滤/query/thread key/idempotency、MCP control/occurrence/verification 与错误状态语义）、generic identifier 从名称生成/48 字符上限/冲突后缀唯一化、delivery/route 形状与路由上限及 route id/target 去重；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避；`InferConnectorToolCRUDType`（远程 MCP 工具名 → read/write/update/delete）；域 F 的 agent mail 必填字段、方向枚举、分页上限与 thread 选择器校验。 |
+| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`（含 per-kind 校验、`CreateWithLimits` 父行锁配额与 identifier 事务内唯一化、`MergeState/MergeStateIf` JSONB `||` 合并与 CAS、`ReserveWake/ReleaseWake` 原子计数、channel delivery 目标成员/线程校验）、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`AgentMailStore`、`MembershipStore`；远程 MCP 复用的 `ConnectorScopeStore.GetRunVisibleByID` / `GetVisibleCredentialsCiphertext`；作用域谓词与错误分类。 |
+| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`（per-kind 默认值/schema、generic identifier 与 pinned topic、channel delivery、MCP 仅允许改名、create limit `ResourceExhausted`、state merge CAS、wake reserve/release）、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；`ConnectorToolService` 同时承载远程 MCP `tools/list` 同步与 `tools/call`（SSRF 校验、KeyVault 解密、HTTP/SSE 传输选择、结果与错误脱敏）；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射（含 `RateLimited` → Connect `ResourceExhausted`）。 |
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
@@ -203,7 +217,7 @@
 - 域 A：
   - `device.proto`：`DeviceService` 12 个 RPC。
   - `connector.proto`：`ConnectorService` 6 个 RPC。
-  - `inbound_webhook.proto`：`InboundWebhookService` 6 个 RPC。
+  - `inbound_webhook.proto`：`InboundWebhookService` 9 个 RPC（既有 6 个 + LOBE-811 新增 `MergeInboundWebhookState`、`ReserveInboundWebhookWake`、`ReleaseInboundWebhookWake`；`InboundWebhook.identifier` 为向后兼容新增字段）。
 - 域 B：
   - `bot_provider.proto`：
     - `AgentBotProviderService`：`CreateBotProvider`、`GetBotProvider`、
@@ -342,6 +356,40 @@
   的行。修改“运行内容”（name / instructions / config / topic）与轮换 secret 仅限
   创建者；暂停/状态更新与删除允许创建者或 workspace owner/admin。secret 只出现
   在 Create / Rotate 响应中一次，Get / List / Update 永不返回明文或密文。
+  - **per-kind schema / payload**：`generic` payload 解析（JSON/form/text/multipart 415、
+    thread key ≤200、敏感/infra header 过滤、保留 query 剔除 `thread`/`key`、idempotency
+    header 或 sha256 截断）与 `mcp_events` envelope（verification challenge、pending 503、
+    terminated 410、未知 control 200 ignore、control/occurrence 校验、eventName 不匹配
+    410）在 `core` 中按基线语义实现；`generic` config 严格校验 `autoApprove`/`topicMode`
+    (new|reuse)/optional `delivery`/`routes`(≤20、instruction ≤4000、id ≤64)/`identifier`/
+    `topicId`；`mcp_events` config 严格校验 `arguments`（对象）/`eventName`/optional
+    `delivery`/`linkId`；state 按 kind 校验（generic 必须空对象；mcp 校验
+    `cursor`/`deliveryStatus`/`refreshBefore` ISO/`remoteSubscriptionId`/`truncated`，
+    nested `deliveryStatus` 未知字段剥离）；verification 分别为
+    `bearer_token` / `standard_webhooks`。Create 缺省补 baseline 默认值
+    (`autoApprove=false`/`topicMode=new`/`arguments={}`/kind 对应 scheme)；Update
+    generic 替换完整 config 并 preserve 固定 identifier，MCP Events 只允许改名
+    （清空回落到 eventName）；`RotateInboundWebhookSecret` 仅 generic。
+  - **identifier**：generic 从 name 经 NFKD/去掉 combining marks/小写/非字母数字转
+    `-` 生成（≤48，CJK/空回落 `webhook`），在 create 事务父行锁下查询同 agent 全部
+    generic 行，已占用则追加 `-2`,`-3`…（总长 ≤48），显式 identifier 同样校验
+    pattern 并参与唯一化；旧行无 identifier 读取时回落 `webhook-<id 前 8 位>`。
+  - **channel delivery**：config `delivery` 与每条 `routes` 目标均必须落在同一
+    personal/workspace scope，channel 未软删且 `status='active'`，创建者为 active
+    user member，agent 为该 channel active 且未 muted 的 agent member（或 channel
+    绑定的 direct `agent_id`）；thread 必须属于该 channel 且 active/未删；失败统一
+    `InvalidArgument("channel delivery target is unavailable")`，不泄露跨作用域存在性。
+  - **create limits**：`Create` 在事务内锁 users/workspaces/topics 父行，配额默认
+    per-creator 50（同 personal 或 workspace scope）、per-topic 10、workspace
+    perMember(50) × 活跃 workspace member 数（至少 1）；所有 kind 与
+    pending/deleting 行都计入；超限映射 Connect `ResourceExhausted`。
+  - **state merge**：`MergeInboundWebhookState` 按 kind 校验，JSONB `||` 仅合并提交
+    的键（并发不丢其他键），`expect` 支持 CAS 比较且区分 JSON 键缺失（SQL NULL）与
+    显式 `null`（`jsonb 'null'`）；`updated=false` 表示条件不再成立。
+  - **wake quota**：`ReserveInboundWebhookWake` 原子更新 `wake_count`/
+    `wake_window_started_at`，默认 30 次 / 10 分钟窗口（支持 limit/window_ms），窗口
+    过期重置；返回 `wake_window` 作为 fence，`ReleaseInboundWebhookWake` 仅在窗口匹配
+    时 `GREATEST(0, wake_count-1)` 释放；workspace viewer 与非成员拒绝写侧运行期规则。
 - **AgentBotProvider**：personal 按 `user_id + workspace_id IS NULL`；workspace
   按 workspace + agent 可用性。`(platform, application_id)` 全局唯一，重复返回
   `AlreadyExists`（不泄露持有者身份）。workspace 写要求非 viewer，且只有创建者
@@ -525,10 +573,12 @@ cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/
   域 store/API。
 - 不实现完整 cloud RBAC `PermissionEvaluator` 对 agent/messenger 的细粒度
   权限矩阵；当前按 workspace 角色 + agent 可用性 + 创建者/owner 规则判定。
-- 不实现 per-kind webhook Zod schema 校验、generic identifier 唯一化、channel
-  delivery 目标校验与 MCP Events 握手。
+- 不实现 inbound webhook HTTP receiver/gateway 投递、重试、测试调用、维护调度、
+  投递日志清理任务、MCP Events 远端握手/订阅刷新与真实外部平台调用；channel
+  delivery 已按冻结 schema 做目标校验但不会实际把 run 结果投递到 Channel；也不实现
+  workspace audit log 写入。
 - 不检查 device 的 fixed-agent binding（`agents.agency_config`）阻断删除/降级
-  private；webhook 未实现 create limit / wake 配额 / state merge 等运行期规则。
+  private。
 - `AgentMail` 不提供 starred / archived / read 标志：冻结 schema 的 `agent_mails`
   没有这些列，只有 `accessed_at`；因此 `MarkAgentMailRead` 只作为读回执 touch
   `accessed_at`，不新增字段或旁路表。也不实现真实 SMTP/IMAP/Gmail/Outlook 收发、

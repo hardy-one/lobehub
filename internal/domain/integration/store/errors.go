@@ -54,6 +54,16 @@ var (
 	ErrCipherUnavailable = errors.New("integration/store: secret cipher is unavailable")
 	// ErrWebhookDedupeConflict matches inbound_webhooks_user_kind_dedupe_unique.
 	ErrWebhookDedupeConflict = errors.New("integration/store: webhook dedupe key already exists")
+	// ErrWebhookLimitUser marks the per-creator inbound webhook quota (50 per scope).
+	ErrWebhookLimitUser = errors.New("integration/store: inbound webhook user subscription limit reached")
+	// ErrWebhookLimitTopic marks the per-topic inbound webhook quota (10 per topic).
+	ErrWebhookLimitTopic = errors.New("integration/store: inbound webhook topic subscription limit reached")
+	// ErrWebhookLimitWorkspace marks the workspace per-active-member quota (50 each).
+	ErrWebhookLimitWorkspace = errors.New("integration/store: inbound webhook workspace subscription limit reached")
+	// ErrWebhookChannelUnavailable marks a webhook delivery target (channel or
+	// thread) that is missing, outside scope, archived/deleted, or not usable
+	// by the caller and the webhook's agent.
+	ErrWebhookChannelUnavailable = errors.New("integration/store: webhook channel delivery target is unavailable")
 	// ErrBotProviderApplicationConflict matches
 	// agent_bot_providers_platform_app_id_unique.
 	ErrBotProviderApplicationConflict = errors.New("integration/store: bot provider application id already bound")

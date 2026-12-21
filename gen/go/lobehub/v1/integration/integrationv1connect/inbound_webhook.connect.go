@@ -51,6 +51,15 @@ const (
 	// InboundWebhookServiceRotateInboundWebhookSecretProcedure is the fully-qualified name of the
 	// InboundWebhookService's RotateInboundWebhookSecret RPC.
 	InboundWebhookServiceRotateInboundWebhookSecretProcedure = "/lobehub.v1.integration.InboundWebhookService/RotateInboundWebhookSecret"
+	// InboundWebhookServiceMergeInboundWebhookStateProcedure is the fully-qualified name of the
+	// InboundWebhookService's MergeInboundWebhookState RPC.
+	InboundWebhookServiceMergeInboundWebhookStateProcedure = "/lobehub.v1.integration.InboundWebhookService/MergeInboundWebhookState"
+	// InboundWebhookServiceReserveInboundWebhookWakeProcedure is the fully-qualified name of the
+	// InboundWebhookService's ReserveInboundWebhookWake RPC.
+	InboundWebhookServiceReserveInboundWebhookWakeProcedure = "/lobehub.v1.integration.InboundWebhookService/ReserveInboundWebhookWake"
+	// InboundWebhookServiceReleaseInboundWebhookWakeProcedure is the fully-qualified name of the
+	// InboundWebhookService's ReleaseInboundWebhookWake RPC.
+	InboundWebhookServiceReleaseInboundWebhookWakeProcedure = "/lobehub.v1.integration.InboundWebhookService/ReleaseInboundWebhookWake"
 )
 
 // InboundWebhookServiceClient is a client for the lobehub.v1.integration.InboundWebhookService
@@ -58,7 +67,9 @@ const (
 type InboundWebhookServiceClient interface {
 	// Creates one inbound webhook with a fresh key when secret is omitted; the
 	// plaintext key is returned only in this response. Workspace writes require
-	// an active member or higher role.
+	// an active member or higher role. Per-kind config/verification/state and
+	// channel targets are validated, generic identifiers are made unique per
+	// agent, and per-creator/topic/workspace quotas are enforced.
 	CreateInboundWebhook(context.Context, *connect.Request[integration.CreateInboundWebhookRequest]) (*connect.Response[integration.CreateInboundWebhookResponse], error)
 	// Returns one scoped webhook by id without its secret.
 	GetInboundWebhook(context.Context, *connect.Request[integration.GetInboundWebhookRequest]) (*connect.Response[integration.GetInboundWebhookResponse], error)
@@ -67,14 +78,27 @@ type InboundWebhookServiceClient interface {
 	ListInboundWebhooks(context.Context, *connect.Request[integration.ListInboundWebhooksRequest]) (*connect.Response[integration.ListInboundWebhooksResponse], error)
 	// Patches name, instructions, config and status. In a workspace changing
 	// what the webhook runs requires the creator; pausing/resuming or changing
-	// status is also allowed to workspace owners/admins.
+	// status is also allowed to workspace owners/admins. Generic config updates
+	// validate per-kind schema/channel targets and keep the fixed identifier; an
+	// MCP Events subscription accepts only a name change.
 	UpdateInboundWebhook(context.Context, *connect.Request[integration.UpdateInboundWebhookRequest]) (*connect.Response[integration.UpdateInboundWebhookResponse], error)
 	// Hard-deletes one scoped webhook (baseline inboundWebhook.delete).
 	DeleteInboundWebhook(context.Context, *connect.Request[integration.DeleteInboundWebhookRequest]) (*connect.Response[integration.DeleteInboundWebhookResponse], error)
-	// Replaces the webhook secret with a fresh generated token (or the supplied
-	// secret) and returns the plaintext once. The previous token stops
+	// Replaces a generic webhook secret with a fresh generated token (or the
+	// supplied secret) and returns the plaintext once. The previous token stops
 	// authenticating immediately.
 	RotateInboundWebhookSecret(context.Context, *connect.Request[integration.RotateInboundWebhookSecretRequest]) (*connect.Response[integration.RotateInboundWebhookSecretResponse], error)
+	// Merges state keys into one scoped webhook, validating the kind state schema
+	// and optionally applying compare-and-set expectations (absent vs explicit
+	// null preserved). Returns updated=false without error when an expectation
+	// no longer holds.
+	MergeInboundWebhookState(context.Context, *connect.Request[integration.MergeInboundWebhookStateRequest]) (*connect.Response[integration.MergeInboundWebhookStateResponse], error)
+	// Atomically reserves one agent run in the webhook's rolling window (default
+	// 30 runs per 10 minutes) and returns the window fence.
+	ReserveInboundWebhookWake(context.Context, *connect.Request[integration.ReserveInboundWebhookWakeRequest]) (*connect.Response[integration.ReserveInboundWebhookWakeResponse], error)
+	// Returns one reservation fenced by the exact window when execution never
+	// started.
+	ReleaseInboundWebhookWake(context.Context, *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error)
 }
 
 // NewInboundWebhookServiceClient constructs a client for the
@@ -125,6 +149,24 @@ func NewInboundWebhookServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(inboundWebhookServiceMethods.ByName("RotateInboundWebhookSecret")),
 			connect.WithClientOptions(opts...),
 		),
+		mergeInboundWebhookState: connect.NewClient[integration.MergeInboundWebhookStateRequest, integration.MergeInboundWebhookStateResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceMergeInboundWebhookStateProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("MergeInboundWebhookState")),
+			connect.WithClientOptions(opts...),
+		),
+		reserveInboundWebhookWake: connect.NewClient[integration.ReserveInboundWebhookWakeRequest, integration.ReserveInboundWebhookWakeResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceReserveInboundWebhookWakeProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("ReserveInboundWebhookWake")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseInboundWebhookWake: connect.NewClient[integration.ReleaseInboundWebhookWakeRequest, integration.ReleaseInboundWebhookWakeResponse](
+			httpClient,
+			baseURL+InboundWebhookServiceReleaseInboundWebhookWakeProcedure,
+			connect.WithSchema(inboundWebhookServiceMethods.ByName("ReleaseInboundWebhookWake")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -136,6 +178,9 @@ type inboundWebhookServiceClient struct {
 	updateInboundWebhook       *connect.Client[integration.UpdateInboundWebhookRequest, integration.UpdateInboundWebhookResponse]
 	deleteInboundWebhook       *connect.Client[integration.DeleteInboundWebhookRequest, integration.DeleteInboundWebhookResponse]
 	rotateInboundWebhookSecret *connect.Client[integration.RotateInboundWebhookSecretRequest, integration.RotateInboundWebhookSecretResponse]
+	mergeInboundWebhookState   *connect.Client[integration.MergeInboundWebhookStateRequest, integration.MergeInboundWebhookStateResponse]
+	reserveInboundWebhookWake  *connect.Client[integration.ReserveInboundWebhookWakeRequest, integration.ReserveInboundWebhookWakeResponse]
+	releaseInboundWebhookWake  *connect.Client[integration.ReleaseInboundWebhookWakeRequest, integration.ReleaseInboundWebhookWakeResponse]
 }
 
 // CreateInboundWebhook calls lobehub.v1.integration.InboundWebhookService.CreateInboundWebhook.
@@ -169,12 +214,32 @@ func (c *inboundWebhookServiceClient) RotateInboundWebhookSecret(ctx context.Con
 	return c.rotateInboundWebhookSecret.CallUnary(ctx, req)
 }
 
+// MergeInboundWebhookState calls
+// lobehub.v1.integration.InboundWebhookService.MergeInboundWebhookState.
+func (c *inboundWebhookServiceClient) MergeInboundWebhookState(ctx context.Context, req *connect.Request[integration.MergeInboundWebhookStateRequest]) (*connect.Response[integration.MergeInboundWebhookStateResponse], error) {
+	return c.mergeInboundWebhookState.CallUnary(ctx, req)
+}
+
+// ReserveInboundWebhookWake calls
+// lobehub.v1.integration.InboundWebhookService.ReserveInboundWebhookWake.
+func (c *inboundWebhookServiceClient) ReserveInboundWebhookWake(ctx context.Context, req *connect.Request[integration.ReserveInboundWebhookWakeRequest]) (*connect.Response[integration.ReserveInboundWebhookWakeResponse], error) {
+	return c.reserveInboundWebhookWake.CallUnary(ctx, req)
+}
+
+// ReleaseInboundWebhookWake calls
+// lobehub.v1.integration.InboundWebhookService.ReleaseInboundWebhookWake.
+func (c *inboundWebhookServiceClient) ReleaseInboundWebhookWake(ctx context.Context, req *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error) {
+	return c.releaseInboundWebhookWake.CallUnary(ctx, req)
+}
+
 // InboundWebhookServiceHandler is an implementation of the
 // lobehub.v1.integration.InboundWebhookService service.
 type InboundWebhookServiceHandler interface {
 	// Creates one inbound webhook with a fresh key when secret is omitted; the
 	// plaintext key is returned only in this response. Workspace writes require
-	// an active member or higher role.
+	// an active member or higher role. Per-kind config/verification/state and
+	// channel targets are validated, generic identifiers are made unique per
+	// agent, and per-creator/topic/workspace quotas are enforced.
 	CreateInboundWebhook(context.Context, *connect.Request[integration.CreateInboundWebhookRequest]) (*connect.Response[integration.CreateInboundWebhookResponse], error)
 	// Returns one scoped webhook by id without its secret.
 	GetInboundWebhook(context.Context, *connect.Request[integration.GetInboundWebhookRequest]) (*connect.Response[integration.GetInboundWebhookResponse], error)
@@ -183,14 +248,27 @@ type InboundWebhookServiceHandler interface {
 	ListInboundWebhooks(context.Context, *connect.Request[integration.ListInboundWebhooksRequest]) (*connect.Response[integration.ListInboundWebhooksResponse], error)
 	// Patches name, instructions, config and status. In a workspace changing
 	// what the webhook runs requires the creator; pausing/resuming or changing
-	// status is also allowed to workspace owners/admins.
+	// status is also allowed to workspace owners/admins. Generic config updates
+	// validate per-kind schema/channel targets and keep the fixed identifier; an
+	// MCP Events subscription accepts only a name change.
 	UpdateInboundWebhook(context.Context, *connect.Request[integration.UpdateInboundWebhookRequest]) (*connect.Response[integration.UpdateInboundWebhookResponse], error)
 	// Hard-deletes one scoped webhook (baseline inboundWebhook.delete).
 	DeleteInboundWebhook(context.Context, *connect.Request[integration.DeleteInboundWebhookRequest]) (*connect.Response[integration.DeleteInboundWebhookResponse], error)
-	// Replaces the webhook secret with a fresh generated token (or the supplied
-	// secret) and returns the plaintext once. The previous token stops
+	// Replaces a generic webhook secret with a fresh generated token (or the
+	// supplied secret) and returns the plaintext once. The previous token stops
 	// authenticating immediately.
 	RotateInboundWebhookSecret(context.Context, *connect.Request[integration.RotateInboundWebhookSecretRequest]) (*connect.Response[integration.RotateInboundWebhookSecretResponse], error)
+	// Merges state keys into one scoped webhook, validating the kind state schema
+	// and optionally applying compare-and-set expectations (absent vs explicit
+	// null preserved). Returns updated=false without error when an expectation
+	// no longer holds.
+	MergeInboundWebhookState(context.Context, *connect.Request[integration.MergeInboundWebhookStateRequest]) (*connect.Response[integration.MergeInboundWebhookStateResponse], error)
+	// Atomically reserves one agent run in the webhook's rolling window (default
+	// 30 runs per 10 minutes) and returns the window fence.
+	ReserveInboundWebhookWake(context.Context, *connect.Request[integration.ReserveInboundWebhookWakeRequest]) (*connect.Response[integration.ReserveInboundWebhookWakeResponse], error)
+	// Returns one reservation fenced by the exact window when execution never
+	// started.
+	ReleaseInboundWebhookWake(context.Context, *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error)
 }
 
 // NewInboundWebhookServiceHandler builds an HTTP handler from the service implementation. It
@@ -236,6 +314,24 @@ func NewInboundWebhookServiceHandler(svc InboundWebhookServiceHandler, opts ...c
 		connect.WithSchema(inboundWebhookServiceMethods.ByName("RotateInboundWebhookSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
+	inboundWebhookServiceMergeInboundWebhookStateHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceMergeInboundWebhookStateProcedure,
+		svc.MergeInboundWebhookState,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("MergeInboundWebhookState")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceReserveInboundWebhookWakeHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceReserveInboundWebhookWakeProcedure,
+		svc.ReserveInboundWebhookWake,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("ReserveInboundWebhookWake")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboundWebhookServiceReleaseInboundWebhookWakeHandler := connect.NewUnaryHandler(
+		InboundWebhookServiceReleaseInboundWebhookWakeProcedure,
+		svc.ReleaseInboundWebhookWake,
+		connect.WithSchema(inboundWebhookServiceMethods.ByName("ReleaseInboundWebhookWake")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.InboundWebhookService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InboundWebhookServiceCreateInboundWebhookProcedure:
@@ -250,6 +346,12 @@ func NewInboundWebhookServiceHandler(svc InboundWebhookServiceHandler, opts ...c
 			inboundWebhookServiceDeleteInboundWebhookHandler.ServeHTTP(w, r)
 		case InboundWebhookServiceRotateInboundWebhookSecretProcedure:
 			inboundWebhookServiceRotateInboundWebhookSecretHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceMergeInboundWebhookStateProcedure:
+			inboundWebhookServiceMergeInboundWebhookStateHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceReserveInboundWebhookWakeProcedure:
+			inboundWebhookServiceReserveInboundWebhookWakeHandler.ServeHTTP(w, r)
+		case InboundWebhookServiceReleaseInboundWebhookWakeProcedure:
+			inboundWebhookServiceReleaseInboundWebhookWakeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -281,4 +383,16 @@ func (UnimplementedInboundWebhookServiceHandler) DeleteInboundWebhook(context.Co
 
 func (UnimplementedInboundWebhookServiceHandler) RotateInboundWebhookSecret(context.Context, *connect.Request[integration.RotateInboundWebhookSecretRequest]) (*connect.Response[integration.RotateInboundWebhookSecretResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.RotateInboundWebhookSecret is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) MergeInboundWebhookState(context.Context, *connect.Request[integration.MergeInboundWebhookStateRequest]) (*connect.Response[integration.MergeInboundWebhookStateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.MergeInboundWebhookState is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) ReserveInboundWebhookWake(context.Context, *connect.Request[integration.ReserveInboundWebhookWakeRequest]) (*connect.Response[integration.ReserveInboundWebhookWakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.ReserveInboundWebhookWake is not implemented"))
+}
+
+func (UnimplementedInboundWebhookServiceHandler) ReleaseInboundWebhookWake(context.Context, *connect.Request[integration.ReleaseInboundWebhookWakeRequest]) (*connect.Response[integration.ReleaseInboundWebhookWakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.InboundWebhookService.ReleaseInboundWebhookWake is not implemented"))
 }

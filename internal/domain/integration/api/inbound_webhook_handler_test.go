@@ -17,6 +17,7 @@ import (
 const personalConnectorID = "22222222-2222-2222-2222-222222222222"
 
 func validWebhookRPCCalls(
+	t *testing.T,
 	ctx context.Context,
 	client integrationv1connect.InboundWebhookServiceClient,
 ) map[string]func() error {
@@ -51,6 +52,24 @@ func validWebhookRPCCalls(
 			_, err := client.RotateInboundWebhookSecret(ctx, connect.NewRequest(&integrationv1.RotateInboundWebhookSecretRequest{Id: missingUUID}))
 			return err
 		},
+		"MergeInboundWebhookState": func() error {
+			_, err := client.MergeInboundWebhookState(ctx, connect.NewRequest(&integrationv1.MergeInboundWebhookStateRequest{
+				Id:    missingUUID,
+				Patch: mustStruct(t, map[string]any{}),
+			}))
+			return err
+		},
+		"ReserveInboundWebhookWake": func() error {
+			_, err := client.ReserveInboundWebhookWake(ctx, connect.NewRequest(&integrationv1.ReserveInboundWebhookWakeRequest{Id: missingUUID}))
+			return err
+		},
+		"ReleaseInboundWebhookWake": func() error {
+			_, err := client.ReleaseInboundWebhookWake(ctx, connect.NewRequest(&integrationv1.ReleaseInboundWebhookWakeRequest{
+				Id:         missingUUID,
+				WakeWindow: "2026-12-21T12:00:00Z",
+			}))
+			return err
+		},
 	}
 }
 
@@ -60,7 +79,7 @@ func TestInboundWebhookHandlerUnauthenticatedAnonymousAndNilDB(t *testing.T) {
 
 	t.Run("missing actor", func(t *testing.T) {
 		server := startIntegrationServer(t, pgtest.DB, nil, api.WithSecretCipher(testCipher(t)))
-		for name, call := range validWebhookRPCCalls(ctx, server.webhook) {
+		for name, call := range validWebhookRPCCalls(t, ctx, server.webhook) {
 			t.Run(name, func(t *testing.T) {
 				connectErr := requireCode(t, call(), connect.CodeUnauthenticated)
 				if connectErr.Message() != "authentication required" {
@@ -71,7 +90,7 @@ func TestInboundWebhookHandlerUnauthenticatedAnonymousAndNilDB(t *testing.T) {
 	})
 	t.Run("anonymous actor", func(t *testing.T) {
 		server := startIntegrationServer(t, pgtest.DB, testAnonymousActor(t), api.WithSecretCipher(testCipher(t)))
-		for name, call := range validWebhookRPCCalls(ctx, server.webhook) {
+		for name, call := range validWebhookRPCCalls(t, ctx, server.webhook) {
 			t.Run(name, func(t *testing.T) {
 				requireCode(t, call(), connect.CodeUnauthenticated)
 			})
@@ -79,7 +98,7 @@ func TestInboundWebhookHandlerUnauthenticatedAnonymousAndNilDB(t *testing.T) {
 	})
 	t.Run("nil db", func(t *testing.T) {
 		server := startIntegrationServer(t, nil, testActor(t, "alice", wsOne), api.WithSecretCipher(testCipher(t)))
-		for name, call := range validWebhookRPCCalls(ctx, server.webhook) {
+		for name, call := range validWebhookRPCCalls(t, ctx, server.webhook) {
 			t.Run(name, func(t *testing.T) {
 				requireGenericInternal(t, call())
 			})
@@ -115,7 +134,7 @@ func TestInboundWebhookHandlerPersonalLifecycleAndSecrets(t *testing.T) {
 		Name:         strPtr("My Hook"),
 		Instructions: strPtr("Summarize"),
 		Verification: mustStruct(t, map[string]any{"scheme": "bearer_token"}),
-		Config:       mustStruct(t, map[string]any{"topicMode": "new"}),
+		Config:       mustStruct(t, map[string]any{"autoApprove": false, "topicMode": "new"}),
 		DedupeKey:    strPtr("dk-1"),
 	}))
 	if err != nil {
@@ -179,8 +198,8 @@ func TestInboundWebhookHandlerPersonalLifecycleAndSecrets(t *testing.T) {
 	pending, err := alice.webhook.CreateInboundWebhook(ctx, connect.NewRequest(&integrationv1.CreateInboundWebhookRequest{
 		AgentId:      "agt_personal",
 		Kind:         integrationv1.InboundWebhookKind_INBOUND_WEBHOOK_KIND_MCP_EVENTS,
-		Verification: mustStruct(t, map[string]any{}),
-		Config:       mustStruct(t, map[string]any{}),
+		Verification: mustStruct(t, map[string]any{"scheme": "standard_webhooks"}),
+		Config:       mustStruct(t, map[string]any{"arguments": map[string]any{}, "eventName": "issue.created"}),
 	}))
 	if err != nil {
 		t.Fatalf("create pending: %v", err)
@@ -205,7 +224,7 @@ func TestInboundWebhookHandlerPersonalLifecycleAndSecrets(t *testing.T) {
 		Status: &integrationv1.NullableInboundWebhookStatus{
 			Value: webhookStatusForTest(integrationv1.InboundWebhookStatus_INBOUND_WEBHOOK_STATUS_PAUSED),
 		},
-		Config:  &integrationv1.NullableStruct{Value: mustStruct(t, map[string]any{"topicMode": "reuse"})},
+		Config:  &integrationv1.NullableStruct{Value: mustStruct(t, map[string]any{"autoApprove": false, "topicMode": "reuse"})},
 		TopicId: &integrationv1.NullableString{Value: strPtr("tpc_personal")},
 	}))
 	if err != nil {
@@ -387,8 +406,8 @@ func TestInboundWebhookHandlerWorkspacePermissionsAndScope(t *testing.T) {
 		AgentId:      "agt_ws_pub",
 		Kind:         integrationv1.InboundWebhookKind_INBOUND_WEBHOOK_KIND_GENERIC,
 		Name:         strPtr("Alice Hook"),
-		Verification: mustStruct(t, map[string]any{}),
-		Config:       mustStruct(t, map[string]any{}),
+		Verification: mustStruct(t, map[string]any{"scheme": "bearer_token"}),
+		Config:       mustStruct(t, map[string]any{"autoApprove": false, "topicMode": "new"}),
 	}))
 	if err != nil {
 		t.Fatalf("alice workspace create: %v", err)
@@ -405,8 +424,8 @@ func TestInboundWebhookHandlerWorkspacePermissionsAndScope(t *testing.T) {
 		Name:         strPtr("Bob Hook"),
 		TopicId:      strPtr("tpc_bob_ws"),
 		ConnectorId:  strPtr(connectorID),
-		Verification: mustStruct(t, map[string]any{}),
-		Config:       mustStruct(t, map[string]any{}),
+		Verification: mustStruct(t, map[string]any{"scheme": "bearer_token"}),
+		Config:       mustStruct(t, map[string]any{"autoApprove": false, "topicMode": "new"}),
 	}))
 	if err != nil {
 		t.Fatalf("bob workspace create: %v", err)
@@ -498,7 +517,7 @@ func TestInboundWebhookHandlerWorkspacePermissionsAndScope(t *testing.T) {
 		Id:           bobHookID,
 		Name:         &integrationv1.NullableString{Value: strPtr("Bob Renamed")},
 		Instructions: &integrationv1.NullableString{Value: strPtr("Summarize")},
-		Config:       &integrationv1.NullableStruct{Value: mustStruct(t, map[string]any{"topicMode": "reuse"})},
+		Config:       &integrationv1.NullableStruct{Value: mustStruct(t, map[string]any{"autoApprove": false, "topicMode": "reuse"})},
 		TopicId:      &integrationv1.NullableString{},
 	}))
 	if err != nil || bobUpdated.Msg.GetWebhook().GetName() != "Bob Renamed" ||

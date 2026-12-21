@@ -25,6 +25,9 @@ const (
 	InboundWebhookService_UpdateInboundWebhook_FullMethodName       = "/lobehub.v1.integration.InboundWebhookService/UpdateInboundWebhook"
 	InboundWebhookService_DeleteInboundWebhook_FullMethodName       = "/lobehub.v1.integration.InboundWebhookService/DeleteInboundWebhook"
 	InboundWebhookService_RotateInboundWebhookSecret_FullMethodName = "/lobehub.v1.integration.InboundWebhookService/RotateInboundWebhookSecret"
+	InboundWebhookService_MergeInboundWebhookState_FullMethodName   = "/lobehub.v1.integration.InboundWebhookService/MergeInboundWebhookState"
+	InboundWebhookService_ReserveInboundWebhookWake_FullMethodName  = "/lobehub.v1.integration.InboundWebhookService/ReserveInboundWebhookWake"
+	InboundWebhookService_ReleaseInboundWebhookWake_FullMethodName  = "/lobehub.v1.integration.InboundWebhookService/ReleaseInboundWebhookWake"
 )
 
 // InboundWebhookServiceClient is the client API for InboundWebhookService service.
@@ -32,22 +35,26 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // InboundWebhookService exposes the public.inbound_webhooks lifecycle
-// (create, get, list, update, delete, find-by-id and secret rotation) for the
-// integration context. Actor and workspace scope come from the verified
-// kernel.ActorContext. Personal rows are scoped to their creator; workspace
-// reads return the workspace's rows and workspace writes require an active
-// member, owner or admin role (viewers are rejected).
+// (create, get, list, update, delete, find-by-id, secret rotation and
+// persisted runtime rules) for the integration context. Actor and workspace
+// scope come from the verified kernel.ActorContext. Personal rows are scoped
+// to their creator; workspace reads return the workspace's rows and workspace
+// writes require an active member, owner or admin role (viewers are rejected).
 //
 // Secrets are encrypted through the keyvault port before reaching the store
 // and are never returned by Get, List or Update. The plaintext token appears
 // only in the Create and RotateInboundWebhookSecret responses, mirroring the
-// baseline "shown once" contract; records expose only has_secret. HTTP
-// receiver routes, gateway delivery, messenger dispatch, agent permission
-// checks and per-kind Zod schema validation are out of scope for this revision.
+// baseline "shown once" contract; records expose only has_secret. Per-kind
+// config/state/verification schemas, generic identifier uniqueness, channel
+// delivery scope checks, create quotas, wake reservation/release and state
+// merge are enforced; HTTP receiver routes, gateway delivery, maintenance
+// scheduling and external platform calls remain out of scope.
 type InboundWebhookServiceClient interface {
 	// Creates one inbound webhook with a fresh key when secret is omitted; the
 	// plaintext key is returned only in this response. Workspace writes require
-	// an active member or higher role.
+	// an active member or higher role. Per-kind config/verification/state and
+	// channel targets are validated, generic identifiers are made unique per
+	// agent, and per-creator/topic/workspace quotas are enforced.
 	CreateInboundWebhook(ctx context.Context, in *CreateInboundWebhookRequest, opts ...grpc.CallOption) (*CreateInboundWebhookResponse, error)
 	// Returns one scoped webhook by id without its secret.
 	GetInboundWebhook(ctx context.Context, in *GetInboundWebhookRequest, opts ...grpc.CallOption) (*GetInboundWebhookResponse, error)
@@ -56,14 +63,27 @@ type InboundWebhookServiceClient interface {
 	ListInboundWebhooks(ctx context.Context, in *ListInboundWebhooksRequest, opts ...grpc.CallOption) (*ListInboundWebhooksResponse, error)
 	// Patches name, instructions, config and status. In a workspace changing
 	// what the webhook runs requires the creator; pausing/resuming or changing
-	// status is also allowed to workspace owners/admins.
+	// status is also allowed to workspace owners/admins. Generic config updates
+	// validate per-kind schema/channel targets and keep the fixed identifier; an
+	// MCP Events subscription accepts only a name change.
 	UpdateInboundWebhook(ctx context.Context, in *UpdateInboundWebhookRequest, opts ...grpc.CallOption) (*UpdateInboundWebhookResponse, error)
 	// Hard-deletes one scoped webhook (baseline inboundWebhook.delete).
 	DeleteInboundWebhook(ctx context.Context, in *DeleteInboundWebhookRequest, opts ...grpc.CallOption) (*DeleteInboundWebhookResponse, error)
-	// Replaces the webhook secret with a fresh generated token (or the supplied
-	// secret) and returns the plaintext once. The previous token stops
+	// Replaces a generic webhook secret with a fresh generated token (or the
+	// supplied secret) and returns the plaintext once. The previous token stops
 	// authenticating immediately.
 	RotateInboundWebhookSecret(ctx context.Context, in *RotateInboundWebhookSecretRequest, opts ...grpc.CallOption) (*RotateInboundWebhookSecretResponse, error)
+	// Merges state keys into one scoped webhook, validating the kind state schema
+	// and optionally applying compare-and-set expectations (absent vs explicit
+	// null preserved). Returns updated=false without error when an expectation
+	// no longer holds.
+	MergeInboundWebhookState(ctx context.Context, in *MergeInboundWebhookStateRequest, opts ...grpc.CallOption) (*MergeInboundWebhookStateResponse, error)
+	// Atomically reserves one agent run in the webhook's rolling window (default
+	// 30 runs per 10 minutes) and returns the window fence.
+	ReserveInboundWebhookWake(ctx context.Context, in *ReserveInboundWebhookWakeRequest, opts ...grpc.CallOption) (*ReserveInboundWebhookWakeResponse, error)
+	// Returns one reservation fenced by the exact window when execution never
+	// started.
+	ReleaseInboundWebhookWake(ctx context.Context, in *ReleaseInboundWebhookWakeRequest, opts ...grpc.CallOption) (*ReleaseInboundWebhookWakeResponse, error)
 }
 
 type inboundWebhookServiceClient struct {
@@ -134,27 +154,61 @@ func (c *inboundWebhookServiceClient) RotateInboundWebhookSecret(ctx context.Con
 	return out, nil
 }
 
+func (c *inboundWebhookServiceClient) MergeInboundWebhookState(ctx context.Context, in *MergeInboundWebhookStateRequest, opts ...grpc.CallOption) (*MergeInboundWebhookStateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MergeInboundWebhookStateResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_MergeInboundWebhookState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) ReserveInboundWebhookWake(ctx context.Context, in *ReserveInboundWebhookWakeRequest, opts ...grpc.CallOption) (*ReserveInboundWebhookWakeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReserveInboundWebhookWakeResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_ReserveInboundWebhookWake_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundWebhookServiceClient) ReleaseInboundWebhookWake(ctx context.Context, in *ReleaseInboundWebhookWakeRequest, opts ...grpc.CallOption) (*ReleaseInboundWebhookWakeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseInboundWebhookWakeResponse)
+	err := c.cc.Invoke(ctx, InboundWebhookService_ReleaseInboundWebhookWake_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InboundWebhookServiceServer is the server API for InboundWebhookService service.
 // All implementations must embed UnimplementedInboundWebhookServiceServer
 // for forward compatibility.
 //
 // InboundWebhookService exposes the public.inbound_webhooks lifecycle
-// (create, get, list, update, delete, find-by-id and secret rotation) for the
-// integration context. Actor and workspace scope come from the verified
-// kernel.ActorContext. Personal rows are scoped to their creator; workspace
-// reads return the workspace's rows and workspace writes require an active
-// member, owner or admin role (viewers are rejected).
+// (create, get, list, update, delete, find-by-id, secret rotation and
+// persisted runtime rules) for the integration context. Actor and workspace
+// scope come from the verified kernel.ActorContext. Personal rows are scoped
+// to their creator; workspace reads return the workspace's rows and workspace
+// writes require an active member, owner or admin role (viewers are rejected).
 //
 // Secrets are encrypted through the keyvault port before reaching the store
 // and are never returned by Get, List or Update. The plaintext token appears
 // only in the Create and RotateInboundWebhookSecret responses, mirroring the
-// baseline "shown once" contract; records expose only has_secret. HTTP
-// receiver routes, gateway delivery, messenger dispatch, agent permission
-// checks and per-kind Zod schema validation are out of scope for this revision.
+// baseline "shown once" contract; records expose only has_secret. Per-kind
+// config/state/verification schemas, generic identifier uniqueness, channel
+// delivery scope checks, create quotas, wake reservation/release and state
+// merge are enforced; HTTP receiver routes, gateway delivery, maintenance
+// scheduling and external platform calls remain out of scope.
 type InboundWebhookServiceServer interface {
 	// Creates one inbound webhook with a fresh key when secret is omitted; the
 	// plaintext key is returned only in this response. Workspace writes require
-	// an active member or higher role.
+	// an active member or higher role. Per-kind config/verification/state and
+	// channel targets are validated, generic identifiers are made unique per
+	// agent, and per-creator/topic/workspace quotas are enforced.
 	CreateInboundWebhook(context.Context, *CreateInboundWebhookRequest) (*CreateInboundWebhookResponse, error)
 	// Returns one scoped webhook by id without its secret.
 	GetInboundWebhook(context.Context, *GetInboundWebhookRequest) (*GetInboundWebhookResponse, error)
@@ -163,14 +217,27 @@ type InboundWebhookServiceServer interface {
 	ListInboundWebhooks(context.Context, *ListInboundWebhooksRequest) (*ListInboundWebhooksResponse, error)
 	// Patches name, instructions, config and status. In a workspace changing
 	// what the webhook runs requires the creator; pausing/resuming or changing
-	// status is also allowed to workspace owners/admins.
+	// status is also allowed to workspace owners/admins. Generic config updates
+	// validate per-kind schema/channel targets and keep the fixed identifier; an
+	// MCP Events subscription accepts only a name change.
 	UpdateInboundWebhook(context.Context, *UpdateInboundWebhookRequest) (*UpdateInboundWebhookResponse, error)
 	// Hard-deletes one scoped webhook (baseline inboundWebhook.delete).
 	DeleteInboundWebhook(context.Context, *DeleteInboundWebhookRequest) (*DeleteInboundWebhookResponse, error)
-	// Replaces the webhook secret with a fresh generated token (or the supplied
-	// secret) and returns the plaintext once. The previous token stops
+	// Replaces a generic webhook secret with a fresh generated token (or the
+	// supplied secret) and returns the plaintext once. The previous token stops
 	// authenticating immediately.
 	RotateInboundWebhookSecret(context.Context, *RotateInboundWebhookSecretRequest) (*RotateInboundWebhookSecretResponse, error)
+	// Merges state keys into one scoped webhook, validating the kind state schema
+	// and optionally applying compare-and-set expectations (absent vs explicit
+	// null preserved). Returns updated=false without error when an expectation
+	// no longer holds.
+	MergeInboundWebhookState(context.Context, *MergeInboundWebhookStateRequest) (*MergeInboundWebhookStateResponse, error)
+	// Atomically reserves one agent run in the webhook's rolling window (default
+	// 30 runs per 10 minutes) and returns the window fence.
+	ReserveInboundWebhookWake(context.Context, *ReserveInboundWebhookWakeRequest) (*ReserveInboundWebhookWakeResponse, error)
+	// Returns one reservation fenced by the exact window when execution never
+	// started.
+	ReleaseInboundWebhookWake(context.Context, *ReleaseInboundWebhookWakeRequest) (*ReleaseInboundWebhookWakeResponse, error)
 	mustEmbedUnimplementedInboundWebhookServiceServer()
 }
 
@@ -198,6 +265,15 @@ func (UnimplementedInboundWebhookServiceServer) DeleteInboundWebhook(context.Con
 }
 func (UnimplementedInboundWebhookServiceServer) RotateInboundWebhookSecret(context.Context, *RotateInboundWebhookSecretRequest) (*RotateInboundWebhookSecretResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RotateInboundWebhookSecret not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) MergeInboundWebhookState(context.Context, *MergeInboundWebhookStateRequest) (*MergeInboundWebhookStateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MergeInboundWebhookState not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) ReserveInboundWebhookWake(context.Context, *ReserveInboundWebhookWakeRequest) (*ReserveInboundWebhookWakeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReserveInboundWebhookWake not implemented")
+}
+func (UnimplementedInboundWebhookServiceServer) ReleaseInboundWebhookWake(context.Context, *ReleaseInboundWebhookWakeRequest) (*ReleaseInboundWebhookWakeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReleaseInboundWebhookWake not implemented")
 }
 func (UnimplementedInboundWebhookServiceServer) mustEmbedUnimplementedInboundWebhookServiceServer() {}
 func (UnimplementedInboundWebhookServiceServer) testEmbeddedByValue()                               {}
@@ -328,6 +404,60 @@ func _InboundWebhookService_RotateInboundWebhookSecret_Handler(srv interface{}, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InboundWebhookService_MergeInboundWebhookState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MergeInboundWebhookStateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).MergeInboundWebhookState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_MergeInboundWebhookState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).MergeInboundWebhookState(ctx, req.(*MergeInboundWebhookStateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_ReserveInboundWebhookWake_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReserveInboundWebhookWakeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).ReserveInboundWebhookWake(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_ReserveInboundWebhookWake_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).ReserveInboundWebhookWake(ctx, req.(*ReserveInboundWebhookWakeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundWebhookService_ReleaseInboundWebhookWake_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseInboundWebhookWakeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundWebhookServiceServer).ReleaseInboundWebhookWake(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundWebhookService_ReleaseInboundWebhookWake_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundWebhookServiceServer).ReleaseInboundWebhookWake(ctx, req.(*ReleaseInboundWebhookWakeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // InboundWebhookService_ServiceDesc is the grpc.ServiceDesc for InboundWebhookService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -358,6 +488,18 @@ var InboundWebhookService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RotateInboundWebhookSecret",
 			Handler:    _InboundWebhookService_RotateInboundWebhookSecret_Handler,
+		},
+		{
+			MethodName: "MergeInboundWebhookState",
+			Handler:    _InboundWebhookService_MergeInboundWebhookState_Handler,
+		},
+		{
+			MethodName: "ReserveInboundWebhookWake",
+			Handler:    _InboundWebhookService_ReserveInboundWebhookWake_Handler,
+		},
+		{
+			MethodName: "ReleaseInboundWebhookWake",
+			Handler:    _InboundWebhookService_ReleaseInboundWebhookWake_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

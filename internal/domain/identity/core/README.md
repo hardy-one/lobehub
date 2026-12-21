@@ -222,3 +222,16 @@ go build ./...
 - `push_token.go`：`ValidatePushTokenRegister` 对齐基线 zod + Lobot refinement（iOS + APNs 环境 + hex device token）；默认 app `lobehub`；APNs 环境仅 `sandbox|production`；Live Activity token 1..512。
 
 测试见 `oauth_app_test.go`、`oauth_handoff_test.go`、`notification_test.go`、`push_token_test.go`；模型层默认值由 app 组合（`core` 只给纯函数）。
+
+## 14. OAuth/OIDC 授权服务纯规则（L3 identity 域 D，LOBE-778）
+
+新增 `oauth_server.go`（无 I/O，仅标准库）：
+
+- 生成物前缀常量：`lob_ac_`（authorization code）、`lob_at_`（access token）、`lob_rt_`（refresh token）、`lob_dc_`（device code）、`lob_int_`（interaction capability）、`lob_ses_`（session capability）、`lob_gr_`（grant id）；`OAuthIDMaxLength=255` 对齐 `varchar(255)` 列。
+- `OAuthRefreshTokenGracePeriod = 180s` 对齐基线 `REFRESH_TOKEN_GRACE_PERIOD_SECONDS`；`IsOAuthRefreshTokenWithinGrace`（边界 `now <= consumed_at+180s`）、`IsOAuthRefreshTokenActive`（未过期且未消费或处于 grace）、`OAuthRefreshTokenGraceEndsAt`。
+- 过期判定统一 `IsOAuthExpired(expiresAt, now) = !expiresAt.After(now)`（`expires_at <= now` 即过期，含精确边界）。
+- `DeriveOAuthDeviceCodeStatus(expiresAt, userID, consumedAt, now)` 仅从真实 schema 列推导设备码状态：过期 > 已消费（`consumed_at != nil` + `user_id != nil` → consumed；`user_id == nil` → denied）> 已批准（`user_id != nil`）> pending；不新增 status 列。
+- 校验函数：`ValidateOAuthClientID`（trim、必填、≤255 字符）、`ValidateOAuthGrantID`（可选、trim、≤255）、`ValidateOAuthGrantLookupID`、`ValidateOAuthCode/Token/InteractionID/SessionID/DeviceCode/UserCode`（trim 必填）、`ValidateOAuthExpiresAt`（零值=必填、`<= now` 拒绝）、`ValidateOAuthOptionalExpiresAt`、`NormalizeAndValidateOAuthConsentScopes`（trim、拒绝空白项、按首见顺序去重、空列表拒绝）。
+- 纯规则不包含哈希/生成随机数/DB；哈希与生成在 `store/oauth_server_store.go`，编排在 `app/oauth_server_*_service.go`。
+
+测试见 `oauth_server_test.go`（校验边界、grace 精确边界、device code 状态推导与过期优先级）。

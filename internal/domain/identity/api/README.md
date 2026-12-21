@@ -497,3 +497,29 @@ make gen-check
 - `push_token_handler_pg_test.go`：注册/upsert/响应脱敏、Lobot 校验、无效输入、唯一索引作用域、注销匹配/幂等、跨用户隔离、未认证拒绝。
 
 缺口：handler 尚未加入 `internal/edge/server` 默认路由、`cmd/lobe-core` 装配或 OpenAPI/edge 路由层；`withScopedPermission`/API key scope 守卫、OIDC 授权/回调/token 交换、通知/推送发送、notification 实时流均不在本切片。后续装配任务需挂载 4 个 handler 并由 edge authn 注入已验证 `ActorContext`。
+
+## 12. OAuth/OIDC 授权服务 ConnectRPC（L3 identity 域 D，LOBE-778）
+
+新增独立 `proto/lobehub/v1/identity/oauth_server.proto`（不改 `oidc.proto`/`oauth_handoff` RPC 语义），生成 Go/TS/Rust + Connect 文件；`api/oauth_server_handler.go`、`oauth_server_flow_handler.go`、`oauth_server_mapping.go` 实现 `OauthServerService` 31 个 unary RPC：
+
+- 授权码：`CreateAuthorizationCode` / `ConsumeAuthorizationCode`（明文 `code` 仅 Create 返回一次；Consume 响应无明文；过期/重放/错误 client/user 映射）。
+- 访问/刷新令牌：`IssueAccessToken` / `ValidateAccessToken` / `RevokeAccessToken`；`IssueRefreshToken` / `ValidateRefreshToken` / `RotateRefreshToken` / `RevokeRefreshToken`（令牌明文仅 Issue/Rotate 返回一次；`Validate*` 返回 `active` + 元数据记录，无明文；`Revoke*` 越权/缺失返回 `revoked=false`）。
+- 授权/同意：`UpsertGrant` / `GetGrant` / `ListGrants` / `RevokeGrant`；`GrantConsent` / `GetConsent` / `ListConsents` / `RevokeConsent`。
+- 交互/会话：`CreateInteraction` / `GetInteraction` / `UpdateInteraction` / `DeleteInteraction`；`CreateOauthSession` / `GetOauthSession` / `UpdateOauthSession` / `ListOauthSessions` / `DeleteOauthSession`（`interaction_id`/`session_id` 明文仅在 Create 返回一次）。
+- 设备码：`CreateDeviceCode`（一次返回 `device_code` + `user_code` + record）/ `PollDeviceCode`（派生 `OauthDeviceCodeStatus`）/ `ApproveDeviceCode` / `DenyDeviceCode` / `ConsumeDeviceCode`。
+
+### 12.1 映射与边界
+
+- records 直接映射八张表列（`id` 为存储哈希、`grant_id`/`consumed_at`/`user_id`/`expires_at` 按 nullable 映射 `optional`；`OauthDeviceCode` 不暴露 `user_code` 明文或哈希）。
+- handler 每个 RPC 先 `resolveDataActor(ctx)`（无 actor/匿名 → `Unauthenticated "authentication required"`），请求体无 caller user/workspace；时间戳缺失/非法 → `InvalidArgument`；`mapAppError` 映射 InvalidArgument/NotFound/PermissionDenied/FailedPrecondition/AlreadyExists/Unauthenticated/Internal；Internal 固定 `"internal error"`，不泄漏 SQL/hash/secret/token。
+- 缺口：handler 提供 `Handler`/`Mount`/`NewOauthServerHandler(WithService)` 但未加入 `internal/edge/server` 默认路由或 `cmd/lobe-core`；未实现授权/令牌/设备 HTTP 路由、审计日志、限流/tracing、API key scope 守卫。
+
+### 12.2 真实 PG 与离线测试
+
+- `oauth_server_handler_pg_test.go`：授权码/access/refresh 全生命周期（明文仅一次、protojson 不含明文、hash 落库、过期边界、错误 client/user NotFound、重放 FailedPrecondition、grace/reuse family 撤销、revoke）。
+- `oauth_server_grants_pg_test.go`：grants upsert/冲突/列表过滤/撤销级联、consents upsert/归一化/隔离、first-party 跨用户独立行、workspace 客户端成员/跨 workspace 隔离、非成员 PermissionDenied、disabled client FailedPrecondition。
+- `oauth_server_flow_pg_test.go`：interaction/session 哈希 capability、过期/删除、跨用户会话隔离、protojson 无明文 id；device code create/poll/approve/deny/consume/expired/reuse 撤销与跨 client/user/workspace 隔离。
+- `oauth_server_handler_auth_test.go`（离线）：31 RPC 无 actor 全部 `Unauthenticated "authentication required"`；29 类缺参/非法输入 `InvalidArgument`；nil DB/nil service 固定 `Internal "internal error"`。
+- `oauth_server_test_support_test.go`：测试服务/客户端与 PG fixture helpers。
+
+真实 PG17 临时库前缀 `lobe_native_identity_api_*`，结束 DROP + 残留检查，不触碰 `lobechat_test_hl`。

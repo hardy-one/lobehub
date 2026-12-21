@@ -120,9 +120,12 @@ HTTP 面：
    - `ENABLE_LLM_GENERATION_TRACING_S3=1` 时要求合法 S3 配置，否则失败；
    - 否则 `NODE_ENV=development` 或 `LOBE_CORE_TRACING_DIR` 非空时使用本地文件 store；
    - 否则 trace payload store 为 `disabled`（DB 行查询 /feedback 仍可用），启动日志显式记录。
-4. **未挂载协议面**：`AgentService`、`IntegrationService`、`ModelService` 仍为空占位；
-   不挂载 SPA / 静态资源、`/api/v1`、`/oidc/*`、`/.well-known/*`、OAuth 回调、webhook
-   回调或其它 `webapi/*`；不实现 TLS / 容器部署 / 迁移执行器。
+4. **未挂载协议面（截至 LOBE-743）**：`AgentService`、`IntegrationService`、`ModelService`
+   当时未挂载；`AgentService`、`AuthService` 与 Messenger/BotProvider/AgentInbox 已在
+   LOBE-745（`docs/development/native-layer3-edge-cmd-core-b-report.md`）挂载，仍为占位的
+   只有 `IntegrationService`、`ModelService`。不挂载 SPA / 静态资源、`/api/v1`、
+   `/oidc/*`、`/.well-known/*`、OAuth 回调、webhook 回调或其它 `webapi/*`；不实现 TLS /
+   容器部署 / 迁移执行器。
 5. **测试数据库**：`TestMain` 创建 `lobe_native_edge_assembly_<pid>_<token>_*` 临时库，
    结束后 `DROP DATABASE ... WITH (FORCE)` 并只检查本 run 前缀；不删除
    `lobechat_test_hl` 或其他任务数据库。

@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	agentv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent/agentv1connect"
 	conversationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation/conversationv1connect"
 	identityv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity/identityv1connect"
 	integrationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration/integrationv1connect"
@@ -423,7 +424,9 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"identity.ResourcePermissionService", identityv1connect.ResourcePermissionServiceGetGeneralAccessProcedure},
 		{"identity.IdentityService", identityv1connect.IdentityServiceListSessionsProcedure},
 		{"identity.ApiKeyService", identityv1connect.ApiKeyServiceGetApiKeysProcedure},
+		{"identity.AuthService", identityv1connect.AuthServiceGetUserProfileProcedure},
 		{"model.LLMGenerationTracingService", modelv1connect.LLMGenerationTracingServiceListRecentTracingsProcedure},
+		{"agent.AgentService", agentv1connect.AgentServiceListAgentsProcedure},
 		{"conversation.ConversationService", conversationv1connect.ConversationServiceGetTopicsProcedure},
 		{"workspace.WorkspaceService", workspacev1connect.WorkspaceServiceGetWorkspaceProcedure},
 		{"knowledge.KnowledgeService", knowledgev1connect.KnowledgeServiceGetKnowledgeBaseProcedure},
@@ -432,6 +435,11 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"integration.DeviceService", integrationv1connect.DeviceServiceListDevicesProcedure},
 		{"integration.ConnectorService", integrationv1connect.ConnectorServiceGetConnectorProcedure},
 		{"integration.InboundWebhookService", integrationv1connect.InboundWebhookServiceGetInboundWebhookProcedure},
+		{"integration.AgentBotProviderService", integrationv1connect.AgentBotProviderServiceListBotProvidersProcedure},
+		{"integration.SystemBotProviderService", integrationv1connect.SystemBotProviderServiceListSystemBotProvidersProcedure},
+		{"integration.MessengerInstallationService", integrationv1connect.MessengerInstallationServiceListInstallationsProcedure},
+		{"integration.MessengerAccountLinkService", integrationv1connect.MessengerAccountLinkServiceListMessengerLinksProcedure},
+		{"integration.AgentInboxService", integrationv1connect.AgentInboxServiceListInboxMessagesProcedure},
 	}
 
 	for _, service := range services {
@@ -546,6 +554,21 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 	}
 	if !json.Valid(body) {
 		t.Fatalf("authenticated response is not JSON: %s", body)
+	}
+
+	resp, body = doRequest(
+		t,
+		client,
+		http.MethodPost,
+		server.URL+agentv1connect.AgentServiceListAgentsProcedure,
+		[]byte("{}"),
+		connectJSONHeaders(map[string]string{"X-API-Key": key}),
+	)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("authenticated AgentService.ListAgents status = %d, want 200; body=%s", resp.StatusCode, body)
+	}
+	if !json.Valid(body) {
+		t.Fatalf("authenticated AgentService.ListAgents response is not JSON: %s", body)
 	}
 
 	deadline := time.Now().Add(3 * time.Second)

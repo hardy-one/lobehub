@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/stdlib"
 
+	agentapi "github.com/hardy-one/lobehub-native/internal/domain/agent/api"
 	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
 	identityapi "github.com/hardy-one/lobehub-native/internal/domain/identity/api"
 	identityapp "github.com/hardy-one/lobehub-native/internal/domain/identity/app"
@@ -378,6 +379,7 @@ func buildEdgeServer(
 		identityapp.WithAPIKeyGateKeeper(gateKeeper),
 		identityapp.WithAPIKeyClock(now),
 	)
+	authService := identityapp.NewAuthService(db, identityapp.WithAuthClock(now))
 	integrationOpts := []integrationapi.HandlerOption{
 		integrationapi.WithClock(now),
 		integrationapi.WithSecretCipher(cipher),
@@ -386,6 +388,12 @@ func buildEdgeServer(
 	services := []edgeserver.ServiceFactory{
 		serviceFactory(identityapi.NewSessionHandler(db)),
 		serviceFactory(identityapi.NewApiKeyHandlerWithService(apiKeyService)),
+		serviceFactory(identityapi.NewAuthHandlerWithService(authService, identityapi.WithAuthHandlerClock(now))),
+		serviceFactory(agentapi.NewAgentHandler(
+			db,
+			agentapi.WithClock(now),
+			agentapi.WithSecretCipher(cipher),
+		)),
 		serviceFactory(conversationapi.NewConversationHandler(db)),
 		serviceFactory(workspaceapi.NewWorkspaceHandler(db)),
 		serviceFactory(knowledgeapi.NewKnowledgeBaseHandler(db)),
@@ -394,6 +402,11 @@ func buildEdgeServer(
 		serviceFactory(integrationapi.NewDeviceHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewConnectorHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewInboundWebhookHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewAgentBotProviderHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewSystemBotProviderHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewMessengerInstallationHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewMessengerAccountLinkHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewAgentInboxHandler(db, integrationOpts...)),
 	}
 
 	edgeServer, err := edgeserver.New(edgeserver.Options{

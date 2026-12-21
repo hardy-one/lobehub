@@ -1,0 +1,496 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	_ "github.com/jackc/pgx/v5/stdlib"
+
+	agentv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent/agentv1connect"
+	identityv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/identity/identityv1connect"
+	integrationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration/integrationv1connect"
+	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
+	"github.com/hardy-one/lobehub-native/internal/platform/postgres/migrate"
+)
+
+const (
+	defaultAdminDSN = "postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable"
+	testDBPrefix    = "lobe_native_edge_cmdcore_"
+	testKeyRaw      = "0123456789abcdef0123456789abcdef"
+)
+
+var (
+	adminConn     *pgx.Conn
+	adminDSN      string
+	testRunPrefix string
+	testDBName    string
+	testDSN       string
+	testDB        *sql.DB
+	dbnamePattern = regexp.MustCompile(`(?i)(\bdbname\s*=\s*)\S+`)
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(runTestMain(m))
+}
+
+func runTestMain(m *testing.M) (exitCode int) {
+	ctx := context.Background()
+	conn, dsn, err := connectAdmin(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] %v\n", err)
+		return 1
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	adminConn, adminDSN = conn, dsn
+
+	var version string
+	var versionNum int
+	if err := conn.QueryRow(ctx, "SELECT version(), current_setting('server_version_num')::int").Scan(&version, &versionNum); err != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] query server version: %v\n", err)
+		return 1
+	}
+	if versionNum < 170000 {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] PostgreSQL 17+ required, got %s (server_version_num=%d)\n", version, versionNum)
+		return 1
+	}
+
+	var token [4]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] generate run token: %v\n", err)
+		return 1
+	}
+	testRunPrefix = fmt.Sprintf("%s%d_%s_", testDBPrefix, os.Getpid(), hex.EncodeToString(token[:]))
+	testDBName = testRunPrefix + "main"
+
+	createCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	err = createDatabaseWithRetry(createCtx, conn, testDBName)
+	cancel()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] create temporary database %s: %v\n", testDBName, err)
+		return 1
+	}
+	fmt.Printf("[lobe-core test] created temporary database %s on %s\n", testDBName, version)
+
+	defer func() {
+		dropCtx, dropCancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer dropCancel()
+		if _, err := conn.Exec(dropCtx, "DROP DATABASE IF EXISTS "+pgx.Identifier{testDBName}.Sanitize()+" WITH (FORCE)"); err != nil {
+			fmt.Fprintf(os.Stderr, "[lobe-core test] drop temporary database %s: %v\n", testDBName, err)
+			if exitCode == 0 {
+				exitCode = 1
+			}
+			return
+		}
+		fmt.Printf("[lobe-core test] dropped temporary database %s\n", testDBName)
+
+		rows, err := conn.Query(context.Background(),
+			"SELECT datname FROM pg_database WHERE left(datname, length($1)) = $1 ORDER BY 1", testRunPrefix)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[lobe-core test] check temporary databases: %v\n", err)
+			if exitCode == 0 {
+				exitCode = 1
+			}
+			return
+		}
+		defer rows.Close()
+
+		var leftovers []string
+		for rows.Next() {
+			var name string
+			if scanErr := rows.Scan(&name); scanErr == nil {
+				leftovers = append(leftovers, name)
+			}
+		}
+		if len(leftovers) > 0 {
+			fmt.Fprintf(os.Stderr, "[lobe-core test] temporary databases left behind: %s\n", strings.Join(leftovers, ", "))
+			if exitCode == 0 {
+				exitCode = 1
+			}
+		}
+	}()
+
+	testDSN, err = replaceDatabaseName(adminDSN, testDBName)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] build test DSN: %v\n", err)
+		return 1
+	}
+
+	testDB, err = sql.Open("pgx", testDSN)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] open database/sql: %v\n", err)
+		return 1
+	}
+	testDB.SetMaxOpenConns(8)
+	testDB.SetMaxIdleConns(2)
+
+	migrateCtx, migrateCancel := context.WithTimeout(ctx, 5*time.Minute)
+	err = migrate.Up(migrateCtx, testDB)
+	migrateCancel()
+	if err != nil {
+		_ = testDB.Close()
+		fmt.Fprintf(os.Stderr, "[lobe-core test] apply Goose migrations: %v\n", err)
+		return 1
+	}
+
+	exitCode = m.Run()
+	if closeErr := testDB.Close(); closeErr != nil {
+		fmt.Fprintf(os.Stderr, "[lobe-core test] close database: %v\n", closeErr)
+		if exitCode == 0 {
+			exitCode = 1
+		}
+	}
+	return exitCode
+}
+
+func createDatabaseWithRetry(ctx context.Context, conn *pgx.Conn, name string) error {
+	statement := "CREATE DATABASE " + pgx.Identifier{name}.Sanitize() + " TEMPLATE template0 ENCODING 'UTF8'"
+	var lastErr error
+	for attempt := 0; attempt < 30; attempt++ {
+		_, err := conn.Exec(ctx, statement)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "53200" {
+			return err
+		}
+		wait := time.Duration(attempt+1) * 200 * time.Millisecond
+		if wait > 2*time.Second {
+			wait = 2 * time.Second
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return errors.Join(ctx.Err(), lastErr)
+		case <-timer.C:
+		}
+	}
+	return lastErr
+}
+
+func connectAdmin(ctx context.Context) (*pgx.Conn, string, error) {
+	if explicit := strings.TrimSpace(os.Getenv("LOBE_NATIVE_TEST_POSTGRES_DSN")); explicit != "" {
+		conn, err := pgx.Connect(ctx, explicit)
+		if err != nil {
+			return nil, "", fmt.Errorf("connect to PostgreSQL via LOBE_NATIVE_TEST_POSTGRES_DSN: %w", err)
+		}
+		return conn, explicit, nil
+	}
+
+	conn, err := pgx.Connect(ctx, defaultAdminDSN)
+	if err == nil {
+		return conn, defaultAdminDSN, nil
+	}
+	firstErr := err
+
+	if pw := os.Getenv("POSTGRES_PASSWORD"); pw != "" {
+		dsn := withPassword(defaultAdminDSN, "postgres", pw)
+		if retry, retryErr := pgx.Connect(ctx, dsn); retryErr == nil {
+			return retry, dsn, nil
+		}
+	}
+
+	if pw := dockerPostgresPassword(ctx); pw != "" {
+		dsn := withPassword(defaultAdminDSN, "postgres", pw)
+		if retry, retryErr := pgx.Connect(ctx, dsn); retryErr == nil {
+			return retry, dsn, nil
+		}
+	}
+
+	return nil, "", fmt.Errorf("connect to PostgreSQL at 127.0.0.1:5432: %w", firstErr)
+}
+
+func withPassword(base, user, pw string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return base
+	}
+	u.User = url.UserPassword(user, pw)
+	return u.String()
+}
+
+func dockerPostgresPassword(ctx context.Context) string {
+	inspectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(inspectCtx, "docker", "inspect", "lobe-postgres",
+		"--format", "{{range .Config.Env}}{{println .}}{{end}}")
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if value, ok := strings.CutPrefix(line, "POSTGRES_PASSWORD="); ok && value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func replaceDatabaseName(dsn, dbName string) (string, error) {
+	dsn = strings.TrimSpace(dsn)
+	if dsn == "" {
+		return "", errors.New("empty DSN")
+	}
+	u, err := url.Parse(dsn)
+	if err == nil && (u.Scheme == "postgres" || u.Scheme == "postgresql") {
+		u.Path = "/" + dbName
+		u.RawPath = ""
+		return u.String(), nil
+	}
+	if dbnamePattern.MatchString(dsn) {
+		return dbnamePattern.ReplaceAllString(dsn, "${1}"+dbName), nil
+	}
+	return dsn + " dbname=" + dbName, nil
+}
+
+// syncBuffer is a goroutine-safe writer for slog output.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func configureRunEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range configEnvNames {
+		t.Setenv(name, "")
+	}
+	t.Setenv("DATABASE_URL", testDSN)
+	t.Setenv("KEY_VAULTS_SECRET", base64.StdEncoding.EncodeToString([]byte(testKeyRaw)))
+	t.Setenv("LOBE_CORE_ADDR", "127.0.0.1:0")
+	t.Setenv("LOBE_CORE_SHUTDOWN_TIMEOUT", "5s")
+	t.Setenv("LOBE_CORE_TRACING_DIR", t.TempDir())
+}
+
+var listeningAddrPattern = regexp.MustCompile(`msg="lobe-core listening" addr=([^\s]+)`)
+
+func waitForListeningAddr(t *testing.T, output *syncBuffer, done <-chan error) string {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		if matches := listeningAddrPattern.FindStringSubmatch(output.String()); len(matches) == 2 {
+			return matches[1]
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("run exited before listening: %v; output=%s", err, output.String())
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("run did not log a listening address; output=%s", output.String())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func waitForHealth(t *testing.T, client *http.Client, baseURL string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		resp, err := client.Get(baseURL + "/healthz")
+		if err == nil {
+			body, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				if string(body) != "{\"status\":\"ok\"}\n" {
+					t.Fatalf("health body = %q", body)
+				}
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("health endpoint did not become ready: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func postConnectJSON(
+	t *testing.T,
+	client *http.Client,
+	target string,
+	headers map[string]string,
+) (*http.Response, []byte) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader([]byte("{}")))
+	if err != nil {
+		t.Fatalf("NewRequest %s: %v", target, err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("POST %s: %v", target, err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read %s response: %v", target, err)
+	}
+	return resp, body
+}
+
+func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
+	ctx := context.Background()
+	const (
+		userID = "user_edge_cmdcore"
+		keyID  = "ak_edge_cmdcore"
+	)
+	key := "sk-lh-" + strings.Repeat("a", 58)
+	keyHash := authnstore.HashAPIKeyWithSecret(key, base64.StdEncoding.EncodeToString([]byte(testKeyRaw)))
+
+	if _, err := testDB.ExecContext(ctx, "DELETE FROM api_keys WHERE id = $1", keyID); err != nil {
+		t.Fatalf("delete stale api key: %v", err)
+	}
+	if _, err := testDB.ExecContext(ctx, "INSERT INTO users (id) VALUES ($1) ON CONFLICT (id) DO NOTHING", userID); err != nil {
+		t.Fatalf("insert test user: %v", err)
+	}
+	if _, err := testDB.ExecContext(
+		ctx,
+		`INSERT INTO api_keys (id, name, key, key_hash, user_id, enabled)
+		 VALUES ($1, $2, $3, $4, $5, true)`,
+		keyID,
+		"lobe-core e2e test key",
+		"encrypted-placeholder",
+		keyHash,
+		userID,
+	); err != nil {
+		t.Fatalf("insert test api key: %v", err)
+	}
+
+	configureRunEnv(t)
+
+	runCtx, cancel := context.WithCancel(context.Background())
+	output := &syncBuffer{}
+	runDone := make(chan error, 1)
+	go func() {
+		runDone <- run(runCtx, output)
+	}()
+
+	addr := waitForListeningAddr(t, output, runDone)
+	baseURL := "http://" + addr
+	client := &http.Client{Timeout: 5 * time.Second}
+	waitForHealth(t, client, baseURL)
+
+	t.Run("healthz", func(t *testing.T) {
+		resp, err := client.Get(baseURL + "/healthz")
+		if err != nil {
+			t.Fatalf("GET /healthz: %v", err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusOK || string(body) != "{\"status\":\"ok\"}\n" {
+			t.Fatalf("GET /healthz = %d %q", resp.StatusCode, body)
+		}
+	})
+
+	newServiceProcedures := []struct {
+		name      string
+		procedure string
+	}{
+		{"identity.AuthService", identityv1connect.AuthServiceGetUserProfileProcedure},
+		{"agent.AgentService", agentv1connect.AgentServiceListAgentsProcedure},
+		{"integration.AgentBotProviderService", integrationv1connect.AgentBotProviderServiceListBotProvidersProcedure},
+		{"integration.SystemBotProviderService", integrationv1connect.SystemBotProviderServiceListSystemBotProvidersProcedure},
+		{"integration.MessengerInstallationService", integrationv1connect.MessengerInstallationServiceListInstallationsProcedure},
+		{"integration.MessengerAccountLinkService", integrationv1connect.MessengerAccountLinkServiceListMessengerLinksProcedure},
+		{"integration.AgentInboxService", integrationv1connect.AgentInboxServiceListInboxMessagesProcedure},
+	}
+
+	for _, service := range newServiceProcedures {
+		t.Run(service.name, func(t *testing.T) {
+			resp, body := postConnectJSON(t, client, baseURL+service.procedure, nil)
+			if resp.StatusCode == http.StatusNotFound {
+				t.Fatalf("%s returned 404 for %s; service is not mounted", service.name, service.procedure)
+			}
+			if resp.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("%s status = %d, want 401; body=%s", service.name, resp.StatusCode, body)
+			}
+			var payload struct {
+				Code string `json:"code"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("%s response is not Connect JSON: %v; body=%s", service.name, err, body)
+			}
+			if payload.Code != "unauthenticated" {
+				t.Fatalf("%s Connect code = %q, want unauthenticated; body=%s", service.name, payload.Code, body)
+			}
+		})
+	}
+
+	t.Run("api key authenticated AgentService", func(t *testing.T) {
+		resp, body := postConnectJSON(
+			t,
+			client,
+			baseURL+agentv1connect.AgentServiceListAgentsProcedure,
+			map[string]string{"X-API-Key": key},
+		)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("authenticated AgentService.ListAgents status = %d, want 200; body=%s", resp.StatusCode, body)
+		}
+		if !json.Valid(body) {
+			t.Fatalf("authenticated AgentService.ListAgents response is not JSON: %s", body)
+		}
+	})
+
+	t.Run("unknown path stays 404", func(t *testing.T) {
+		resp, _ := postConnectJSON(t, client, baseURL+"/lobehub.v1.unknown.UnknownService/Ping", nil)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("unknown service status = %d, want 404", resp.StatusCode)
+		}
+	})
+
+	cancel()
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("run returned %v, want nil after graceful shutdown", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("run did not return after graceful shutdown")
+	}
+
+	if _, err := client.Get(baseURL + "/healthz"); err == nil {
+		t.Fatal("listener still accepted requests after graceful shutdown")
+	}
+	if !strings.Contains(output.String(), "lobe-core stopped") {
+		t.Fatalf("output does not record shutdown; output=%s", output.String())
+	}
+}

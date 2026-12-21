@@ -16,7 +16,7 @@
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                        |
 | `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                     |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                |
-| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、12 个 ConnectRPC 服务路径注册、未认证 401、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径 |
+| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、19 个 ConnectRPC 服务路径注册（含 738 Agent、739 Auth、742 Messenger/BotProvider/AgentInbox）、未认证 401、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径 |
 
 ## 2. 启动方式
 
@@ -78,14 +78,17 @@ Ping 一次，失败即退出并返回非零状态。
 ## 4. 已挂载服务
 
 `edge/server.New` 必填 `ResourcePermissionService` 与 `LLMGenerationTracingService`，
-其余通过 `ServiceFactory` 封装各 `api.New*Handler(db).Handler(...)`：
+其余通过 `ServiceFactory` 封装各 `api.New*Handler(db, opts...).Handler(...)`，
+共挂载全部 19 个已实现 edge ConnectRPC 服务：
 
 | ConnectRPC 服务                                 | 路径前缀                                          | 实现来源                                                                                                         |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `lobehub.v1.identity.ResourcePermissionService` | `/lobehub.v1.identity.ResourcePermissionService/` | `identity/api.NewResourcePermissionHandler` + `identity/app.NewResourcePermissionService`                        |
 | `lobehub.v1.identity.IdentityService`           | `/lobehub.v1.identity.IdentityService/`           | `identity/api.NewSessionHandler`                                                                                 |
 | `lobehub.v1.identity.ApiKeyService`             | `/lobehub.v1.identity.ApiKeyService/`             | `identity/api.NewApiKeyHandlerWithService`（显式注入 hash secrets /gatekeeper/clock）                            |
+| `lobehub.v1.identity.AuthService`               | `/lobehub.v1.identity.AuthService/`               | `identity/api.NewAuthHandlerWithService` + `identity/app.NewAuthService`（显式注入 clock）                        |
 | `lobehub.v1.model.LLMGenerationTracingService`  | `/lobehub.v1.model.LLMGenerationTracingService/`  | `model/api.NewLLMGenerationTracingHandler` + `model/app/tracing.NewService` + `model/store.NewTracingRepository` |
+| `lobehub.v1.agent.AgentService`                 | `/lobehub.v1.agent.AgentService/`                 | `agent/api.NewAgentHandler`（Agent + AgentAccount，注入 clock 与 KeyVaults cipher）                               |
 | `lobehub.v1.conversation.ConversationService`   | `/lobehub.v1.conversation.ConversationService/`   | `conversation/api.NewConversationHandler`（Topic + Message）                                                     |
 | `lobehub.v1.workspace.WorkspaceService`         | `/lobehub.v1.workspace.WorkspaceService/`         | `workspace/api.NewWorkspaceHandler`（Workspace/Member/Team/Invitation/UserSettings）                             |
 | `lobehub.v1.knowledge.KnowledgeService`         | `/lobehub.v1.knowledge.KnowledgeService/`         | `knowledge/api.NewKnowledgeBaseHandler`（KB + Document/History/Query/Write）                                     |
@@ -94,6 +97,11 @@ Ping 一次，失败即退出并返回非零状态。
 | `lobehub.v1.integration.DeviceService`          | `/lobehub.v1.integration.DeviceService/`          | `integration/api.NewDeviceHandler`                                                                               |
 | `lobehub.v1.integration.ConnectorService`       | `/lobehub.v1.integration.ConnectorService/`       | `integration/api.NewConnectorHandler`（注入 KeyVaults cipher）                                                   |
 | `lobehub.v1.integration.InboundWebhookService`  | `/lobehub.v1.integration.InboundWebhookService/`  | `integration/api.NewInboundWebhookHandler`（注入 KeyVaults cipher）                                              |
+| `lobehub.v1.integration.AgentBotProviderService` | `/lobehub.v1.integration.AgentBotProviderService/` | `integration/api.NewAgentBotProviderHandler`（注入 clock 与 KeyVaults cipher）                                   |
+| `lobehub.v1.integration.SystemBotProviderService` | `/lobehub.v1.integration.SystemBotProviderService/` | `integration/api.NewSystemBotProviderHandler`（注入 clock 与 KeyVaults cipher）                                  |
+| `lobehub.v1.integration.MessengerInstallationService` | `/lobehub.v1.integration.MessengerInstallationService/` | `integration/api.NewMessengerInstallationHandler`（注入 clock 与 KeyVaults cipher）                        |
+| `lobehub.v1.integration.MessengerAccountLinkService` | `/lobehub.v1.integration.MessengerAccountLinkService/` | `integration/api.NewMessengerAccountLinkHandler`（注入 clock 与 KeyVaults cipher）                         |
+| `lobehub.v1.integration.AgentInboxService` | `/lobehub.v1.integration.AgentInboxService/` | `integration/api.NewAgentInboxHandler`（注入 clock）                                                             |
 
 HTTP 路由：
 
@@ -117,20 +125,40 @@ HTTP 路由：
     feedback 更新仍通过 PostgreSQL repository 工作；启动日志会明确记录 `tracing_store=disabled`。
 - 浏览器 Session / OIDC：未交付 store，当前关闭；显式设置 `ENABLE_OIDC` 或 `JWKS_KEY`
   返回配置错误。
-- Redis / Rust worker / 外部 Provider：启动阶段不连接；未挂载的
-  `AgentService`、`IntegrationService`、`ModelService` 仍是空占位服务。
+- Redis / Rust worker / 外部 Provider：启动阶段不连接；未挂载 / 占位服务见下一节，
+  不伪造空实现。
+
+### 5.1 明确未挂载服务
+
+| 服务                                          | 原因                                                             |
+| --------------------------------------------- | ---------------------------------------------------------------- |
+| `lobehub.v1.integration.IntegrationService`   | Layer 0 空占位 proto（无 RPC），尚无业务 handler                 |
+| `lobehub.v1.model.ModelService`               | Layer 0 空占位 proto（无 RPC），尚无业务 handler                 |
+| `lobehub.internal.v1.WorkerService`           | 内部 worker gRPC 服务，由 Rust `lobe-worker` 提供，不属于 edge 面 |
+
+`lobe-core` 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth 回调、webhook 回调或
+其它未交付的 `webapi/*` 路由；未知 ConnectRPC 路径返回 404。
 
 ## 6. 测试
 
 ```bash
-go test -timeout 300s -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/assembly/...
+go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
 ```
 
-真实 PG 测试（`TestMain`）使用 `LOBE_NATIVE_TEST_POSTGRES_DSN`、`POSTGRES_PASSWORD`
-或容器 `lobe-postgres` 发现连接信息，创建唯一临时库
+真实 PG 测试（`cmd/lobe-core` 与 `internal/edge/assembly` 各自的 `TestMain`）使用
+`LOBE_NATIVE_TEST_POSTGRES_DSN`、`POSTGRES_PASSWORD` 或容器 `lobe-postgres` 发现连接
+信息，分别创建唯一临时库 `lobe_native_edge_cmdcore_<pid>_<token>_main` 与
 `lobe_native_edge_assembly_<pid>_<token>_main`，运行 Goose 全量迁移，结束
 `DROP DATABASE ... WITH (FORCE)` 并只检查本次 run 前缀的残留；不会触碰
 `lobechat_test_hl` 或其他已有数据库。测试监听 `127.0.0.1:0` / `httptest`，不使用固定端口。
+
+- `internal/edge/assembly`：对全部 19 个已挂载服务路径发送未认证请求，断言返回
+  Connect `unauthenticated`（401）而非 404；覆盖 health、ComfyUI 401、API Key 认证
+  闭环（含新挂载 `AgentService`）、graceful shutdown、ExtraRoutes、不可达 DB 与
+  S3 配置失败路径。
+- `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
+  7 个新挂载服务 401（非 404）、API Key 认证访问 `AgentService/ListAgents`、
+  未知路径 404 与上下文取消后的优雅停机；并保留缺配置 / 非法 DSN 失败路径测试。
 
 ## 7. 明确未做
 

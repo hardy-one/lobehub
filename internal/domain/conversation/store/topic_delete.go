@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
 )
 
 func scanTopicRows(rows *sql.Rows) ([]*TopicRecord, error) {
@@ -31,6 +33,48 @@ func affectedRows(result sql.Result) (int64, error) {
 	return affected, nil
 }
 
+// deleteTopicsWhere hard-deletes the topics matched by where in one
+// transaction, first cleaning the trash_items rows of the topics themselves
+// and of every resource their FK cascade removes. It returns the affected row
+// count.
+func (s *TopicStore) deleteTopicsWhere(
+	ctx context.Context,
+	op string,
+	where string,
+	args ...any,
+) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	ids, err := queryStringIDsTx(ctx, tx, op,
+		`SELECT id FROM topics WHERE `+where+` FOR UPDATE`, args...)
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	if err := cleanupTrashUnderTopicsTx(ctx, tx, op, s.userID, s.workspaceID, ids); err != nil {
+		return 0, err
+	}
+	delBuilder := &queryBuilder{}
+	result, err := tx.ExecContext(ctx, `DELETE FROM topics WHERE `+addTextInClause(delBuilder, "id", ids), delBuilder.args...)
+	if err != nil {
+		return 0, mapDBError(op, ctx, err)
+	}
+	affected, err := affectedRows(result)
+	if err != nil {
+		return 0, mapDBError(op, ctx, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit "+op, ctx, err)
+	}
+	return affected, nil
+}
+
 // Delete hard-deletes the visible live topic and returns the number of rows
 // removed. Agent-share visitor topics are excluded by ownership unless the
 // store opted in. Rows outside scope and already-trashed rows are untouched.
@@ -49,18 +93,8 @@ func (s *TopicStore) Delete(ctx context.Context, id string) (int64, error) {
 	b := &queryBuilder{}
 	idExpr := b.add(id)
 	scope := s.ownershipSQL(b)
-	result, err := s.db.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM topics WHERE id = %s AND %s`, idExpr, scope),
-		b.args...,
-	)
-	if err != nil {
-		return 0, mapDBError("delete topic", ctx, err)
-	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("delete topic", ctx, err)
-	}
-	return affected, nil
+	return s.deleteTopicsWhere(ctx, "delete topic",
+		fmt.Sprintf("id = %s AND %s", idExpr, scope), b.args...)
 }
 
 // BatchDelete hard-deletes the visible live topics among ids and returns the
@@ -84,18 +118,10 @@ func (s *TopicStore) BatchDelete(ctx context.Context, ids []string) (int64, erro
 		placeholders[i] = b.add(id)
 	}
 	scope := s.ownershipSQL(b)
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
-		`DELETE FROM topics WHERE id IN (%s) AND %s`,
+	return s.deleteTopicsWhere(ctx, "batch delete topics", fmt.Sprintf(
+		`id IN (%s) AND %s`,
 		strings.Join(placeholders, ", "), scope,
 	), b.args...)
-	if err != nil {
-		return 0, mapDBError("batch delete topics", ctx, err)
-	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("batch delete topics", ctx, err)
-	}
-	return affected, nil
 }
 
 // DeleteAll hard-deletes every live topic created by the caller in scope
@@ -110,16 +136,7 @@ func (s *TopicStore) DeleteAll(ctx context.Context) (int64, error) {
 	}
 	b := &queryBuilder{}
 	scope := s.mineSQL(b)
-	result, err := s.db.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM topics WHERE %s`, scope), b.args...)
-	if err != nil {
-		return 0, mapDBError("delete all topics", ctx, err)
-	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("delete all topics", ctx, err)
-	}
-	return affected, nil
+	return s.deleteTopicsWhere(ctx, "delete all topics", scope, b.args...)
 }
 
 func sessionMatch(column string, b *queryBuilder, sessionID *string) string {
@@ -154,16 +171,8 @@ func (s *TopicStore) BatchDeleteBySessionID(
 	b := &queryBuilder{}
 	match := sessionMatch("session_id", b, sessionID)
 	scope := s.sweepScopeSQL(b, restrictToCreator)
-	result, err := s.db.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM topics WHERE %s AND %s`, match, scope), b.args...)
-	if err != nil {
-		return 0, mapDBError("batch delete topics by session", ctx, err)
-	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("batch delete topics by session", ctx, err)
-	}
-	return affected, nil
+	return s.deleteTopicsWhere(ctx, "batch delete topics by session",
+		fmt.Sprintf(`%s AND %s`, match, scope), b.args...)
 }
 
 // BatchDeleteByGroupID mirrors TopicModel.batchDeleteByGroupId.
@@ -181,16 +190,8 @@ func (s *TopicStore) BatchDeleteByGroupID(
 	b := &queryBuilder{}
 	match := groupMatch("group_id", b, groupID)
 	scope := s.sweepScopeSQL(b, restrictToCreator)
-	result, err := s.db.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM topics WHERE %s AND %s`, match, scope), b.args...)
-	if err != nil {
-		return 0, mapDBError("batch delete topics by group", ctx, err)
-	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("batch delete topics by group", ctx, err)
-	}
-	return affected, nil
+	return s.deleteTopicsWhere(ctx, "batch delete topics by group",
+		fmt.Sprintf(`%s AND %s`, match, scope), b.args...)
 }
 
 // BatchDeleteByAgentID mirrors TopicModel.batchDeleteByAgentId (agent_id =
@@ -209,17 +210,8 @@ func (s *TopicStore) BatchDeleteByAgentID(
 	b := &queryBuilder{}
 	agentExpr := b.add(agentID)
 	scope := s.sweepScopeSQL(b, restrictToCreator)
-	result, err := s.db.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM topics WHERE agent_id = %s AND %s`, agentExpr, scope),
-		b.args...)
-	if err != nil {
-		return 0, mapDBError("batch delete topics by agent", ctx, err)
-	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("batch delete topics by agent", ctx, err)
-	}
-	return affected, nil
+	return s.deleteTopicsWhere(ctx, "batch delete topics by agent",
+		fmt.Sprintf(`agent_id = %s AND %s`, agentExpr, scope), b.args...)
 }
 
 func (s *TopicStore) softDeleteTimestamp(opts SoftDeleteOptions) time.Time {
@@ -229,54 +221,85 @@ func (s *TopicStore) softDeleteTimestamp(opts SoftDeleteOptions) time.Time {
 	return opts.DeletedAt
 }
 
-func (s *TopicStore) softDeleteByIDs(
+func (s *TopicStore) softDeleteWhereTx(
 	ctx context.Context,
-	ids []string,
-	opts SoftDeleteOptions,
+	tx *sql.Tx,
+	op string,
+	stamp time.Time,
+	stampExpr string,
+	where string,
+	args []any,
 ) ([]*TopicRecord, error) {
-	if len(ids) == 0 {
-		return []*TopicRecord{}, nil
-	}
-	b := &queryBuilder{}
-	deletedAtExpr := b.add(s.softDeleteTimestamp(opts))
-	placeholders := make([]string, len(ids))
-	for i, id := range ids {
-		placeholders[i] = b.add(id)
-	}
-	scope := s.sweepScopeSQL(b, opts.RestrictToCreator)
-	query := fmt.Sprintf(`
+	rows, err := tx.QueryContext(ctx, fmt.Sprintf(`
 		UPDATE topics SET deleted_at = %s, is_deleted = true
-		WHERE id IN (%s) AND %s
-		RETURNING %s`,
-		deletedAtExpr, strings.Join(placeholders, ", "), scope, topicColumns)
-	rows, err := s.db.QueryContext(ctx, query, b.args...)
+		WHERE %s
+		RETURNING %s`, stampExpr, where, topicColumns), args...)
 	if err != nil {
-		return nil, mapDBError("soft delete topics", ctx, err)
+		return nil, mapDBError(op, ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
 	records, err := scanTopicRows(rows)
+	_ = rows.Close()
 	if err != nil {
-		return nil, mapDBError("soft delete topics", ctx, err)
+		return nil, mapDBError(op+" scan", ctx, err)
+	}
+	for _, rec := range records {
+		entry := trashEntry{
+			ResourceType: core.TrashResourceTypeTopic,
+			ResourceID:   rec.ID,
+			Title:        core.TrashTitle(rec.Title, 0),
+			ProjectID:    rec.ProjectID,
+		}
+		if _, err := registerTrashRootTx(
+			ctx, tx, op, s.userID, s.workspaceID, entry, stamp,
+		); err != nil {
+			return nil, err
+		}
 	}
 	return records, nil
 }
 
 // SoftDelete stamps deleted_at and is_deleted = true on live topics in scope
-// and returns the updated rows. Rows already trashed are left untouched (the
-// ownership predicate excludes them), matching TopicModel.softDelete. It does
-// not write the trash_items registry; see README gaps.
+// and registers each stamped row as a trash_items root in the same
+// transaction, returning the updated rows. Rows already trashed are left
+// untouched (the ownership predicate excludes them), matching
+// TopicModel.softDelete.
 func (s *TopicStore) SoftDelete(
 	ctx context.Context,
 	ids []string,
 	opts SoftDeleteOptions,
 ) ([]*TopicRecord, error) {
+	const op = "soft delete topics"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("soft delete topics", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
-	return s.softDeleteByIDs(ctx, ids, opts)
+	if len(ids) == 0 {
+		return []*TopicRecord{}, nil
+	}
+	stamp := s.softDeleteTimestamp(opts)
+	b := &queryBuilder{}
+	deletedAtExpr := b.add(stamp)
+	placeholders := make([]string, len(ids))
+	for i, id := range ids {
+		placeholders[i] = b.add(id)
+	}
+	scope := s.sweepScopeSQL(b, opts.RestrictToCreator)
+	where := fmt.Sprintf(`id IN (%s) AND %s`, strings.Join(placeholders, ", "), scope)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	records, err := s.softDeleteWhereTx(ctx, tx, op, stamp, deletedAtExpr, where, b.args)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
+	}
+	return records, nil
 }
 
 // SoftDeleteBySessionID mirrors TopicModel.softDeleteBySessionId.
@@ -285,27 +308,31 @@ func (s *TopicStore) SoftDeleteBySessionID(
 	sessionID *string,
 	opts SoftDeleteOptions,
 ) ([]*TopicRecord, error) {
+	const op = "soft delete topics by session"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("soft delete topics by session", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
+	stamp := s.softDeleteTimestamp(opts)
 	b := &queryBuilder{}
-	deletedAtExpr := b.add(s.softDeleteTimestamp(opts))
+	deletedAtExpr := b.add(stamp)
 	match := sessionMatch("session_id", b, sessionID)
 	scope := s.sweepScopeSQL(b, opts.RestrictToCreator)
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
-		UPDATE topics SET deleted_at = %s, is_deleted = true
-		WHERE %s AND %s
-		RETURNING %s`, deletedAtExpr, match, scope, topicColumns), b.args...)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, mapDBError("soft delete topics by session", ctx, err)
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
-	records, err := scanTopicRows(rows)
+	defer func() { _ = tx.Rollback() }()
+	records, err := s.softDeleteWhereTx(
+		ctx, tx, op, stamp, deletedAtExpr, fmt.Sprintf("%s AND %s", match, scope), b.args,
+	)
 	if err != nil {
-		return nil, mapDBError("soft delete topics by session", ctx, err)
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return records, nil
 }
@@ -316,27 +343,31 @@ func (s *TopicStore) SoftDeleteByGroupID(
 	groupID *string,
 	opts SoftDeleteOptions,
 ) ([]*TopicRecord, error) {
+	const op = "soft delete topics by group"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("soft delete topics by group", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
+	stamp := s.softDeleteTimestamp(opts)
 	b := &queryBuilder{}
-	deletedAtExpr := b.add(s.softDeleteTimestamp(opts))
+	deletedAtExpr := b.add(stamp)
 	match := groupMatch("group_id", b, groupID)
 	scope := s.sweepScopeSQL(b, opts.RestrictToCreator)
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
-		UPDATE topics SET deleted_at = %s, is_deleted = true
-		WHERE %s AND %s
-		RETURNING %s`, deletedAtExpr, match, scope, topicColumns), b.args...)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, mapDBError("soft delete topics by group", ctx, err)
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
-	records, err := scanTopicRows(rows)
+	defer func() { _ = tx.Rollback() }()
+	records, err := s.softDeleteWhereTx(
+		ctx, tx, op, stamp, deletedAtExpr, fmt.Sprintf("%s AND %s", match, scope), b.args,
+	)
 	if err != nil {
-		return nil, mapDBError("soft delete topics by group", ctx, err)
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return records, nil
 }
@@ -347,41 +378,38 @@ func (s *TopicStore) SoftDeleteAll(
 	ctx context.Context,
 	opts SoftDeleteOptions,
 ) ([]*TopicRecord, error) {
+	const op = "soft delete all topics"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("soft delete all topics", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
+	stamp := s.softDeleteTimestamp(opts)
 	b := &queryBuilder{}
-	deletedAtExpr := b.add(s.softDeleteTimestamp(opts))
+	deletedAtExpr := b.add(stamp)
 	scope := s.mineSQL(b)
-	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
-		UPDATE topics SET deleted_at = %s, is_deleted = true
-		WHERE %s
-		RETURNING %s`, deletedAtExpr, scope, topicColumns), b.args...)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, mapDBError("soft delete all topics", ctx, err)
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
-	records, err := scanTopicRows(rows)
+	defer func() { _ = tx.Rollback() }()
+	records, err := s.softDeleteWhereTx(ctx, tx, op, stamp, deletedAtExpr, scope, b.args)
 	if err != nil {
-		return nil, mapDBError("soft delete all topics", ctx, err)
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return records, nil
 }
 
-// Restore clears deleted_at/is_deleted on trashed topics in the caller's
-// trash scope (ownership ignoring the recycle-bin predicate, still honoring
-// workspace/visibility and visitor exclusion), mirroring TopicModel.restore.
-// Only rows with is_deleted IS TRUE are touched; live rows are left alone.
-func (s *TopicStore) Restore(ctx context.Context, ids []string) ([]*TopicRecord, error) {
-	if s == nil || s.db == nil {
-		return nil, ErrNilDB
-	}
-	if err := contextError("restore topics", ctx); err != nil {
-		return nil, err
-	}
+func (s *TopicStore) restoreTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	op string,
+	ids []string,
+) ([]*TopicRecord, error) {
 	if len(ids) == 0 {
 		return []*TopicRecord{}, nil
 	}
@@ -395,14 +423,56 @@ func (s *TopicStore) Restore(ctx context.Context, ids []string) ([]*TopicRecord,
 		UPDATE topics SET deleted_at = NULL, is_deleted = NULL
 		WHERE id IN (%s) AND %s AND is_deleted IS TRUE
 		RETURNING %s`, strings.Join(placeholders, ", "), scope, topicColumns)
-	rows, err := s.db.QueryContext(ctx, query, b.args...)
+	rows, err := tx.QueryContext(ctx, query, b.args...)
 	if err != nil {
-		return nil, mapDBError("restore topics", ctx, err)
+		return nil, mapDBError(op, ctx, err)
 	}
-	defer func() { _ = rows.Close() }()
 	records, err := scanTopicRows(rows)
+	_ = rows.Close()
 	if err != nil {
-		return nil, mapDBError("restore topics", ctx, err)
+		return nil, mapDBError(op+" scan", ctx, err)
+	}
+	if len(records) > 0 {
+		restoredIDs := make([]string, len(records))
+		for i, rec := range records {
+			restoredIDs[i] = rec.ID
+		}
+		if err := removeTrashRowsForResourcesTx(
+			ctx, tx, op, s.userID, s.workspaceID, core.TrashResourceTypeTopic, restoredIDs,
+		); err != nil {
+			return nil, err
+		}
+	}
+	return records, nil
+}
+
+// Restore clears deleted_at/is_deleted on trashed topics in the caller's
+// trash scope (ownership ignoring the recycle-bin predicate, still honoring
+// workspace/visibility and visitor exclusion), mirroring TopicModel.restore.
+// Only rows with is_deleted IS TRUE are touched; live rows are left alone.
+// Matching recycle-bin registry rows are removed in the same transaction.
+func (s *TopicStore) Restore(ctx context.Context, ids []string) ([]*TopicRecord, error) {
+	const op = "restore topics"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []*TopicRecord{}, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	records, err := s.restoreTx(ctx, tx, op, ids)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return records, nil
 }
@@ -466,16 +536,12 @@ func (s *TopicStore) FindTrashedByIDs(
 	return result, nil
 }
 
-// Purge hard-deletes trashed topics in the caller's trash scope and returns
-// the removed ids. Live rows are untouched (a restore wins over a stale purge
-// read), matching TopicModel.purge. FK cascades are left to PostgreSQL.
-func (s *TopicStore) Purge(ctx context.Context, ids []string) ([]string, error) {
-	if s == nil || s.db == nil {
-		return nil, ErrNilDB
-	}
-	if err := contextError("purge topics", ctx); err != nil {
-		return nil, err
-	}
+func (s *TopicStore) purgeTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	op string,
+	ids []string,
+) ([]string, error) {
 	if len(ids) == 0 {
 		return []string{}, nil
 	}
@@ -485,25 +551,57 @@ func (s *TopicStore) Purge(ctx context.Context, ids []string) ([]string, error) 
 		placeholders[i] = b.add(id)
 	}
 	scope := s.trashScopeSQL(b)
-	query := fmt.Sprintf(`
-		DELETE FROM topics
+	removed, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(`
+		SELECT id FROM topics
 		WHERE id IN (%s) AND %s AND is_deleted IS TRUE
-		RETURNING id`, strings.Join(placeholders, ", "), scope)
-	rows, err := s.db.QueryContext(ctx, query, b.args...)
+		FOR UPDATE`, strings.Join(placeholders, ", "), scope), b.args...)
 	if err != nil {
-		return nil, mapDBError("purge topics", ctx, err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	removed := make([]string, 0, len(ids))
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, mapDBError("scan purged topic id", ctx, err)
-		}
-		removed = append(removed, id)
+	if len(removed) == 0 {
+		return []string{}, nil
 	}
-	if err := rows.Err(); err != nil {
-		return nil, mapDBError("iterate purged topic ids", ctx, err)
+	if err := cleanupTrashUnderTopicsTx(
+		ctx, tx, op, s.userID, s.workspaceID, removed,
+	); err != nil {
+		return nil, err
+	}
+	deleteBuilder := &queryBuilder{}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM topics WHERE `+addTextInClause(deleteBuilder, "id", removed),
+		deleteBuilder.args...); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return removed, nil
+}
+
+// Purge hard-deletes trashed topics in the caller's trash scope and returns
+// the removed ids. Live rows are untouched (a restore wins over a stale purge
+// read), matching TopicModel.purge. FK cascades are left to PostgreSQL; the
+// recycle-bin registry rows of the topics and their cascaded children are
+// removed in the same transaction.
+func (s *TopicStore) Purge(ctx context.Context, ids []string) ([]string, error) {
+	const op = "purge topics"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []string{}, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	removed, err := s.purgeTx(ctx, tx, op, ids)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return removed, nil
 }

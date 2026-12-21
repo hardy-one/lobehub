@@ -553,6 +553,12 @@ func (s *TopicCommentStore) Delete(ctx context.Context, id string) (string, erro
 		); err != nil {
 			return "", mapDBError("delete topic comment drop mentions", ctx, err)
 		}
+		if err := removeTrashRowsForResourcesTx(
+			ctx, tx, "delete topic comment", s.userID, s.workspaceID,
+			core.TrashResourceTypeTopicComment, []string{id},
+		); err != nil {
+			return "", err
+		}
 		if err := tx.Commit(); err != nil {
 			return "", mapDBError("commit soft delete topic comment", ctx, err)
 		}
@@ -564,6 +570,7 @@ func (s *TopicCommentStore) Delete(ctx context.Context, id string) (string, erro
 	); err != nil {
 		return "", mapDBError("delete topic comment hard delete", ctx, err)
 	}
+	deletedIDs := []string{id}
 
 	// Tombstone GC: a soft-deleted root exists only while live replies keep it
 	// alive; deleting the last reply collects the root in the same transaction.
@@ -589,12 +596,19 @@ func (s *TopicCommentStore) Delete(ctx context.Context, id string) (string, erro
 				); err != nil {
 					return "", mapDBError("delete topic comment collect tombstone", ctx, err)
 				}
+				deletedIDs = append(deletedIDs, parentID)
 			}
 		} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return "", mapDBError("delete topic comment lookup parent", ctx, err)
 		}
 	}
 
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, "delete topic comment", s.userID, s.workspaceID,
+		core.TrashResourceTypeTopicComment, deletedIDs,
+	); err != nil {
+		return "", err
+	}
 	if err := tx.Commit(); err != nil {
 		return "", mapDBError("commit hard delete topic comment", ctx, err)
 	}
@@ -607,43 +621,31 @@ func (s *TopicCommentStore) Delete(ctx context.Context, id string) (string, erro
 // stays a caller concern. Self-authored and already-moderated rows return
 // (nil, nil).
 func (s *TopicCommentStore) ModerateRemove(ctx context.Context, id string) (*TopicCommentRecord, error) {
-	if err := s.ready("moderate remove topic comment"); err != nil {
+	const op = "moderate remove topic comment"
+	if err := s.ready(op); err != nil {
 		return nil, err
 	}
-	if err := contextError("moderate remove topic comment", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, nil
 	}
-	now := s.now()
-	expiresAt := now.Add(TopicCommentModerationRecovery)
-
-	b := &queryBuilder{}
-	nowExpr := b.add(now)
-	callerExpr := b.add(s.userID)
-	expiresExpr := b.add(expiresAt)
-	idExpr := b.add(id)
-	wsExpr := b.add(s.workspaceID)
-	authorExpr := b.add(s.userID)
-	fence := s.topicFenceSQL(b)
-	rec, err := scanTopicComment(s.db.QueryRowContext(ctx, fmt.Sprintf(`
-		UPDATE topic_comments
-		SET moderated_at = %s, moderated_by_user_id = %s, moderation_expires_at = %s
-		WHERE topic_comments.id = %s
-			AND topic_comments.workspace_id = %s
-			AND topic_comments.deleted_at IS NULL
-			AND topic_comments.moderated_at IS NULL
-			AND (topic_comments.author_user_id IS NULL OR topic_comments.author_user_id <> %s)
-			AND %s
-		RETURNING %s`, nowExpr, callerExpr, expiresExpr, idExpr, wsExpr, authorExpr, fence, topicCommentColumns),
-		b.args...))
-	if errors.Is(err, sql.ErrNoRows) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	rec, err := s.moderateRemoveTx(ctx, tx, op, id)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, mapDBError("moderate remove topic comment", ctx, err)
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return rec, nil
 }
@@ -652,63 +654,31 @@ func (s *TopicCommentStore) ModerateRemove(ctx context.Context, id string) (*Top
 // Without the baseline RBAC restore permission, only the recorded moderator may
 // restore it. Returns ErrModerationExpired when the window has lapsed.
 func (s *TopicCommentStore) RestoreModerated(ctx context.Context, id string) (*TopicCommentRecord, error) {
-	if err := s.ready("restore topic comment"); err != nil {
+	const op = "restore topic comment"
+	if err := s.ready(op); err != nil {
 		return nil, err
 	}
-	if err := contextError("restore topic comment", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, nil
 	}
-	now := s.now()
-
-	b := &queryBuilder{}
-	nowExpr := b.add(now)
-	idExpr := b.add(id)
-	wsExpr := b.add(s.workspaceID)
-	moderatorExpr := b.add(s.userID)
-	fence := s.topicFenceSQL(b)
-	rec, err := scanTopicComment(s.db.QueryRowContext(ctx, fmt.Sprintf(`
-		UPDATE topic_comments
-		SET moderated_at = NULL, moderated_by_user_id = NULL, moderation_expires_at = NULL
-		WHERE topic_comments.id = %s
-			AND topic_comments.workspace_id = %s
-			AND topic_comments.moderated_at IS NOT NULL
-			AND topic_comments.moderation_expires_at > %s
-			AND topic_comments.deleted_at IS NULL
-			AND topic_comments.moderated_by_user_id = %s
-			AND %s
-		RETURNING %s`, idExpr, wsExpr, nowExpr, moderatorExpr, fence, topicCommentColumns),
-		b.args...))
-	if errors.Is(err, sql.ErrNoRows) {
-		checkBuilder := &queryBuilder{}
-		checkID := checkBuilder.add(id)
-		checkWS := checkBuilder.add(s.workspaceID)
-		checkModerator := checkBuilder.add(s.userID)
-		checkFence := s.topicFenceSQL(checkBuilder)
-		var expiresAt sql.NullTime
-		checkErr := s.db.QueryRowContext(ctx, fmt.Sprintf(`
-			SELECT topic_comments.moderation_expires_at FROM topic_comments
-			WHERE topic_comments.id = %s
-				AND topic_comments.workspace_id = %s
-				AND topic_comments.moderated_at IS NOT NULL
-				AND topic_comments.deleted_at IS NULL
-				AND topic_comments.moderated_by_user_id = %s
-				AND %s
-			LIMIT 1`, checkID, checkWS, checkModerator, checkFence), checkBuilder.args...,
-		).Scan(&expiresAt)
-		if checkErr == nil && expiresAt.Valid && !expiresAt.Time.After(now) {
-			return nil, moderationExpiredStoreError("restore topic comment")
-		}
-		if checkErr != nil && !errors.Is(checkErr, sql.ErrNoRows) {
-			return nil, mapDBError("restore topic comment check window", ctx, checkErr)
-		}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	rec, err := s.restoreModeratedTx(ctx, tx, op, id)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, mapDBError("restore topic comment", ctx, err)
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
 	}
 	return rec, nil
 }

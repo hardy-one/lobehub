@@ -55,6 +55,16 @@ var (
 	// ErrDocumentNotFound marks a missing, soft-deleted or out-of-scope
 	// document referenced by a topic document association.
 	ErrDocumentNotFound = errors.New("conversation/store: document not found")
+	// ErrTrashItemNotFound marks a recycle-bin registry row that is missing,
+	// already restored/purged, not a root, unsupported, or outside caller
+	// scope.
+	ErrTrashItemNotFound = errors.New("conversation/store: trash item not found")
+	// ErrTrashParentTrashed marks a restore whose parent resource is still in
+	// the recycle bin.
+	ErrTrashParentTrashed = errors.New("conversation/store: parent resource is in the recycle bin")
+	// ErrTrashPurgeBlocked marks a purge that cannot proceed without touching
+	// related live rows (for example a moderated topic comment with replies).
+	ErrTrashPurgeBlocked = errors.New("conversation/store: trash purge blocked")
 	// ErrModerationExpired marks a moderated comment whose recovery window has
 	// already passed.
 	ErrModerationExpired = errors.New("conversation/store: moderation recovery window has expired")
@@ -236,5 +246,32 @@ func moderationExpiredStoreError(op string) error {
 		Kind:      ErrorKindInvalidInput,
 		Sentinels: []error{ErrInvalidInput, ErrModerationExpired},
 		cause:     fmt.Errorf("moderation recovery window has expired"),
+	}
+}
+
+func trashItemNotFoundStoreError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation, ErrTrashItemNotFound},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func trashParentTrashedStoreError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation, ErrTrashParentTrashed},
+		cause:     fmt.Errorf("%s", detail),
+	}
+}
+
+func trashPurgeBlockedStoreError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput, ErrTrashPurgeBlocked},
+		cause:     fmt.Errorf("%s", detail),
 	}
 }

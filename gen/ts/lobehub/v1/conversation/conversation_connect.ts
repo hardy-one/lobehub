@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AssociateTopicDocumentRequest, AssociateTopicDocumentResponse, BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicCommentRequest, CreateTopicCommentResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicCommentRequest, DeleteTopicCommentResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, DisassociateTopicDocumentRequest, DisassociateTopicDocumentResponse, EnableTopicShareRequest, EnableTopicShareResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicCommentRequest, GetTopicCommentResponse, GetTopicCommentSummaryRequest, GetTopicCommentSummaryResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicDocumentRequest, GetTopicDocumentResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, ListDocumentTopicsRequest, ListDocumentTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTopicCommentRepliesRequest, ListTopicCommentRepliesResponse, ListTopicCommentThreadsRequest, ListTopicCommentThreadsResponse, ListTopicDocumentsRequest, ListTopicDocumentsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicCommentRequest, RestoreTopicCommentResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicCommentRequest, UpdateTopicCommentResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
+import { AssociateTopicDocumentRequest, AssociateTopicDocumentResponse, BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CountTrashByTypeRequest, CountTrashByTypeResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicCommentRequest, CreateTopicCommentResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicCommentRequest, DeleteTopicCommentResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, DisassociateTopicDocumentRequest, DisassociateTopicDocumentResponse, EmptyTrashRequest, EmptyTrashResponse, EnableTopicShareRequest, EnableTopicShareResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicCommentRequest, GetTopicCommentResponse, GetTopicCommentSummaryRequest, GetTopicCommentSummaryResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicDocumentRequest, GetTopicDocumentResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, ListDocumentTopicsRequest, ListDocumentTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTopicCommentRepliesRequest, ListTopicCommentRepliesResponse, ListTopicCommentThreadsRequest, ListTopicCommentThreadsResponse, ListTopicDocumentsRequest, ListTopicDocumentsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, ListTrashItemsRequest, ListTrashItemsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, PurgeTrashItemsRequest, PurgeTrashItemsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicCommentRequest, RestoreTopicCommentResponse, RestoreTopicsRequest, RestoreTopicsResponse, RestoreTrashItemsRequest, RestoreTrashItemsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, TrashResourcesRequest, TrashResourcesResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicCommentRequest, UpdateTopicCommentResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -822,6 +822,106 @@ export const ConversationService = {
       name: "ListDocumentTopics",
       I: ListDocumentTopicsRequest,
       O: ListDocumentTopicsResponse,
+      kind: MethodKind.Unary,
+    },
+  }
+} as const;
+
+/**
+ * TrashService exposes the conversation bounded context's recycle bin:
+ * public.trash_items registry rows for conversation resources plus the
+ * Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
+ * purge paths.
+ *
+ * Every RPC derives the actor and workspace scope only from the verified
+ * kernel.ActorContext injected by the edge authn layer; requests never carry a
+ * caller user id or workspace id. Personal scope lists roots the caller
+ * deleted; workspace scope lists roots the caller deleted inside the verified
+ * workspace (deleted_by_user_id must match the caller). A shared cross-domain
+ * TrashService covering agent/knowledge roots is not wired yet.
+ *
+ * @generated from service lobehub.v1.conversation.TrashService
+ */
+export const TrashService = {
+  typeName: "lobehub.v1.conversation.TrashService",
+  methods: {
+    /**
+     * Lists recycle-bin root items for conversation resource types, newest
+     * first with (deleted_at, id) keyset pagination. Cascaded children are
+     * never listed.
+     *
+     * @generated from rpc lobehub.v1.conversation.TrashService.ListTrashItems
+     */
+    listTrashItems: {
+      name: "ListTrashItems",
+      I: ListTrashItemsRequest,
+      O: ListTrashItemsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Counts recycle-bin root items per conversation resource type under the
+     * same scope and optional type filter as ListTrashItems.
+     *
+     * @generated from rpc lobehub.v1.conversation.TrashService.CountTrashByType
+     */
+    countTrashByType: {
+      name: "CountTrashByType",
+      I: CountTrashByTypeRequest,
+      O: CountTrashByTypeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Restores one or more roots atomically by trash item id. Every requested
+     * item must be in caller scope; a root whose parent is still in the bin
+     * fails with FailedPrecondition unless that parent is restored earlier in
+     * the same batch. The whole batch rolls back on failure.
+     *
+     * @generated from rpc lobehub.v1.conversation.TrashService.RestoreTrashItems
+     */
+    restoreTrashItems: {
+      name: "RestoreTrashItems",
+      I: RestoreTrashItemsRequest,
+      O: RestoreTrashItemsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Permanently deletes one or more roots and their cascades atomically by
+     * trash item id. Source rows are hard-deleted only while still trashed;
+     * stale registry rows are removed without touching live source rows.
+     *
+     * @generated from rpc lobehub.v1.conversation.TrashService.PurgeTrashItems
+     */
+    purgeTrashItems: {
+      name: "PurgeTrashItems",
+      I: PurgeTrashItemsRequest,
+      O: PurgeTrashItemsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Permanently deletes up to limit matching roots atomically. expired_only
+     * restricts the sweep to roots whose expires_at is at or before now;
+     * has_more reports whether more roots remain.
+     *
+     * @generated from rpc lobehub.v1.conversation.TrashService.EmptyTrash
+     */
+    emptyTrash: {
+      name: "EmptyTrash",
+      I: EmptyTrashRequest,
+      O: EmptyTrashResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Batch soft-deletes conversation resources and registers each as a root
+     * in trash_items atomically in request order. Already-trashed resources
+     * owned by the caller are returned idempotently. Any missing or out-of-scope
+     * resource rolls the whole batch back.
+     *
+     * @generated from rpc lobehub.v1.conversation.TrashService.TrashResources
+     */
+    trashResources: {
+      name: "TrashResources",
+      I: TrashResourcesRequest,
+      O: TrashResourcesResponse,
       kind: MethodKind.Unary,
     },
   }

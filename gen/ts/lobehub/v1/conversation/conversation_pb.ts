@@ -331,6 +331,54 @@ proto3.util.setEnumType(TopicCommentDeleteMode, "lobehub.v1.conversation.TopicCo
 ]);
 
 /**
+ * TrashResourceType enumerates the conversation resource kinds supported by
+ * TrashService. Agent / knowledge kinds live in their own domains and are not
+ * listed by this service yet.
+ *
+ * @generated from enum lobehub.v1.conversation.TrashResourceType
+ */
+export enum TrashResourceType {
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_TOPIC = 1;
+   */
+  TOPIC = 1,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_MESSAGE = 2;
+   */
+  MESSAGE = 2,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_THREAD = 3;
+   */
+  THREAD = 3,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_TOPIC_COMMENT = 4;
+   */
+  TOPIC_COMMENT = 4,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT = 5;
+   */
+  TOPIC_DOCUMENT = 5,
+}
+// Retrieve enum metadata with: proto3.getEnumType(TrashResourceType)
+proto3.util.setEnumType(TrashResourceType, "lobehub.v1.conversation.TrashResourceType", [
+  { no: 0, name: "TRASH_RESOURCE_TYPE_UNSPECIFIED" },
+  { no: 1, name: "TRASH_RESOURCE_TYPE_TOPIC" },
+  { no: 2, name: "TRASH_RESOURCE_TYPE_MESSAGE" },
+  { no: 3, name: "TRASH_RESOURCE_TYPE_THREAD" },
+  { no: 4, name: "TRASH_RESOURCE_TYPE_TOPIC_COMMENT" },
+  { no: 5, name: "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT" },
+]);
+
+/**
  * NullableString is a tri-state patch field: an absent message leaves the
  * column unchanged, a present message with unset value clears the nullable
  * column to SQL NULL, and a present value sets it (including the empty string).
@@ -8455,6 +8503,721 @@ export class ListDocumentTopicsResponse extends Message$1<ListDocumentTopicsResp
 
   static equals(a: ListDocumentTopicsResponse | PlainMessage<ListDocumentTopicsResponse> | undefined, b: ListDocumentTopicsResponse | PlainMessage<ListDocumentTopicsResponse> | undefined): boolean {
     return proto3.util.equals(ListDocumentTopicsResponse, a, b);
+  }
+}
+
+/**
+ * TrashItem mirrors one public.trash_items root row (db/schema.sql:4950-4966).
+ *
+ * @generated from message lobehub.v1.conversation.TrashItem
+ */
+export class TrashItem extends Message$1<TrashItem> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: lobehub.v1.conversation.TrashResourceType resource_type = 2;
+   */
+  resourceType = TrashResourceType.UNSPECIFIED;
+
+  /**
+   * @generated from field: string resource_id = 3;
+   */
+  resourceId = "";
+
+  /**
+   * @generated from field: optional string title = 4;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct meta = 5;
+   */
+  meta?: Struct;
+
+  /**
+   * @generated from field: optional string root_id = 6;
+   */
+  rootId?: string;
+
+  /**
+   * @generated from field: string user_id = 7;
+   */
+  userId = "";
+
+  /**
+   * @generated from field: optional string workspace_id = 8;
+   */
+  workspaceId?: string;
+
+  /**
+   * @generated from field: optional string deleted_by_user_id = 9;
+   */
+  deletedByUserId?: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp deleted_at = 10;
+   */
+  deletedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 11;
+   */
+  expiresAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: optional string project_id = 13;
+   */
+  projectId?: string;
+
+  constructor(data?: PartialMessage<TrashItem>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TrashItem";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "resource_type", kind: "enum", T: proto3.getEnumType(TrashResourceType) },
+    { no: 3, name: "resource_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "meta", kind: "message", T: Struct },
+    { no: 6, name: "root_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "deleted_by_user_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 10, name: "deleted_at", kind: "message", T: Timestamp },
+    { no: 11, name: "expires_at", kind: "message", T: Timestamp },
+    { no: 12, name: "created_at", kind: "message", T: Timestamp },
+    { no: 13, name: "project_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashItem {
+    return new TrashItem().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TrashItem {
+    return new TrashItem().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TrashItem {
+    return new TrashItem().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TrashItem | PlainMessage<TrashItem> | undefined, b: TrashItem | PlainMessage<TrashItem> | undefined): boolean {
+    return proto3.util.equals(TrashItem, a, b);
+  }
+}
+
+/**
+ * TrashCursor is the (deleted_at, id) keyset position for ListTrashItems.
+ *
+ * @generated from message lobehub.v1.conversation.TrashCursor
+ */
+export class TrashCursor extends Message$1<TrashCursor> {
+  /**
+   * @generated from field: google.protobuf.Timestamp deleted_at = 1;
+   */
+  deletedAt?: Timestamp;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<TrashCursor>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TrashCursor";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "deleted_at", kind: "message", T: Timestamp },
+    { no: 2, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashCursor {
+    return new TrashCursor().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TrashCursor {
+    return new TrashCursor().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TrashCursor {
+    return new TrashCursor().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TrashCursor | PlainMessage<TrashCursor> | undefined, b: TrashCursor | PlainMessage<TrashCursor> | undefined): boolean {
+    return proto3.util.equals(TrashCursor, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTrashItemsRequest
+ */
+export class ListTrashItemsRequest extends Message$1<ListTrashItemsRequest> {
+  /**
+   * Empty selects every conversation resource type.
+   *
+   * @generated from field: repeated lobehub.v1.conversation.TrashResourceType resource_types = 1;
+   */
+  resourceTypes: TrashResourceType[] = [];
+
+  /**
+   * @generated from field: optional lobehub.v1.conversation.TrashCursor before = 2;
+   */
+  before?: TrashCursor;
+
+  /**
+   * Absent/0 defaults to 20; handler clamps present values to 1..200.
+   *
+   * @generated from field: optional int32 limit = 3;
+   */
+  limit?: number;
+
+  constructor(data?: PartialMessage<ListTrashItemsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTrashItemsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "resource_types", kind: "enum", T: proto3.getEnumType(TrashResourceType), repeated: true },
+    { no: 2, name: "before", kind: "message", T: TrashCursor, opt: true },
+    { no: 3, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTrashItemsRequest {
+    return new ListTrashItemsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTrashItemsRequest {
+    return new ListTrashItemsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTrashItemsRequest {
+    return new ListTrashItemsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTrashItemsRequest | PlainMessage<ListTrashItemsRequest> | undefined, b: ListTrashItemsRequest | PlainMessage<ListTrashItemsRequest> | undefined): boolean {
+    return proto3.util.equals(ListTrashItemsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTrashItemsResponse
+ */
+export class ListTrashItemsResponse extends Message$1<ListTrashItemsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashItem items = 1;
+   */
+  items: TrashItem[] = [];
+
+  /**
+   * @generated from field: optional lobehub.v1.conversation.TrashCursor next_cursor = 2;
+   */
+  nextCursor?: TrashCursor;
+
+  /**
+   * @generated from field: int64 total = 3;
+   */
+  total = protoInt64.zero;
+
+  constructor(data?: PartialMessage<ListTrashItemsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTrashItemsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: TrashItem, repeated: true },
+    { no: 2, name: "next_cursor", kind: "message", T: TrashCursor, opt: true },
+    { no: 3, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTrashItemsResponse {
+    return new ListTrashItemsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTrashItemsResponse {
+    return new ListTrashItemsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTrashItemsResponse {
+    return new ListTrashItemsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTrashItemsResponse | PlainMessage<ListTrashItemsResponse> | undefined, b: ListTrashItemsResponse | PlainMessage<ListTrashItemsResponse> | undefined): boolean {
+    return proto3.util.equals(ListTrashItemsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CountTrashByTypeRequest
+ */
+export class CountTrashByTypeRequest extends Message$1<CountTrashByTypeRequest> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashResourceType resource_types = 1;
+   */
+  resourceTypes: TrashResourceType[] = [];
+
+  constructor(data?: PartialMessage<CountTrashByTypeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CountTrashByTypeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "resource_types", kind: "enum", T: proto3.getEnumType(TrashResourceType), repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CountTrashByTypeRequest {
+    return new CountTrashByTypeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CountTrashByTypeRequest {
+    return new CountTrashByTypeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CountTrashByTypeRequest {
+    return new CountTrashByTypeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CountTrashByTypeRequest | PlainMessage<CountTrashByTypeRequest> | undefined, b: CountTrashByTypeRequest | PlainMessage<CountTrashByTypeRequest> | undefined): boolean {
+    return proto3.util.equals(CountTrashByTypeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CountTrashByTypeResponse
+ */
+export class CountTrashByTypeResponse extends Message$1<CountTrashByTypeResponse> {
+  /**
+   * Keyed by canonical resource type literal (topic, message, thread,
+   * topicComment, topicDocument).
+   *
+   * @generated from field: map<string, int64> counts = 1;
+   */
+  counts: { [key: string]: bigint } = {};
+
+  /**
+   * @generated from field: int64 total = 2;
+   */
+  total = protoInt64.zero;
+
+  constructor(data?: PartialMessage<CountTrashByTypeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CountTrashByTypeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "counts", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 3 /* ScalarType.INT64 */} },
+    { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CountTrashByTypeResponse {
+    return new CountTrashByTypeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CountTrashByTypeResponse {
+    return new CountTrashByTypeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CountTrashByTypeResponse {
+    return new CountTrashByTypeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CountTrashByTypeResponse | PlainMessage<CountTrashByTypeResponse> | undefined, b: CountTrashByTypeResponse | PlainMessage<CountTrashByTypeResponse> | undefined): boolean {
+    return proto3.util.equals(CountTrashByTypeResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RestoreTrashItemsRequest
+ */
+export class RestoreTrashItemsRequest extends Message$1<RestoreTrashItemsRequest> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  constructor(data?: PartialMessage<RestoreTrashItemsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RestoreTrashItemsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestoreTrashItemsRequest {
+    return new RestoreTrashItemsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RestoreTrashItemsRequest {
+    return new RestoreTrashItemsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RestoreTrashItemsRequest {
+    return new RestoreTrashItemsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RestoreTrashItemsRequest | PlainMessage<RestoreTrashItemsRequest> | undefined, b: RestoreTrashItemsRequest | PlainMessage<RestoreTrashItemsRequest> | undefined): boolean {
+    return proto3.util.equals(RestoreTrashItemsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RestoreTrashItemsResponse
+ */
+export class RestoreTrashItemsResponse extends Message$1<RestoreTrashItemsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashItem items = 1;
+   */
+  items: TrashItem[] = [];
+
+  constructor(data?: PartialMessage<RestoreTrashItemsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RestoreTrashItemsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: TrashItem, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestoreTrashItemsResponse {
+    return new RestoreTrashItemsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RestoreTrashItemsResponse {
+    return new RestoreTrashItemsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RestoreTrashItemsResponse {
+    return new RestoreTrashItemsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RestoreTrashItemsResponse | PlainMessage<RestoreTrashItemsResponse> | undefined, b: RestoreTrashItemsResponse | PlainMessage<RestoreTrashItemsResponse> | undefined): boolean {
+    return proto3.util.equals(RestoreTrashItemsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.PurgeTrashItemsRequest
+ */
+export class PurgeTrashItemsRequest extends Message$1<PurgeTrashItemsRequest> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  constructor(data?: PartialMessage<PurgeTrashItemsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.PurgeTrashItemsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PurgeTrashItemsRequest {
+    return new PurgeTrashItemsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PurgeTrashItemsRequest {
+    return new PurgeTrashItemsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PurgeTrashItemsRequest {
+    return new PurgeTrashItemsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PurgeTrashItemsRequest | PlainMessage<PurgeTrashItemsRequest> | undefined, b: PurgeTrashItemsRequest | PlainMessage<PurgeTrashItemsRequest> | undefined): boolean {
+    return proto3.util.equals(PurgeTrashItemsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.PurgeTrashItemsResponse
+ */
+export class PurgeTrashItemsResponse extends Message$1<PurgeTrashItemsResponse> {
+  /**
+   * @generated from field: repeated string removed_item_ids = 1;
+   */
+  removedItemIds: string[] = [];
+
+  /**
+   * @generated from field: repeated string removed_resource_ids = 2;
+   */
+  removedResourceIds: string[] = [];
+
+  constructor(data?: PartialMessage<PurgeTrashItemsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.PurgeTrashItemsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "removed_item_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "removed_resource_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PurgeTrashItemsResponse {
+    return new PurgeTrashItemsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PurgeTrashItemsResponse {
+    return new PurgeTrashItemsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PurgeTrashItemsResponse {
+    return new PurgeTrashItemsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: PurgeTrashItemsResponse | PlainMessage<PurgeTrashItemsResponse> | undefined, b: PurgeTrashItemsResponse | PlainMessage<PurgeTrashItemsResponse> | undefined): boolean {
+    return proto3.util.equals(PurgeTrashItemsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.EmptyTrashRequest
+ */
+export class EmptyTrashRequest extends Message$1<EmptyTrashRequest> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashResourceType resource_types = 1;
+   */
+  resourceTypes: TrashResourceType[] = [];
+
+  /**
+   * @generated from field: bool expired_only = 2;
+   */
+  expiredOnly = false;
+
+  /**
+   * Absent/0 defaults to 200; handler clamps present values to 1..1000.
+   *
+   * @generated from field: optional int32 limit = 3;
+   */
+  limit?: number;
+
+  constructor(data?: PartialMessage<EmptyTrashRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.EmptyTrashRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "resource_types", kind: "enum", T: proto3.getEnumType(TrashResourceType), repeated: true },
+    { no: 2, name: "expired_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmptyTrashRequest {
+    return new EmptyTrashRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EmptyTrashRequest {
+    return new EmptyTrashRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EmptyTrashRequest {
+    return new EmptyTrashRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EmptyTrashRequest | PlainMessage<EmptyTrashRequest> | undefined, b: EmptyTrashRequest | PlainMessage<EmptyTrashRequest> | undefined): boolean {
+    return proto3.util.equals(EmptyTrashRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.EmptyTrashResponse
+ */
+export class EmptyTrashResponse extends Message$1<EmptyTrashResponse> {
+  /**
+   * @generated from field: repeated string removed_item_ids = 1;
+   */
+  removedItemIds: string[] = [];
+
+  /**
+   * @generated from field: int64 purged_count = 2;
+   */
+  purgedCount = protoInt64.zero;
+
+  /**
+   * @generated from field: bool has_more = 3;
+   */
+  hasMore = false;
+
+  constructor(data?: PartialMessage<EmptyTrashResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.EmptyTrashResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "removed_item_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 2, name: "purged_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 3, name: "has_more", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmptyTrashResponse {
+    return new EmptyTrashResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EmptyTrashResponse {
+    return new EmptyTrashResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EmptyTrashResponse {
+    return new EmptyTrashResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EmptyTrashResponse | PlainMessage<EmptyTrashResponse> | undefined, b: EmptyTrashResponse | PlainMessage<EmptyTrashResponse> | undefined): boolean {
+    return proto3.util.equals(EmptyTrashResponse, a, b);
+  }
+}
+
+/**
+ * TrashResource identifies one resource to move into the recycle bin. For
+ * TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT, resource_id is "<topic_id>:<document_id>".
+ *
+ * @generated from message lobehub.v1.conversation.TrashResource
+ */
+export class TrashResource extends Message$1<TrashResource> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TrashResourceType resource_type = 1;
+   */
+  resourceType = TrashResourceType.UNSPECIFIED;
+
+  /**
+   * @generated from field: string resource_id = 2;
+   */
+  resourceId = "";
+
+  constructor(data?: PartialMessage<TrashResource>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TrashResource";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "resource_type", kind: "enum", T: proto3.getEnumType(TrashResourceType) },
+    { no: 2, name: "resource_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashResource {
+    return new TrashResource().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TrashResource {
+    return new TrashResource().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TrashResource {
+    return new TrashResource().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TrashResource | PlainMessage<TrashResource> | undefined, b: TrashResource | PlainMessage<TrashResource> | undefined): boolean {
+    return proto3.util.equals(TrashResource, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.TrashResourcesRequest
+ */
+export class TrashResourcesRequest extends Message$1<TrashResourcesRequest> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashResource resources = 1;
+   */
+  resources: TrashResource[] = [];
+
+  constructor(data?: PartialMessage<TrashResourcesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TrashResourcesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "resources", kind: "message", T: TrashResource, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashResourcesRequest {
+    return new TrashResourcesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TrashResourcesRequest {
+    return new TrashResourcesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TrashResourcesRequest {
+    return new TrashResourcesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TrashResourcesRequest | PlainMessage<TrashResourcesRequest> | undefined, b: TrashResourcesRequest | PlainMessage<TrashResourcesRequest> | undefined): boolean {
+    return proto3.util.equals(TrashResourcesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.TrashResourcesResponse
+ */
+export class TrashResourcesResponse extends Message$1<TrashResourcesResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TrashItem items = 1;
+   */
+  items: TrashItem[] = [];
+
+  constructor(data?: PartialMessage<TrashResourcesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TrashResourcesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: TrashItem, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TrashResourcesResponse {
+    return new TrashResourcesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TrashResourcesResponse {
+    return new TrashResourcesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TrashResourcesResponse {
+    return new TrashResourcesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TrashResourcesResponse | PlainMessage<TrashResourcesResponse> | undefined, b: TrashResourcesResponse | PlainMessage<TrashResourcesResponse> | undefined): boolean {
+    return proto3.util.equals(TrashResourcesResponse, a, b);
   }
 }
 

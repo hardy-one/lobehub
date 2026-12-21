@@ -396,3 +396,65 @@ RBAC 与 topic/agent target guard、未挂载 edge authn/限流；未实现 `all
   以“记录 moderator 本人”替代基线 RBAC restore scope；未实现 `WatchEvents` 流式事件、
   mention 通知投递、文档去重创建（`findVerbatimTwin`）、agentShare 访问作用域与文档
   分页。
+
+## 10. TrashService ConnectRPC（L3 conversation 域 E）
+
+### 10.1 文件与挂载
+
+- `proto/lobehub/v1/conversation/conversation.proto` 新增独立 `service TrashService`
+  （6 个 RPC）及 `TrashItem`/`TrashCursor`/`TrashResource`/`TrashResourceType` 等消息枚举；
+  `gen/go`（pb+grpc+connect）、`gen/rust`（prost+tonic）、`gen/ts`（pb+connect）生成物随
+  提交，`make gen-check` 零差异。既有 `ConversationService` 65 个 RPC 行为不变。
+- `trash_handler.go`：`TrashHandler` 实现 `TrashServiceHandler`，`NewTrashHandler(db)`、
+  `Handler`、`Mount`（挂载 `/lobehub.v1.conversation.TrashService/*`）；每请求从
+  `kernel.ActorContext` 构造 `store.TrashStore` 并经 `app.TrashService` 调用。
+- `trash_mapping.go` / `trash_errors.go`：`TrashItem` 全列映射（`meta` → `Struct`、
+  时间戳、resource type 枚举双向、cursor 类型化 `(deleted_at,id)`）；错误固定安全文案。
+
+| RPC | 请求 → service/store | 行为 |
+| --- | --- | --- |
+| `ListTrashItems` | optional `resource_types`/`before`/`limit` → `List` | 仅 caller 可管理的 roots，`(deleted_at DESC,id DESC)` keyset 分页；limit 缺省 20、present 须 0..200；返回 `items/next_cursor/total` |
+| `CountTrashByType` | optional `resource_types` → `CountByType` | 按规范资源类型字面量（`topic`/`message`/`thread`/`topicComment`/`topicDocument`）聚合 roots，返回 `counts` 与 `total` |
+| `RestoreTrashItems` | `ids` → `Restore` | 原子批量恢复（去重保序，1..200）；越域/缺失 → NotFound；父资源仍在 bin → FailedPrecondition `"parent resource is in the recycle bin"` 并整批回滚；评论窗口过期 → FailedPrecondition |
+| `PurgeTrashItems` | `ids` → `Purge` | 原子批量彻底删除 roots 及级联（1..200）；越域/缺失 → NotFound 回滚；返回 `removed_item_ids`/`removed_resource_ids` |
+| `EmptyTrash` | optional `resource_types`/`expired_only`/`limit` → `Empty` | 原子清空至多 `limit`（缺省 200、0..1000）个匹配 roots，按最旧优先；`expired_only` 仅 `expires_at <= now`；返回 `removed_item_ids`/`purged_count`/`has_more` |
+| `TrashResources` | `resources[{resource_type,resource_id}]` → `TrashResources` | 原子批量软删并登记（去重保序，1..200）；支持 5 类资源；已由 caller 入 bin 幂等返回原 root；缺失/不可见/他人已删 → NotFound 整批回滚 |
+
+`topicDocument` 的 `resource_id` 约定为 `<topic_id>:<document_id>`；`TrashItem.meta` 暴露
+底层去规范化元数据（message `role/messageTree/parentTitle/ownerId`、thread
+`topicId/type/parentThreadId`、comment `topicId/parentCommentId/messageId`、
+topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
+
+### 10.2 Actor、作用域与错误
+
+- 6 个 RPC 均先 `resolveActor`：缺失 actor、anonymous、无 UserID 或非法 principal →
+  Unauthenticated `"authentication required"`；nil DB → Internal `"internal error"`。
+  请求体无 user/workspace 字段，`X-User-Id`/`X-Workspace-Id` 伪造头无效。
+- personal scope 仅本人 personal roots；workspace scope 仅该 workspace 内由 caller
+  按下删除的 roots（`deleted_by_user_id` 匹配 caller）；队友/其它 workspace/personal
+  访问一律 NotFound 或空结果，不泄露存在性。无 workspace owner/admin 跨成员管理。
+- 错误映射：`ErrTrashItemNotFound` → NotFound `"trash item not found"`；
+  `ErrTrashParentTrashed` → FailedPrecondition `"parent resource is in the recycle bin"`；
+  `ErrTrashPurgeBlocked` → FailedPrecondition `"trash item cannot be purged yet"`；
+  `ErrModerationExpired` → FailedPrecondition；`ErrReferenceViolation` → NotFound
+  `"referenced record not found"`；`ErrTopicNotFound`/`ErrDocumentNotFound` → NotFound；
+  `ErrConflict` → AlreadyExists；`ErrInvalidInput` → InvalidArgument
+  `"invalid trash input"`；`ErrNilDB`/`ErrDatabase`/未知 → Internal `"internal error"`；
+  context canceled/deadline → Canceled/DeadlineExceeded。不附加 store cause/SQL/绑定值。
+- handler 校验：nil request、未知/UNSPECIFIED 枚举、limit 越界、cursor 缺 timestamp/id、
+  空 ids/resources、>200 批量、非法 UUID/topicDocument 复合键 → InvalidArgument。
+
+### 10.3 真实 PG 测试与缺口
+
+- `trash_handler_auth_test.go`：6 RPC 缺失 actor/anonymous → Unauthenticated；nil DB →
+  通用 Internal；19 项非法参数矩阵（limit/cursor/enum/ids/uuid/复合键）→ InvalidArgument
+  且不泄露 SQL；缺失 UUID → NotFound。
+- `trash_handler_pg_test.go`：Topic/Message 软删经既有 ConversationService 触发后
+  TrashService 列表/计数/分页/跨用户隔离/恢复/幂等 TrashResources/purge/Empty 批量；
+  Thread/TopicComment/TopicDocument 批量入 bin、ConversationService 读取隐藏、逆序恢复、
+  关联重建、同批 children+topic 的 FailedPrecondition 回滚与多轮依赖恢复、topic purge
+  级联。
+- 缺口：未挂载 edge/`cmd/lobe-core`（本任务不改 cmd 装配）；无统一跨域 TrashService
+  （agent/knowledge roots 不在本 service 枚举/列表中）；无 workspace owner/admin RBAC、
+  无后台定时过期清理 worker/S3 清理；TopicComment 仅 moderation 路径可恢复；
+  TopicDocument 采用暂存行实现（非基线 junction 行为）。

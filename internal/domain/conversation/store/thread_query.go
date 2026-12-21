@@ -119,51 +119,71 @@ func (s *ThreadStore) Query(
 // count. Foreign keys cascade/SET NULL (messages.thread_id ON DELETE CASCADE;
 // child parent_thread_id ON DELETE SET NULL).
 func (s *ThreadStore) Delete(ctx context.Context, id string) (int64, error) {
+	const op = "delete thread"
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
-	if err := contextError("delete thread", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return 0, err
 	}
 	if id == "" {
 		return 0, nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	idExpr := b.add(id)
 	scope := s.threadOwnershipSQL(b)
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
-		`DELETE FROM threads WHERE threads.id = %s AND %s`, idExpr, scope,
+	deleted, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(
+		`DELETE FROM threads WHERE threads.id = %s AND %s RETURNING threads.id`, idExpr, scope,
 	), b.args...)
 	if err != nil {
-		return 0, mapDBError("delete thread", ctx, err)
+		return 0, err
 	}
-	deleted, err := result.RowsAffected()
-	if err != nil {
-		return 0, mapDBError("delete thread rows affected", ctx, err)
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, op, s.userID, s.workspaceID, "thread", deleted,
+	); err != nil {
+		return 0, err
 	}
-	return deleted, nil
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit "+op, ctx, err)
+	}
+	return int64(len(deleted)), nil
 }
 
 // DeleteAll hard-deletes every visible live thread created by the caller in
 // caller scope (ThreadModel.deleteAll / mine).
 func (s *ThreadStore) DeleteAll(ctx context.Context) (int64, error) {
+	const op = "delete all threads"
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
-	if err := contextError("delete all threads", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return 0, err
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	scope := s.threadMineSQL(b)
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
-		`DELETE FROM threads WHERE %s`, scope,
+	deleted, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(
+		`DELETE FROM threads WHERE %s RETURNING threads.id`, scope,
 	), b.args...)
 	if err != nil {
-		return 0, mapDBError("delete all threads", ctx, err)
+		return 0, err
 	}
-	deleted, err := result.RowsAffected()
-	if err != nil {
-		return 0, mapDBError("delete all threads rows affected", ctx, err)
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, op, s.userID, s.workspaceID, "thread", deleted,
+	); err != nil {
+		return 0, err
 	}
-	return deleted, nil
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit "+op, ctx, err)
+	}
+	return int64(len(deleted)), nil
 }

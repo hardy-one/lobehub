@@ -1569,6 +1569,138 @@ pub struct ListDocumentTopicsResponse {
     #[prost(string, repeated, tag="1")]
     pub topic_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+/// TrashItem mirrors one public.trash_items root row (db/schema.sql:4950-4966).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrashItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="TrashResourceType", tag="2")]
+    pub resource_type: i32,
+    #[prost(string, tag="3")]
+    pub resource_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub meta: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="6")]
+    pub root_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="7")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub deleted_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="13")]
+    pub project_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// TrashCursor is the (deleted_at, id) keyset position for ListTrashItems.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TrashCursor {
+    #[prost(message, optional, tag="1")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTrashItemsRequest {
+    /// Empty selects every conversation resource type.
+    #[prost(enumeration="TrashResourceType", repeated, tag="1")]
+    pub resource_types: ::prost::alloc::vec::Vec<i32>,
+    #[prost(message, optional, tag="2")]
+    pub before: ::core::option::Option<TrashCursor>,
+    /// Absent/0 defaults to 20; handler clamps present values to 1..200.
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTrashItemsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TrashItem>,
+    #[prost(message, optional, tag="2")]
+    pub next_cursor: ::core::option::Option<TrashCursor>,
+    #[prost(int64, tag="3")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CountTrashByTypeRequest {
+    #[prost(enumeration="TrashResourceType", repeated, tag="1")]
+    pub resource_types: ::prost::alloc::vec::Vec<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CountTrashByTypeResponse {
+    /// Keyed by canonical resource type literal (topic, message, thread,
+    /// topicComment, topicDocument).
+    #[prost(map="string, int64", tag="1")]
+    pub counts: ::std::collections::HashMap<::prost::alloc::string::String, i64>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreTrashItemsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreTrashItemsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TrashItem>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeTrashItemsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeTrashItemsResponse {
+    #[prost(string, repeated, tag="1")]
+    pub removed_item_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="2")]
+    pub removed_resource_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EmptyTrashRequest {
+    #[prost(enumeration="TrashResourceType", repeated, tag="1")]
+    pub resource_types: ::prost::alloc::vec::Vec<i32>,
+    #[prost(bool, tag="2")]
+    pub expired_only: bool,
+    /// Absent/0 defaults to 200; handler clamps present values to 1..1000.
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EmptyTrashResponse {
+    #[prost(string, repeated, tag="1")]
+    pub removed_item_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(int64, tag="2")]
+    pub purged_count: i64,
+    #[prost(bool, tag="3")]
+    pub has_more: bool,
+}
+/// TrashResource identifies one resource to move into the recycle bin. For
+/// TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT, resource_id is "<topic_id>:<document_id>".
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TrashResource {
+    #[prost(enumeration="TrashResourceType", tag="1")]
+    pub resource_type: i32,
+    #[prost(string, tag="2")]
+    pub resource_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrashResourcesRequest {
+    #[prost(message, repeated, tag="1")]
+    pub resources: ::prost::alloc::vec::Vec<TrashResource>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrashResourcesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TrashItem>,
+}
 /// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -1860,6 +1992,47 @@ impl TopicCommentDeleteMode {
             "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED" => Some(Self::Unspecified),
             "TOPIC_COMMENT_DELETE_MODE_HARD" => Some(Self::Hard),
             "TOPIC_COMMENT_DELETE_MODE_SOFT" => Some(Self::Soft),
+            _ => None,
+        }
+    }
+}
+/// TrashResourceType enumerates the conversation resource kinds supported by
+/// TrashService. Agent / knowledge kinds live in their own domains and are not
+/// listed by this service yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TrashResourceType {
+    Unspecified = 0,
+    Topic = 1,
+    Message = 2,
+    Thread = 3,
+    TopicComment = 4,
+    TopicDocument = 5,
+}
+impl TrashResourceType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TRASH_RESOURCE_TYPE_UNSPECIFIED",
+            Self::Topic => "TRASH_RESOURCE_TYPE_TOPIC",
+            Self::Message => "TRASH_RESOURCE_TYPE_MESSAGE",
+            Self::Thread => "TRASH_RESOURCE_TYPE_THREAD",
+            Self::TopicComment => "TRASH_RESOURCE_TYPE_TOPIC_COMMENT",
+            Self::TopicDocument => "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TRASH_RESOURCE_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "TRASH_RESOURCE_TYPE_TOPIC" => Some(Self::Topic),
+            "TRASH_RESOURCE_TYPE_MESSAGE" => Some(Self::Message),
+            "TRASH_RESOURCE_TYPE_THREAD" => Some(Self::Thread),
+            "TRASH_RESOURCE_TYPE_TOPIC_COMMENT" => Some(Self::TopicComment),
+            "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT" => Some(Self::TopicDocument),
             _ => None,
         }
     }

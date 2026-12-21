@@ -744,3 +744,121 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
 | `TestTopicCommentStoreThreadsRepliesPaginationSummaryAndTombstoneGC` | 线程/回复游标分页、message 过滤、回复计数、summary 总数与按消息计数、墓碑删除/冻结更新/重复删除、最后回复 GC 根、审核移除/仅记录 moderator 恢复/过期窗口、 moderated 读取谓词 |
 | `TestTopicCommentStoreCascadeAndFKBehavior` | 删除锚定 message 后 `message_id` 置 NULL 保留 `anchor_preview`、删除 topic 级联评论/mention、硬删后幂等键复用、错误不泄露 SQL/绑定值 |
 | `TestTopicDocumentStoreAssociateGetListDisassociateAndScope` | personal/workspace 关联往返与幂等、缺失/跨 scope/private/visitor/trashed/agentShare 文档与 topic 校验、按关联时间排序投影、metadata/字段、类型等价过滤、文档翻 private 隐藏、反向 topic 列表、解挂/批量删除幂等与可见性、topic/document 级联、nil DB |
+
+## 9. TrashService 回收站持久化（L3 conversation 域 E）
+
+本轮新增 `store/trash_records.go`、`store/trash_store.go`、`store/trash_restore.go`、
+`store/trash_purge.go`、`store/trash_resources.go`，并在 `topic_delete.go`、
+`message_delete.go`、`thread_trash.go`、`topic_comment_trash.go`、
+`topic_document_trash.go` 中把既有软删/恢复/删除/purge 路径与 `public.trash_items`
+事务化联动；无新增 schema/migration。
+
+### 9.1 Schema 与基线映射
+
+| 对象 | 真实 PG schema（`db/schema.sql`） | 基线模型 / 文档 |
+| --- | --- | --- |
+| `public.trash_items` | `db/schema.sql:4950-4966`：`id uuid DEFAULT gen_random_uuid()` PK、`resource_type`、`resource_id`、`title`、`meta jsonb`、`root_id uuid` 自引用 `ON DELETE CASCADE`、`user_id NOT NULL`、`workspace_id`、`deleted_by_user_id`、`deleted_at NOT NULL DEFAULT now()`、`expires_at NOT NULL`、`created_at`、`project_id`；唯一 `(resource_type, resource_id)` `:15361-15364`；root 列表索引 `:15354-15361` / `:15382-15385`、过期索引 `:15347-15350`；FK `:22814-22842` | `packages/database/src/models/trash.ts`（`registerMany` upsert/child DO NOTHING/30 天 TTL/private snapshot）、`packages/database/src/schemas/trash.ts`、`docs/development/soft-delete-recycle-bin-design.md` |
+| `public.topics` / `messages` / `threads` | 均带 `deleted_at` + `is_deleted`（含于 `TRASH_AWARE_TABLES`）；`messages.topic_id` / `threads.topic_id` / `topic_comments.topic_id` / `topic_documents.topic_id` FK 均 `ON DELETE CASCADE`，`messages.parent_id` / `threads.parent_thread_id` `ON DELETE SET NULL` | `models/topic/trash.ts`、`models/message/trash.ts`、`apps/server/src/services/trash/{index,handlers/topic,handlers/message}.ts` |
+| `public.topic_comments` | `deleted_at` 墓碑 + `moderated_at`/`moderated_by_user_id`/`moderation_expires_at`；无 `is_deleted`；`topic_comment_mentions` FK CASCADE；`parent_comment_id` FK NO ACTION | `TopicCommentStore.ModerateRemove` / `RestoreModerated`；本轮将 moderation 可恢复路径注册到 `trash_items` |
+| `public.topic_documents` | junction 无软删列，PK `(document_id, topic_id)`；topic/document FK CASCADE | 基线不单独入库；本轮支持 `topicDocument` 暂存：以 `<topic_id>:<document_id>` 为 `resource_id`，`meta={topicId,documentId,userId,workspaceId?,createdAt}`，事务内删除 junction 行并注册 root，恢复时重建 |
+
+### 9.2 导出 API
+
+```go
+type TrashStoreOptions struct { UserID string; WorkspaceID *string; Clock func() time.Time }
+func NewTrashStore(db *sql.DB, opts TrashStoreOptions) *TrashStore
+func (s *TrashStore) List(ctx, TrashListParams) (TrashListResult, error)
+func (s *TrashStore) CountByType(ctx, resourceTypes []string) (map[string]int64, error)
+func (s *TrashStore) Restore(ctx, itemIDs []string) ([]*TrashItemRecord, error)
+func (s *TrashStore) Purge(ctx, itemIDs []string) (TrashPurgeResult, error)
+func (s *TrashStore) Empty(ctx, EmptyTrashParams) (EmptyTrashResult, error)
+func (s *TrashStore) TrashResources(ctx, resources []TrashResourceSpec) ([]*TrashItemRecord, error)
+func (s *TrashStore) FindRootsByIDs(ctx, ids []string) ([]*TrashItemRecord, error)
+func (s *TrashStore) FindRootByResource(ctx, resourceType, resourceID string) (*TrashItemRecord, error)
+
+// 既有 store 扩展/联动
+func (s *TopicStore) SoftDelete* / Restore / Purge / Delete*  // 同步注册/清理 trash_items
+func (s *MessageStore) SoftDelete / Restore / Purge / Delete* // 注册 root + tool companion child
+func (s *ThreadStore) SoftDelete / Restore / Purge / FindTrashedByIDs
+func (s *TopicCommentStore) ModerateRemove / RestoreModerated // 注册/移除 topicComment root
+func (s *TopicDocumentStore) trashAssociationTx / restoreAssociationTx // 内部暂存/恢复
+```
+
+`TrashItemRecord` 镜像整行 `public.trash_items`；`meta` 解码为 JSON object；
+标题按 `core.TrashTitle` trim/截断（message/comment 120 runes，topic/thread/doc 原长度）。
+
+### 9.3 事务、幂等与作用域
+
+- **注册**：root `INSERT … ON CONFLICT (resource_type, resource_id) DO UPDATE`（刷新
+  `deleted_at`/`deleted_by_user_id`/`expires_at`/`meta`/`title`，强制 `root_id=NULL`，
+  保留首次 `project_id`），`WHERE` 限定 user/workspace 相同，避免跨 scope 抢占冲突行；
+  child `ON CONFLICT DO NOTHING` 保留“先独立入回收站”的子项。`expires_at = deleted_at + 30d`。
+- **同事务联动**：Topic `SoftDelete*` 在 stamp 事务内注册 root；Message `SoftDelete` 在
+  重挂子节点/stamp 事务内注册每请求 message root，并把它拉入的 tool-result companion
+  作为 `root_id` child（`meta.messageTree={parentId,childIds}`）；Thread `SoftDelete`
+  同事务注册；`TopicCommentStore.ModerateRemove` 同事务注册（窗口 30d）；TopicDocument
+  暂存删除 junction + 注册同一事务。任一注册失败整体回滚（含源表 stamp/重挂/暂存删除）。
+- **恢复**：按 `trash_items.id` 批量原子恢复；请求项必须为 caller 可管理的 root
+  （缺失/越域/子项 → `ErrTrashItemNotFound`）。依赖项（message 的 trashed parent/topic、
+  thread 的 trashed topic/parent、comment topic、topicDocument topic/document）在单事务内
+  多轮重试；无进展则 `ErrTrashParentTrashed` 全批回滚。恢复清除源表软删/审核字段并移除
+  对应 registry root；message root 连同其 companion child 一并恢复并回挂
+  `meta.messageTree.childIds`。评论超审核窗口返回 `ErrModerationExpired`。
+- **彻底删除 / 清空**：`Purge` 原子校验并删除 roots：topic 仅删 `is_deleted IS TRUE`
+  行（FK 级联 messages/threads/topic_comments/topic_documents），并在删除前清理其下所有
+  子资源（含此前独立入 bin 的 message/thread/comment roots）的 registry 行；message root
+  连同 companion child 删除；thread/comment 仅删仍 trashed/审核中的源行；comment 有回复时
+  返回 `ErrTrashPurgeBlocked`；topicDocument 仅移除 registry（关联在暂存时已删）。
+  `Empty` 按 `(deleted_at,id)` 取最多 `limit`（默认 200、上限 1000）根原子 purge，
+  返回 `removed_item_ids`/`purged_count`/`has_more`；`expired_only=true` 仅匹配
+  `expires_at <= now`。
+- **批次入 bin**：`TrashResources` 支持 `topic`/`message`/`thread`/`topicComment`
+  （owner moderation，不能审核自己的评论）/`topicDocument`（`<topic_id>:<document_id>`）；
+  同请求去重后按序处理，已由 caller 入 bin 的资源幂等返回原 root；任一资源缺失、不可见
+  或由他人入 bin 则整批回滚并返回 `ErrReferenceViolation`。
+- **作用域/越权**：`trash_items` 统一按
+  `COALESCE(deleted_by_user_id, user_id)=caller` + personal `user_id=caller AND
+  workspace_id IS NULL` / workspace `workspace_id=ws` 过滤。`List`/`Count` 仅返回
+  caller 删除的 roots（children 不列出），`Restore`/`Purge`/`Empty` 对越域 id 一律
+  NotFound 且不泄露存在性；`TrashResources` 的源资源校验复用各 store 既有
+  personal/workspace/visibility/private/visitor/agentShare 作用域。
+- **硬删路径清理**：Topic/Message/Thread 的现有硬删（含 batch/DeleteAll）与 comment
+  Delete、topicDocument Disassociate/DeleteBy* 均在同事务清理对应 registry 行；删除 root
+  时未同时删除的 children 会被提升为独立 root，避免误丢其它回收站条目。
+- **错误**：新增 `ErrTrashItemNotFound`、`ErrTrashParentTrashed`、`ErrTrashPurgeBlocked`；
+  现有 `Error` 仍仅暴露 op/分类/SQLSTATE/约束名，不泄漏 SQL/绑定值/驱动消息。
+
+### 9.4 差异与缺口
+
+- **无统一跨域 TrashService**：agent 域现有 `TrashAgents` 直接写同一 `trash_items`
+  （`agent` root + `topic`/`message` child）；本域 `TrashService` 仅识别 conversation 5 类
+  roots，不列出/操作 agent/widget/task 等类型。agent 软删级联下新增的 thread/comment/
+  topicDocument 子项不会由 agent purge 清理，需后续共享 TrashService/扩展清理端口。
+- **workspace 角色/RBAC 未接入**：`kernel.ActorContext` 无 workspace role，本轮统一
+  “本人按下删除的 roots 才可见/可恢复/可 purge”，未复制基线 owner/admin 管理他人
+  public roots 与 private side snapshot（`meta.private` 未写入）。
+- **Topic 子表注册策略**：与基线一致，topic 软删不逐个 stamp/注册 messages/threads/
+  comments/topic_documents（由父可见性隐藏、purge 时 FK 级联并在同事务清理其 registry
+  行）；未实现 `removeFiles` / worktree / inbound webhook 等外部副作用清理。
+- **TopicComment**：`DeleteTopicComment` 的 soft tombstone 语义保持不可恢复（内容已抹空）；
+  仅 `ModerateRemove`（审核恢复窗口）进入 `trash_items`；无 owner/RBAC 审核删除 RPC。
+- **TopicDocument**：以暂存行实现独立入 bin/恢复，非基线行为；文档/知识域删除导致的
+  junction 级联不会主动清理本域已暂存的 `topicDocument` registry 行（需 prune/扩展）。
+- **过期清理**：提供 `Empty(expired_only=true)`，未实现后台定时 sweep worker 与批量
+  时间预算。
+- **未在范围**：统一跨域 TrashService、S3/File 清理、worktree/inbound webhook、
+  edge/cmd 路由装配、RBAC、定时任务。
+
+### 9.5 真实 PG 测试
+
+复用 `lobe_native_conversation_store_*` 临时库（Goose 全量迁移，结束 DROP 并查残留，
+不触碰 `lobechat_test_hl`，`-p 1`）：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestTrashStoreTopicAndMessageRegistrationRestoreIdempotence` | topic 软删注册/30d 过期/重复软删幂等/跨用户 list+restore+purge 拒绝/恢复/TrashResources 幂等；message root + tool companion child 注册/meta messageTree/列表不计 child/恢复回挂/purge 级联 |
+| `TestTrashStoreCascadeAndAssociatedTableConsistency` | topic 软删隐藏 message/thread/comment/topic_document；恢复后关联恢复；purge topic 清理全部子表+独立 message root registry；硬删 topic 清理级联 message registry |
+| `TestTrashStoreThreadCommentDocumentAndParentGuard` | thread/comment/topicDocument 批量入 bin、列表/计数、逆序恢复与关联时间重建；children+topic 同批入 bin；parentTrashed 拒绝并回滚；多轮依赖恢复；带回复审核评论 purge 阻塞与移除回复后 purge |
+| `TestTrashStoreExpiryEmptyAndAtomicBatchRollback` | 过期筛选/批量 limit+has_more；缺失 id 批量 purge/restore 全批回滚；message 在 trashed topic 下 parentTrashed 回滚与同批依赖恢复 |
+| `TestTrashStoreRegistrationFailureRollsBackSourceMutation` | `trash_items` 触发器强制失败：topic/message/thread 软删与 topicDocument 暂存全部回滚（源行无 stamp、junction 保留、registry 0 行） |
+| `TestTrashStoreWorkspaceIsolationAndOwnership` | workspace 本人删除归属；队友/其它 workspace/personal 不可 list/count/restore/purge；跨 scope TrashResources 拒绝且不修改源行 |

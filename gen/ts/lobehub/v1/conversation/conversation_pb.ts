@@ -301,6 +301,36 @@ proto3.util.setEnumType(TopicShareVisibility, "lobehub.v1.conversation.TopicShar
 ]);
 
 /**
+ * TopicCommentDeleteMode reports which deletion path DeleteTopicComment used:
+ * 'hard' removes the row, 'soft' keeps a tombstone while structural replies
+ * remain.
+ *
+ * @generated from enum lobehub.v1.conversation.TopicCommentDeleteMode
+ */
+export enum TopicCommentDeleteMode {
+  /**
+   * @generated from enum value: TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TOPIC_COMMENT_DELETE_MODE_HARD = 1;
+   */
+  HARD = 1,
+
+  /**
+   * @generated from enum value: TOPIC_COMMENT_DELETE_MODE_SOFT = 2;
+   */
+  SOFT = 2,
+}
+// Retrieve enum metadata with: proto3.getEnumType(TopicCommentDeleteMode)
+proto3.util.setEnumType(TopicCommentDeleteMode, "lobehub.v1.conversation.TopicCommentDeleteMode", [
+  { no: 0, name: "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED" },
+  { no: 1, name: "TOPIC_COMMENT_DELETE_MODE_HARD" },
+  { no: 2, name: "TOPIC_COMMENT_DELETE_MODE_SOFT" },
+]);
+
+/**
  * NullableString is a tri-state patch field: an absent message leaves the
  * column unchanged, a present message with unset value clears the nullable
  * column to SQL NULL, and a present value sets it (including the empty string).
@@ -6948,6 +6978,1483 @@ export class RecordTopicShareViewResponse extends Message$1<RecordTopicShareView
 
   static equals(a: RecordTopicShareViewResponse | PlainMessage<RecordTopicShareViewResponse> | undefined, b: RecordTopicShareViewResponse | PlainMessage<RecordTopicShareViewResponse> | undefined): boolean {
     return proto3.util.equals(RecordTopicShareViewResponse, a, b);
+  }
+}
+
+/**
+ * TopicComment mirrors one public.topic_comments row returned by
+ * TopicCommentStore. Nullable columns use proto3 optional; jsonb columns map
+ * to Value/Struct and timestamps to Timestamp.
+ *
+ * @generated from message lobehub.v1.conversation.TopicComment
+ */
+export class TopicComment extends Message$1<TopicComment> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: string topic_id = 2;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: optional string message_id = 3;
+   */
+  messageId?: string;
+
+  /**
+   * @generated from field: optional string parent_comment_id = 4;
+   */
+  parentCommentId?: string;
+
+  /**
+   * @generated from field: optional string author_user_id = 5;
+   */
+  authorUserId?: string;
+
+  /**
+   * @generated from field: string workspace_id = 6;
+   */
+  workspaceId = "";
+
+  /**
+   * @generated from field: string content = 7;
+   */
+  content = "";
+
+  /**
+   * @generated from field: google.protobuf.Value editor_data = 8;
+   */
+  editorData?: Value;
+
+  /**
+   * @generated from field: string client_id = 9;
+   */
+  clientId = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct anchor_preview = 10;
+   */
+  anchorPreview?: Struct;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp deleted_at = 11;
+   */
+  deletedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp moderated_at = 12;
+   */
+  moderatedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp moderation_expires_at = 13;
+   */
+  moderationExpiresAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 14;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 15;
+   */
+  updatedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<TopicComment>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TopicComment";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "parent_comment_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "author_user_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "editor_data", kind: "message", T: Value },
+    { no: 9, name: "client_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "anchor_preview", kind: "message", T: Struct },
+    { no: 11, name: "deleted_at", kind: "message", T: Timestamp },
+    { no: 12, name: "moderated_at", kind: "message", T: Timestamp },
+    { no: 13, name: "moderation_expires_at", kind: "message", T: Timestamp },
+    { no: 14, name: "created_at", kind: "message", T: Timestamp },
+    { no: 15, name: "updated_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TopicComment {
+    return new TopicComment().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TopicComment {
+    return new TopicComment().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TopicComment {
+    return new TopicComment().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TopicComment | PlainMessage<TopicComment> | undefined, b: TopicComment | PlainMessage<TopicComment> | undefined): boolean {
+    return proto3.util.equals(TopicComment, a, b);
+  }
+}
+
+/**
+ * TopicCommentThread pairs one root comment with its live reply count.
+ *
+ * @generated from message lobehub.v1.conversation.TopicCommentThread
+ */
+export class TopicCommentThread extends Message$1<TopicCommentThread> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicComment root = 1;
+   */
+  root?: TopicComment;
+
+  /**
+   * @generated from field: int64 reply_count = 2;
+   */
+  replyCount = protoInt64.zero;
+
+  constructor(data?: PartialMessage<TopicCommentThread>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TopicCommentThread";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "root", kind: "message", T: TopicComment },
+    { no: 2, name: "reply_count", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TopicCommentThread {
+    return new TopicCommentThread().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TopicCommentThread {
+    return new TopicCommentThread().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TopicCommentThread {
+    return new TopicCommentThread().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TopicCommentThread | PlainMessage<TopicCommentThread> | undefined, b: TopicCommentThread | PlainMessage<TopicCommentThread> | undefined): boolean {
+    return proto3.util.equals(TopicCommentThread, a, b);
+  }
+}
+
+/**
+ * TopicCommentSummary aggregates live comments for a topic.
+ *
+ * @generated from message lobehub.v1.conversation.TopicCommentSummary
+ */
+export class TopicCommentSummary extends Message$1<TopicCommentSummary> {
+  /**
+   * @generated from field: int64 total = 1;
+   */
+  total = protoInt64.zero;
+
+  /**
+   * @generated from field: map<string, int64> count_by_message = 2;
+   */
+  countByMessage: { [key: string]: bigint } = {};
+
+  constructor(data?: PartialMessage<TopicCommentSummary>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TopicCommentSummary";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "count_by_message", kind: "map", K: 9 /* ScalarType.STRING */, V: {kind: "scalar", T: 3 /* ScalarType.INT64 */} },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TopicCommentSummary {
+    return new TopicCommentSummary().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TopicCommentSummary {
+    return new TopicCommentSummary().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TopicCommentSummary {
+    return new TopicCommentSummary().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TopicCommentSummary | PlainMessage<TopicCommentSummary> | undefined, b: TopicCommentSummary | PlainMessage<TopicCommentSummary> | undefined): boolean {
+    return proto3.util.equals(TopicCommentSummary, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetTopicCommentRequest
+ */
+export class GetTopicCommentRequest extends Message$1<GetTopicCommentRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<GetTopicCommentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetTopicCommentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTopicCommentRequest {
+    return new GetTopicCommentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTopicCommentRequest {
+    return new GetTopicCommentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTopicCommentRequest {
+    return new GetTopicCommentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTopicCommentRequest | PlainMessage<GetTopicCommentRequest> | undefined, b: GetTopicCommentRequest | PlainMessage<GetTopicCommentRequest> | undefined): boolean {
+    return proto3.util.equals(GetTopicCommentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetTopicCommentResponse
+ */
+export class GetTopicCommentResponse extends Message$1<GetTopicCommentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicComment comment = 1;
+   */
+  comment?: TopicComment;
+
+  constructor(data?: PartialMessage<GetTopicCommentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetTopicCommentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "comment", kind: "message", T: TopicComment },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTopicCommentResponse {
+    return new GetTopicCommentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTopicCommentResponse {
+    return new GetTopicCommentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTopicCommentResponse {
+    return new GetTopicCommentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTopicCommentResponse | PlainMessage<GetTopicCommentResponse> | undefined, b: GetTopicCommentResponse | PlainMessage<GetTopicCommentResponse> | undefined): boolean {
+    return proto3.util.equals(GetTopicCommentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTopicCommentThreadsRequest
+ */
+export class ListTopicCommentThreadsRequest extends Message$1<ListTopicCommentThreadsRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * Present restricts roots to this anchored message id; must be non-empty.
+   *
+   * @generated from field: optional string message_id = 2;
+   */
+  messageId?: string;
+
+  /**
+   * @generated from field: optional string cursor = 3;
+   */
+  cursor?: string;
+
+  /**
+   * Present must be 1..50; absent defaults to 20.
+   *
+   * @generated from field: optional int32 limit = 4;
+   */
+  limit?: number;
+
+  constructor(data?: PartialMessage<ListTopicCommentThreadsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTopicCommentThreadsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicCommentThreadsRequest {
+    return new ListTopicCommentThreadsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTopicCommentThreadsRequest {
+    return new ListTopicCommentThreadsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTopicCommentThreadsRequest {
+    return new ListTopicCommentThreadsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTopicCommentThreadsRequest | PlainMessage<ListTopicCommentThreadsRequest> | undefined, b: ListTopicCommentThreadsRequest | PlainMessage<ListTopicCommentThreadsRequest> | undefined): boolean {
+    return proto3.util.equals(ListTopicCommentThreadsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTopicCommentThreadsResponse
+ */
+export class ListTopicCommentThreadsResponse extends Message$1<ListTopicCommentThreadsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TopicCommentThread items = 1;
+   */
+  items: TopicCommentThread[] = [];
+
+  /**
+   * @generated from field: optional string next_cursor = 2;
+   */
+  nextCursor?: string;
+
+  constructor(data?: PartialMessage<ListTopicCommentThreadsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTopicCommentThreadsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: TopicCommentThread, repeated: true },
+    { no: 2, name: "next_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicCommentThreadsResponse {
+    return new ListTopicCommentThreadsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTopicCommentThreadsResponse {
+    return new ListTopicCommentThreadsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTopicCommentThreadsResponse {
+    return new ListTopicCommentThreadsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTopicCommentThreadsResponse | PlainMessage<ListTopicCommentThreadsResponse> | undefined, b: ListTopicCommentThreadsResponse | PlainMessage<ListTopicCommentThreadsResponse> | undefined): boolean {
+    return proto3.util.equals(ListTopicCommentThreadsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTopicCommentRepliesRequest
+ */
+export class ListTopicCommentRepliesRequest extends Message$1<ListTopicCommentRepliesRequest> {
+  /**
+   * @generated from field: string root_comment_id = 1;
+   */
+  rootCommentId = "";
+
+  /**
+   * @generated from field: optional string cursor = 2;
+   */
+  cursor?: string;
+
+  /**
+   * Present must be 1..50; absent defaults to 50.
+   *
+   * @generated from field: optional int32 limit = 3;
+   */
+  limit?: number;
+
+  constructor(data?: PartialMessage<ListTopicCommentRepliesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTopicCommentRepliesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "root_comment_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "cursor", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "limit", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicCommentRepliesRequest {
+    return new ListTopicCommentRepliesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTopicCommentRepliesRequest {
+    return new ListTopicCommentRepliesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTopicCommentRepliesRequest {
+    return new ListTopicCommentRepliesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTopicCommentRepliesRequest | PlainMessage<ListTopicCommentRepliesRequest> | undefined, b: ListTopicCommentRepliesRequest | PlainMessage<ListTopicCommentRepliesRequest> | undefined): boolean {
+    return proto3.util.equals(ListTopicCommentRepliesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTopicCommentRepliesResponse
+ */
+export class ListTopicCommentRepliesResponse extends Message$1<ListTopicCommentRepliesResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TopicComment items = 1;
+   */
+  items: TopicComment[] = [];
+
+  /**
+   * @generated from field: optional string next_cursor = 2;
+   */
+  nextCursor?: string;
+
+  /**
+   * Present only on the first cursor page.
+   *
+   * @generated from field: optional int64 total = 3;
+   */
+  total?: bigint;
+
+  constructor(data?: PartialMessage<ListTopicCommentRepliesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTopicCommentRepliesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: TopicComment, repeated: true },
+    { no: 2, name: "next_cursor", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicCommentRepliesResponse {
+    return new ListTopicCommentRepliesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTopicCommentRepliesResponse {
+    return new ListTopicCommentRepliesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTopicCommentRepliesResponse {
+    return new ListTopicCommentRepliesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTopicCommentRepliesResponse | PlainMessage<ListTopicCommentRepliesResponse> | undefined, b: ListTopicCommentRepliesResponse | PlainMessage<ListTopicCommentRepliesResponse> | undefined): boolean {
+    return proto3.util.equals(ListTopicCommentRepliesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateTopicCommentRequest
+ */
+export class CreateTopicCommentRequest extends Message$1<CreateTopicCommentRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: string client_id = 2;
+   */
+  clientId = "";
+
+  /**
+   * @generated from field: string content = 3;
+   */
+  content = "";
+
+  /**
+   * @generated from field: google.protobuf.Value editor_data = 4;
+   */
+  editorData?: Value;
+
+  /**
+   * @generated from field: optional string message_id = 5;
+   */
+  messageId?: string;
+
+  /**
+   * @generated from field: optional string parent_comment_id = 6;
+   */
+  parentCommentId?: string;
+
+  constructor(data?: PartialMessage<CreateTopicCommentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateTopicCommentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "client_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "editor_data", kind: "message", T: Value },
+    { no: 5, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 6, name: "parent_comment_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateTopicCommentRequest {
+    return new CreateTopicCommentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateTopicCommentRequest {
+    return new CreateTopicCommentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateTopicCommentRequest {
+    return new CreateTopicCommentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateTopicCommentRequest | PlainMessage<CreateTopicCommentRequest> | undefined, b: CreateTopicCommentRequest | PlainMessage<CreateTopicCommentRequest> | undefined): boolean {
+    return proto3.util.equals(CreateTopicCommentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateTopicCommentResponse
+ */
+export class CreateTopicCommentResponse extends Message$1<CreateTopicCommentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicComment comment = 1;
+   */
+  comment?: TopicComment;
+
+  /**
+   * @generated from field: bool is_duplicate = 2;
+   */
+  isDuplicate = false;
+
+  constructor(data?: PartialMessage<CreateTopicCommentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateTopicCommentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "comment", kind: "message", T: TopicComment },
+    { no: 2, name: "is_duplicate", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateTopicCommentResponse {
+    return new CreateTopicCommentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateTopicCommentResponse {
+    return new CreateTopicCommentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateTopicCommentResponse {
+    return new CreateTopicCommentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateTopicCommentResponse | PlainMessage<CreateTopicCommentResponse> | undefined, b: CreateTopicCommentResponse | PlainMessage<CreateTopicCommentResponse> | undefined): boolean {
+    return proto3.util.equals(CreateTopicCommentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.UpdateTopicCommentRequest
+ */
+export class UpdateTopicCommentRequest extends Message$1<UpdateTopicCommentRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string content = 2;
+   */
+  content?: string;
+
+  /**
+   * @generated from field: google.protobuf.Value editor_data = 3;
+   */
+  editorData?: Value;
+
+  constructor(data?: PartialMessage<UpdateTopicCommentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.UpdateTopicCommentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "editor_data", kind: "message", T: Value },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateTopicCommentRequest {
+    return new UpdateTopicCommentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateTopicCommentRequest {
+    return new UpdateTopicCommentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateTopicCommentRequest {
+    return new UpdateTopicCommentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateTopicCommentRequest | PlainMessage<UpdateTopicCommentRequest> | undefined, b: UpdateTopicCommentRequest | PlainMessage<UpdateTopicCommentRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateTopicCommentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.UpdateTopicCommentResponse
+ */
+export class UpdateTopicCommentResponse extends Message$1<UpdateTopicCommentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicComment comment = 1;
+   */
+  comment?: TopicComment;
+
+  constructor(data?: PartialMessage<UpdateTopicCommentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.UpdateTopicCommentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "comment", kind: "message", T: TopicComment },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateTopicCommentResponse {
+    return new UpdateTopicCommentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateTopicCommentResponse {
+    return new UpdateTopicCommentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateTopicCommentResponse {
+    return new UpdateTopicCommentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateTopicCommentResponse | PlainMessage<UpdateTopicCommentResponse> | undefined, b: UpdateTopicCommentResponse | PlainMessage<UpdateTopicCommentResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateTopicCommentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DeleteTopicCommentRequest
+ */
+export class DeleteTopicCommentRequest extends Message$1<DeleteTopicCommentRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<DeleteTopicCommentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DeleteTopicCommentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteTopicCommentRequest {
+    return new DeleteTopicCommentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeleteTopicCommentRequest {
+    return new DeleteTopicCommentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeleteTopicCommentRequest {
+    return new DeleteTopicCommentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeleteTopicCommentRequest | PlainMessage<DeleteTopicCommentRequest> | undefined, b: DeleteTopicCommentRequest | PlainMessage<DeleteTopicCommentRequest> | undefined): boolean {
+    return proto3.util.equals(DeleteTopicCommentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DeleteTopicCommentResponse
+ */
+export class DeleteTopicCommentResponse extends Message$1<DeleteTopicCommentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicCommentDeleteMode mode = 1;
+   */
+  mode = TopicCommentDeleteMode.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<DeleteTopicCommentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DeleteTopicCommentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "mode", kind: "enum", T: proto3.getEnumType(TopicCommentDeleteMode) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteTopicCommentResponse {
+    return new DeleteTopicCommentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeleteTopicCommentResponse {
+    return new DeleteTopicCommentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeleteTopicCommentResponse {
+    return new DeleteTopicCommentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeleteTopicCommentResponse | PlainMessage<DeleteTopicCommentResponse> | undefined, b: DeleteTopicCommentResponse | PlainMessage<DeleteTopicCommentResponse> | undefined): boolean {
+    return proto3.util.equals(DeleteTopicCommentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RestoreTopicCommentRequest
+ */
+export class RestoreTopicCommentRequest extends Message$1<RestoreTopicCommentRequest> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  constructor(data?: PartialMessage<RestoreTopicCommentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RestoreTopicCommentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestoreTopicCommentRequest {
+    return new RestoreTopicCommentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RestoreTopicCommentRequest {
+    return new RestoreTopicCommentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RestoreTopicCommentRequest {
+    return new RestoreTopicCommentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RestoreTopicCommentRequest | PlainMessage<RestoreTopicCommentRequest> | undefined, b: RestoreTopicCommentRequest | PlainMessage<RestoreTopicCommentRequest> | undefined): boolean {
+    return proto3.util.equals(RestoreTopicCommentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RestoreTopicCommentResponse
+ */
+export class RestoreTopicCommentResponse extends Message$1<RestoreTopicCommentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicComment comment = 1;
+   */
+  comment?: TopicComment;
+
+  constructor(data?: PartialMessage<RestoreTopicCommentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RestoreTopicCommentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "comment", kind: "message", T: TopicComment },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestoreTopicCommentResponse {
+    return new RestoreTopicCommentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RestoreTopicCommentResponse {
+    return new RestoreTopicCommentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RestoreTopicCommentResponse {
+    return new RestoreTopicCommentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RestoreTopicCommentResponse | PlainMessage<RestoreTopicCommentResponse> | undefined, b: RestoreTopicCommentResponse | PlainMessage<RestoreTopicCommentResponse> | undefined): boolean {
+    return proto3.util.equals(RestoreTopicCommentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetTopicCommentSummaryRequest
+ */
+export class GetTopicCommentSummaryRequest extends Message$1<GetTopicCommentSummaryRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  constructor(data?: PartialMessage<GetTopicCommentSummaryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetTopicCommentSummaryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTopicCommentSummaryRequest {
+    return new GetTopicCommentSummaryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTopicCommentSummaryRequest {
+    return new GetTopicCommentSummaryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTopicCommentSummaryRequest {
+    return new GetTopicCommentSummaryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTopicCommentSummaryRequest | PlainMessage<GetTopicCommentSummaryRequest> | undefined, b: GetTopicCommentSummaryRequest | PlainMessage<GetTopicCommentSummaryRequest> | undefined): boolean {
+    return proto3.util.equals(GetTopicCommentSummaryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetTopicCommentSummaryResponse
+ */
+export class GetTopicCommentSummaryResponse extends Message$1<GetTopicCommentSummaryResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicCommentSummary summary = 1;
+   */
+  summary?: TopicCommentSummary;
+
+  constructor(data?: PartialMessage<GetTopicCommentSummaryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetTopicCommentSummaryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "summary", kind: "message", T: TopicCommentSummary },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTopicCommentSummaryResponse {
+    return new GetTopicCommentSummaryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTopicCommentSummaryResponse {
+    return new GetTopicCommentSummaryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTopicCommentSummaryResponse {
+    return new GetTopicCommentSummaryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTopicCommentSummaryResponse | PlainMessage<GetTopicCommentSummaryResponse> | undefined, b: GetTopicCommentSummaryResponse | PlainMessage<GetTopicCommentSummaryResponse> | undefined): boolean {
+    return proto3.util.equals(GetTopicCommentSummaryResponse, a, b);
+  }
+}
+
+/**
+ * TopicDocument mirrors one public.documents row listed for a topic with its
+ * association timestamp (baseline notebook.listDocuments DTO).
+ *
+ * @generated from message lobehub.v1.conversation.TopicDocument
+ */
+export class TopicDocument extends Message$1<TopicDocument> {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id = "";
+
+  /**
+   * @generated from field: optional string title = 2;
+   */
+  title?: string;
+
+  /**
+   * @generated from field: optional string content = 3;
+   */
+  content?: string;
+
+  /**
+   * @generated from field: optional string description = 4;
+   */
+  description?: string;
+
+  /**
+   * @generated from field: string file_type = 5;
+   */
+  fileType = "";
+
+  /**
+   * @generated from field: google.protobuf.Struct metadata = 6;
+   */
+  metadata?: Struct;
+
+  /**
+   * @generated from field: int32 total_char_count = 7;
+   */
+  totalCharCount = 0;
+
+  /**
+   * @generated from field: int32 total_line_count = 8;
+   */
+  totalLineCount = 0;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 9;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 10;
+   */
+  updatedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp associated_at = 11;
+   */
+  associatedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<TopicDocument>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TopicDocument";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "description", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "file_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "metadata", kind: "message", T: Struct },
+    { no: 7, name: "total_char_count", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 8, name: "total_line_count", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 9, name: "created_at", kind: "message", T: Timestamp },
+    { no: 10, name: "updated_at", kind: "message", T: Timestamp },
+    { no: 11, name: "associated_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TopicDocument {
+    return new TopicDocument().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TopicDocument {
+    return new TopicDocument().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TopicDocument {
+    return new TopicDocument().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TopicDocument | PlainMessage<TopicDocument> | undefined, b: TopicDocument | PlainMessage<TopicDocument> | undefined): boolean {
+    return proto3.util.equals(TopicDocument, a, b);
+  }
+}
+
+/**
+ * TopicDocumentAssociation mirrors one public.topic_documents row.
+ *
+ * @generated from message lobehub.v1.conversation.TopicDocumentAssociation
+ */
+export class TopicDocumentAssociation extends Message$1<TopicDocumentAssociation> {
+  /**
+   * @generated from field: string document_id = 1;
+   */
+  documentId = "";
+
+  /**
+   * @generated from field: string topic_id = 2;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: string user_id = 3;
+   */
+  userId = "";
+
+  /**
+   * @generated from field: optional string workspace_id = 4;
+   */
+  workspaceId?: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 5;
+   */
+  createdAt?: Timestamp;
+
+  constructor(data?: PartialMessage<TopicDocumentAssociation>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.TopicDocumentAssociation";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "workspace_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "created_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TopicDocumentAssociation {
+    return new TopicDocumentAssociation().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TopicDocumentAssociation {
+    return new TopicDocumentAssociation().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TopicDocumentAssociation {
+    return new TopicDocumentAssociation().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TopicDocumentAssociation | PlainMessage<TopicDocumentAssociation> | undefined, b: TopicDocumentAssociation | PlainMessage<TopicDocumentAssociation> | undefined): boolean {
+    return proto3.util.equals(TopicDocumentAssociation, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.AssociateTopicDocumentRequest
+ */
+export class AssociateTopicDocumentRequest extends Message$1<AssociateTopicDocumentRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: string document_id = 2;
+   */
+  documentId = "";
+
+  constructor(data?: PartialMessage<AssociateTopicDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.AssociateTopicDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AssociateTopicDocumentRequest {
+    return new AssociateTopicDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AssociateTopicDocumentRequest {
+    return new AssociateTopicDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AssociateTopicDocumentRequest {
+    return new AssociateTopicDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AssociateTopicDocumentRequest | PlainMessage<AssociateTopicDocumentRequest> | undefined, b: AssociateTopicDocumentRequest | PlainMessage<AssociateTopicDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(AssociateTopicDocumentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.AssociateTopicDocumentResponse
+ */
+export class AssociateTopicDocumentResponse extends Message$1<AssociateTopicDocumentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicDocumentAssociation association = 1;
+   */
+  association?: TopicDocumentAssociation;
+
+  constructor(data?: PartialMessage<AssociateTopicDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.AssociateTopicDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "association", kind: "message", T: TopicDocumentAssociation },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AssociateTopicDocumentResponse {
+    return new AssociateTopicDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AssociateTopicDocumentResponse {
+    return new AssociateTopicDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AssociateTopicDocumentResponse {
+    return new AssociateTopicDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AssociateTopicDocumentResponse | PlainMessage<AssociateTopicDocumentResponse> | undefined, b: AssociateTopicDocumentResponse | PlainMessage<AssociateTopicDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(AssociateTopicDocumentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DisassociateTopicDocumentRequest
+ */
+export class DisassociateTopicDocumentRequest extends Message$1<DisassociateTopicDocumentRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: string document_id = 2;
+   */
+  documentId = "";
+
+  constructor(data?: PartialMessage<DisassociateTopicDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DisassociateTopicDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DisassociateTopicDocumentRequest {
+    return new DisassociateTopicDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DisassociateTopicDocumentRequest {
+    return new DisassociateTopicDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DisassociateTopicDocumentRequest {
+    return new DisassociateTopicDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DisassociateTopicDocumentRequest | PlainMessage<DisassociateTopicDocumentRequest> | undefined, b: DisassociateTopicDocumentRequest | PlainMessage<DisassociateTopicDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(DisassociateTopicDocumentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DisassociateTopicDocumentResponse
+ */
+export class DisassociateTopicDocumentResponse extends Message$1<DisassociateTopicDocumentResponse> {
+  /**
+   * @generated from field: int64 deleted = 1;
+   */
+  deleted = protoInt64.zero;
+
+  constructor(data?: PartialMessage<DisassociateTopicDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DisassociateTopicDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DisassociateTopicDocumentResponse {
+    return new DisassociateTopicDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DisassociateTopicDocumentResponse {
+    return new DisassociateTopicDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DisassociateTopicDocumentResponse {
+    return new DisassociateTopicDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DisassociateTopicDocumentResponse | PlainMessage<DisassociateTopicDocumentResponse> | undefined, b: DisassociateTopicDocumentResponse | PlainMessage<DisassociateTopicDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(DisassociateTopicDocumentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetTopicDocumentRequest
+ */
+export class GetTopicDocumentRequest extends Message$1<GetTopicDocumentRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * @generated from field: string document_id = 2;
+   */
+  documentId = "";
+
+  constructor(data?: PartialMessage<GetTopicDocumentRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetTopicDocumentRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTopicDocumentRequest {
+    return new GetTopicDocumentRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTopicDocumentRequest {
+    return new GetTopicDocumentRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTopicDocumentRequest {
+    return new GetTopicDocumentRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTopicDocumentRequest | PlainMessage<GetTopicDocumentRequest> | undefined, b: GetTopicDocumentRequest | PlainMessage<GetTopicDocumentRequest> | undefined): boolean {
+    return proto3.util.equals(GetTopicDocumentRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.GetTopicDocumentResponse
+ */
+export class GetTopicDocumentResponse extends Message$1<GetTopicDocumentResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.TopicDocumentAssociation association = 1;
+   */
+  association?: TopicDocumentAssociation;
+
+  constructor(data?: PartialMessage<GetTopicDocumentResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.GetTopicDocumentResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "association", kind: "message", T: TopicDocumentAssociation },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTopicDocumentResponse {
+    return new GetTopicDocumentResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTopicDocumentResponse {
+    return new GetTopicDocumentResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTopicDocumentResponse {
+    return new GetTopicDocumentResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTopicDocumentResponse | PlainMessage<GetTopicDocumentResponse> | undefined, b: GetTopicDocumentResponse | PlainMessage<GetTopicDocumentResponse> | undefined): boolean {
+    return proto3.util.equals(GetTopicDocumentResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTopicDocumentsRequest
+ */
+export class ListTopicDocumentsRequest extends Message$1<ListTopicDocumentsRequest> {
+  /**
+   * @generated from field: string topic_id = 1;
+   */
+  topicId = "";
+
+  /**
+   * Optional baseline file-type filter; equivalent plain document kinds match
+   * each other.
+   *
+   * @generated from field: optional string type = 2;
+   */
+  type?: string;
+
+  constructor(data?: PartialMessage<ListTopicDocumentsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTopicDocumentsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicDocumentsRequest {
+    return new ListTopicDocumentsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTopicDocumentsRequest {
+    return new ListTopicDocumentsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTopicDocumentsRequest {
+    return new ListTopicDocumentsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTopicDocumentsRequest | PlainMessage<ListTopicDocumentsRequest> | undefined, b: ListTopicDocumentsRequest | PlainMessage<ListTopicDocumentsRequest> | undefined): boolean {
+    return proto3.util.equals(ListTopicDocumentsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListTopicDocumentsResponse
+ */
+export class ListTopicDocumentsResponse extends Message$1<ListTopicDocumentsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TopicDocument items = 1;
+   */
+  items: TopicDocument[] = [];
+
+  /**
+   * @generated from field: int64 total = 2;
+   */
+  total = protoInt64.zero;
+
+  constructor(data?: PartialMessage<ListTopicDocumentsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListTopicDocumentsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: TopicDocument, repeated: true },
+    { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListTopicDocumentsResponse {
+    return new ListTopicDocumentsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListTopicDocumentsResponse {
+    return new ListTopicDocumentsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListTopicDocumentsResponse {
+    return new ListTopicDocumentsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListTopicDocumentsResponse | PlainMessage<ListTopicDocumentsResponse> | undefined, b: ListTopicDocumentsResponse | PlainMessage<ListTopicDocumentsResponse> | undefined): boolean {
+    return proto3.util.equals(ListTopicDocumentsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListDocumentTopicsRequest
+ */
+export class ListDocumentTopicsRequest extends Message$1<ListDocumentTopicsRequest> {
+  /**
+   * @generated from field: string document_id = 1;
+   */
+  documentId = "";
+
+  constructor(data?: PartialMessage<ListDocumentTopicsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListDocumentTopicsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "document_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListDocumentTopicsRequest {
+    return new ListDocumentTopicsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListDocumentTopicsRequest {
+    return new ListDocumentTopicsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListDocumentTopicsRequest {
+    return new ListDocumentTopicsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListDocumentTopicsRequest | PlainMessage<ListDocumentTopicsRequest> | undefined, b: ListDocumentTopicsRequest | PlainMessage<ListDocumentTopicsRequest> | undefined): boolean {
+    return proto3.util.equals(ListDocumentTopicsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListDocumentTopicsResponse
+ */
+export class ListDocumentTopicsResponse extends Message$1<ListDocumentTopicsResponse> {
+  /**
+   * @generated from field: repeated string topic_ids = 1;
+   */
+  topicIds: string[] = [];
+
+  constructor(data?: PartialMessage<ListDocumentTopicsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListDocumentTopicsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListDocumentTopicsResponse {
+    return new ListDocumentTopicsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListDocumentTopicsResponse {
+    return new ListDocumentTopicsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListDocumentTopicsResponse {
+    return new ListDocumentTopicsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListDocumentTopicsResponse | PlainMessage<ListDocumentTopicsResponse> | undefined, b: ListDocumentTopicsResponse | PlainMessage<ListDocumentTopicsResponse> | undefined): boolean {
+    return proto3.util.equals(ListDocumentTopicsResponse, a, b);
   }
 }
 

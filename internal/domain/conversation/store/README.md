@@ -628,3 +628,119 @@ func (s *TopicShareStore) IncrementPageView(ctx, shareID string) (*TopicShareRec
 不在本轮范围：TopicShare 公开访问 HTTP 路由/中间件、TopicComment、TopicDocument、
 TopicGoal、TopicAnalysis、trash 编排、worktree 投影、实时编辑锁、edge 路由/中间件、
 cmd 装配。
+
+
+## 8. TopicComment 与 TopicDocument 持久化（L3 conversation 域 D 粗粒度）
+
+本轮基线 `321af90f25b8e93e7a64a8478eba362706484077`；新增
+`store/topic_comment_{records,scope,store,query}.go`、`store/topic_document_store.go`、对应
+`store/topic_comment_*_test.go` / `topic_document_store_test.go`、`core/topic_comment.go` /
+`core/topic_document.go`、`app/topic_comment_{ports,service}.go` /
+`app/topic_document_{ports,service}.go`。
+
+### 8.1 Schema 与基线映射
+
+| 对象 | 真实 PG schema（`db/schema.sql`） | 基线模型 / 路由 / 工具 |
+| --- | --- | --- |
+| `public.topic_comments` | `db/schema.sql:4849-4871`：`id` PK、`topic_id`、`message_id`、`parent_comment_id` 自引用、`author_user_id`、`workspace_id NOT NULL`、`content`、`editor_data jsonb`、`client_id`、`anchor_preview jsonb`、`deleted_at`（墓碑）、`moderated_at` / `moderated_by_user_id` / `moderation_expires_at`（可恢复审核）、`created_at` / `updated_at`；CHECK `anchored_requires_preview`、`deleted_not_recoverable`、`moderation_window_consistent`、`reply_has_no_anchor`；唯一索引 `(topic_id, author_user_id, client_id)` `:15132-15135`；分页/聚合索引 `:15097-15156`；FK `:22630-22698`（`topic_id`/`workspace_id` CASCADE、`message_id`/`author_user_id`/`moderated_by_user_id` SET NULL、`parent_comment_id` NO ACTION、mention 行 CASCADE） | `packages/database/src/schemas/topicComment.ts`、`packages/database/src/models/topicComment.ts`、`packages/types/src/topic` 的 `TopicCommentItem`、`apps/server/src/routers/lambda/topicComment.ts`、`apps/server/src/routers/lambda/_helpers/topicCommentAccess.ts` |
+| `public.topic_comment_mentions` | `db/schema.sql:4836-4844`：`id uuid DEFAULT gen_random_uuid()`、`comment_id`、`mentioned_user_id`、`workspace_id`、`created_at`；唯一 `(comment_id, mentioned_user_id)` `:15076-15079`；FK `:22630-22650`（comment/workspace/user CASCADE） | `validateMentionedUserIds` / `extractMentionedUserIds`（router）、`TopicCommentModel.createWithMentions` 的 mention 写入/diff |
+| `public.topic_documents` | `db/schema.sql:4877-4884`：`document_id`、`topic_id`、`user_id`、`created_at`、`workspace_id`（可空）；PK `(document_id, topic_id)` `:7997-8001`；索引 `:15160-15184`；FK `:22702-22730`（document/topic/user/workspace CASCADE） | `packages/database/src/models/topicDocument.ts`、`packages/database/src/schemas/topic.ts`（`topicDocuments`）、`apps/server/src/routers/lambda/notebook.ts` |
+| `public.documents`（只读投影） | `db/schema.sql:2288-2316`：`id`、`title`、`content`、`description`、`file_type`、`metadata`、`total_char_count`、`total_line_count`、`user_id`、`workspace_id`、`visibility DEFAULT 'public'`、`deleted_at`、`is_deleted`、`created_at` / `updated_at`；普通访问作用域排除 `metadata ? 'agentShare'` | `utils/workspace.ts`（`buildWorkspaceWhere`）、`utils/documentVisibility.ts`（`documentMatchesAccessScope`）、`packages/const/src/agentDocument.ts`（`MARKDOWN_DOCUMENT_FILE_TYPES`、`AGENT_DOCUMENT_FILE_TYPE`、`CUSTOM_DOCUMENT_FILE_TYPE`） |
+
+### 8.2 导出 API
+
+```go
+// TopicCommentStore（per-request：UserID + 必填 WorkspaceID；缺失 workspace → ErrInvalidInput）
+func NewTopicCommentStore(db *sql.DB, opts TopicCommentStoreOptions) *TopicCommentStore
+func (s *TopicCommentStore) Create(ctx, CreateTopicCommentInput) (CreateTopicCommentResult, error)
+func (s *TopicCommentStore) FindByID(ctx, id, TopicCommentReadOptions) (*TopicCommentRecord, error)
+func (s *TopicCommentStore) Update(ctx, id, UpdateTopicCommentInput) (*UpdateTopicCommentResult, error)
+func (s *TopicCommentStore) Delete(ctx, id) (string, error) // "hard" | "soft" | ""
+func (s *TopicCommentStore) ModerateRemove(ctx, id) (*TopicCommentRecord, error)
+func (s *TopicCommentStore) RestoreModerated(ctx, id) (*TopicCommentRecord, error)
+func (s *TopicCommentStore) ListThreads(ctx, ListTopicCommentThreadsParams, TopicCommentReadOptions) (TopicCommentThreadPage, error)
+func (s *TopicCommentStore) ListReplies(ctx, ListTopicCommentRepliesParams, TopicCommentReadOptions) (TopicCommentReplyPage, error)
+func (s *TopicCommentStore) Summary(ctx, topicID) (TopicCommentSummary, error)
+func (s *TopicCommentStore) ListMentions(ctx, commentID) ([]*TopicCommentMentionRecord, error)
+
+// TopicDocumentStore（per-request：UserID + 可空 WorkspaceID）
+func NewTopicDocumentStore(db *sql.DB, opts TopicDocumentStoreOptions) *TopicDocumentStore
+func (s *TopicDocumentStore) Associate(ctx, documentID, topicID) (*TopicDocumentAssociationRecord, error)
+func (s *TopicDocumentStore) Disassociate(ctx, documentID, topicID) (int64, error)
+func (s *TopicDocumentStore) GetAssociation(ctx, documentID, topicID) (*TopicDocumentAssociationRecord, error)
+func (s *TopicDocumentStore) FindByTopicID(ctx, topicID, filterType *string) ([]*TopicDocumentRecord, error)
+func (s *TopicDocumentStore) FindTopicIDsByDocumentID(ctx, documentID) ([]string, error)
+func (s *TopicDocumentStore) DeleteByTopicID(ctx, topicID) (int64, error)
+func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
+```
+
+### 8.3 作用域、规则与差异
+
+- **TopicComment 作用域**：评论仅支持 workspace 模式（`workspace_id NOT NULL`），personal
+  actor 传入必须失败；所有读写经 `topicFenceSQL` 要求父 topic 仍 live、workspace 可见、
+  `sender_id IS NULL`（排除 visitor）。写路径在事务内 `SELECT … FOR UPDATE` 锁 topic；
+  `FindByID`/`Update`/`Delete`/`List*`/`Summary` 同样不越过父 topic 可见性。
+  personal/跨 workspace/private 他人 topic/visitor/trashed/已删 topic 统一不可见或
+  `ErrTopicNotFound`，不泄露存在性。
+- **创建**：校验 topic/clientId（trim、≤255）/content（trim、≤10000 UTF-16 单元）/
+  editorData JSON ≤128 KiB；显式 id 不可写，生成 `tcm_<12>`；`client_id` 在
+  `(topic_id, author_user_id, client_id)` 唯一键上 `ON CONFLICT DO NOTHING` 幂等返回已有行
+  `IsDuplicate=true`（同一 clientId 另一作者/另一 topic 可建新行）。单层回复：
+  parent 必须为同 topic/workspace 的顶层评论，reply 不可带 `message_id`；锚定 message 必须
+  同 topic 且未删，服务端快照 `anchor_preview {excerpt, role}`（excerpt 直接取 message
+  content 并 surrogate-safe 截断 200 UTF-16 单元，未复制基线 conversation-flow 的 assistant
+  最终文本语义选择）。mention 目标由 `editorData` `type=mention && metadata.type=member`
+  提取，store 二次校验为 active workspace_members 且剔除本人、去重保序。
+- **更新/删除/审核**：更新严格 author-only 且仅 live 未审核行，始终推进 `updated_at`；
+  `editor_data` 显式清空写 SQL NULL，mention 集按新 editorData 做插入/删除 diff。
+  删除为基线混合语义：有任意结构回复（含墓碑/审核子行）→ 墓碑化（`content=''`、
+  `editor_data=NULL`、写 `deleted_at`/`updated_at`、清 mentions），根行保留；无回复 →
+  硬删；删除最后一条回复时同事务 GC 空闲根墓碑，结构删除通过根行 `FOR UPDATE` 串行化。
+  审核 `ModerateRemove`（仅对他人 active 行，写 30 天窗口且不改 `updated_at`）与
+  `RestoreModerated`（窗口内且**仅记录的 moderator 本人**可恢复；过期返回
+  `ErrModerationExpired`；恢复不改 `updated_at`）。审核读取谓词与基线一致：未审核行
+  可见；审核行仅作者可见，或顶层行存在 live 未审核回复时线程结构可见（API 层统一抹掉
+  审核行 content/editorData，且 proto 不暴露 moderator 身份）。
+- **列表/汇总**：`ListThreads` 根分页按 `(created_at DESC, id DESC)`，`ListReplies` 按
+  `(created_at ASC, id ASC)`，游标为 `RFC3339Nano|id` 的稳定 keyset；线程 limit 默认 20、
+  回复 limit 默认 50（API 限制 1..50）；`message_id` 过滤三态由调用者传入；回复 `total`
+  仅在首页返回且只计 live 未审核回复；threads 的 `reply_count` 同样只计 live 未审核回复；
+  `Summary` 的 `total` 只计 live 未审核行，`count_by_message` 仅统计带 `message_id` 的根
+  （含被 live 回复保活的锚定墓碑），故每消息计数等于线程数。
+- **TopicDocument 作用域**：junction `topic_documents` 无 visibility 列，personal 作用域
+  `user_id=caller AND workspace_id IS NULL`，workspace 作用域 `workspace_id=ws`（团队共享）；
+  联合的 `documents` 按 `buildWorkspaceWhere`（workspace 可见性：NULL/public 全可见，
+  private/owner 仅创建者）叠加 `is_deleted IS NOT TRUE` 与普通访问作用域
+  `NOT COALESCE(metadata ? 'agentShare', false)`；所有关联/读取要求父 topic live 可见。
+  `Associate` 在事务内校验 topic + document 可见后 `ON CONFLICT (document_id, topic_id)
+  DO NOTHING` 幂等返回已有行（`workspace_id` 来自调用者作用域）；`Disassociate` 要求
+  当前作用域可见文档才计数删除；`GetAssociation`/`ListDocumentTopics` 亦受文档可见性与
+  topic fence 保护。`FindByTopicID` 按 `topic_documents.created_at DESC, documents.id ASC`
+  返回基线 `NotebookDocument` 字段集（含 `associated_at`），`type` 过滤采用基线等价集
+  （`markdown`/`text/markdown`/`text/x-markdown`/`agent/document`/`custom/document` 互通；
+  `article`/`note`/`report`/`agent/plan` 等严格同类型）。文档翻回 private 后自动从队友
+  列表与关联查询消失。`DeleteByTopicID`/`DeleteByDocumentID` 校验文档可见后删除；
+  topic/document 硬删由 FK 级联清理 junction。
+- **错误与信息脱敏**：新增 `ErrDocumentNotFound`、`ErrModerationExpired`；冲突/引用/
+  无效输入分类复用既有 `Error` 类型（仅 op/分类/SQLSTATE/约束名，不含 SQL、绑定值、
+  驱动消息）。`context.Canceled/DeadlineExceeded` 透传；nil DB → `ErrNilDB`。
+- **本轮缺口**：workspace 角色/RBAC 未接入，故 API 删除不触发 owner 审核分支
+  （`ModerateRemove` 仅 store 能力；`Restore` 采用“记录 moderator 本人”保守规则）；
+  mention 通知投递、TrashService 回收站注册/清理、TopicAnalysis/TopicGoal/Workflow、
+  实时编辑锁、edge 路由/中间件、cmd 装配不在范围；assistant 锚定摘录未复制
+  conversation-flow 语义；`topic_documents` 未实现 `findVerbatimTwin` 文档去重创建、
+  agentShare 访问作用域（`metadata.agentShare.shareId/visitorUserId/topicId`）与
+  文档创建/更新/删除本体（由 Notebook/Document 服务承担）；列表无分页（基线
+  notebook.listDocuments 同样返回全量）。
+
+### 8.4 真实 PG 测试
+
+复用 `lobe_native_conversation_store_*` 临时库（Goose 全量迁移，结束 DROP 并检查残留，
+不触碰 `lobechat_test_hl`，`-p 1`）：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestTopicCommentStoreCreateFindUpdateDeleteRoundTrip` | 创建全字段/trim/`tcm_` id/时间戳、幂等 clientId、跨作者/topic 隔离、mention 过滤 diff、锚定 preview（含 emoji 边界截断/role）、回复单层/锚点/缺失引用/跨 topic 校验、更新校验/清 editorData、跨 user/workspace/personal/visitor 可见性、硬删/非作者/缺失 no-op、nil DB |
+| `TestTopicCommentStoreThreadsRepliesPaginationSummaryAndTombstoneGC` | 线程/回复游标分页、message 过滤、回复计数、summary 总数与按消息计数、墓碑删除/冻结更新/重复删除、最后回复 GC 根、审核移除/仅记录 moderator 恢复/过期窗口、 moderated 读取谓词 |
+| `TestTopicCommentStoreCascadeAndFKBehavior` | 删除锚定 message 后 `message_id` 置 NULL 保留 `anchor_preview`、删除 topic 级联评论/mention、硬删后幂等键复用、错误不泄露 SQL/绑定值 |
+| `TestTopicDocumentStoreAssociateGetListDisassociateAndScope` | personal/workspace 关联往返与幂等、缺失/跨 scope/private/visitor/trashed/agentShare 文档与 topic 校验、按关联时间排序投影、metadata/字段、类型等价过滤、文档翻 private 隐藏、反向 topic 列表、解挂/批量删除幂等与可见性、topic/document 级联、nil DB |

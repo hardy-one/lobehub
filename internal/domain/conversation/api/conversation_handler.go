@@ -9,7 +9,8 @@ import (
 	conversationv1connect "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation/conversationv1connect"
 )
 
-// ConversationHandler composes the Topic, Message, Thread and TopicShare RPC
+// ConversationHandler composes the Topic, Message, Thread, TopicShare,
+// TopicComment and TopicDocument RPC
 // surfaces into the generated ConversationService handler. Each half owns its
 // own per-request store construction and actor resolution; this type only
 // promotes their methods onto one ConnectRPC service.
@@ -18,6 +19,8 @@ type ConversationHandler struct {
 	*MessageHandler
 	*ThreadHandler
 	*TopicShareHandler
+	*TopicCommentHandler
+	*TopicDocumentHandler
 }
 
 var _ conversationv1connect.ConversationServiceHandler = (*ConversationHandler)(nil)
@@ -25,10 +28,12 @@ var _ conversationv1connect.ConversationServiceHandler = (*ConversationHandler)(
 // NewConversationHandler builds a combined handler over the PostgreSQL pool.
 func NewConversationHandler(db *sql.DB) *ConversationHandler {
 	return &ConversationHandler{
-		TopicHandler:      NewTopicHandler(db),
-		MessageHandler:    NewMessageHandler(db),
-		ThreadHandler:     NewThreadHandler(db),
-		TopicShareHandler: NewTopicShareHandler(db),
+		TopicHandler:         NewTopicHandler(db),
+		MessageHandler:       NewMessageHandler(db),
+		ThreadHandler:        NewThreadHandler(db),
+		TopicShareHandler:    NewTopicShareHandler(db),
+		TopicCommentHandler:  NewTopicCommentHandler(db),
+		TopicDocumentHandler: NewTopicDocumentHandler(db),
 	}
 }
 

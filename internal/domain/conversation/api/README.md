@@ -324,3 +324,75 @@ RBAC 与 topic/agent target guard、未挂载 edge authn/限流；未实现 `all
   `findByShareId` 的 agent/group 头像名称与成员装配、审计日志、agent publish 限制、
   workspace 成员/角色 RBAC、Thread `queryByTopicId` subagent metrics / onboarding /
   `agent_operations` 过滤、CAS 运行状态方法、trash/worktree/实时编辑锁/edge 装配。
+
+
+## 9. TopicComment + TopicDocument ConnectRPC（L3 conversation 域 D 粗粒度）
+
+### 9.1 文件与挂载
+
+- `topic_comment_handler.go`：`TopicCommentHandler` 实现 8 个 TopicComment unary RPC，
+  经 `app.TopicCommentService` 调用 per-request `store.TopicCommentStore`（actor 的
+  UserID + WorkspaceID）；`resolveActor` 复用已验证 `kernel.ActorContext`。
+- `topic_comment_mapping.go` / `topic_comment_errors.go`：`TopicComment` 全列（除
+  audit-only `moderated_by_user_id`，proto 不暴露）映射、`google.protobuf.Value/Struct/
+  Timestamp`、删除模式枚举；错误固定安全文案。审核行的 content/editorData 在响应中统一
+  抹空。
+- `topic_document_handler.go`：`TopicDocumentHandler` 实现 5 个 TopicDocument RPC，经
+  `app.TopicDocumentService` 调用 `store.TopicDocumentStore`；`topic_document_mapping.go` /
+  `topic_document_errors.go` 映射关联行与文档列表投影、错误码。
+- `conversation_handler.go`：`ConversationHandler` 现组合 Topic + Message + Thread +
+  TopicShare + TopicComment + TopicDocument 六个 handler；`NewConversationHandler(db)` /
+  `ConversationHandler.Mount` 暴露全部 65 个 RPC，既有 52 个 RPC 行为不变。
+
+| RPC | 请求 → store | 基线 / 行为 |
+| --- | --- | --- |
+| `GetTopicComment` | `id` → `FindByID` | 缺失/不可见/审核隐藏 → NotFound；审核行内容抹空 |
+| `ListTopicCommentThreads` | `topic_id` + optional `message_id/cursor/limit` → `ListThreads` | 最新优先根线程 + live reply_count；limit 默认 20、present 须 1..50；消息过滤 present 非空；cursor 为不透明 keyset；缺失/不可见 topic → NotFound |
+| `ListTopicCommentReplies` | `root_comment_id` + optional `cursor/limit` → `ListReplies` | 最旧优先回复；limit 默认 50、present 须 1..50；首页给 total；根评论缺失/隐藏 → NotFound |
+| `CreateTopicComment` | `topic_id/client_id/content/editor_data/message_id/parent_comment_id` → `Create` | trim/长度/128KiB 校验；幂等返回 `is_duplicate=true`；回复锚点/第二层回复 → InvalidArgument；topic/message/parent 缺失或跨 scope → NotFound；mention 从 editorData 提取并校验 active member |
+| `UpdateTopicComment` | `id` + optional `content/editor_data` → `Update` | 至少一个更新字段；author-only 活跃未审核行；空字段/非法内容 → InvalidArgument；不可见/非作者/墓碑/审核 → NotFound；清 editorData 时同步清 mentions |
+| `DeleteTopicComment` | `id` → `Delete` | 混合删除：`HARD` 硬删/`SOFT` 墓碑（有回复）；非作者/缺失/已删 → NotFound |
+| `RestoreTopicComment` | `id` → `RestoreModerated` | 仅记录 moderator 在 30 天窗口内恢复；过期 → InvalidArgument 固定文案；非 moderator/未审核 → NotFound |
+| `GetTopicCommentSummary` | `topic_id` → `Summary` | 返回 live total + `count_by_message`（含被 live 回复保活的锚定墓碑）；不可见 topic → NotFound |
+| `AssociateTopicDocument` | `topic_id/document_id` → `Associate` | 幂等返回 association（workspace_id 为 nil 或调用者 ws）；topic 缺失/不可见 → NotFound `"topic not found"`；文档缺失/隐藏/trashed/agentShare → NotFound `"document not found"` |
+| `DisassociateTopicDocument` | `topic_id/document_id` → `Disassociate` | 返回实际删除关联数（缺失/隐藏/跨 scope 幂等返回 0） |
+| `GetTopicDocument` | `topic_id/document_id` → `GetAssociation` | 可见关联返回 association；缺失/隐藏 → NotFound |
+| `ListTopicDocuments` | `topic_id` + optional `type` → `FindByTopicID` | 关联时间倒序 + id 升序；type 采用基线文件类型等价集；返回 `TopicDocument` 列表与 total；不可见 topic → NotFound；type present 空 → InvalidArgument |
+| `ListDocumentTopics` | `document_id` → `FindTopicIDsByDocumentID` | 返回可见文档关联的 topic_id 升序列表；缺失/隐藏 → 空列表 |
+
+### 9.2 错误码与 scope
+
+- `ErrTopicNotFound` → NotFound `"topic not found"`；`ErrDocumentNotFound` → NotFound
+  `"document not found"`；`ErrReferenceViolation` → NotFound
+  `"referenced record not found"`；`ErrModerationExpired` → InvalidArgument
+  `"topic comment moderation window has expired"`；`ErrConflict` → AlreadyExists（固定
+  文案）；`ErrInvalidInput` → InvalidArgument（`"invalid topic comment input"` /
+  `"invalid topic document input"`）；`ErrNilDB`/`ErrDatabase`/未知 → Internal
+  `"internal error"`；context canceled/deadline → Canceled/DeadlineExceeded。不附加 store
+  cause/SQL/绑定值。
+- 请求体无 user/workspace 字段；scope 仅由 actor 决定，`X-User-Id`/`X-Workspace-Id`
+  伪造头无效。TopicComment 强制 workspace 模式（personal actor 返回 InvalidArgument）；
+  TopicDocument 支持 personal/workspace 两种作用域并严格按文档可见性过滤。
+- handler 参数校验：空 id/topic/doc/root、空 cursor、空 messageId/type、limit present
+  不在 1..50、create/update 缺失字段、超长 content/editorData 等 → InvalidArgument 固定
+  安全文案。
+
+### 9.3 真实 PG 测试与缺口
+
+- `topic_comment_handler_auth_test.go`：两套 13 RPC 的缺失 actor/anonymous Unauthenticated、
+  非法参数矩阵（含个人 actor 调 workspace-only 评论 API）。
+- `topic_comment_handler_pg_test.go`：创建/幂等/mention 行/锚定 preview/回复校验、
+  跨主题与隐藏消息 NotFound、private/visitor/personal/cross-workspace/forged header
+  隔离、Get/Update（含清 editorData 与 mention diff）/非法更新、Delete HARD/SOFT/GC/
+  非作者、列表游标与 message 过滤、回复列表 total、Summary 计数、store 审核后 API
+  抹空/仅 moderator Restore/过期 InvalidArgument、删除 message 保留 anchor_preview、
+  删除 topic 级联。
+- `topic_document_handler_pg_test.go`：personal 往返与字段投影、workspace 幂等关联、
+  缺失/隐藏/trashed/agentShare/跨 workspace/private/visitor 过滤、文档翻 private 从
+  队友列表消失、类型等价过滤（markdown/note/report/plan）、反向 topic 列表、解挂幂等
+  与隐藏文档返回 0、topic/document 删除级联、伪造头无效。
+- 缺口：未挂载 edge ConnectRPC server 路由/中间件/cmd 装配；无 workspace 成员/RBAC
+  校验与 owner 审核删除入口（`ModerateRemove` 尚未接 RPC）；`RestoreTopicComment`
+  以“记录 moderator 本人”替代基线 RBAC restore scope；未实现 `WatchEvents` 流式事件、
+  mention 通知投递、文档去重创建（`findVerbatimTwin`）、agentShare 访问作用域与文档
+  分页。

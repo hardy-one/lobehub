@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-743 装配当时的已挂载/未挂载服务清单；当前 71 个服务已由 `internal/edge/assembly/runtime.go` 挂载（仅空占位 IntegrationService 未挂载），状态见 `internal/edge/assembly/README.md`；历史门禁证据与数字保持原样。
+
 # L3 装配 A 交付报告：`cmd/lobe-core` 可运行入口与 Connect/Edge 服务挂载（LOBE-743）
 
 ## 1. 基线与隔离

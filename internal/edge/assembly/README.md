@@ -183,7 +183,7 @@ HTTP 路由：
 
 ### 4.1 API key scope 覆盖审计（LOBE-812）
 
-- 已挂载服务：**71** 个；proto 中已挂载 RPC：**918** 个；显式 service 规则：
+- 已挂载服务：**71** 个；proto 中已挂载 RPC：**1036** 个；显式 service 规则：
   **72** 个（另保留未挂载占位 `IntegrationService` 的 1 条规则）；
   procedure 级覆盖：**41** 条（含 LOBE-822 的 `UpdateGenerationTopic` /
   `SetGenerationTopicVisibility` 叠加 `file:write`）；无规则缺失；未知
@@ -358,7 +358,7 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
     验证 500 + Connect `internal` 安全响应、panic/stack 仅进服务端日志、请求关联头
     保留、Observer 记录 500、panic 后真实服务继续可用；
   - `TestEdgeTrafficMatrixScopeCoverageAudit`：从 `Runtime.ServicePaths()` 枚举 71 个
-    已挂载服务，断言每个服务有显式规则、39 条 procedure override 均指向真实已挂载
+    已挂载服务，断言每个服务有显式规则、41 条 procedure override 均指向真实已挂载
     RPC、未知路径 fail closed。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
   47 个新增 / 既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、

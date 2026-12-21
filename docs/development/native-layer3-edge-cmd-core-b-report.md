@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-745 装配当时的挂载清单；当前状态见 `internal/edge/assembly/README.md`；历史门禁证据与数字保持原样。
+
 # L3 装配 B 交付报告：`cmd/lobe-core` 挂载新交付业务服务（LOBE-745）
 
 ## 1. 基线与隔离

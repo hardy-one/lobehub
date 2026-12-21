@@ -61,7 +61,7 @@
   actor，由 app 的 `validateActor` 拒绝为 `BAD_REQUEST "Resource permissions only apply
   inside a workspace"`，再映射为 `CodeInvalidArgument`（选择：个人模式属于请求语义错误，
   不是未认证；与基线 tRPC `permissionProcedure` 的 BAD_REQUEST 对齐）。
-- 当前 edge 路由尚未挂载本服务；后续在 Hono/Connect 边缘路由为请求运行
+- 本服务已由 `internal/edge/assembly/runtime.go` 经 `NewResourcePermissionHandler` 挂载到 edge ConnectRPC mux；edge authn 中间件为请求运行
   `authn.Authenticator.Authenticate` 后，把 `AuthOutcome.Actor` 通过
   `kernel.WithActorContext(r.Context(), outcome.Actor)` 注入即可（公开/匿名请求不注入
   或注入匿名 actor，handler 均回 `Unauthenticated`）：
@@ -79,7 +79,7 @@ next := func(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-API key scope 校验等授权维度属于未来 edge 中间件，handler 当前不读 `APIKeyScopes`。
+API key scope 校验由已挂载的 edge `internal/edge/middleware` 中间件完成（见 §9.3），handler 本身不读 `APIKeyScopes`。
 
 ## 4. 错误码映射
 
@@ -401,16 +401,18 @@ make gen && make gen-check
 | context canceled / deadline exceeded | `Canceled` / `DeadlineExceeded` | `"request canceled"` / `"request deadline exceeded"`（`mapAppError` 先判 cause 链） |
 | nil DB、store/SQL 故障、加解密/配置错误、未知错误 | `Internal` | 固定 `"internal error"`（不携带 SQL、cause、key、hash 或 secret） |
 
-### 9.3 edge/authn 接线与未挂载点
+### 9.3 edge/authn 接线与当前挂载状态
+
+> 当前状态（基线 8b89827）：identity 域 11/11 个 ConnectRPC 服务均已由 `internal/edge/assembly/runtime.go` 挂载，包含 `ApiKeyService`、`AuthService`、通知/OIDC/Favorite/Transfer 等；以下保留交付当时的接口说明，并按当前装配更新过期「未挂载」表述。
 
 - **已具备并可测试的接口**：`internal/edge/authn` 现有 `APIKeyVerifier`（`Store`/`LastUsed`/`Workspace`/`Prefix`/`Clock` 可注入端口）、`TransportTRPC`（`X-API-Key`）与 `TransportOpenAPI`（`Authorization: Bearer`）、`Authenticator` 统一流水线、`edge/server` 的 authn 中间件（默认 `TransportTRPC`，将 `AuthOutcome.Actor` 通过 `kernel.WithActorContext` 注入）。
-- **scope 守卫**：新增 `authn.RequireAPIKeyScopes(scopes, required...)`、`(*APIKeyResult).RequireScopes(required...)`、`(*AuthOutcome).RequireAPIKeyScopes(required...)`（`apikey.go` + `apikey_scope_test.go`），供后续 edge 中间件在 `Verify`/`Authenticate` 成功后做多 scope 判定；`full access` 不隐含 explicit scope（`device:operate`），`x:write` 隐含 `x:read`。
+- **scope 守卫**：`authn.RequireAPIKeyScopes(scopes, required...)`、`(*APIKeyResult).RequireScopes(required...)`、`(*AuthOutcome).RequireAPIKeyScopes(required...)`（`apikey.go` + `apikey_scope_test.go`）供 edge 中间件在 `Verify`/`Authenticate` 成功后做多 scope 判定；`full access` 不隐含 explicit scope（`device:operate`），`x:write` 隐含 `x:read`。`internal/edge/middleware/scope.go` 已按路径/服务执行 API key scope 规则，并由 `internal/edge/assembly` 真实流量矩阵测试覆盖。
 - **真实 PG 端到端**：`api_key_handler_pg_test.go` 的 `TestAPIKeyPGEdgeVerifierIntegration` 通过真实 `ApiKeyService` 创建/禁用/过期/撤销/workspace key，再用真实 `edge/authn/store.NewAPIKeyStore` + `NewWorkspaceAccess` + `authn.APIKeyVerifier` 经同一 `api_keys` 表验证：认证成功、last_used 回调、disabled/expired/revoked/unknown/malformed 拒绝、scope 允许/拒绝与显式 scope 拒绝、workspace header 绑定、活跃成员校验、OpenAPI bearer、route-handler 拒绝；`edge/authn/store` 既有 PG 测试继续覆盖 store 层同一矩阵。
-- **未挂载点（如实记录）**：
-  1. `ApiKeyService` handler 尚未加入 `internal/edge/server.New` 的默认路由（当前默认只挂 `ResourcePermissionService` 与 `LLMGenerationTracingService`）；可通过 `api.NewApiKeyHandler(db).Mount(mux)` 或 `Options.Services` 工厂挂载，后续装配任务需把 `ApiKeyHandler` 接入 `lobe-core` 路由并在请求前注入已验证 actor。
-  2. `cmd/lobe-core` / `internal/edge/app` 尚无生产 `ApiKeyHandler` 装配与 `db` 连接接线；本任务未修改 `edge/server` 默认行为。
-  3. OpenAPI `/api/v1` 边缘 HTTP 路由与 scope 中间件未在本切片挂载；`Authentication` 流水线已支持 OpenAPI bearer，但路由层调用 `RequireAPIKeyScopes` 的逐路径规则（`TRPC_NAMESPACE_API_KEY_RULES` / OpenAPI permission→scope 投影）留待边缘装配任务。
-  4. workspace 管理限制（`settings.apiKey.memberCreation=admins_only`）、审计日志、限流、`workspace` 级 API key 权益开关（当前基线与 edge 端口均为常量 true）尚未接入。
+- **当前挂载状态**：
+  1. `ApiKeyService` handler 已由 `internal/edge/assembly/runtime.go` 挂载（`NewApiKeyHandlerWithService`，显式注入 hash secrets / gatekeeper / clock）；`edge/server` 仍要求显式注入服务工厂，`cmd/lobe-core` 经 `assembly.New` 完成装配。
+  2. `cmd/lobe-core` / `internal/edge/app` 已通过 `internal/edge/assembly` 接入生产 `ApiKeyHandler` 与 `db` 连接；`edge/server` 默认只保留必需的 `ResourcePermissionService` 与 `LLMGenerationTracingService`。
+  3. OpenAPI `/api/v1` 边缘 HTTP 路由仍属 Layer 5 未交付；API key scope 的逐路径规则已由 `internal/edge/middleware/scope.go` 在 ConnectRPC 边缘执行。
+  4. workspace 管理限制（`settings.apiKey.memberCreation=admins_only`）、审计日志、`workspace` 级 API key 权益开关（当前基线与 edge 端口均为常量 true）尚未实现；限流/tracing/scope 中间件已由 edge 装配提供，API key 管理审计尚未接入。
 
 ### 9.4 真实 PG 测试
 

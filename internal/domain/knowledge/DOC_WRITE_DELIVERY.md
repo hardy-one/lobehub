@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-815 交付当时的写侧闭环与装配状态；当前 knowledge 域 10/10 服务均已由 `internal/edge/assembly/runtime.go` 挂载。当前状态请以 `internal/domain/knowledge/api/README.md` 为准；历史门禁证据与数字保持原样。
+
 # LOBE-815 交付报告：L3 knowledge 文档写侧闭环（history/autosave/mention/files/Work 与并发守卫）
 
 ## 基线 / 分支 / 提交

@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-750 交付当时的装配状态；当前 `PluginService` / `SkillService` 已由 `internal/edge/assembly/runtime.go` 挂载。当前状态请以 `internal/domain/integration/api/README.md` 为准；历史门禁证据与数字保持原样。
+
 # LOBE-750（L3 integration 域 C）交付报告
 
 ## 1. 交付版本与工作区

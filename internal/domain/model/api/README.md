@@ -304,8 +304,9 @@ make gen && make gen-check
   router 中存在对应 procedure；这是按任务要求为 649 模型查询能力补齐的原生
   ConnectRPC 契约。
 - `Record`、generateObject hook、S3 store 默认选择、CLI/viewer 等不在本层范围；
-  `TracingService` 装配进模型运行时中间件（tracing 中间件记录调用）仍由后续
-  L4 运行时任务完成。
+- `Record`、generateObject hook、S3 store 默认选择、CLI/viewer 等不在本层范围；
+  模型运行时调用实际写入 `TracingService.Record`（tracing 中间件持久化调用记录）仍由后续
+  L4 运行时任务完成；本服务的 edge 挂载与查询/反馈 RPC 已交付。
 - edge authn 接线与 HTTP 路由注册已完成：`internal/edge/assembly/runtime.go`
   挂载本 handler；`scope.go` 保持 `llmGenerationTracing` 对受限 API Key 的
   blocked 语义。

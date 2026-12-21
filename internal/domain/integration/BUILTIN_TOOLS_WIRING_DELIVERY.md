@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-805 交付当时「首批六工具」的真实领域适配器范围；此后 LOBE-808/809/810 已补齐第二、三、四批 Tier 1 真实适配器，当前 integration `tools/wiring` 状态见 `internal/domain/integration/README.md`、`internal/domain/integration/tools/README.md` 与 `docs/development/native-layer3-completion-audit.md`（`tools/wiring` 接入 `cmd/lobe-core` 仍待后续装配）。历史门禁证据与数字保持原样。
+
 # LOBE-805 交付报告：首批 Builtin Tools 真实领域适配器与 Registry 装配
 
 ## 基线与提交

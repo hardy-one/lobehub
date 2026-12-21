@@ -1,3 +1,5 @@
+> **历史快照**：本文记录第 13 批（LOBE-801 ~ LOBE-807）交付时的工具适配器与挂载状态；当时仅 LOBE-805 首批六工具具备真实领域适配器，后续第 14 批已合并 LOBE-808/809/810（第二、三、四批 Tier 1 真实适配器）与后续服务挂载。当前状态请以 `internal/domain/integration/README.md`、`internal/domain/integration/tools/README.md` 与 `internal/edge/assembly/README.md` 为准；历史门禁证据与数字保持原样。
+
 # Layer 3 第 13 批集成记录（LOBE-801 ~ LOBE-806 / LOBE-807）
 
 ## 1. 基线与最终状态

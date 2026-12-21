@@ -62,15 +62,7 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - Proto：`proto/lobehub/v1/conversation/conversation.proto` 的 `ConversationService`
   已扩展为 21 个 Topic RPC（列表/获取/创建/批量创建/更新/metadata 合并/MarkRead/硬删/
   批量删/全部删/按父级删/软删/恢复/回收站读取/purge），Go/Rust/TS 生成物随提交。
-- 主要缺口：topicGoal / topicAnalysis 等表与 API 未实现；基线 TopicService 其余 RPC
-  （worktree/running operation/search/recent/clone/fork、batchMove、count/has/import 等）
-  未实现；本轮已实现 conversation 域 `TrashService` 的 `trash_items` 注册/恢复/purge/
-  empty 编排，但统一跨域 TrashService（agent/knowledge 等共享 handler 与 edge/cmd 装配）
-  仍缺；workspace 角色/RBAC/路由 guard 不在 store/API 内（TrashService 仅允许本人删除的
-  条目，无 owner/admin 跨成员管理）；列表排序使用 `topics.updated_at` 而非 message
-  最新时间，无 `agent_operations` live marker rank 分支，无 `withDetails` 子查询；metadata
-  的 model/provider 副作用（清 `reasoningConfig`、`runStartedAt`、保留 ownedWorktrees 等）
-  未复制。完整差异清单见 `api/README.md` §6 与 `store/README.md` §4。
+- 主要缺口：`topicGoal` 等表与 API 未实现；`topicAnalysis` 已在 LOBE-798 交付 `topic_analysis_store.go` 与 `app/topic_analysis` 域 API（无基线 ConnectRPC）。基线 TopicService 其余 RPC（worktree/running operation/search/recent/clone/fork、batchMove、count/has/import 等）已在 LOBE-798/813 交付，剩余 `ImportHeteroSessions`/`GetHeteroSessionImportStatus`（依赖 hetero session runtime）未实现。统一跨域 TrashService 已由 LOBE-824 交付并由 `internal/edge/assembly/runtime.go` 挂载，conversation 域 9/9 服务均已挂载；`TrashService` 现支持 workspace owner/admin 跨成员管理（`public` roots、`meta.private` 快照）与 agent/knowledge/document/file/knowledgeBase 跨域 roots。`GetTopics` 排序仍使用 `topics.updated_at` 而非 message 最新时间、无 `withDetails` 子查询（`QueryTopics` 已在 LOBE-813 提供 withLastMessage/parentVisibility/runStartedAt）；metadata 的 model/provider 副作用（清 `reasoningConfig`、`runStartedAt`、保留 ownedWorktrees 等）未复制。完整差异清单见 `api/README.md` §6 与 `store/README.md` §4。
 
 ## Message 交付（L3 conversation Message 粗粒度）
 
@@ -102,8 +94,7 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - 真实 PG 覆盖位于 `store/thread_*_test.go`、`store/topic_share_*_test.go`、
   `api/thread_*_test.go`、`api/topic_share_*_test.go`；基线映射、schema/作用域/错误、
   差异与缺口见 `store/README.md` §7 与 `api/README.md` §8。
-- 未在范围：TopicShare 公开访问 HTTP 路由、TopicComment/TopicDocument/TopicGoal/
-  TopicAnalysis、trash 编排、worktree 投影、实时编辑锁、edge 路由/中间件、cmd 装配。
+- 本交付当时未在范围（后续已交付）：TopicComment/TopicDocument（域 D 章节）、TopicAnalysis（LOBE-798）、trash 编排（域 E/LOBE-824）、worktree 投影（LOBE-798）；当前仍延后：TopicShare 公开访问 HTTP 路由、TopicGoal、实时编辑锁。conversation 域 9/9 服务均已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## TopicComment + TopicDocument 交付（L3 conversation 域 D）
 
@@ -120,9 +111,8 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - 范围、基线映射、差异与未实现清单见 `store/README.md` §8 与 `api/README.md` §9；真实
   PG 覆盖位于 `store/topic_comment_*_test.go`、`store/topic_document_store_test.go`、
   `api/topic_comment_*_test.go`、`api/topic_document_handler_pg_test.go`。
-- 未在范围：TrashService 回收站编排、TopicAnalysis/TopicGoal/Workflow、实时编辑锁、
-  mention 通知投递、文档去重创建/agentShare 访问作用域、RBAC owner 审核删除入口、edge
-  路由/中间件、cmd 装配。
+- 本交付当时未在范围（后续已交付）：TrashService 回收站编排（域 E/LOBE-824）、TopicAnalysis（LOBE-798）、统一跨域 TrashService 与 edge/cmd 挂载；当前仍延后：实时编辑锁、
+  mention 通知投递、文档去重创建/agentShare 访问作用域、RBAC owner 审核删除入口；conversation 域 9/9 服务均已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## TrashService 交付（L3 conversation 域 E）
 
@@ -139,11 +129,10 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   以 `topicId:documentId` 键在 `trash_items.meta` 暂存并在恢复时重建关联）。
 - 权限：personal 仅本人 rows；workspace 仅 workspace 内本人按下删除的 roots
   （`deleted_by_user_id` 匹配 caller）；跨用户/workspace/可见性/private 统一 NotFound
-  或空结果，不泄露存在性。无 workspace owner/admin 跨成员管理（ActorContext 无角色）。
+  或空结果，不泄露存在性。本交付当时无 workspace owner/admin 跨成员管理（ActorContext 无角色）；LOBE-824 已为统一 TrashService 补齐 owner/admin public root 管理与 `meta.private` 快照。
 - 作用域/差异/缺口见 `store/README.md` §9 与 `api/README.md` §10；真实 PG 覆盖位于
   `store/trash_store_test.go`、`api/trash_handler_{pg,auth}_test.go`、`app/trash_service_test.go`。
-- 未在范围：统一跨域 TrashService（agent/knowledge 域 handler、共享 service）、edge/cmd
-  挂载新 `TrashService`、后台定时过期清理 worker、S3/文件清理、workspace 角色 RBAC、
+- 本交付当时未在范围（后续 LOBE-824 已补齐）：统一跨域 TrashService（agent/knowledge 域 handler、共享 service）与 edge/cmd 挂载新 `TrashService`；当前仍延后：后台定时过期清理 worker、S3/文件清理、workspace 角色细粒度 RBAC（`TrashService` 已接入 owner/admin public root 管理）、
   agent 软删级联下 conversation 新增子类型（thread/comment/document）的跨域清理。
 
 ## 门禁
@@ -189,9 +178,7 @@ make gen-check
   `store/channel_message_store_test.go`、`api/channel_handler_auth_test.go`、
   `api/channel_handler_pg_test.go`。映射、差异与缺口详见 `store/README.md` §10 与
   `api/README.md` §11。
-- 未在范围：实时 WebSocket/SSE 推送、gateway 连接、`channel_jobs`/`channel_sections`/
-  `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
-  AgentRuntime、edge/cmd 装配、统一跨域 TrashService 注册。
+- 本交付当时未在范围（后续已交付）：`channel_jobs`/`channel_sections`/`channel_message_files`/`channel_*_grants`/`channel_audit`（LOBE-783 ChannelOpsService）、实时 WebSocket/SSE 推送、gateway 连接、消息附件/mentions 通知、AgentRuntime；当前 `ChannelService`/`ChannelOpsService` 已由 `internal/edge/assembly/runtime.go` 挂载，统一跨域 TrashService 仍延后 `channel`/`channelThread` roots 注册。
 
 ## ChannelOpsService 交付（L3 conversation 域 G，LOBE-783）
 
@@ -233,8 +220,7 @@ make gen-check
   grants/jobs/audit 列表均分页过滤）；未实现 job 真实执行/worker/claim 租约或 AgentRuntime，
   无实时 WebSocket/SSE 推送、gateway 连接、文件对象存储/解析、Webhook 回调、审计外部导出；
   member/agent grant schema 本身不带过期列（过期语义只在 credential grants），
-  `once` grant 依 schema check 不允许 `expires_at`；未接入 `cmd/lobe-core`/edge 装配与统一
-  跨域 TrashService；详情见 `store/README.md` §11 与 `api/README.md` §12。
+  `once` grant 依 schema check 不允许 `expires_at`；当前 `ChannelOpsService` 已由 `internal/edge/assembly/runtime.go` 挂载，统一跨域 TrashService 仍延后 channel/channelThread roots；详情见 `store/README.md` §11 与 `api/README.md` §12。
 
 ## MeetingService 交付（L3 conversation 域 H，LOBE-788）
 
@@ -278,7 +264,7 @@ make gen-check
   `api/meeting_entities_handler_pg_test.go`，以及 `core/meeting_test.go`、
   `app/meeting_service_test.go`。
 - 差异与缺口：未接真实音视频采集/转写/AI 纪要生成、外部会议平台集成、实时推送、日历邀请、
-  文件对象存储、edge/`cmd/lobe-core` 装配与统一跨域 TrashService；未实现基线 detail 的
+  文件对象存储、统一跨域 TrashService 支持（meeting 类型暂未纳入）；`MeetingService` 已由 `internal/edge/assembly/runtime.go` 挂载；未实现基线 detail 的
   audio URL/文件元数据拼装与 restricted knowledge base 守卫（仅做 file 可见性与类型校验）；
   minutes 引用 segment 归属与文档可见性为原生加固（基线未校验）；完整 RPC/错误/测试矩阵见
   `store/README.md` §12 与 `api/README.md` §13。
@@ -317,8 +303,7 @@ make gen-check
   agent share link 解析；`CreateContact` 为单条低层 CRUD（接受请求才写双向），
   `DeleteContact` 仅删本人记录（基线删双向）；workspace 邀请因 strict scope 在请求所属
   workspace 回答；未实现通知/推送/实时好友状态/外部 IM 同步、emoji pack 与 custom emoji
-  创建编辑/图片上传/对象存储/头像处理、workspace RBAC、edge/`cmd/lobe-core` 装配与统一
-  跨域 TrashService。详情见 `store/README.md` §13、`api/README.md` §14 与
+  创建编辑/图片上传/对象存储/头像处理、workspace RBAC、统一跨域 TrashService 对联系人/emoji 类型的支持；P0 服务均已由 `internal/edge/assembly/runtime.go` 挂载。详情见 `store/README.md` §13、`api/README.md` §14 与
   `LOBE-792-delivery-report.md`。
 
 ## Topic 剩余 RPC 与 TopicAnalysis 交付（L3 conversation Topic M，LOBE-798）
@@ -454,8 +439,7 @@ make gen-check
   结束 DROP 并查残留，不触碰 `lobechat_test_hl`，`-p 1`。
 - 差异与延后（不在本轮范围）：通知/推送发送、实时好友状态、外部 IM 同步、
   `openContactConversation`、contact card 分享/Channel card 校验与 agent card grant 写入、
-  emoji pack/custom emoji 写操作/图片上传/对象存储、workspace RBAC 新体系、edge/
-  `cmd/lobe-core` 装配、统一跨域 TrashService 均未实现。详见
+  emoji pack/custom emoji 写操作/图片上传/对象存储；conversation 域 9/9 服务已由 `internal/edge/assembly/runtime.go` 挂载；workspace RBAC 新体系、统一跨域 TrashService 对联系人/emoji 类型的支持仍延后。详见
   [`LOBE-818-delivery-report.md`](./LOBE-818-delivery-report.md)、
   [`store/README.md`](./store/README.md) §16 与 [`api/README.md`](./api/README.md) §17。
 

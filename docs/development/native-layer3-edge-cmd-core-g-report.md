@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-780 装配当时的挂载清单；当前状态见 `internal/edge/assembly/README.md`；历史门禁证据与数字保持原样。
+
 # L3 装配 G 交付报告：`cmd/lobe-core` 挂载 Project Ops/AgentOperation/Channel/OauthServer 服务（LOBE-780）
 
 ## 1. 基线与隔离

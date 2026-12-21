@@ -37,7 +37,7 @@
   `DeleteAgents` 返回每个 `deleted_at`；`PurgeAgent(s)` 返回删除 id；
   `EmptyAgentTrash` 返回 id 列表与 purged 计数；空白 `target_workspace_id` 归一化为
   personal scope，`target_visibility` UNSPECIFIED 保留源可见性。
-- 缺口：未挂载到 `edge/server` / `edge/app`；未暴露 AgentAccount 的 provider
+- 缺口：当前已由 `internal/edge/assembly/runtime.go` 挂载（agent 域 10/10 服务）；未暴露 AgentAccount 的 provider
   provisioning、email/inbox RPC、凭证解密 RPC、runtime routing 查询；agent 管理
   收尾 RPC（见下）已补齐，但编辑锁、知识库/文件挂载、plugin mode、async transfer
   job、marketplace/fork 查询、session resolve/default config 合成与设备目标

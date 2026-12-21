@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-763 装配当时的挂载清单；当前状态见 `internal/edge/assembly/README.md`；历史门禁证据与数字保持原样。
+
 # L3 装配 D 交付报告：`cmd/lobe-core` 挂载 FileService 与 Connector OAuth/Tool/Scope（LOBE-763）
 
 ## 1. 基线与隔离

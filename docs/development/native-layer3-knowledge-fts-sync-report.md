@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-741 交付当时的 outbox 触发器范围（documents）。后续 LOBE-757 已补 knowledge_bases / knowledge_base_files / files 覆盖，LOBE-819 已补 messages / topics / user_memories 触发器；当前覆盖矩阵见 `internal/domain/knowledge/FTS_SYNC_B_DELIVERY.md` 与 `docs/development/native-layer3-knowledge-fts-outbox-report.md`。历史门禁证据与数字保持原样。
+
 # L3 knowledge FTS 同步交付报告（LOBE-741）
 
 ## 1. 基线与交付标识

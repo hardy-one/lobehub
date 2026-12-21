@@ -485,7 +485,7 @@
   runs/source datasets，`delete_runs=true` 时删 runs 并守住 pending/running；
   删除 run 级联 run_topics/memories（不删除会话 topics）。
 - **差异与缺口**：不实现真实 Eval 执行器/模型调用/评分器/River 调度/结果可视化/
-  memory 抽取/外部 benchmark 导入、`edge`/`cmd` 装配；不删除 conversation topics
+  memory 抽取/外部 benchmark 导入（当前 agent 域 10/10 服务已由 runtime.go 挂载）；不删除 conversation topics
   或 case agents；环境 config 的 connectorBindings 不实施 Node 的连接凭据归属
   守卫；dataset 创建与 case 创建拆分为独立 RPC（Node 支持创建 dataset 时内嵌
   cases）；run-topic 状态机较 Node 直接 `updateByRunAndTopic` 更严格。
@@ -603,15 +603,15 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
 
 - 不实现 AgentRuntime / 会话执行 / 消息编排 / 真实 Cron 调度器与 River 执行 /
   history job 回放与生成 / 模型调用扣费；不启动 Transfer Job workflow；
-  不接 LLM、工具、MCP；不接 edge 路由与 `cmd` 装配。
+  不接 LLM、工具、MCP；agent 域 10/10 服务已由 `internal/edge/assembly/runtime.go` 挂载。
 - **域 D 缺口**：不实现真实调度器、job drain/replay、model pricing/扣费、provider
   account/binding/login 管理（配额表仅依赖既有 `agent_provider_accounts`）；
   history job 仅维护簿记与状态/关联，不执行同步/异步迁移；cron job 的 group 校验为
-  粗粒度 scope，不执行 `execution_conditions`；未接 `cmd/lobe-core` / edge 路由；
+  粗粒度 scope，不执行 `execution_conditions`；服务已由 `internal/edge/assembly/runtime.go` 挂载；
   `DeleteAgentCronJob` 采用软删（基线模型为硬删），`Resume` 无新上限时会真正重置
   `remaining_executions`（修正基线仅保留旧值的行为）。
 - **域 E 缺口**：不实现 AgentRuntime/真实操作执行、事件流/SSE、自动干预决策、
-  Eval/Signal、通知推送、`edge` / `cmd/lobe-core` 服务装配；不暴露 operation 硬删
+  Eval/Signal、通知推送；服务已由 `internal/edge/assembly/runtime.go` 挂载；不暴露 operation 硬删
   RPC（保留审计记录，FK 级联仅在 store/PG 层验证）；不实现 baseline 的
   `recordAgentInterventionDispatch/Preparation`、server-default relay、abandonment、
   stale redrive/child usage rollup 等专用运行辅助；不应用 tool argument edits、
@@ -619,7 +619,7 @@ TestMain 结束 `DROP DATABASE ... WITH (FORCE)` 并检查无本次运行残留�
   resolution 的 published/acknowledged/rolled_back 运行阶段。`verify_status` /
   `verify_plan` 按冻结 schema 保留读写但已标记 deprecated。
 - **域 F 缺口**：不实现真实 Eval 执行器、模型调用、评分器、River 调度、结果
-  可视化、memory 抽取、外部 benchmark 导入或 `edge`/`cmd/lobe-core` 装配；不负责
+  可视化、memory 抽取、外部 benchmark 导入；服务已由 `internal/edge/assembly/runtime.go` 挂载；不负责
   conversation topics/case agents 清理或 eval connector 凭据生命周期；环境
   `connectorBindings` 不实施 Node 的跨 Dataset 连接归属校验；实验无 status 列，
   仅提供关联/解绑与 detach/delete-runs 生命周期；run-topic 状态迁移比 Node 模型

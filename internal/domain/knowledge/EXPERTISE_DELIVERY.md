@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-735 交付当时的实现与装配状态；当前 knowledge 域 10/10 服务均已由 `internal/edge/assembly/runtime.go` 挂载。当前状态请以 `internal/domain/knowledge/api/README.md` 为准；历史门禁证据与数字保持原样。
+
 # LOBE-735（L3 knowledge Expertise）交付报告
 
 ## 1. 交付版本与工作区

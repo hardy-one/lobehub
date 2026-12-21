@@ -1,3 +1,5 @@
+> **当前状态注记**：本文 §3.1 的 68 个已挂载服务 / 883 个 RPC / 70 条 service 规则 / 39 条 procedure override 是 LOBE-812 交付时的历史审计口径，保持原样。当前 `internal/edge/assembly/runtime.go` 已挂载 **71** 个服务 / **1036** 个 RPC（另含空占位 `integration.IntegrationService` 不挂载），`internal/edge/middleware/scope.go` 提供 **72** 条 service 规则与 **41** 条 procedure override；最新计数见 `internal/edge/assembly/README.md` §4.1 与 `internal/edge/assembly/edge_traffic_matrix_pg_test.go`。
+
 # L3 edge 中间件真实流量矩阵与 API key scope 覆盖审计报告（LOBE-812）
 
 ## 1. 基线与隔离

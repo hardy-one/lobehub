@@ -9,8 +9,8 @@
   父子范围软删、restore、findTrashedByIDs、purge、列表查询（branch 优先级 / 过滤 / 排序 / 分页 / total）。
 - `core/`：无 I/O 的纯规则（status / visibility 校验、sortBy 归一化、metadata 合并）。
 
-未新增 proto、API、RPC、路由或数据库迁移；未修改其它域，未实现 message / thread /
-topicShare / topicDocument / topicGoal 等扩展表写入。
+本文件同时记录后续已交付的 Message / Thread / TopicShare / TopicComment / TopicDocument /
+TrashService / Channel / ChannelOps / Meeting / Contacts 等持久化能力；`topicGoal` 等扩展表仍未实现。
 
 ## 1. 导出 API
 
@@ -278,11 +278,11 @@ sentinel。
 
 ## 4. 基线差异与缺口
 
+> 注：以下 1–7 条保留 L3-31 交付时的缺口记录；其中 TopicComment/TopicDocument（§8）、TopicAnalysis 与 Topic 其余查询（§14/§15）、TrashService 与统一跨域 TrashService（§9/§18）、edge/cmd 装配等已由后续任务补齐。当前实现以本文后续章节与 `internal/edge/assembly/README.md` 为准。
+
 范围外/未实现（按基线能力列出，后续任务继续补齐）：
 
-1. **其它表与 API**：`messages`（§6）、`threads` 与 `topic_shares`（§7）已交付；仍未实现
-   `topic_documents` / `topic_goals` / `topic_comments` / `topic_analyses` 等读写与 proto /
-   ConnectRPC / tRPC 路由。
+1. **其它表与 API**：`messages`（§6）、`threads` 与 `topic_shares`（§7）、`topic_comments`/`topic_documents`（§8）、`topic_analyses`（§14）已交付；`topic_goals` 仍未实现，`topic_analyses` 无基线 ConnectRPC（以域内 store/app 暴露）。
 2. **TopicModel 其它方法**：`queryTopics`（recent/statuses feed）、`queryByKeyword`（BM25
    全文）、`queryRecent`、`rank`、`countTopics`、`getCronTopicsGroupedByCronJob`、
    `findByAgentAndDocumentTrigger`、`findRunInitiators`、`findByWebhookThread`、
@@ -294,9 +294,7 @@ sentinel。
    task-callback reservation、scheduledRun、memoryExtractor、ownedWorktree 系列。
 3. **删除/回收站变体**：`batchDeleteIncludingTrashed`、`SoftDeleteByAgentID`（含 inbox
    exists 分支）、`SoftDeleteByParents` 未实现；`SoftDeleteBySessionID`/`GroupID` 已实现。
-   **TrashService 编排**未实现：不写 `trash_items` 注册表、不做 cascade child 注册/
-   `removeFiles`、project filter、worktree cleanup、inbound webhook cleanup、purge sweep
-   时间预算/批处理或 restore 冲突处理。restore/purge 直接操作 `topics` 行。
+   **TrashService 编排**：已在 LOBE-764（conversation 5 类 roots）与 LOBE-824（统一跨域 TrashService）交付，写 `trash_items` 注册表、cascade/purge 与 registry prune；仍延后后台定时 sweep worker 与部分外部副作用清理。
 4. **权限层**：不检查 workspace 成员/角色（Admin/Owner/Viewer）、RBAC resource
    permission、`assertWorkspaceRowManageable`、`assertCanUse/ViewConversationTargets`、
    `resolveContext` 的 agent/session 双向解析与 `topicParentsVisibleTo` /
@@ -637,8 +635,7 @@ GetTokenHeatmaps`；`GetReasonings/GetMessageOrigin/GetToolResultPayload(s)/GetI
 关系查询按此映射。
 
 明确延后/fail-closed：translate/TTS/RAG 生成写入、模型摘要调用、IM 渠道消息（Channel 有独立
-store）、Work summaries/artifacts 投影、group node 虚拟合成、topic usage 重算与 TrashService
-注册；外部端口默认 `FailClosedExternalMessagePort` 返回 `ErrExternalServiceUnavailable`。
+store）、Work summaries/artifacts 投影、group node 虚拟合成、topic usage 重算；TrashService 注册/清理已由 LOBE-764/824 补齐；外部端口默认 `FailClosedExternalMessagePort` 返回 `ErrExternalServiceUnavailable`。
 完整缺口与 API 限制见 `api/README.md` §7 与 LOBE-823 交付报告。
 
 
@@ -772,9 +769,7 @@ func (s *TopicShareStore) IncrementPageView(ctx, shareID string) (*TopicShareRec
   `TestTopicShareStoreNilDatabaseCanceledAndErrors`：nil DB/空输入/canceled context。
 - `TestConflictSentinelsThreadAndTopicShare`：冲突约束 sentinel 与错误脱敏。
 
-不在本轮范围：TopicShare 公开访问 HTTP 路由/中间件、TopicComment、TopicDocument、
-TopicGoal、TopicAnalysis、trash 编排、worktree 投影、实时编辑锁、edge 路由/中间件、
-cmd 装配。
+本交付当时未在范围（后续已交付）：TopicComment/TopicDocument（§8）、TrashService 与统一跨域 TrashService（§9/§18）、TopicAnalysis 与 worktree 投影（§14/§15）；当前仍延后：TopicShare 公开访问 HTTP 路由、TopicGoal、实时编辑锁。conversation 域 9/9 服务均已由 `internal/edge/assembly/runtime.go` 挂载。
 
 
 ## 8. TopicComment 与 TopicDocument 持久化（L3 conversation 域 D 粗粒度）
@@ -873,8 +868,7 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx, documentID) (int64, error)
   驱动消息）。`context.Canceled/DeadlineExceeded` 透传；nil DB → `ErrNilDB`。
 - **本轮缺口**：workspace 角色/RBAC 未接入，故 API 删除不触发 owner 审核分支
   （`ModerateRemove` 仅 store 能力；`Restore` 采用“记录 moderator 本人”保守规则）；
-  mention 通知投递、TrashService 回收站注册/清理、TopicAnalysis/TopicGoal/Workflow、
-  实时编辑锁、edge 路由/中间件、cmd 装配不在范围；assistant 锚定摘录未复制
+  mention 通知投递、TopicGoal/Workflow 不在范围；TrashService 注册/清理与 edge 路由/中间件/`cmd/lobe-core` 装配已由后续任务补齐（当前 9/9 服务已挂载）；实时编辑锁仍延后；assistant 锚定摘录未复制
   conversation-flow 语义；`topic_documents` 未实现 `findVerbatimTwin` 文档去重创建、
   agentShare 访问作用域（`metadata.agentShare.shareId/visitorUserId/topicId`）与
   文档创建/更新/删除本体（由 Notebook/Document 服务承担）；列表无分页（基线
@@ -993,8 +987,7 @@ func (s *TopicDocumentStore) trashAssociationTx / restoreAssociationTx // 内部
   junction 级联不会主动清理本域已暂存的 `topicDocument` registry 行（需 prune/扩展）。
 - **过期清理**：提供 `Empty(expired_only=true)`，未实现后台定时 sweep worker 与批量
   时间预算。
-- **未在范围**：统一跨域 TrashService、S3/File 清理、worktree/inbound webhook、
-  edge/cmd 路由装配、RBAC、定时任务。
+- **未在范围**：S3/File 清理、worktree/inbound webhook 外部副作用、RBAC 定时任务；统一跨域 TrashService 与 edge/cmd 装配已由 LOBE-824 补齐（见 §18）。
 
 ### 9.5 真实 PG 测试
 
@@ -1167,7 +1160,7 @@ make gen-check
 
 缺口：sections/message files 列表未分页；jobs 仅持久化状态不执行/不 claim/不调度 worker；
 audit 无外部分发/导出；credential 值本身不入库（仅 grant 元数据）；member/agent grant
-schema 无 expiry 列；统一跨域 TrashService 未注册 channel 子表；edge/cmd 未挂载新服务。
+schema 无 expiry 列；统一跨域 TrashService 仍延后 channel/channelThread 子表；服务已由 `internal/edge/assembly/runtime.go` 挂载。
 
 ## 12. Meeting 持久化（L3 conversation 域 H，LOBE-788）
 
@@ -1238,7 +1231,7 @@ keywords JSONB 默认 `[]`）；无新迁移。
 | `TestMeetingStoreMinutesSaveUpdateVersionListDelete` | minutes 校验（chapters/decisions/action items/keywords/summary/model/doc/cited segment 越域）、Save 新建/局部 patch 保留/清空字段与列表、document 可见性（越域/软删/agentShare）、Update 乐观并发（成功/陈旧冲突/空 patch/缺失/越域）、Get/List 过滤分页隔离、Delete 幂等与 meeting 保留 |
 
 缺口：音频文件对象存储/URL/删除回收、restricted knowledge base 守卫、真实转写/纪要生成、
-外部会议平台、实时推送、日历邀请、edge/cmd 装配与统一跨域 TrashService 未实现；minutes
+外部会议平台、实时推送、日历邀请未实现；服务已由 `internal/edge/assembly/runtime.go` 挂载，meeting 类型暂未纳入统一跨域 TrashService；minutes
 引用 segment 归属与 document 可见性为原生加固；speaker/segment/minutes 列表分页为原生扩展。
 
 ## 13. Contacts / ContactRequests / Tags / EmojiPacks 持久化（L3 conversation 域 I，LOBE-792）

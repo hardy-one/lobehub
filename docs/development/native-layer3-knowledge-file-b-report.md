@@ -1,3 +1,5 @@
+> **历史快照**：本文记录 LOBE-754 交付当时的 File 写路径与装配状态；当前 knowledge 域 10/10 服务（含 FileService、UploadService）均已由 `internal/edge/assembly/runtime.go` 挂载。当前状态请以 `internal/domain/knowledge/api/README.md` 与 `internal/edge/assembly/README.md` 为准；历史门禁证据与数字保持原样。
+
 # L3 knowledge 文件域 B 交付报告（LOBE-754）
 
 ## 1. 基线与交付标识

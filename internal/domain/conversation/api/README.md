@@ -80,7 +80,7 @@ present 空对象）；`editor_data` 映射为 `google.protobuf.Value`。
   `IncludeShareVisitor` 不暴露，始终 false。
 - 实测 `X-User-Id` / `X-Workspace-Id` 请求头对 handler 无影响；跨用户/跨 workspace
   访问统一 `NotFound` 或空结果，不泄露存在性。
-- 挂载方式（edge 路由后续接入）：
+- 当前已由 `internal/edge/assembly/runtime.go` 挂载到 edge ConnectRPC 路由；独立挂载方式示例：
 
 ```go
 mux := http.NewServeMux()
@@ -138,24 +138,12 @@ make gen-check
 
 ## 6. 差异与缺口（不在 L3-32 范围）
 
-- **其它 conversation 资源**：Message（§7）、Thread 与 TopicShare（§8）已交付；仍缺
-  TopicDocument / TopicGoal / TopicComment / TopicAnalysis 等 base 表与 RPC，后续任务接入。
-- **基线 TopicService 未暴露的 RPC**：契约盘点中的 `BatchMoveTopics`、`CloneTopic`、
-  `ForkTopic`、`BranchTopicAtMessage`、`CountTopics`、`HasTopicFiles`、`HasTopics`、
-  `ImportTopic`、`ImportHeteroSessions`、`GetHeteroSessionImportStatus`、`GetMaxTaskDuration`、
-  `SearchTopics`、`QueryTopics`、`RecentTopics`、`RankTopics`、`SettleRunningOperation`、
-  `UpdateTopicModel`、`CancelRateLimitContinuation`、worktree 相关 RPC 与
-  `GetTopicContext`/`GetTopicTranscript`：对应 store 能力尚未实现（见
-  `store/README.md` §4），本层不发明字段/RPC。
-- **回收站编排缺口**：软删只写 `topics` 行，不写 `trash_items` 注册表、不执行
-  `TrashService` 的 cascade 注册/`removeFiles`/worktree 清理/inbound webhook 清理/purge
-  时间预算与 restore 冲突重试；`RestoreTopics`/`PurgeTopics` 直接按 `trashScope` 操作
-  `topics` 行。`SoftDeleteByAgentID` 的 inbox/legacy 分支与 `SoftDeleteByParents`、
-  `BatchDeleteIncludingTrashed` store 未实现，因此无对应 RPC。
-- **权限层缺口**：handler 不校验 workspace 成员资格/RBAC/角色；`TopicBulkScope=WORKSPACE`
+- **其它 conversation 资源**：Message（§7）、Thread 与 TopicShare（§8）、TopicComment 与 TopicDocument（§9）、TrashService（§10 与 §18）、Channel/ChannelOps/Meeting/Contact 系列（§11–§17）均已交付并挂载；`TopicGoal` 仍未实现，`TopicAnalysis` 已交付 store/app（无基线 ConnectRPC）。
+- **基线 TopicService RPC（后续已交付）**：`BatchMoveTopics`、`CloneTopic`、`ForkTopic`、`BranchTopicAtMessage`、`CountTopics`、`HasTopicFiles`、`HasTopics`、`ImportTopic`、`GetMaxTaskDuration`、`SearchTopics`、`QueryTopics`、`RecentTopics`、`RankTopics`、`SettleRunningOperation`、`UpdateTopicModel`、`CancelRateLimitContinuation`、worktree 相关 RPC 与 `GetTopicContext`/`GetTopicTranscript` 已在 LOBE-798/813 交付（见 §15/§16）；仅 `ImportHeteroSessions` / `GetHeteroSessionImportStatus`（依赖 hetero session runtime）尚未实现。
+- **回收站编排**：LOBE-764 引入 conversation `TrashService` 与 `trash_items` 注册/恢复/purge，LOBE-824 已补齐统一跨域 TrashService（agent/knowledge/document/file/knowledgeBase）与 workspace owner/admin RBAC、meta.private 快照（见 §18）；仍缺后台定时过期清理 worker/时间预算、S3 文件清理。`SoftDeleteByAgentID` 的 inbox/legacy 分支与 `SoftDeleteByParents` 仍未实现。
+- **权限层缺口**：ConversationService 多数 RPC 仍不校验 workspace 成员资格/RBAC/角色（LOBE-813 已为 `GetTopicContext` 增加 workspace 资源权限与 restricted KB 守卫）；`TopicBulkScope=WORKSPACE`
   依赖上层 owner-role guard（基线 `shouldRestrictBulkDeleteToCreator` /
-  `assertWorkspaceRowManageable`），当前无该角色数据时显式传入即可扩大范围，默认 OWN 为安全
-  保守值。workspace 行删除/更新对队友 public 行的 `ownership` 语义沿用 store/基线模型层，
+  `assertWorkspaceRowManageable`），当前无该角色数据时显式传入即可扩大范围，默认 OWN 为安全保守值。workspace 行删除/更新对队友 public 行的 `ownership` 语义沿用 store/基线模型层，
   路由层角色限制未复制。share visitor 永远排除，无 `IncludeShareVisitor` opt-in。
 - **写入差异**：`CreateTopic`/`UpdateTopic` 直接接受 store 支撑的字段，不执行基线
   `resolveContextWithAgentId` 的 agent/session 双向解析、`assertCanUseConversationTargets`/
@@ -177,8 +165,7 @@ make gen-check
   仅在 API 层强制（store 允许更大）。
 - **枚举严格映射**：读取到库中不在 `TopicStatus`/`TopicVisibility` 已知集合内的值时响应映射
   失败 → 通用 `Internal`；写入枚举由 handler 与 store 双重校验。
-- **未挂载 edge**：尚未在 edge Connect mux/AuthN 链路上挂载本服务，也未接入 API key scope/
-  限流/tracing 中间件。
+- **已挂载 edge**：本服务已由 `internal/edge/assembly/runtime.go` 挂载，API key scope、限流与 tracing 中间件由 `internal/edge/middleware` 与 assembly 统一执行。
 
 
 ## 7. Message ConnectRPC（L3 conversation Message 粗粒度）
@@ -331,7 +318,7 @@ GetMessages 返回 Message 行 + relations 而非旧 UIChatMessage 形状。
   （当前 RPC 需已验证 actor；app 层 `CanAccessTopicShare` 支持空 caller）、
   `findByShareId` 的 agent/group 头像名称与成员装配、审计日志、agent publish 限制、
   workspace 成员/角色 RBAC、Thread `queryByTopicId` subagent metrics / onboarding /
-  `agent_operations` 过滤、CAS 运行状态方法、trash/worktree/实时编辑锁/edge 装配。
+  `agent_operations` 过滤、CAS 运行状态方法、实时编辑锁；trash/worktree 已由 LOBE-798/824 补齐，edge 装配已由 `internal/edge/assembly/runtime.go` 完成。
 
 
 ## 9. TopicComment + TopicDocument ConnectRPC（L3 conversation 域 D 粗粒度）
@@ -399,7 +386,7 @@ GetMessages 返回 Message 行 + relations 而非旧 UIChatMessage 形状。
   缺失/隐藏/trashed/agentShare/跨 workspace/private/visitor 过滤、文档翻 private 从
   队友列表消失、类型等价过滤（markdown/note/report/plan）、反向 topic 列表、解挂幂等
   与隐藏文档返回 0、topic/document 删除级联、伪造头无效。
-- 缺口：未挂载 edge ConnectRPC server 路由/中间件/cmd 装配；无 workspace 成员/RBAC
+- 缺口：服务已由 `internal/edge/assembly/runtime.go` 挂载；无 workspace 成员/RBAC
   校验与 owner 审核删除入口（`ModerateRemove` 尚未接 RPC）；`RestoreTopicComment`
   以“记录 moderator 本人”替代基线 RBAC restore scope；未实现 `WatchEvents` 流式事件、
   mention 通知投递、文档去重创建（`findVerbatimTwin`）、agentShare 访问作用域与文档
@@ -440,7 +427,7 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   请求体无 user/workspace 字段，`X-User-Id`/`X-Workspace-Id` 伪造头无效。
 - personal scope 仅本人 personal roots；workspace scope 仅该 workspace 内由 caller
   按下删除的 roots（`deleted_by_user_id` 匹配 caller）；队友/其它 workspace/personal
-  访问一律 NotFound 或空结果，不泄露存在性。无 workspace owner/admin 跨成员管理。
+  访问一律 NotFound 或空结果，不泄露存在性。本交付当时无 workspace owner/admin 跨成员管理；LOBE-824 已为统一 TrashService 补齐 owner/admin public root 管理与 `meta.private` 快照。
 - 错误映射：`ErrTrashItemNotFound` → NotFound `"trash item not found"`；
   `ErrTrashParentTrashed` → FailedPrecondition `"parent resource is in the recycle bin"`；
   `ErrTrashPurgeBlocked` → FailedPrecondition `"trash item cannot be purged yet"`；
@@ -462,10 +449,7 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   Thread/TopicComment/TopicDocument 批量入 bin、ConversationService 读取隐藏、逆序恢复、
   关联重建、同批 children+topic 的 FailedPrecondition 回滚与多轮依赖恢复、topic purge
   级联。
-- 缺口：未挂载 edge/`cmd/lobe-core`（本任务不改 cmd 装配）；无统一跨域 TrashService
-  （agent/knowledge roots 不在本 service 枚举/列表中）；无 workspace owner/admin RBAC、
-  无后台定时过期清理 worker/S3 清理；TopicComment 仅 moderation 路径可恢复；
-  TopicDocument 采用暂存行实现（非基线 junction 行为）。
+- 缺口：服务已由 `internal/edge/assembly/runtime.go` 挂载；统一跨域 TrashService 与 workspace owner/admin RBAC、`meta.private` 快照已由 LOBE-824 补齐（见 §18）；仍无后台定时过期清理 worker/S3 清理；TopicComment 仅 moderation 路径可恢复；TopicDocument 采用暂存行实现（非基线 junction 行为）。
 
 ## 11. ChannelService ConnectRPC（L3 conversation 域 F，LOBE-776）
 
@@ -525,7 +509,7 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   personal/workspace 隔离、direct 约束与缺失引用、消息 sequence/requestKey 冲突/编辑
   归属/删除、thread 创建/归档拦截/软删、reaction、pin 上限 5、favorite 快照/用户隔离、
   删除 root 级联与 purge 后 favorite 保留）。
-- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 `ChannelService`；无实时
+- 缺口（不在本轮范围）：`ChannelService` 已由 `internal/edge/assembly/runtime.go` 挂载；无实时
   WebSocket/SSE 推送、gateway 连接、`channel_jobs` 路由执行、`channel_sections`/
   `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
   AgentRuntime；未实现 Agent 身份发消息/回复、workspace 成员/RBAC 校验、统一跨域
@@ -583,7 +567,7 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
 - `channel_ops_jobs_audit_pg_test.go`：真实 PG 驱动 job 创建/引用校验/delivery 冲突/
   列表过滤分页/状态迁移与终态/权限/取消幂等；audit 追加权限/默认 details/过滤分页/
   非成员隔离。
-- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 `ChannelOpsService`；无 job 真实
+- 缺口（不在本轮范围）：`ChannelOpsService` 已由 `internal/edge/assembly/runtime.go` 挂载；无 job 真实
   执行/worker/claim 调度、实时推送、文件对象存储/解析、Webhook 回调、审计外部导出、
   AgentRuntime；sections/message files 列表无分页；member/agent grant schema 无 expiry；
   未接入统一跨域 TrashService。
@@ -641,7 +625,7 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   校验/自动 speaker/append 幂等与批内覆盖/列表过滤分页/更新清 speaker/越域 speaker/删除
   speaker FK SET NULL/删除 segment；minutes 校验/文档与 cited segment 越域/Save 局部 patch/
   清空字段/Update CAS 与 Aborted/列表过滤分页/Delete 幂等。
-- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 MeetingService；无真实音视频采集/
+- 缺口（不在本轮范围）：`MeetingService` 已由 `internal/edge/assembly/runtime.go` 挂载；无真实音视频采集/
   转写/AI 纪要生成、外部会议平台集成、实时推送、日历邀请、音频对象存储/URL 与文件清理、
   restricted knowledge base 守卫；minutes 引用 segment 归属与 document 可见性为原生加固；
   未接入统一跨域 TrashService。
@@ -710,7 +694,7 @@ InvalidArgument；nil DB/未知错误 → 固定 Internal `"internal error"`；�
     伪造 `X-User-Id`/`X-Workspace-Id` 头无效。
 - 真实 PG 临时库沿用 `lobe_native_conversation_api_*` harness，结束 DROP 并查残留，
   不触碰 `lobechat_test_hl`，`-p 1` 运行。
-- 缺口（不在本轮范围）：未挂载 edge/`cmd/lobe-core`；无通知/推送/实时好友状态/外部 IM
+- 缺口（不在本轮范围）：conversation 域 9/9 服务已由 `internal/edge/assembly/runtime.go` 挂载；无通知/推送/实时好友状态/外部 IM
   同步、无 `openContactConversation` 触发、无 workspace RBAC/external 角色聚合、无
   ContactUserProfile/ContactAgentProfile 扩展视图、无 agent share link 解析、无 emoji pack/
   custom emoji 创建编辑、图片上传/对象存储/头像处理、`listPeople`/`search`/`relationTo`/
@@ -785,8 +769,8 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
   - `TestTopicHandlerUnauthenticatedAndAnonymous` / `TestTopicHandlerNilDBReturnsGenericInternal`
     已覆盖新增 RPC（`IssueWorktreeReceipt` 在 nil DB 下保持通用 Internal；`GetTopicTranscriptOperation`
     单独在 operation 测试覆盖）。
-- 缺口：未挂载 edge/`cmd/lobe-core`；`GetTopicTranscriptOperation` 的 internal token
-  认证链由 edge middleware 装配；workspace RBAC/agent 可见性/restricted KB 守卫未加；
+- 缺口：服务已由 `internal/edge/assembly/runtime.go` 挂载；`GetTopicTranscriptOperation` 的 internal token
+  认证链由 edge middleware 装配（当前 runtime.go 尚未接入 `HeteroOperationVerifier`）；workspace RBAC/agent 可见性与 restricted KB 守卫由 LOBE-813 为 `GetTopicContext` 补齐；
   worktree 设备 gateway 执行未接入（同 store §14.3）；`topic_analyses` 无 ConnectRPC。
 
 
@@ -843,9 +827,8 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
   file 引用均 PermissionDenied，creator 可读）；
   `TestBatchMoveTopicsGoalHandoffRPCWithRealPG`（moved_goal_ids 与 goal agent 更新）。
 - store 测试见 `store/README.md` §15.4。
-- 缺口：未挂载 edge/`cmd/lobe-core` 新 RPC 之外的统一权限中间件；`GetTopicTranscript`
-  仍保持既有 scoped-store 行为（本轮只对 `GetTopicContext` 增加守卫）；FTS candidate
-  prefilter 依赖非 pg_search provider 外部仓储，仍延后。
+- 缺口：服务已由 `internal/edge/assembly/runtime.go` 挂载；统一权限中间件仅在 edge scope/限流层，业务 RPC 细粒度权限仍待补齐；`GetTopicTranscript`
+  仍保持既有 scoped-store 行为（本轮只对 `GetTopicContext` 增加守卫）；FTS 外部仓储回退仍延后。
 
 
 ## 17. Contacts 关系聚合与 workspace external ConnectRPC（LOBE-818）
@@ -894,7 +877,7 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
   删除、workspace 邀请从个人空间接受、external 隔离、Agent share 解析、错误码与
   Unauthenticated/Internal 路径；`contact_api_test.go` 既有测试适配 workspace 成员与
   双向语义后回归通过。
-- 缺口（不在本轮范围）：未挂载 edge/`cmd/lobe-core`；未实现通知/推送/实时好友状态/外部
+- 缺口（不在本轮范围）：服务已由 `internal/edge/assembly/runtime.go` 挂载；未实现通知/推送/实时好友状态/外部
   IM 同步/`openContactConversation`/contact card 与 Channel card 校验、workspace RBAC 新
   体系、emoji pack/custom emoji 写入与对象存储、统一跨域 TrashService。
 

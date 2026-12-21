@@ -14,6 +14,12 @@
   connector/tool-set 解析、configurable connectors 与 metadata guard）。
 - 第五批（域 F）：`AgentMailService`（`agent_mails` 的幂等记录、查询/分页过滤、thread、
   mailbox 计数、accessed_at 已读回执与硬删；依赖 `agent_accounts` / `signals` 作用域校验）。
+- 独立 MCP 包（LOBE-796）：`internal/domain/integration/mcp`（含无 I/O `mcp/core`）交付
+  Go 原生 MCP JSON-RPC 2.0 客户端（协议版本协商、`tools/list`、`tools/call` 与结果内容
+  映射）、Streamable HTTP / 旧版 SSE / stdio 帧传输抽象与 `DeviceStdioRelay` 预留接口，
+  以及 Elicitation 挂起/恢复状态机（现代 `input_required`、旧版 `elicitation/create`、
+  `-32042` URL）、可注入 `ElicitationStore` + 内存实现、统一错误分类与脱敏。不改既有
+  Connector RPC / proto / `gen/` / 数据库迁移；详见 `mcp/README.md`。
 
 ## 基线与范围
 
@@ -86,6 +92,7 @@
 | `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
+| `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
@@ -324,6 +331,9 @@ make gen-check
 `lobe_native_integration_api_*` 临时库并迁移全部 Goose migrations，结束后删除并
 检查残留；不会触碰 `lobechat_test_hl`。
 
+MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与本地
+`httptest` HTTP/SSE 服务，不依赖外网或 PostgreSQL。
+
 ## 差异与缺口
 
 - 不实现 gateway 长连接 / RPC 隧道、真实设备命令执行、并发本地执行器与远程
@@ -334,6 +344,10 @@ make gen-check
 - 不实现 OAuth/OIDC 授权与回调 HTTP 路由、真实外部 token exchange/refresh 调度与
   外部 MCP 工具列表拉取：域 D 只接收“已完成授权/刷新”的结果并持久化加密账户与工具
   元数据，不做远端网络调用或后台同步 worker。
+- MCP 包不实现真实 OAuth、真实 `lobe-gateway` 路由/设备隧道、远程设备 Stdio 进程
+  管理、MCP Apps UI 渲染、Composio 或 Redis/PG 版 Elicitation 持久化；`DeviceStdioRelay`
+  仅为预留接口，`ElicitationStore` 提供内存实现与清晰可注入接口。详见
+  `mcp/README.md`。
 - 不实现 Composio 账号/工具执行、MCP 远程连接/工具调用；也不实现
   `connectorEval`（数据集隔离与 eval tool 模型）与 agent 绑定/挂载写路径
   （`bindAgent` / `copyToAgent` / `mountToAgent` 的复制工具行、解绑与 agent 编辑权限）。

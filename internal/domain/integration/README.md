@@ -1,6 +1,6 @@
-# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail（L3 integration 域 A/B/C/D/F）
+# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools（L3 integration 域 A/B/C/D/F + ToolRegistry）
 
-本目录交付 native integration 限界上下文的五批基础能力：
+本目录交付 native integration 限界上下文的六批基础能力（第六批为工具注册与首批 Tier 1 工具）：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -14,6 +14,13 @@
   connector/tool-set 解析、configurable connectors 与 metadata guard）。
 - 第五批（域 F）：`AgentMailService`（`agent_mails` 的幂等记录、查询/分页过滤、thread、
   mailbox 计数、accessed_at 已读回执与硬删；依赖 `agent_accounts` / `signals` 作用域校验）。
+- 第六批（ToolRegistry + 首批 Tier 1 工具）：`internal/domain/integration/tools`
+  实现统一 `ToolRegistry`（Manifest / JSON Schema 校验 / 权限 / InterventionPolicy /
+  错误分类脱敏 / actor·workspace scope 透传）与 `lobe-calculator`、
+  `lobe-knowledge-base`、`lobe-user-memory`、`lobe-message`、`lobe-task`、
+  `builtin-goal`（alias `lobe-goal`）六个进程内 Go 工具；执行器只依赖本包定义并注入的
+  领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。详见 `tools/README.md` 与
+  `BUILTIN_TOOLS_L_DELIVERY.md`。
 
 ## 基线与范围
 
@@ -25,6 +32,11 @@
   `packages/database/src/schemas/agentMail.ts`、`packages/types/src/agentMail.ts`、
   `apps/server/src/services/agentIdentity/**` 与 `db/schema.sql` 的 `public.agent_mails`
   （及其唯一索引 `agent_mails_account_provider_message_unique`）。
+- 工具交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-l`，
+  分支 `refactor/native-layer3-integration-tools-l`，从主线 `refactor/native-backend`
+  基线 SHA `b1258adbb883ad7c4c02cef0f00a926326dab012` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_L_DELIVERY.md`。对照
+  `packages/builtin-tool-{calculator,knowledge-base,memory,message,task,goal}`。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -86,6 +98,7 @@
 | `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
+| `tools/` | spec §6.5 `ToolRegistry` 与首批 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports、6 个工具的 manifest 与执行器（calculator / knowledge-base / memory / message / task / goal）。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
@@ -384,3 +397,7 @@ make gen-check
   `AgentInbox` mail join；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
   `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
+- `tools/` 只交付 registry 与六个 Tier 1 工具的 port-based 执行器/manifest；不提供真实
+  领域服务/PG 端口适配器，未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。
+  其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）
+  留待后续批次；详见 `tools/README.md`。

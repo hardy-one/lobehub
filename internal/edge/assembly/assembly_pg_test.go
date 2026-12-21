@@ -435,8 +435,12 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"knowledge.KnowledgeService", knowledgev1connect.KnowledgeServiceGetKnowledgeBaseProcedure},
 		{"knowledge.UserMemoryService", knowledgev1connect.UserMemoryServiceGetMemoryProcedure},
 		{"knowledge.ExpertiseService", knowledgev1connect.ExpertiseServiceGetDomainProcedure},
+		{"knowledge.FileService", knowledgev1connect.FileServiceListFilesProcedure},
 		{"integration.DeviceService", integrationv1connect.DeviceServiceListDevicesProcedure},
 		{"integration.ConnectorService", integrationv1connect.ConnectorServiceGetConnectorProcedure},
+		{"integration.ConnectorOAuthService", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure},
+		{"integration.ConnectorToolService", integrationv1connect.ConnectorToolServiceListConnectorToolsProcedure},
+		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
 		{"integration.InboundWebhookService", integrationv1connect.InboundWebhookServiceGetInboundWebhookProcedure},
 		{"integration.AgentBotProviderService", integrationv1connect.AgentBotProviderServiceListBotProvidersProcedure},
 		{"integration.SystemBotProviderService", integrationv1connect.SystemBotProviderServiceListSystemBotProvidersProcedure},
@@ -498,6 +502,26 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		)
 		if resp.StatusCode != http.StatusNotFound {
 			t.Fatalf("unknown service status = %d, want 404", resp.StatusCode)
+		}
+	})
+
+	t.Run("placeholder and internal services stay unmounted", func(t *testing.T) {
+		for _, procedure := range []string{
+			"/lobehub.v1.integration.IntegrationService/Ping",
+			"/lobehub.v1.model.ModelService/Ping",
+			"/lobehub.internal.v1.WorkerService/Ping",
+		} {
+			resp, _ := doRequest(
+				t,
+				client,
+				http.MethodPost,
+				server.URL+procedure,
+				[]byte("{}"),
+				connectJSONHeaders(nil),
+			)
+			if resp.StatusCode != http.StatusNotFound {
+				t.Fatalf("%s status = %d, want 404", procedure, resp.StatusCode)
+			}
 		}
 	})
 
@@ -565,7 +589,21 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 	); err != nil {
 		t.Fatalf("insert test api key: %v", err)
 	}
-
+	const connectorID = "00000000-0000-0000-0000-000000007630"
+	if _, err := testDB.ExecContext(ctx, "DELETE FROM user_connectors WHERE id = $1::uuid", connectorID); err != nil {
+		t.Fatalf("delete stale test connector: %v", err)
+	}
+	if _, err := testDB.ExecContext(
+		ctx,
+		`INSERT INTO user_connectors (id, user_id, identifier, name, source_type, status, visibility)
+		 VALUES ($1::uuid, $2, $3, $4, 'custom', 'disconnected', 'public')`,
+		connectorID,
+		userID,
+		"edge-assembly-connector",
+		"Edge Assembly Connector",
+	); err != nil {
+		t.Fatalf("insert test connector: %v", err)
+	}
 	cfg := loadTestConfig(t, nil)
 	runtime, _ := newTestRuntime(t, cfg)
 	server := httptest.NewServer(runtime.Handler())
@@ -631,7 +669,31 @@ func TestRuntimeAuthenticatedAPIKeyRequest(t *testing.T) {
 	if !json.Valid(body) {
 		t.Fatalf("authenticated PluginService.ListInstalledPlugins response is not JSON: %s", body)
 	}
-
+	for _, request := range []struct {
+		name      string
+		procedure string
+		body      string
+	}{
+		{"FileService.ListFiles", knowledgev1connect.FileServiceListFilesProcedure, "{}"},
+		{"ConnectorOAuthService.ListConnectorLinks", integrationv1connect.ConnectorOAuthServiceListConnectorLinksProcedure, fmt.Sprintf(`{"connectorId":%q}`, connectorID)},
+		{"ConnectorToolService.QueryConnectorTools", integrationv1connect.ConnectorToolServiceQueryConnectorToolsProcedure, "{}"},
+		{"ConnectorScopeService.ListConfigurableConnectors", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure, "{}"},
+	} {
+		resp, body = doRequest(
+			t,
+			client,
+			http.MethodPost,
+			server.URL+request.procedure,
+			[]byte(request.body),
+			connectJSONHeaders(map[string]string{"X-API-Key": key}),
+		)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("authenticated %s status = %d, want 200; body=%s", request.name, resp.StatusCode, body)
+		}
+		if !json.Valid(body) {
+			t.Fatalf("authenticated %s response is not JSON: %s", request.name, body)
+		}
+	}
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		var lastUsed sql.NullTime

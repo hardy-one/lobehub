@@ -208,6 +208,40 @@ func TestBuiltinRegistryManifests(t *testing.T) {
 	}
 }
 
+func TestBuiltinRegistryIncludesAllBatches(t *testing.T) {
+	deps := stubBuiltinDeps()
+	deps.UI = uiBuiltinDependencies()
+	tier2, _, _, _, _ := tier2TestDeps()
+	deps.Tier2 = &tier2
+
+	registry, err := NewBuiltinRegistry(deps)
+	if err != nil {
+		t.Fatalf("NewBuiltinRegistry: %v", err)
+	}
+	want := append([]string{}, BuiltinIdentifiers()...)
+	want = append(want, UIBuiltinIdentifiers()...)
+	want = append(want, Tier2Identifiers()...)
+	sort.Strings(want)
+	got := registry.Identifiers()
+	if len(got) != 47 || len(want) != 47 {
+		t.Fatalf("identifiers = %d (%v), want 47 (%v)", len(got), got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("identifiers = %v, want %v", got, want)
+		}
+	}
+	for _, alias := range []string{
+		LegacyGoalIdentifier,
+		LegacySkillsIdentifier,
+		LegacyDashboardIdentifier,
+	} {
+		if !registry.Has(alias) {
+			t.Fatalf("legacy alias %s is not registered", alias)
+		}
+	}
+}
+
 func TestBuiltinRegistryExecuteCalculatorThroughRegistry(t *testing.T) {
 	registry, err := NewBuiltinRegistry(stubBuiltinDeps())
 	if err != nil {

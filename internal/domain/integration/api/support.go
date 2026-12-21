@@ -13,6 +13,7 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/store"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
 func resolveActor(ctx context.Context) (*kernel.ActorContext, error) {
@@ -32,9 +33,11 @@ func appActor(actor *kernel.ActorContext) app.Actor {
 }
 
 type handlerConfig struct {
-	clock  func() time.Time
-	cipher integration.SecretCipher
-	tokens integration.TokenGenerator
+	clock      func() time.Time
+	cipher     integration.SecretCipher
+	tokens     integration.TokenGenerator
+	ssrfConfig *ssrf.Config
+	mcpTimeout time.Duration
 }
 
 // HandlerOption configures the integration ConnectRPC handlers.
@@ -62,6 +65,24 @@ func WithSecretCipher(cipher integration.SecretCipher) HandlerOption {
 func WithTokenGenerator(generator integration.TokenGenerator) HandlerOption {
 	return func(c *handlerConfig) {
 		c.tokens = generator
+	}
+}
+
+// WithMCPSSRFConfig overrides the SSRF policy used by remote MCP connector
+// operations. Tests use a loopback-only allow list for local fake servers.
+func WithMCPSSRFConfig(cfg ssrf.Config) HandlerOption {
+	return func(c *handlerConfig) {
+		copied := cfg
+		c.ssrfConfig = &copied
+	}
+}
+
+// WithMCPTimeout bounds one remote MCP connector operation.
+func WithMCPTimeout(timeout time.Duration) HandlerOption {
+	return func(c *handlerConfig) {
+		if timeout > 0 {
+			c.mcpTimeout = timeout
+		}
 	}
 }
 

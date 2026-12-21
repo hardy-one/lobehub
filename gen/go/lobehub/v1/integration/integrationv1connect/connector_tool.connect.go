@@ -54,6 +54,12 @@ const (
 	// ConnectorToolServiceResetConnectorToolPermissionsProcedure is the fully-qualified name of the
 	// ConnectorToolService's ResetConnectorToolPermissions RPC.
 	ConnectorToolServiceResetConnectorToolPermissionsProcedure = "/lobehub.v1.integration.ConnectorToolService/ResetConnectorToolPermissions"
+	// ConnectorToolServiceSyncRemoteConnectorToolsProcedure is the fully-qualified name of the
+	// ConnectorToolService's SyncRemoteConnectorTools RPC.
+	ConnectorToolServiceSyncRemoteConnectorToolsProcedure = "/lobehub.v1.integration.ConnectorToolService/SyncRemoteConnectorTools"
+	// ConnectorToolServiceCallConnectorToolProcedure is the fully-qualified name of the
+	// ConnectorToolService's CallConnectorTool RPC.
+	ConnectorToolServiceCallConnectorToolProcedure = "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool"
 )
 
 // ConnectorToolServiceClient is a client for the lobehub.v1.integration.ConnectorToolService
@@ -80,6 +86,14 @@ type ConnectorToolServiceClient interface {
 	UpdateConnectorToolPermission(context.Context, *connect.Request[integration.UpdateConnectorToolPermissionRequest]) (*connect.Response[integration.UpdateConnectorToolPermissionResponse], error)
 	// Resets every available tool of a visible connector back to auto.
 	ResetConnectorToolPermissions(context.Context, *connect.Request[integration.ResetConnectorToolPermissionsRequest]) (*connect.Response[integration.ResetConnectorToolPermissionsResponse], error)
+	// Connects to the connector's configured remote MCP server, lists its tools
+	// and synchronizes user_connector_tools metadata. Requests are validated
+	// against the SSRF policy and credentials are decrypted through the keyvault
+	// boundary; credentials never appear in responses or errors.
+	SyncRemoteConnectorTools(context.Context, *connect.Request[integration.SyncRemoteConnectorToolsRequest]) (*connect.Response[integration.SyncRemoteConnectorToolsResponse], error)
+	// Calls tools/call on the connector's configured remote MCP server for an
+	// already synchronized, callable tool and maps the MCP result or error.
+	CallConnectorTool(context.Context, *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error)
 }
 
 // NewConnectorToolServiceClient constructs a client for the
@@ -136,6 +150,18 @@ func NewConnectorToolServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(connectorToolServiceMethods.ByName("ResetConnectorToolPermissions")),
 			connect.WithClientOptions(opts...),
 		),
+		syncRemoteConnectorTools: connect.NewClient[integration.SyncRemoteConnectorToolsRequest, integration.SyncRemoteConnectorToolsResponse](
+			httpClient,
+			baseURL+ConnectorToolServiceSyncRemoteConnectorToolsProcedure,
+			connect.WithSchema(connectorToolServiceMethods.ByName("SyncRemoteConnectorTools")),
+			connect.WithClientOptions(opts...),
+		),
+		callConnectorTool: connect.NewClient[integration.CallConnectorToolRequest, integration.CallConnectorToolResponse](
+			httpClient,
+			baseURL+ConnectorToolServiceCallConnectorToolProcedure,
+			connect.WithSchema(connectorToolServiceMethods.ByName("CallConnectorTool")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -148,6 +174,8 @@ type connectorToolServiceClient struct {
 	deleteConnectorToolsNotIn     *connect.Client[integration.DeleteConnectorToolsNotInRequest, integration.DeleteConnectorToolsNotInResponse]
 	updateConnectorToolPermission *connect.Client[integration.UpdateConnectorToolPermissionRequest, integration.UpdateConnectorToolPermissionResponse]
 	resetConnectorToolPermissions *connect.Client[integration.ResetConnectorToolPermissionsRequest, integration.ResetConnectorToolPermissionsResponse]
+	syncRemoteConnectorTools      *connect.Client[integration.SyncRemoteConnectorToolsRequest, integration.SyncRemoteConnectorToolsResponse]
+	callConnectorTool             *connect.Client[integration.CallConnectorToolRequest, integration.CallConnectorToolResponse]
 }
 
 // ListConnectorTools calls lobehub.v1.integration.ConnectorToolService.ListConnectorTools.
@@ -188,6 +216,17 @@ func (c *connectorToolServiceClient) ResetConnectorToolPermissions(ctx context.C
 	return c.resetConnectorToolPermissions.CallUnary(ctx, req)
 }
 
+// SyncRemoteConnectorTools calls
+// lobehub.v1.integration.ConnectorToolService.SyncRemoteConnectorTools.
+func (c *connectorToolServiceClient) SyncRemoteConnectorTools(ctx context.Context, req *connect.Request[integration.SyncRemoteConnectorToolsRequest]) (*connect.Response[integration.SyncRemoteConnectorToolsResponse], error) {
+	return c.syncRemoteConnectorTools.CallUnary(ctx, req)
+}
+
+// CallConnectorTool calls lobehub.v1.integration.ConnectorToolService.CallConnectorTool.
+func (c *connectorToolServiceClient) CallConnectorTool(ctx context.Context, req *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error) {
+	return c.callConnectorTool.CallUnary(ctx, req)
+}
+
 // ConnectorToolServiceHandler is an implementation of the
 // lobehub.v1.integration.ConnectorToolService service.
 type ConnectorToolServiceHandler interface {
@@ -212,6 +251,14 @@ type ConnectorToolServiceHandler interface {
 	UpdateConnectorToolPermission(context.Context, *connect.Request[integration.UpdateConnectorToolPermissionRequest]) (*connect.Response[integration.UpdateConnectorToolPermissionResponse], error)
 	// Resets every available tool of a visible connector back to auto.
 	ResetConnectorToolPermissions(context.Context, *connect.Request[integration.ResetConnectorToolPermissionsRequest]) (*connect.Response[integration.ResetConnectorToolPermissionsResponse], error)
+	// Connects to the connector's configured remote MCP server, lists its tools
+	// and synchronizes user_connector_tools metadata. Requests are validated
+	// against the SSRF policy and credentials are decrypted through the keyvault
+	// boundary; credentials never appear in responses or errors.
+	SyncRemoteConnectorTools(context.Context, *connect.Request[integration.SyncRemoteConnectorToolsRequest]) (*connect.Response[integration.SyncRemoteConnectorToolsResponse], error)
+	// Calls tools/call on the connector's configured remote MCP server for an
+	// already synchronized, callable tool and maps the MCP result or error.
+	CallConnectorTool(context.Context, *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error)
 }
 
 // NewConnectorToolServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -263,6 +310,18 @@ func NewConnectorToolServiceHandler(svc ConnectorToolServiceHandler, opts ...con
 		connect.WithSchema(connectorToolServiceMethods.ByName("ResetConnectorToolPermissions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	connectorToolServiceSyncRemoteConnectorToolsHandler := connect.NewUnaryHandler(
+		ConnectorToolServiceSyncRemoteConnectorToolsProcedure,
+		svc.SyncRemoteConnectorTools,
+		connect.WithSchema(connectorToolServiceMethods.ByName("SyncRemoteConnectorTools")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectorToolServiceCallConnectorToolHandler := connect.NewUnaryHandler(
+		ConnectorToolServiceCallConnectorToolProcedure,
+		svc.CallConnectorTool,
+		connect.WithSchema(connectorToolServiceMethods.ByName("CallConnectorTool")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.integration.ConnectorToolService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConnectorToolServiceListConnectorToolsProcedure:
@@ -279,6 +338,10 @@ func NewConnectorToolServiceHandler(svc ConnectorToolServiceHandler, opts ...con
 			connectorToolServiceUpdateConnectorToolPermissionHandler.ServeHTTP(w, r)
 		case ConnectorToolServiceResetConnectorToolPermissionsProcedure:
 			connectorToolServiceResetConnectorToolPermissionsHandler.ServeHTTP(w, r)
+		case ConnectorToolServiceSyncRemoteConnectorToolsProcedure:
+			connectorToolServiceSyncRemoteConnectorToolsHandler.ServeHTTP(w, r)
+		case ConnectorToolServiceCallConnectorToolProcedure:
+			connectorToolServiceCallConnectorToolHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -314,4 +377,12 @@ func (UnimplementedConnectorToolServiceHandler) UpdateConnectorToolPermission(co
 
 func (UnimplementedConnectorToolServiceHandler) ResetConnectorToolPermissions(context.Context, *connect.Request[integration.ResetConnectorToolPermissionsRequest]) (*connect.Response[integration.ResetConnectorToolPermissionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.ResetConnectorToolPermissions is not implemented"))
+}
+
+func (UnimplementedConnectorToolServiceHandler) SyncRemoteConnectorTools(context.Context, *connect.Request[integration.SyncRemoteConnectorToolsRequest]) (*connect.Response[integration.SyncRemoteConnectorToolsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.SyncRemoteConnectorTools is not implemented"))
+}
+
+func (UnimplementedConnectorToolServiceHandler) CallConnectorTool(context.Context, *connect.Request[integration.CallConnectorToolRequest]) (*connect.Response[integration.CallConnectorToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.integration.ConnectorToolService.CallConnectorTool is not implemented"))
 }

@@ -266,6 +266,78 @@ func (s *ConnectorScopeStore) GetVisibleByID(ctx context.Context, id string) (*C
 	return rec, nil
 }
 
+// GetRunVisibleByID returns one connector row reachable by the run target
+// (agent-aware run scope plus agent-owned/mounted/free narrowing). Missing or
+// out-of-scope rows return ErrNotFound.
+func (s *ConnectorScopeStore) GetRunVisibleByID(
+	ctx context.Context,
+	target ConnectorRunTarget,
+	id string,
+) (*ConnectorRecord, error) {
+	if err := s.requireReady("get run visible connector", ctx); err != nil {
+		return nil, err
+	}
+	normalized, err := normalizeID(id)
+	if err != nil {
+		return nil, err
+	}
+	b := &queryBuilder{}
+	conditions := connectorRunScopeConditions(
+		b, "", s.userID, s.workspaceID, strings.TrimSpace(target.AgentID), strings.TrimSpace(target.TopicID),
+	)
+	conditions = append(conditions,
+		connectorAgentNarrowingConditions(b, "", strings.TrimSpace(target.AgentID))...,
+	)
+	conditions = append(conditions, "id = "+b.add(normalized)+"::uuid")
+	rec, err := scanConnector(s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM user_connectors WHERE %s LIMIT 1`,
+		connectorColumns, strings.Join(conditions, " AND ")),
+		b.args...,
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError("get run visible connector", ctx, err)
+	}
+	return rec, nil
+}
+
+// GetVisibleCredentialsCiphertext returns the encrypted credentials blob for
+// one visible connector row. The caller is responsible for decrypting it
+// through the keyvault port and must never project it into responses.
+func (s *ConnectorScopeStore) GetVisibleCredentialsCiphertext(
+	ctx context.Context,
+	id string,
+) (string, bool, error) {
+	if err := s.requireReady("get visible connector credentials", ctx); err != nil {
+		return "", false, err
+	}
+	normalized, err := normalizeID(id)
+	if err != nil {
+		return "", false, err
+	}
+	b := &queryBuilder{}
+	conditions := connectorAccessScopeConditions(b, "", s.userID, s.workspaceID)
+	conditions = append(conditions, "id = "+b.add(normalized)+"::uuid")
+	var ciphertext sql.NullString
+	err = s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT credentials FROM user_connectors WHERE %s LIMIT 1`,
+		strings.Join(conditions, " AND ")),
+		b.args...,
+	).Scan(&ciphertext)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, ErrNotFound
+	}
+	if err != nil {
+		return "", false, mapDBError("get visible connector credentials", ctx, err)
+	}
+	if !ciphertext.Valid || ciphertext.String == "" {
+		return "", false, nil
+	}
+	return ciphertext.String, true, nil
+}
+
 // UpdateVisibleStatus updates the connection status of one visible connector
 // row (base or agent-owned) and returns its projection.
 func (s *ConnectorScopeStore) UpdateVisibleStatus(

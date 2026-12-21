@@ -6387,6 +6387,64 @@ pub mod connector_tool_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn sync_remote_connector_tools(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SyncRemoteConnectorToolsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SyncRemoteConnectorToolsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorToolService/SyncRemoteConnectorTools",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorToolService",
+                        "SyncRemoteConnectorTools",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn call_connector_tool(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CallConnectorToolRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CallConnectorToolResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.integration.ConnectorToolService",
+                        "CallConnectorTool",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -6449,6 +6507,20 @@ pub mod connector_tool_service_server {
             request: tonic::Request<super::ResetConnectorToolPermissionsRequest>,
         ) -> std::result::Result<
             tonic::Response<super::ResetConnectorToolPermissionsResponse>,
+            tonic::Status,
+        >;
+        async fn sync_remote_connector_tools(
+            &self,
+            request: tonic::Request<super::SyncRemoteConnectorToolsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SyncRemoteConnectorToolsResponse>,
+            tonic::Status,
+        >;
+        async fn call_connector_tool(
+            &self,
+            request: tonic::Request<super::CallConnectorToolRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CallConnectorToolResponse>,
             tonic::Status,
         >;
     }
@@ -6872,6 +6944,108 @@ pub mod connector_tool_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = ResetConnectorToolPermissionsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorToolService/SyncRemoteConnectorTools" => {
+                    #[allow(non_camel_case_types)]
+                    struct SyncRemoteConnectorToolsSvc<T: ConnectorToolService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ConnectorToolService,
+                    > tonic::server::UnaryService<super::SyncRemoteConnectorToolsRequest>
+                    for SyncRemoteConnectorToolsSvc<T> {
+                        type Response = super::SyncRemoteConnectorToolsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::SyncRemoteConnectorToolsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorToolService>::sync_remote_connector_tools(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SyncRemoteConnectorToolsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool" => {
+                    #[allow(non_camel_case_types)]
+                    struct CallConnectorToolSvc<T: ConnectorToolService>(pub Arc<T>);
+                    impl<
+                        T: ConnectorToolService,
+                    > tonic::server::UnaryService<super::CallConnectorToolRequest>
+                    for CallConnectorToolSvc<T> {
+                        type Response = super::CallConnectorToolResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CallConnectorToolRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConnectorToolService>::call_connector_tool(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CallConnectorToolSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

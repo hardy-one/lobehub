@@ -26,6 +26,8 @@ const (
 	ConnectorToolService_DeleteConnectorToolsNotIn_FullMethodName     = "/lobehub.v1.integration.ConnectorToolService/DeleteConnectorToolsNotIn"
 	ConnectorToolService_UpdateConnectorToolPermission_FullMethodName = "/lobehub.v1.integration.ConnectorToolService/UpdateConnectorToolPermission"
 	ConnectorToolService_ResetConnectorToolPermissions_FullMethodName = "/lobehub.v1.integration.ConnectorToolService/ResetConnectorToolPermissions"
+	ConnectorToolService_SyncRemoteConnectorTools_FullMethodName      = "/lobehub.v1.integration.ConnectorToolService/SyncRemoteConnectorTools"
+	ConnectorToolService_CallConnectorTool_FullMethodName             = "/lobehub.v1.integration.ConnectorToolService/CallConnectorTool"
 )
 
 // ConnectorToolServiceClient is the client API for ConnectorToolService service.
@@ -60,6 +62,14 @@ type ConnectorToolServiceClient interface {
 	UpdateConnectorToolPermission(ctx context.Context, in *UpdateConnectorToolPermissionRequest, opts ...grpc.CallOption) (*UpdateConnectorToolPermissionResponse, error)
 	// Resets every available tool of a visible connector back to auto.
 	ResetConnectorToolPermissions(ctx context.Context, in *ResetConnectorToolPermissionsRequest, opts ...grpc.CallOption) (*ResetConnectorToolPermissionsResponse, error)
+	// Connects to the connector's configured remote MCP server, lists its tools
+	// and synchronizes user_connector_tools metadata. Requests are validated
+	// against the SSRF policy and credentials are decrypted through the keyvault
+	// boundary; credentials never appear in responses or errors.
+	SyncRemoteConnectorTools(ctx context.Context, in *SyncRemoteConnectorToolsRequest, opts ...grpc.CallOption) (*SyncRemoteConnectorToolsResponse, error)
+	// Calls tools/call on the connector's configured remote MCP server for an
+	// already synchronized, callable tool and maps the MCP result or error.
+	CallConnectorTool(ctx context.Context, in *CallConnectorToolRequest, opts ...grpc.CallOption) (*CallConnectorToolResponse, error)
 }
 
 type connectorToolServiceClient struct {
@@ -140,6 +150,26 @@ func (c *connectorToolServiceClient) ResetConnectorToolPermissions(ctx context.C
 	return out, nil
 }
 
+func (c *connectorToolServiceClient) SyncRemoteConnectorTools(ctx context.Context, in *SyncRemoteConnectorToolsRequest, opts ...grpc.CallOption) (*SyncRemoteConnectorToolsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncRemoteConnectorToolsResponse)
+	err := c.cc.Invoke(ctx, ConnectorToolService_SyncRemoteConnectorTools_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorToolServiceClient) CallConnectorTool(ctx context.Context, in *CallConnectorToolRequest, opts ...grpc.CallOption) (*CallConnectorToolResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CallConnectorToolResponse)
+	err := c.cc.Invoke(ctx, ConnectorToolService_CallConnectorTool_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConnectorToolServiceServer is the server API for ConnectorToolService service.
 // All implementations must embed UnimplementedConnectorToolServiceServer
 // for forward compatibility.
@@ -172,6 +202,14 @@ type ConnectorToolServiceServer interface {
 	UpdateConnectorToolPermission(context.Context, *UpdateConnectorToolPermissionRequest) (*UpdateConnectorToolPermissionResponse, error)
 	// Resets every available tool of a visible connector back to auto.
 	ResetConnectorToolPermissions(context.Context, *ResetConnectorToolPermissionsRequest) (*ResetConnectorToolPermissionsResponse, error)
+	// Connects to the connector's configured remote MCP server, lists its tools
+	// and synchronizes user_connector_tools metadata. Requests are validated
+	// against the SSRF policy and credentials are decrypted through the keyvault
+	// boundary; credentials never appear in responses or errors.
+	SyncRemoteConnectorTools(context.Context, *SyncRemoteConnectorToolsRequest) (*SyncRemoteConnectorToolsResponse, error)
+	// Calls tools/call on the connector's configured remote MCP server for an
+	// already synchronized, callable tool and maps the MCP result or error.
+	CallConnectorTool(context.Context, *CallConnectorToolRequest) (*CallConnectorToolResponse, error)
 	mustEmbedUnimplementedConnectorToolServiceServer()
 }
 
@@ -202,6 +240,12 @@ func (UnimplementedConnectorToolServiceServer) UpdateConnectorToolPermission(con
 }
 func (UnimplementedConnectorToolServiceServer) ResetConnectorToolPermissions(context.Context, *ResetConnectorToolPermissionsRequest) (*ResetConnectorToolPermissionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResetConnectorToolPermissions not implemented")
+}
+func (UnimplementedConnectorToolServiceServer) SyncRemoteConnectorTools(context.Context, *SyncRemoteConnectorToolsRequest) (*SyncRemoteConnectorToolsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncRemoteConnectorTools not implemented")
+}
+func (UnimplementedConnectorToolServiceServer) CallConnectorTool(context.Context, *CallConnectorToolRequest) (*CallConnectorToolResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CallConnectorTool not implemented")
 }
 func (UnimplementedConnectorToolServiceServer) mustEmbedUnimplementedConnectorToolServiceServer() {}
 func (UnimplementedConnectorToolServiceServer) testEmbeddedByValue()                              {}
@@ -350,6 +394,42 @@ func _ConnectorToolService_ResetConnectorToolPermissions_Handler(srv interface{}
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConnectorToolService_SyncRemoteConnectorTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncRemoteConnectorToolsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorToolServiceServer).SyncRemoteConnectorTools(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorToolService_SyncRemoteConnectorTools_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorToolServiceServer).SyncRemoteConnectorTools(ctx, req.(*SyncRemoteConnectorToolsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorToolService_CallConnectorTool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CallConnectorToolRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorToolServiceServer).CallConnectorTool(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorToolService_CallConnectorTool_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorToolServiceServer).CallConnectorTool(ctx, req.(*CallConnectorToolRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConnectorToolService_ServiceDesc is the grpc.ServiceDesc for ConnectorToolService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -384,6 +464,14 @@ var ConnectorToolService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResetConnectorToolPermissions",
 			Handler:    _ConnectorToolService_ResetConnectorToolPermissions_Handler,
+		},
+		{
+			MethodName: "SyncRemoteConnectorTools",
+			Handler:    _ConnectorToolService_SyncRemoteConnectorTools_Handler,
+		},
+		{
+			MethodName: "CallConnectorTool",
+			Handler:    _ConnectorToolService_CallConnectorTool_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

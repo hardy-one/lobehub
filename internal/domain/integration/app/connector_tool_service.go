@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/integration"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/store"
+	"github.com/hardy-one/lobehub-native/internal/platform/ssrf"
 )
 
 // ConnectorToolServiceOption customizes a ConnectorToolService.
@@ -36,11 +38,15 @@ type SyncConnectorToolInput struct {
 	Metadata          map[string]any
 }
 
-// ConnectorToolService implements user_connector_tools metadata operations.
+// ConnectorToolService implements user_connector_tools metadata operations
+// and remote MCP tool sync/call over configured HTTP connectors.
 type ConnectorToolService struct {
-	db      *sql.DB
-	members *store.MembershipStore
-	now     func() time.Time
+	db         *sql.DB
+	members    *store.MembershipStore
+	cipher     integration.SecretCipher
+	ssrfConfig *ssrf.Config
+	mcpTimeout time.Duration
+	now        func() time.Time
 }
 
 // NewConnectorToolService creates the connector tool service.
@@ -192,6 +198,19 @@ func (s *ConnectorToolService) SyncConnectorTools(
 	if err != nil {
 		return 0, nil, nil, err
 	}
+	return s.syncToolCatalog(ctx, normalized, connector, inputs, replaceCatalog)
+}
+
+// syncToolCatalog validates manifest tool inputs, writes them through the
+// connector's own scope, marks the connector connected and returns the
+// visible catalog.
+func (s *ConnectorToolService) syncToolCatalog(
+	ctx context.Context,
+	actor Actor,
+	connector *store.ConnectorRecord,
+	inputs []SyncConnectorToolInput,
+	replaceCatalog bool,
+) (int, []*store.ConnectorToolRecord, *store.ConnectorRecord, error) {
 	storeInputs := make([]store.ConnectorToolInput, 0, len(inputs))
 	for _, input := range inputs {
 		if err := validateSyncConnectorTool(input); err != nil {
@@ -209,16 +228,17 @@ func (s *ConnectorToolService) SyncConnectorTools(
 			Metadata:          input.Metadata,
 		})
 	}
-	tools := s.toolStore(normalized)
+	tools := s.toolStoreForConnector(actor, connector)
 	if replaceCatalog {
-		err = tools.ReplaceCatalog(ctx, connector.ID, storeInputs)
+		if err := tools.ReplaceCatalog(ctx, connector.ID, storeInputs); err != nil {
+			return 0, nil, nil, mapStoreError("sync connector tools", err)
+		}
 	} else {
-		err = tools.UpsertMany(ctx, connector.ID, storeInputs)
+		if err := tools.UpsertMany(ctx, connector.ID, storeInputs); err != nil {
+			return 0, nil, nil, mapStoreError("sync connector tools", err)
+		}
 	}
-	if err != nil {
-		return 0, nil, nil, mapStoreError("sync connector tools", err)
-	}
-	updated, err := s.scopeStore(normalized).UpdateVisibleStatus(
+	updated, err := s.scopeStoreForConnector(actor, connector).UpdateVisibleStatus(
 		ctx, connector.ID, core.ConnectorStatusConnected,
 	)
 	if err != nil {

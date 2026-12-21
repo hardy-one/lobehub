@@ -18,6 +18,7 @@ import (
 	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
 	identityapi "github.com/hardy-one/lobehub-native/internal/domain/identity/api"
 	identityapp "github.com/hardy-one/lobehub-native/internal/domain/identity/app"
+	identitystore "github.com/hardy-one/lobehub-native/internal/domain/identity/store"
 	integration "github.com/hardy-one/lobehub-native/internal/domain/integration"
 	integrationapi "github.com/hardy-one/lobehub-native/internal/domain/integration/api"
 	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
@@ -393,6 +394,7 @@ func buildEdgeServer(
 		integrationapi.WithSecretCipher(cipher),
 	}
 	projectHandler := workspaceapi.NewProjectHandler(db, workspaceapp.WithClock(now))
+	projectOpsHandler := workspaceapi.NewProjectOpsHandler(db, workspaceapp.WithClock(now))
 	knowledgeBaseHandler := knowledgeapi.NewKnowledgeBaseHandler(db)
 
 	services := []edgeserver.ServiceFactory{
@@ -412,6 +414,14 @@ func buildEdgeServer(
 			db,
 			identityapp.WithOAuthHandoffClock(now),
 		)),
+		serviceFactory(identityapi.NewOauthServerHandler(
+			db,
+			identityapp.WithOAuthServerClock(now),
+			identityapp.WithOAuthServerHashSecrets(identitystore.HashSecrets{
+				Active:   cfg.keyVaultsSecret,
+				Fallback: cfg.keyVaultsFallbackSecret,
+			}),
+		)),
 		serviceFactory(identityapi.NewPushTokenHandler(
 			db,
 			identityapp.WithPushTokenClock(now),
@@ -426,15 +436,22 @@ func buildEdgeServer(
 		serviceFactory(agentapi.NewLabelHandler(db, agentapi.WithClock(now))),
 		serviceFactory(conversationapi.NewConversationHandler(db)),
 		serviceFactory(conversationapi.NewTrashHandler(db)),
+		serviceFactory(conversationapi.NewChannelHandler(db)),
 		serviceFactory(workspaceapi.NewWorkspaceHandler(db)),
 		serviceFactory(projectHandler),
 		serviceHandlerFactory(projectHandler.WorkingDirectoryHandler),
+		serviceHandlerFactory(projectOpsHandler.ReviewServiceHandler),
+		serviceHandlerFactory(projectOpsHandler.SiteServiceHandler),
+		serviceHandlerFactory(projectOpsHandler.AgentServiceHandler),
+		serviceHandlerFactory(projectOpsHandler.ChatGroupServiceHandler),
 		serviceFactory(workspaceapi.NewTaskHandler(db)),
 		serviceFactory(workspaceapi.NewGoalHandler(db)),
 		serviceFactory(workspaceapi.NewWorkHandler(db, workspaceapp.WithClock(now))),
 		serviceFactory(agentapi.NewQuotaHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewCronJobHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewHistoryJobHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewOperationHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewInterventionHandler(db, agentapi.WithClock(now))),
 		serviceFactory(knowledgeBaseHandler),
 		serviceHandlerFactory(knowledgeBaseHandler.OpsHandler),
 		serviceFactory(knowledgeapi.NewDocumentCommentHandler(db, knowledgeapi.WithSocialClock(now))),

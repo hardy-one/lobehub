@@ -126,7 +126,7 @@ func TestTrashStoreTopicAndMessageRegistrationRestoreIdempotence(t *testing.T) {
 	if err != nil || list.Total != 1 || len(list.Items) != 1 || list.Items[0].ID != rootID {
 		t.Fatalf("alice List = %#v, %v", list, err)
 	}
-	counts, err := aliceTrash.CountByType(ctx, nil)
+	counts, err := aliceTrash.CountByType(ctx, nil, "")
 	if err != nil || counts[core.TrashResourceTypeTopic] != 1 || len(counts) != 1 {
 		t.Fatalf("alice CountByType = %#v, %v", counts, err)
 	}
@@ -137,7 +137,7 @@ func TestTrashStoreTopicAndMessageRegistrationRestoreIdempotence(t *testing.T) {
 	if err != nil || bobList.Total != 0 || len(bobList.Items) != 0 {
 		t.Fatalf("bob List = %#v, %v", bobList, err)
 	}
-	bobCounts, err := bobTrash.CountByType(ctx, nil)
+	bobCounts, err := bobTrash.CountByType(ctx, nil, "")
 	if err != nil || len(bobCounts) != 0 {
 		t.Fatalf("bob CountByType = %#v, %v", bobCounts, err)
 	}
@@ -222,7 +222,7 @@ func TestTrashStoreTopicAndMessageRegistrationRestoreIdempotence(t *testing.T) {
 	if err != nil || msgList.Total != 1 || len(msgList.Items) != 1 || msgList.Items[0].ID != msgRootID {
 		t.Fatalf("message List = %#v, %v", msgList, err)
 	}
-	msgCounts, err := aliceTrash.CountByType(ctx, []string{core.TrashResourceTypeMessage})
+	msgCounts, err := aliceTrash.CountByType(ctx, []string{core.TrashResourceTypeMessage}, "")
 	if err != nil || msgCounts[core.TrashResourceTypeMessage] != 1 {
 		t.Fatalf("message CountByType = %#v, %v", msgCounts, err)
 	}
@@ -310,7 +310,7 @@ func TestTrashStoreCascadeAndAssociatedTableConsistency(t *testing.T) {
 		t.Fatalf("trash topic = %#v, %v", items, err)
 	}
 	topicRootID := items[0].ID
-	counts, err := aliceTrash.CountByType(ctx, nil)
+	counts, err := aliceTrash.CountByType(ctx, nil, "")
 	if err != nil || counts[core.TrashResourceTypeTopic] != 1 || counts[core.TrashResourceTypeMessage] != 1 {
 		t.Fatalf("counts after topic/message trash = %#v, %v", counts, err)
 	}
@@ -475,7 +475,7 @@ func TestTrashStoreThreadCommentDocumentAndParentGuard(t *testing.T) {
 	if rec, err := docs.GetAssociation(ctx, "doc_1", "tpc_ws"); err != nil || rec != nil {
 		t.Fatalf("stashed association visible = %#v, %v", rec, err)
 	}
-	counts, err := aliceTrash.CountByType(ctx, nil)
+	counts, err := aliceTrash.CountByType(ctx, nil, "")
 	if err != nil || counts[core.TrashResourceTypeThread] != 1 ||
 		counts[core.TrashResourceTypeTopicComment] != 1 ||
 		counts[core.TrashResourceTypeTopicDocument] != 1 {
@@ -779,7 +779,7 @@ func TestTrashStoreWorkspaceIsolationAndOwnership(t *testing.T) {
 	if got, err := bobWS.List(ctx, store.TrashListParams{}); err != nil || got.Total != 0 {
 		t.Fatalf("bob ws List = %#v, %v", got, err)
 	}
-	if got, err := bobWS.CountByType(ctx, nil); err != nil || len(got) != 0 {
+	if got, err := bobWS.CountByType(ctx, nil, ""); err != nil || len(got) != 0 {
 		t.Fatalf("bob ws CountByType = %#v, %v", got, err)
 	}
 	if _, err := bobWS.Restore(ctx, []string{items[0].ID}); !errors.Is(err, store.ErrTrashItemNotFound) {

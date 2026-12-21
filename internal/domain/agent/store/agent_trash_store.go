@@ -649,6 +649,34 @@ func purgeAgentsTx(ctx context.Context, tx *sql.Tx, op string, ids []string) err
 		)`, messageRoots.args...); err != nil {
 		return err
 	}
+	threadRoots := &queryBuilder{}
+	if err := execMapped(ctx, tx, op, `
+		DELETE FROM trash_items
+		WHERE resource_type = 'thread' AND resource_id IN (
+			SELECT id FROM threads
+			WHERE `+addInClause(threadRoots, "agent_id", ids)+`
+				OR topic_id IN (SELECT id FROM topics WHERE `+addInClause(threadRoots, "agent_id", ids)+`)
+		)`, threadRoots.args...); err != nil {
+		return err
+	}
+	commentRoots := &queryBuilder{}
+	if err := execMapped(ctx, tx, op, `
+		DELETE FROM trash_items
+		WHERE resource_type = 'topicComment' AND resource_id IN (
+			SELECT id FROM topic_comments
+			WHERE topic_id IN (SELECT id FROM topics WHERE `+addInClause(commentRoots, "agent_id", ids)+`)
+		)`, commentRoots.args...); err != nil {
+		return err
+	}
+	topicDocumentRoots := &queryBuilder{}
+	if err := execMapped(ctx, tx, op, `
+		DELETE FROM trash_items
+		WHERE resource_type = 'topicDocument'
+			AND meta->>'topicId' IN (
+				SELECT id FROM topics WHERE `+addInClause(topicDocumentRoots, "agent_id", ids)+`
+			)`, topicDocumentRoots.args...); err != nil {
+		return err
+	}
 
 	perms := &queryBuilder{}
 	if err := execMapped(ctx, tx, op, `

@@ -458,3 +458,40 @@ make gen-check
   `cmd/lobe-core` 装配、统一跨域 TrashService 均未实现。详见
   [`LOBE-818-delivery-report.md`](./LOBE-818-delivery-report.md)、
   [`store/README.md`](./store/README.md) §16 与 [`api/README.md`](./api/README.md) §17。
+
+## 统一跨域 TrashService 交付（LOBE-824）
+
+- `core/trash.go`：在既有 conversation 5 类 roots 之外新增跨域类型常量
+  `agent`、`document`、`file`、`knowledgeBase`，提供 `UnifiedTrashResourceTypes` /
+  `NormalizeUnifiedTrashResourceType` 与 `public`/`private` 可见性常量；既有
+  `ConversationTrashResourceTypes` / `NormalizeTrashResourceType` 保持 conversation 语义。
+- `ports.go`：新增依赖无关的 `TrashDomainPort` / `TrashPortFactory` 与
+  `TrashResourceRef`/`TrashRoot`/`TrashChild`、`ErrTrashParentTrashed`/`ErrTrashNotFound`/
+  `ErrTrashResourceInvalid`/`ErrTrashPurgeBlocked`。agent、knowledge 等域通过 ports 接入
+  统一 service，不反向依赖 conversation 内部包。
+- `store/`：`TrashStoreOptions` 增加 `WorkspaceRole`、`SupportedTypes`；`trash_visibility.go`
+  提供 `meta.private` 快照回退（live 检查 + 源/项目缺失 fail-closed）、personal/workspace
+  `public`/`private`/own 过滤与 owner/admin 管理作用域；`trash_unified.go` 提供跨域 root
+  查找/私有集合/子项读取/registry 删除、empty 候选与全局 `ListExpiredTrashRoots` /
+  `PruneOrphanTrashRoots`；`ResolveWorkspaceRole` 要求 active workspace member。
+- `app/trash_service.go`：统一 `List`/`CountByType`/`Restore`/`Purge`/`Empty`/
+  `TrashResources`。无 port 时沿用 conversation 5 类根的原子 legacy 路径；有 port 时跨域
+  逐根处理、依赖多轮重试与 `TrashFailure{notFound,permissionDenied,parentTrashed,blocked,
+  invalidInput,internal}` 部分失败语义。`app/trash_sweep.go` 提供可注入时钟/limit/时间预算
+  的 `TrashSweepWorker.Tick`，不接 River/cron。
+- `api/trash_handler.go`：`NewTrashHandler(db, WithTrashPortFactory(...))` 装配跨域端口；
+  解析 proto `visibility`、返回 `failures`，并暴露 `SweepWorker(opts...)`。`trash_mapping.go`
+  新增 4 类资源枚举与 visibility/failure 映射；`trash_errors.go` 新增 PermissionDenied。
+- `edge/assembly/runtime.go` 为实际运行入口挂载 agent + knowledge port（knowledge 可选
+  S3 object storage）。既有 `conversation.TrashService` 6 个 RPC 与 conversation 5 类 roots
+  行为保持兼容。
+- 支持矩阵：**已支持** `topic`/`message`/`thread`/`topicComment`/`topicDocument`、`agent`、
+  `document`、`file`、`knowledgeBase`；**延后** `task`/`widget`/`dashboard`/`channel`/
+  `channelThread`（需补齐各域 CAS/子表/Channel owner 生命周期与独立权限，见
+  `docs/development/native-layer3-unified-trash-report.md`）及 `project`/`goal`/`work`/
+  `generation*`/`user_memory`/`agent_skill`/`agent_cron_job` 等。
+- 真实 PG 测试：`store/trash_visibility_test.go`（private 快照/半区/owner/admin/member/
+  NotFound）、`api/unified_trash_pg_test.go`（三域注册/列表/恢复/purge、跨用户/workspace、
+  RBAC、对象与 chunk/镜像文档/global_files/子表清理、部分失败重试、sweep tick、agent
+  purge 清理 conversation 子项 registry）、`app/trash_unified_test.go`（部分失败/依赖重试/
+  Empty/sweep 排序/预算/失败）。

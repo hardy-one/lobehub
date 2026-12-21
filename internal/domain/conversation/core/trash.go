@@ -14,6 +14,18 @@ const (
 	TrashResourceTypeTopicComment  = "topicComment"
 	TrashResourceTypeTopicDocument = "topicDocument"
 
+	// Cross-domain root kinds delegated to their owning bounded contexts by
+	// the unified TrashService.
+	TrashResourceTypeAgent         = "agent"
+	TrashResourceTypeDocument      = "document"
+	TrashResourceTypeFile          = "file"
+	TrashResourceTypeKnowledgeBase = "knowledgeBase"
+
+	// TrashVisibilityPublic and TrashVisibilityPrivate select one side of a
+	// workspace recycle bin. Personal bins have no sides.
+	TrashVisibilityPublic  = "public"
+	TrashVisibilityPrivate = "private"
+
 	// TrashRetentionDays mirrors TRASH_RETENTION_DAYS (30 days).
 	TrashRetentionDays = 30
 	// TrashRetention is the recycle-bin retention window.
@@ -31,6 +43,18 @@ var conversationTrashResourceTypes = []string{
 	TrashResourceTypeThread,
 	TrashResourceTypeTopicComment,
 	TrashResourceTypeTopicDocument,
+}
+
+var unifiedTrashResourceTypes = []string{
+	TrashResourceTypeTopic,
+	TrashResourceTypeMessage,
+	TrashResourceTypeThread,
+	TrashResourceTypeTopicComment,
+	TrashResourceTypeTopicDocument,
+	TrashResourceTypeAgent,
+	TrashResourceTypeDocument,
+	TrashResourceTypeFile,
+	TrashResourceTypeKnowledgeBase,
 }
 
 // ConversationTrashResourceTypes returns the supported conversation-domain
@@ -64,6 +88,47 @@ func NormalizeTrashResourceType(value string) (string, bool) {
 		return "", false
 	}
 	return trimmed, true
+}
+
+// UnifiedTrashResourceTypes returns the resource kinds the unified recycle
+// bin understands, in canonical order.
+func UnifiedTrashResourceTypes() []string {
+	out := make([]string, len(unifiedTrashResourceTypes))
+	copy(out, unifiedTrashResourceTypes)
+	return out
+}
+
+// IsUnifiedTrashResourceType reports whether value is a known unified trash
+// resource kind (conversation kinds plus cross-domain roots).
+func IsUnifiedTrashResourceType(value string) bool {
+	if IsValidTrashResourceType(value) {
+		return true
+	}
+	switch value {
+	case TrashResourceTypeAgent,
+		TrashResourceTypeDocument,
+		TrashResourceTypeFile,
+		TrashResourceTypeKnowledgeBase:
+		return true
+	default:
+		return false
+	}
+}
+
+// NormalizeUnifiedTrashResourceType trims and validates value against the
+// unified trash resource kinds.
+func NormalizeUnifiedTrashResourceType(value string) (string, bool) {
+	trimmed := strings.TrimSpace(value)
+	if !IsUnifiedTrashResourceType(trimmed) {
+		return "", false
+	}
+	return trimmed, true
+}
+
+// IsConversationTrashResourceType reports whether value is a resource kind
+// owned by the conversation bounded context.
+func IsConversationTrashResourceType(value string) bool {
+	return IsValidTrashResourceType(value)
 }
 
 // TrashExpiresAt mirrors TrashModel.registerMany: a root trashed at deletedAt

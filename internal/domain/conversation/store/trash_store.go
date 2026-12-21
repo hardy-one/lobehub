@@ -18,10 +18,12 @@ import (
 // after construction and safe for concurrent use; construct one per request so
 // UserID and WorkspaceID never leak across requests.
 type TrashStore struct {
-	db          *sql.DB
-	userID      string
-	workspaceID string
-	now         func() time.Time
+	db             *sql.DB
+	userID         string
+	workspaceID    string
+	workspaceRole  string
+	supportedTypes []string
+	now            func() time.Time
 }
 
 // NewTrashStore creates a per-request trash store. A nil db is accepted; every
@@ -31,12 +33,79 @@ func NewTrashStore(db *sql.DB, opts TrashStoreOptions) *TrashStore {
 	if now == nil {
 		now = time.Now
 	}
-	return &TrashStore{
-		db:          db,
-		userID:      opts.UserID,
-		workspaceID: normalizeWorkspaceID(opts.WorkspaceID),
-		now:         now,
+	supported := core.ConversationTrashResourceTypes()
+	if len(opts.SupportedTypes) > 0 {
+		supported = make([]string, 0, len(opts.SupportedTypes))
+		seen := make(map[string]struct{}, len(opts.SupportedTypes))
+		for _, raw := range opts.SupportedTypes {
+			normalized, ok := core.NormalizeUnifiedTrashResourceType(raw)
+			if !ok {
+				continue
+			}
+			if _, duplicate := seen[normalized]; duplicate {
+				continue
+			}
+			seen[normalized] = struct{}{}
+			supported = append(supported, normalized)
+		}
 	}
+	return &TrashStore{
+		db:             db,
+		userID:         opts.UserID,
+		workspaceID:    normalizeWorkspaceID(opts.WorkspaceID),
+		workspaceRole:  normalizeWorkspaceRole(opts.WorkspaceRole),
+		supportedTypes: supported,
+		now:            now,
+	}
+}
+
+func normalizeWorkspaceRole(role string) string {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "owner", "admin", "member", "viewer":
+		return strings.ToLower(strings.TrimSpace(role))
+	default:
+		return ""
+	}
+}
+
+func (s *TrashStore) isWorkspaceManager() bool {
+	return s != nil && s.workspaceID != "" && (s.workspaceRole == "owner" || s.workspaceRole == "admin")
+}
+
+func (s *TrashStore) supportsType(resourceType string) bool {
+	if s == nil {
+		return false
+	}
+	for _, candidate := range s.supportedTypes {
+		if candidate == resourceType {
+			return true
+		}
+	}
+	return false
+}
+
+// supportedTrashTypes normalizes a caller-provided filter against the store's
+// supported kinds. Empty selects every supported kind.
+func (s *TrashStore) supportedTrashTypes(types []string) ([]string, error) {
+	if len(types) == 0 {
+		out := make([]string, len(s.supportedTypes))
+		copy(out, s.supportedTypes)
+		return out, nil
+	}
+	seen := make(map[string]struct{}, len(types))
+	result := make([]string, 0, len(types))
+	for _, raw := range types {
+		normalized, ok := core.NormalizeUnifiedTrashResourceType(raw)
+		if !ok || !s.supportsType(normalized) {
+			return nil, invalidInputError("validate trash resource types", "resource type is not supported by the trash service")
+		}
+		if _, duplicate := seen[normalized]; duplicate {
+			continue
+		}
+		seen[normalized] = struct{}{}
+		result = append(result, normalized)
+	}
+	return result, nil
 }
 
 func (s *TrashStore) ready(op string) error {
@@ -193,6 +262,19 @@ func registerTrashRootTx(
 	}
 	if err != nil {
 		return nil, mapDBError(op, ctx, err)
+	}
+	if workspaceID != "" {
+		// Snapshot the side of the workspace bin while the live parents still
+		// describe it, matching TrashModel.registerMany. A later visibility
+		// change of a still-live parent must not move the root across sides.
+		rec, err = scanTrashItem(tx.QueryRowContext(ctx, fmt.Sprintf(`
+			UPDATE trash_items
+			SET meta = COALESCE(meta, '{}'::jsonb) || jsonb_build_object('private', %s)
+			WHERE id = $1::uuid
+			RETURNING %s`, trashPrivateRootSQL(), trashItemColumns), rec.ID))
+		if err != nil {
+			return nil, mapDBError(op+" snapshot private side", ctx, err)
+		}
 	}
 	return rec, nil
 }
@@ -402,7 +484,11 @@ func (s *TrashStore) List(ctx context.Context, params TrashListParams) (TrashLis
 	if err := contextError(op, ctx); err != nil {
 		return TrashListResult{}, err
 	}
-	resourceTypes, err := conversationTrashResourceTypes(params.ResourceTypes)
+	resourceTypes, err := s.supportedTrashTypes(params.ResourceTypes)
+	if err != nil {
+		return TrashListResult{}, err
+	}
+	visibility, err := s.normalizeVisibility(params.Visibility)
 	if err != nil {
 		return TrashListResult{}, err
 	}
@@ -418,7 +504,7 @@ func (s *TrashStore) List(ctx context.Context, params TrashListParams) (TrashLis
 	baseConditions := []string{
 		"trash_items.root_id IS NULL",
 		"trash_items.resource_type = ANY(" + baseBuilder.add(resourceTypes) + "::text[])",
-		trashItemScopeSQL(baseBuilder, s.userID, s.workspaceID),
+		trashVisibilityScopeSQL(baseBuilder, s.userID, s.workspaceID, visibility),
 	}
 	baseWhere := strings.Join(baseConditions, " AND ")
 	var total int64
@@ -432,7 +518,7 @@ func (s *TrashStore) List(ctx context.Context, params TrashListParams) (TrashLis
 	conditions := []string{
 		"trash_items.root_id IS NULL",
 		"trash_items.resource_type = ANY(" + listBuilder.add(resourceTypes) + "::text[])",
-		trashItemScopeSQL(listBuilder, s.userID, s.workspaceID),
+		trashVisibilityScopeSQL(listBuilder, s.userID, s.workspaceID, visibility),
 	}
 	if params.Cursor != nil {
 		parsed, parseErr := uuid.Parse(strings.TrimSpace(params.Cursor.ID))
@@ -473,9 +559,13 @@ func (s *TrashStore) List(ctx context.Context, params TrashListParams) (TrashLis
 	return TrashListResult{Items: items, Total: total, NextCursor: nextCursor}, nil
 }
 
-// CountByType counts recycle-bin roots per conversation resource type for the
-// caller's manageable scope.
-func (s *TrashStore) CountByType(ctx context.Context, resourceTypes []string) (map[string]int64, error) {
+// CountByType counts recycle-bin roots per supported resource type under the
+// same visibility/scope rules as List.
+func (s *TrashStore) CountByType(
+	ctx context.Context,
+	resourceTypes []string,
+	visibilityFilter string,
+) (map[string]int64, error) {
 	const op = "count trash by type"
 	if err := s.ready(op); err != nil {
 		return nil, err
@@ -483,7 +573,11 @@ func (s *TrashStore) CountByType(ctx context.Context, resourceTypes []string) (m
 	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
-	types, err := conversationTrashResourceTypes(resourceTypes)
+	types, err := s.supportedTrashTypes(resourceTypes)
+	if err != nil {
+		return nil, err
+	}
+	visibility, err := s.normalizeVisibility(visibilityFilter)
 	if err != nil {
 		return nil, err
 	}
@@ -491,7 +585,7 @@ func (s *TrashStore) CountByType(ctx context.Context, resourceTypes []string) (m
 	conditions := []string{
 		"trash_items.root_id IS NULL",
 		"trash_items.resource_type = ANY(" + b.add(types) + "::text[])",
-		trashItemScopeSQL(b, s.userID, s.workspaceID),
+		trashVisibilityScopeSQL(b, s.userID, s.workspaceID, visibility),
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT trash_items.resource_type, count(*)
@@ -537,13 +631,13 @@ func (s *TrashStore) FindRootsByIDs(ctx context.Context, ids []string) ([]*Trash
 	if err != nil {
 		return nil, err
 	}
-	types := core.ConversationTrashResourceTypes()
+	types := s.supportedTypes
 	b := &queryBuilder{}
 	conditions := []string{
 		addUUIDInClause(b, "trash_items.id", normalized),
 		"trash_items.root_id IS NULL",
 		"trash_items.resource_type = ANY(" + b.add(types) + "::text[])",
-		trashItemScopeSQL(b, s.userID, s.workspaceID),
+		trashManageScopeSQL(b, s.userID, s.workspaceID, s.workspaceRole),
 	}
 	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 		SELECT %s FROM trash_items WHERE %s`, trashItemColumns, strings.Join(conditions, " AND ")), b.args...)
@@ -582,9 +676,9 @@ func (s *TrashStore) FindRootByResource(
 	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
-	normalizedType, ok := core.NormalizeTrashResourceType(resourceType)
-	if !ok {
-		return nil, invalidInputError(op, "resource type is not a known conversation trash type")
+	normalizedType, ok := core.NormalizeUnifiedTrashResourceType(resourceType)
+	if !ok || !s.supportsType(normalizedType) {
+		return nil, invalidInputError(op, "resource type is not a supported trash type")
 	}
 	resourceID = strings.TrimSpace(resourceID)
 	if resourceID == "" {
@@ -595,7 +689,7 @@ func (s *TrashStore) FindRootByResource(
 		"trash_items.resource_type = " + b.add(normalizedType),
 		"trash_items.resource_id = " + b.add(resourceID),
 		"trash_items.root_id IS NULL",
-		trashItemScopeSQL(b, s.userID, s.workspaceID),
+		trashManageScopeSQL(b, s.userID, s.workspaceID, s.workspaceRole),
 	}
 	rec, err := scanTrashItem(s.db.QueryRowContext(ctx, fmt.Sprintf(`
 		SELECT %s FROM trash_items WHERE %s LIMIT 1`,

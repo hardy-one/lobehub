@@ -32,6 +32,14 @@ type TrashStoreOptions struct {
 	// WorkspaceID selects workspace mode when non-nil and non-blank. nil or a
 	// blank value selects personal mode.
 	WorkspaceID *string
+	// WorkspaceRole is the caller's active role in WorkspaceID ("owner",
+	// "admin", "member", "viewer"). Owners/admins manage public roots other
+	// members deleted; private roots always stay with their deleter.
+	WorkspaceRole string
+	// SupportedTypes lists the resource kinds this store may list/restore/
+	// purge. Empty defaults to the conversation resource types so direct
+	// callers keep the conversation-only behavior.
+	SupportedTypes []string
 	// Clock supplies timestamps written by the store. Nil means time.Now.
 	Clock func() time.Time
 }
@@ -61,12 +69,14 @@ type TrashCursor struct {
 }
 
 // TrashListParams configures TrashStore.List. ResourceTypes nil or empty
-// selects every conversation resource type; a non-empty list restricts the
-// result to those types.
+// selects every supported resource type; a non-empty list restricts the
+// result to those types. Visibility selects one side of a workspace bin;
+// empty restricts workspace lists to the caller's own deletions.
 type TrashListParams struct {
 	ResourceTypes []string
 	Cursor        *TrashCursor
 	Limit         int
+	Visibility    string
 }
 
 // TrashListResult is one recycle-bin page plus the matching total before
@@ -96,6 +106,7 @@ type EmptyTrashParams struct {
 	ResourceTypes []string
 	ExpiredOnly   bool
 	Limit         int
+	Visibility    string
 }
 
 // EmptyTrashResult reports one EmptyTrash batch.

@@ -5601,17 +5601,19 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// TrashService exposes the conversation bounded context's recycle bin:
-// public.trash_items registry rows for conversation resources plus the
-// Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
-// purge paths.
+// TrashService is the unified recycle bin over public.trash_items: the
+// conversation resource types plus agent and knowledge roots delegated to
+// their owning bounded contexts. Conversation Topic/Message/Thread/
+// TopicComment/TopicDocument behavior is preserved.
 //
 // Every RPC derives the actor and workspace scope only from the verified
 // kernel.ActorContext injected by the edge authn layer; requests never carry a
 // caller user id or workspace id. Personal scope lists roots the caller
-// deleted; workspace scope lists roots the caller deleted inside the verified
-// workspace (deleted_by_user_id must match the caller). A shared cross-domain
-// TrashService covering agent/knowledge roots is not wired yet.
+// deleted. Workspace scope follows the baseline sides of the bin: no
+// visibility restrict to the caller's own deletions, `private` lists the
+// caller's own private deletions, and `public` lists shared roots regardless
+// of who deleted them. Workspace owners/admins manage public roots deleted by
+// other members; private roots stay with the member who deleted them.
 type TrashServiceClient interface {
 	// Lists recycle-bin root items for conversation resource types, newest
 	// first with (deleted_at, id) keyset pagination. Cascaded children are
@@ -5712,17 +5714,19 @@ func (c *trashServiceClient) TrashResources(ctx context.Context, in *TrashResour
 // All implementations must embed UnimplementedTrashServiceServer
 // for forward compatibility.
 //
-// TrashService exposes the conversation bounded context's recycle bin:
-// public.trash_items registry rows for conversation resources plus the
-// Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
-// purge paths.
+// TrashService is the unified recycle bin over public.trash_items: the
+// conversation resource types plus agent and knowledge roots delegated to
+// their owning bounded contexts. Conversation Topic/Message/Thread/
+// TopicComment/TopicDocument behavior is preserved.
 //
 // Every RPC derives the actor and workspace scope only from the verified
 // kernel.ActorContext injected by the edge authn layer; requests never carry a
 // caller user id or workspace id. Personal scope lists roots the caller
-// deleted; workspace scope lists roots the caller deleted inside the verified
-// workspace (deleted_by_user_id must match the caller). A shared cross-domain
-// TrashService covering agent/knowledge roots is not wired yet.
+// deleted. Workspace scope follows the baseline sides of the bin: no
+// visibility restrict to the caller's own deletions, `private` lists the
+// caller's own private deletions, and `public` lists shared roots regardless
+// of who deleted them. Workspace owners/admins manage public roots deleted by
+// other members; private roots stay with the member who deleted them.
 type TrashServiceServer interface {
 	// Lists recycle-bin root items for conversation resource types, newest
 	// first with (deleted_at, id) keyset pagination. Cascaded children are

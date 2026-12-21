@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
 )
 
@@ -33,6 +34,8 @@ func mapTrashStoreError(err error) error {
 		return newConnectError(connect.CodeFailedPrecondition, "parent resource is in the recycle bin")
 	case errors.Is(err, store.ErrTrashPurgeBlocked):
 		return newConnectError(connect.CodeFailedPrecondition, "trash item cannot be purged yet")
+	case errors.Is(err, store.ErrPermissionDenied):
+		return newConnectError(connect.CodePermissionDenied, "permission denied")
 	case errors.Is(err, store.ErrModerationExpired):
 		return newConnectError(connect.CodeFailedPrecondition, "topic comment moderation window has expired")
 	case errors.Is(err, store.ErrTopicNotFound):
@@ -44,6 +47,23 @@ func mapTrashStoreError(err error) error {
 	case errors.Is(err, store.ErrReferenceViolation):
 		return notFoundError("referenced record not found")
 	case errors.Is(err, store.ErrInvalidInput):
+		return invalidArgument("invalid trash input")
+	default:
+		return internalError()
+	}
+}
+
+func trashFailureConnectError(failure app.TrashFailure) error {
+	switch failure.Code {
+	case app.TrashFailureNotFound:
+		return trashItemNotFoundError()
+	case app.TrashFailurePermissionDenied:
+		return newConnectError(connect.CodePermissionDenied, "permission denied")
+	case app.TrashFailureParentTrashed:
+		return newConnectError(connect.CodeFailedPrecondition, "parent resource is in the recycle bin")
+	case app.TrashFailureBlocked:
+		return newConnectError(connect.CodeFailedPrecondition, "trash item cannot be purged yet")
+	case app.TrashFailureInvalidInput:
 		return invalidArgument("invalid trash input")
 	default:
 		return internalError()

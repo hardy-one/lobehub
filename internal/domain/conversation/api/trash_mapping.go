@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	conversationv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation"
+	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
 )
@@ -23,8 +24,16 @@ func trashResourceTypeFromProto(
 		return core.TrashResourceTypeTopicComment, nil
 	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT:
 		return core.TrashResourceTypeTopicDocument, nil
+	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_AGENT:
+		return core.TrashResourceTypeAgent, nil
+	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_DOCUMENT:
+		return core.TrashResourceTypeDocument, nil
+	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_FILE:
+		return core.TrashResourceTypeFile, nil
+	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE:
+		return core.TrashResourceTypeKnowledgeBase, nil
 	default:
-		return "", invalidArgument("resourceType must be a known conversation trash type")
+		return "", invalidArgument("resourceType must be a supported trash type")
 	}
 }
 
@@ -40,10 +49,53 @@ func trashResourceTypeToProto(value string) (conversationv1.TrashResourceType, e
 		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_TOPIC_COMMENT, nil
 	case core.TrashResourceTypeTopicDocument:
 		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT, nil
+	case core.TrashResourceTypeAgent:
+		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_AGENT, nil
+	case core.TrashResourceTypeDocument:
+		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_DOCUMENT, nil
+	case core.TrashResourceTypeFile:
+		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_FILE, nil
+	case core.TrashResourceTypeKnowledgeBase:
+		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE, nil
 	default:
 		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_UNSPECIFIED,
 			fmt.Errorf("unknown trash resource type %q", value)
 	}
+}
+
+func trashVisibilityFromProto(
+	value *conversationv1.TrashVisibility,
+) (string, error) {
+	if value == nil {
+		return "", nil
+	}
+	switch *value {
+	case conversationv1.TrashVisibility_TRASH_VISIBILITY_UNSPECIFIED:
+		return "", nil
+	case conversationv1.TrashVisibility_TRASH_VISIBILITY_PUBLIC:
+		return core.TrashVisibilityPublic, nil
+	case conversationv1.TrashVisibility_TRASH_VISIBILITY_PRIVATE:
+		return core.TrashVisibilityPrivate, nil
+	default:
+		return "", invalidArgument("visibility must be public, private or unspecified")
+	}
+}
+
+func trashFailuresToProto(
+	failures []app.TrashFailure,
+) []*conversationv1.TrashFailure {
+	if len(failures) == 0 {
+		return nil
+	}
+	out := make([]*conversationv1.TrashFailure, 0, len(failures))
+	for _, failure := range failures {
+		out = append(out, &conversationv1.TrashFailure{
+			ItemId:  failure.ItemID,
+			Code:    failure.Code,
+			Message: failure.Message,
+		})
+	}
+	return out
 }
 
 func trashResourceTypesFromProto(

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 
 	agentapi "github.com/hardy-one/lobehub-native/internal/domain/agent/api"
+	agentwiring "github.com/hardy-one/lobehub-native/internal/domain/agent/wiring"
 	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
 	identityapi "github.com/hardy-one/lobehub-native/internal/domain/identity/api"
 	identityapp "github.com/hardy-one/lobehub-native/internal/domain/identity/app"
@@ -23,6 +24,7 @@ import (
 	integrationapi "github.com/hardy-one/lobehub-native/internal/domain/integration/api"
 	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
 	knowledgeapi "github.com/hardy-one/lobehub-native/internal/domain/knowledge/api"
+	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
 	modelapp "github.com/hardy-one/lobehub-native/internal/domain/model/app"
 	tracing "github.com/hardy-one/lobehub-native/internal/domain/model/app/tracing"
@@ -488,6 +490,15 @@ func buildEdgeServer(
 		db,
 		modelapp.WithUsageClock(now),
 	)
+	knowledgeTrashOptions := make([]knowledgewiring.TrashPortOption, 0, 1)
+	if objectStorage, err := knowledgewiring.NewS3ObjectStorageFromEnv(); err == nil {
+		knowledgeTrashOptions = append(knowledgeTrashOptions, knowledgewiring.WithTrashObjectStorage(objectStorage))
+	}
+	trashHandler := conversationapi.NewTrashHandler(
+		db,
+		conversationapi.WithTrashPortFactory(agentwiring.NewTrashPortFactory(db)),
+		conversationapi.WithTrashPortFactory(knowledgewiring.NewTrashPortFactory(db, knowledgeTrashOptions...)),
+	)
 
 	services := []edgeserver.ServiceFactory{
 		serviceFactory(modelapi.NewModelHandler(modelCatalogService)),
@@ -538,7 +549,7 @@ func buildEdgeServer(
 		serviceFactory(agentapi.NewShareHandler(db, agentapi.WithClock(now))),
 		serviceFactory(agentapi.NewLabelHandler(db, agentapi.WithClock(now))),
 		serviceFactory(conversationapi.NewConversationHandler(db)),
-		serviceFactory(conversationapi.NewTrashHandler(db)),
+		serviceFactory(trashHandler),
 		serviceFactory(conversationapi.NewChannelHandler(db)),
 		serviceFactory(conversationapi.NewChannelOpsHandler(db)),
 		serviceFactory(conversationapi.NewMeetingHandler(db)),

@@ -800,6 +800,1278 @@ impl AgentSlugUpdateReason {
         }
     }
 }
+/// EvalNullableString is a tri-state patch field: absent leaves the column
+/// unchanged, present without value clears it to SQL NULL, and present with a
+/// value sets it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EvalNullableString {
+    #[prost(string, optional, tag="1")]
+    pub value: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EvalNullableInt32 {
+    #[prost(int32, optional, tag="1")]
+    pub value: ::core::option::Option<i32>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EvalNullableBool {
+    #[prost(bool, optional, tag="1")]
+    pub value: ::core::option::Option<bool>,
+}
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct EvalNullableDouble {
+    #[prost(double, optional, tag="1")]
+    pub value: ::core::option::Option<f64>,
+}
+/// EvalNullableValue is the arbitrary JSON tri-state counterpart.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EvalNullableValue {
+    #[prost(message, optional, tag="1")]
+    pub value: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EvalNullableStringList {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EvalNullableDoubleList {
+    #[prost(double, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<f64>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalBenchmark {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub rubrics: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="6")]
+    pub reference_url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(bool, tag="8")]
+    pub is_system: bool,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="12")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateBenchmarkRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub rubrics: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="5")]
+    pub reference_url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(bool, optional, tag="7")]
+    pub is_system: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateBenchmarkResponse {
+    #[prost(message, optional, tag="1")]
+    pub benchmark: ::core::option::Option<AgentEvalBenchmark>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBenchmarkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetBenchmarkResponse {
+    #[prost(message, optional, tag="1")]
+    pub benchmark: ::core::option::Option<AgentEvalBenchmark>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListBenchmarksRequest {
+    #[prost(bool, optional, tag="1")]
+    pub include_system: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="2")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+    #[prost(int32, tag="4")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListBenchmarksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalBenchmark>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateBenchmarkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub rubrics: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="5")]
+    pub reference_url: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<EvalNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateBenchmarkResponse {
+    #[prost(message, optional, tag="1")]
+    pub benchmark: ::core::option::Option<AgentEvalBenchmark>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteBenchmarkRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteBenchmarkResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalDataset {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub benchmark_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub eval_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub eval_config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="9")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="13")]
+    pub source_experiment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDatasetRequest {
+    #[prost(string, optional, tag="1")]
+    pub benchmark_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub source_experiment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub eval_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub eval_config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDatasetResponse {
+    #[prost(message, optional, tag="1")]
+    pub dataset: ::core::option::Option<AgentEvalDataset>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetDatasetRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetDatasetResponse {
+    #[prost(message, optional, tag="1")]
+    pub dataset: ::core::option::Option<AgentEvalDataset>,
+    #[prost(message, repeated, tag="2")]
+    pub test_cases: ::prost::alloc::vec::Vec<AgentEvalTestCase>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListDatasetsRequest {
+    #[prost(string, optional, tag="1")]
+    pub benchmark_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub source_experiment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="4")]
+    pub include_system: ::core::option::Option<bool>,
+    #[prost(int32, tag="5")]
+    pub limit: i32,
+    #[prost(int32, tag="6")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListDatasetsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalDataset>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateDatasetRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub benchmark_id: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub source_experiment_id: ::core::option::Option<EvalNullableString>,
+    #[prost(string, optional, tag="4")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub description: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="6")]
+    pub eval_mode: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="7")]
+    pub eval_config: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<EvalNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateDatasetResponse {
+    #[prost(message, optional, tag="1")]
+    pub dataset: ::core::option::Option<AgentEvalDataset>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteDatasetRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteDatasetResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalEnvironment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="8")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateEnvironmentRequest {
+    #[prost(string, optional, tag="1")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateEnvironmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub environment: ::core::option::Option<AgentEvalEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetEnvironmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub environment: ::core::option::Option<AgentEvalEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListEnvironmentsRequest {
+    #[prost(string, optional, tag="1")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="2")]
+    pub include_system: ::core::option::Option<bool>,
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+    #[prost(int32, tag="4")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListEnvironmentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalEnvironment>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub identifier: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="5")]
+    pub config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<EvalNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateEnvironmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub environment: ::core::option::Option<AgentEvalEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteEnvironmentResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalExperiment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="6")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="9")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentEvalExperimentBenchmark {
+    #[prost(string, tag="1")]
+    pub experiment_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub benchmark_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateExperimentRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, repeated, tag="5")]
+    pub benchmark_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateExperimentResponse {
+    #[prost(message, optional, tag="1")]
+    pub experiment: ::core::option::Option<AgentEvalExperiment>,
+    #[prost(message, repeated, tag="2")]
+    pub benchmarks: ::prost::alloc::vec::Vec<AgentEvalExperimentBenchmark>,
+    #[prost(bool, tag="3")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetExperimentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetExperimentResponse {
+    #[prost(message, optional, tag="1")]
+    pub experiment: ::core::option::Option<AgentEvalExperiment>,
+    #[prost(message, repeated, tag="2")]
+    pub benchmarks: ::prost::alloc::vec::Vec<AgentEvalExperimentBenchmark>,
+    #[prost(message, repeated, tag="3")]
+    pub datasets: ::prost::alloc::vec::Vec<AgentEvalDataset>,
+    #[prost(message, repeated, tag="4")]
+    pub runs: ::prost::alloc::vec::Vec<AgentEvalRun>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListExperimentsRequest {
+    #[prost(string, optional, tag="1")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="2")]
+    pub limit: i32,
+    #[prost(int32, tag="3")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListExperimentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalExperiment>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateExperimentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub description: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub metadata: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="5")]
+    pub benchmark_ids: ::core::option::Option<EvalNullableStringList>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateExperimentResponse {
+    #[prost(message, optional, tag="1")]
+    pub experiment: ::core::option::Option<AgentEvalExperiment>,
+    #[prost(message, repeated, tag="2")]
+    pub benchmarks: ::prost::alloc::vec::Vec<AgentEvalExperimentBenchmark>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteExperimentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub delete_runs: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteExperimentResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddExperimentBenchmarkRequest {
+    #[prost(string, tag="1")]
+    pub experiment_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub benchmark_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddExperimentBenchmarkResponse {
+    #[prost(message, optional, tag="1")]
+    pub benchmark: ::core::option::Option<AgentEvalExperimentBenchmark>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveExperimentBenchmarkRequest {
+    #[prost(string, tag="1")]
+    pub experiment_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub benchmark_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveExperimentBenchmarkResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalRun {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub dataset_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub target_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentEvalRunStatus", tag="6")]
+    pub status: i32,
+    #[prost(message, optional, tag="7")]
+    pub config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="8")]
+    pub metrics: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="9")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="13")]
+    pub experiment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub parent_run_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateRunRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub dataset_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub target_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentEvalRunStatus", tag="5")]
+    pub status: i32,
+    #[prost(message, optional, tag="6")]
+    pub config: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="7")]
+    pub experiment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub parent_run_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateRunResponse {
+    #[prost(message, optional, tag="1")]
+    pub run: ::core::option::Option<AgentEvalRun>,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetRunRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetRunResponse {
+    #[prost(message, optional, tag="1")]
+    pub run: ::core::option::Option<AgentEvalRun>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListRunsRequest {
+    #[prost(string, optional, tag="1")]
+    pub dataset_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub experiment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub benchmark_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub target_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentEvalRunStatus", optional, tag="5")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="6")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="7")]
+    pub limit: i32,
+    #[prost(int32, tag="8")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListRunsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalRun>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateRunRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub name: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub dataset_id: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub target_agent_id: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="5")]
+    pub experiment_id: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="6")]
+    pub config: ::core::option::Option<EvalNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateRunResponse {
+    #[prost(message, optional, tag="1")]
+    pub run: ::core::option::Option<AgentEvalRun>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateRunStatusRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentEvalRunStatus", tag="2")]
+    pub status: i32,
+    #[prost(enumeration="AgentEvalRunStatus", optional, tag="3")]
+    pub expected_status: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="4")]
+    pub metrics: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="5")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateRunStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub run: ::core::option::Option<AgentEvalRun>,
+    #[prost(bool, tag="2")]
+    pub idempotent: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteRunRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteRunResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetRunResultsRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetRunResultsResponse {
+    #[prost(message, optional, tag="1")]
+    pub run: ::core::option::Option<AgentEvalRun>,
+    #[prost(message, repeated, tag="2")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalRunTopic>,
+    #[prost(int32, tag="3")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalRunTopic {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub test_case_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentEvalRunTopicStatus", tag="6")]
+    pub status: i32,
+    #[prost(double, optional, tag="7")]
+    pub score: ::core::option::Option<f64>,
+    #[prost(bool, optional, tag="8")]
+    pub passed: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="9")]
+    pub eval_result: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateRunTopicRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub test_case_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentEvalRunTopicStatus", tag="4")]
+    pub status: i32,
+    #[prost(double, optional, tag="5")]
+    pub score: ::core::option::Option<f64>,
+    #[prost(bool, optional, tag="6")]
+    pub passed: ::core::option::Option<bool>,
+    #[prost(message, optional, tag="7")]
+    pub eval_result: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateRunTopicResponse {
+    #[prost(message, optional, tag="1")]
+    pub run_topic: ::core::option::Option<AgentEvalRunTopic>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetRunTopicRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetRunTopicResponse {
+    #[prost(message, optional, tag="1")]
+    pub run_topic: ::core::option::Option<AgentEvalRunTopic>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListRunTopicsRequest {
+    #[prost(string, optional, tag="1")]
+    pub run_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub test_case_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentEvalRunTopicStatus", optional, tag="4")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(int32, tag="5")]
+    pub limit: i32,
+    #[prost(int32, tag="6")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListRunTopicsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalRunTopic>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateRunTopicRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentEvalRunTopicStatus", optional, tag="3")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(enumeration="AgentEvalRunTopicStatus", optional, tag="4")]
+    pub expected_status: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="5")]
+    pub score: ::core::option::Option<EvalNullableDouble>,
+    #[prost(message, optional, tag="6")]
+    pub passed: ::core::option::Option<EvalNullableBool>,
+    #[prost(message, optional, tag="7")]
+    pub eval_result: ::core::option::Option<EvalNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateRunTopicResponse {
+    #[prost(message, optional, tag="1")]
+    pub run_topic: ::core::option::Option<AgentEvalRunTopic>,
+    #[prost(bool, tag="2")]
+    pub idempotent: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteRunTopicRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteRunTopicResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalTestCase {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub dataset_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub content: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="5")]
+    pub eval_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub eval_config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(int32, optional, tag="8")]
+    pub sort_order: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="12")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub environment_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalTestCaseWrite {
+    #[prost(message, optional, tag="1")]
+    pub content: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="2")]
+    pub environment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub eval_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub eval_config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="5")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(int32, optional, tag="6")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTestCaseRequest {
+    #[prost(string, tag="1")]
+    pub dataset_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub content: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="3")]
+    pub environment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub eval_mode: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub eval_config: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(int32, optional, tag="7")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTestCaseResponse {
+    #[prost(message, optional, tag="1")]
+    pub test_case: ::core::option::Option<AgentEvalTestCase>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchCreateTestCasesRequest {
+    #[prost(string, tag="1")]
+    pub dataset_id: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="2")]
+    pub cases: ::prost::alloc::vec::Vec<AgentEvalTestCaseWrite>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BatchCreateTestCasesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalTestCase>,
+    #[prost(int32, tag="2")]
+    pub count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTestCaseRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTestCaseResponse {
+    #[prost(message, optional, tag="1")]
+    pub test_case: ::core::option::Option<AgentEvalTestCase>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTestCasesRequest {
+    #[prost(string, tag="1")]
+    pub dataset_id: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="2")]
+    pub include_retired: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="3")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="4")]
+    pub limit: i32,
+    #[prost(int32, tag="5")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTestCasesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalTestCase>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTestCaseRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub environment_id: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub content: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="4")]
+    pub eval_mode: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="5")]
+    pub eval_config: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="7")]
+    pub sort_order: ::core::option::Option<EvalNullableInt32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTestCaseResponse {
+    #[prost(message, optional, tag="1")]
+    pub test_case: ::core::option::Option<AgentEvalTestCase>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTestCaseRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTestCaseResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentEvalMemory {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="7")]
+    pub attempt_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentEvalMemoryLayer", tag="8")]
+    pub layer: i32,
+    #[prost(enumeration="AgentEvalMemorySource", tag="9")]
+    pub source: i32,
+    #[prost(string, optional, tag="10")]
+    pub fixture_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub details: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub memory_category: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="15")]
+    pub memory_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="16")]
+    pub tags: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="17")]
+    pub payload: ::core::option::Option<::prost_types::Value>,
+    #[prost(double, repeated, tag="18")]
+    pub embedding: ::prost::alloc::vec::Vec<f64>,
+    #[prost(message, optional, tag="19")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="20")]
+    pub removed_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="21")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="22")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="23")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="24")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateMemoryRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub attempt_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentEvalMemoryLayer", tag="5")]
+    pub layer: i32,
+    #[prost(enumeration="AgentEvalMemorySource", tag="6")]
+    pub source: i32,
+    #[prost(string, optional, tag="7")]
+    pub fixture_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub details: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub memory_category: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub memory_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="13")]
+    pub tags: ::core::option::Option<::prost_types::Value>,
+    #[prost(message, optional, tag="14")]
+    pub payload: ::core::option::Option<::prost_types::Value>,
+    #[prost(double, repeated, tag="15")]
+    pub embedding: ::prost::alloc::vec::Vec<f64>,
+    #[prost(message, optional, tag="16")]
+    pub captured_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="17")]
+    pub removed_reason: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="18")]
+    pub metadata: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<AgentEvalMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<AgentEvalMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMemoriesRequest {
+    #[prost(string, optional, tag="1")]
+    pub run_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub thread_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub attempt_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentEvalMemoryLayer", optional, tag="5")]
+    pub layer: ::core::option::Option<i32>,
+    #[prost(enumeration="AgentEvalMemorySource", optional, tag="6")]
+    pub source: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="7")]
+    pub include_removed: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="8")]
+    pub keyword: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="9")]
+    pub limit: i32,
+    #[prost(int32, tag="10")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMemoriesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentEvalMemory>,
+    #[prost(int32, tag="2")]
+    pub total: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub fixture_hash: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="3")]
+    pub title: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="4")]
+    pub summary: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="5")]
+    pub details: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="6")]
+    pub memory_category: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="7")]
+    pub memory_type: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="8")]
+    pub tags: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="9")]
+    pub payload: ::core::option::Option<EvalNullableValue>,
+    #[prost(message, optional, tag="10")]
+    pub embedding: ::core::option::Option<EvalNullableDoubleList>,
+    #[prost(message, optional, tag="11")]
+    pub removed_reason: ::core::option::Option<EvalNullableString>,
+    #[prost(message, optional, tag="12")]
+    pub metadata: ::core::option::Option<EvalNullableValue>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMemoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub memory: ::core::option::Option<AgentEvalMemory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMemoryRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMemoryResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentEvalRunStatus {
+    Unspecified = 0,
+    Idle = 1,
+    Pending = 2,
+    Running = 3,
+    Completed = 4,
+    Failed = 5,
+    Aborted = 6,
+    External = 7,
+}
+impl AgentEvalRunStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_EVAL_RUN_STATUS_UNSPECIFIED",
+            Self::Idle => "AGENT_EVAL_RUN_STATUS_IDLE",
+            Self::Pending => "AGENT_EVAL_RUN_STATUS_PENDING",
+            Self::Running => "AGENT_EVAL_RUN_STATUS_RUNNING",
+            Self::Completed => "AGENT_EVAL_RUN_STATUS_COMPLETED",
+            Self::Failed => "AGENT_EVAL_RUN_STATUS_FAILED",
+            Self::Aborted => "AGENT_EVAL_RUN_STATUS_ABORTED",
+            Self::External => "AGENT_EVAL_RUN_STATUS_EXTERNAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_EVAL_RUN_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_EVAL_RUN_STATUS_IDLE" => Some(Self::Idle),
+            "AGENT_EVAL_RUN_STATUS_PENDING" => Some(Self::Pending),
+            "AGENT_EVAL_RUN_STATUS_RUNNING" => Some(Self::Running),
+            "AGENT_EVAL_RUN_STATUS_COMPLETED" => Some(Self::Completed),
+            "AGENT_EVAL_RUN_STATUS_FAILED" => Some(Self::Failed),
+            "AGENT_EVAL_RUN_STATUS_ABORTED" => Some(Self::Aborted),
+            "AGENT_EVAL_RUN_STATUS_EXTERNAL" => Some(Self::External),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentEvalRunTopicStatus {
+    Unspecified = 0,
+    Pending = 1,
+    Running = 2,
+    Passed = 3,
+    Failed = 4,
+    Error = 5,
+    Timeout = 6,
+    External = 7,
+    Completed = 8,
+    JudgeError = 9,
+}
+impl AgentEvalRunTopicStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_EVAL_RUN_TOPIC_STATUS_UNSPECIFIED",
+            Self::Pending => "AGENT_EVAL_RUN_TOPIC_STATUS_PENDING",
+            Self::Running => "AGENT_EVAL_RUN_TOPIC_STATUS_RUNNING",
+            Self::Passed => "AGENT_EVAL_RUN_TOPIC_STATUS_PASSED",
+            Self::Failed => "AGENT_EVAL_RUN_TOPIC_STATUS_FAILED",
+            Self::Error => "AGENT_EVAL_RUN_TOPIC_STATUS_ERROR",
+            Self::Timeout => "AGENT_EVAL_RUN_TOPIC_STATUS_TIMEOUT",
+            Self::External => "AGENT_EVAL_RUN_TOPIC_STATUS_EXTERNAL",
+            Self::Completed => "AGENT_EVAL_RUN_TOPIC_STATUS_COMPLETED",
+            Self::JudgeError => "AGENT_EVAL_RUN_TOPIC_STATUS_JUDGE_ERROR",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_EVAL_RUN_TOPIC_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_PENDING" => Some(Self::Pending),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_RUNNING" => Some(Self::Running),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_PASSED" => Some(Self::Passed),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_FAILED" => Some(Self::Failed),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_ERROR" => Some(Self::Error),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_TIMEOUT" => Some(Self::Timeout),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_EXTERNAL" => Some(Self::External),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_COMPLETED" => Some(Self::Completed),
+            "AGENT_EVAL_RUN_TOPIC_STATUS_JUDGE_ERROR" => Some(Self::JudgeError),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentEvalMemoryLayer {
+    Unspecified = 0,
+    Activity = 1,
+    Context = 2,
+    Identity = 3,
+    Persona = 4,
+    Preference = 5,
+}
+impl AgentEvalMemoryLayer {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_EVAL_MEMORY_LAYER_UNSPECIFIED",
+            Self::Activity => "AGENT_EVAL_MEMORY_LAYER_ACTIVITY",
+            Self::Context => "AGENT_EVAL_MEMORY_LAYER_CONTEXT",
+            Self::Identity => "AGENT_EVAL_MEMORY_LAYER_IDENTITY",
+            Self::Persona => "AGENT_EVAL_MEMORY_LAYER_PERSONA",
+            Self::Preference => "AGENT_EVAL_MEMORY_LAYER_PREFERENCE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_EVAL_MEMORY_LAYER_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_EVAL_MEMORY_LAYER_ACTIVITY" => Some(Self::Activity),
+            "AGENT_EVAL_MEMORY_LAYER_CONTEXT" => Some(Self::Context),
+            "AGENT_EVAL_MEMORY_LAYER_IDENTITY" => Some(Self::Identity),
+            "AGENT_EVAL_MEMORY_LAYER_PERSONA" => Some(Self::Persona),
+            "AGENT_EVAL_MEMORY_LAYER_PREFERENCE" => Some(Self::Preference),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentEvalMemorySource {
+    Unspecified = 0,
+    Agent = 1,
+    Fixture = 2,
+}
+impl AgentEvalMemorySource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_EVAL_MEMORY_SOURCE_UNSPECIFIED",
+            Self::Agent => "AGENT_EVAL_MEMORY_SOURCE_AGENT",
+            Self::Fixture => "AGENT_EVAL_MEMORY_SOURCE_FIXTURE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_EVAL_MEMORY_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_EVAL_MEMORY_SOURCE_AGENT" => Some(Self::Agent),
+            "AGENT_EVAL_MEMORY_SOURCE_FIXTURE" => Some(Self::Fixture),
+            _ => None,
+        }
+    }
+}
 /// AgentOperation mirrors one public.agent_operations row.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AgentOperation {

@@ -84,3 +84,27 @@ error mapping，含新增 transfer/copy/trash/purge sentinel 映射）。
   所有写操作要求非 viewer，所有读要求活跃成员，personal/workspace 由 actor 派生。
 - `errors.go` 新增 operation/intervention 冲突和不可迁移状态映射：冲突 →
   AlreadyExists，非法状态/陈旧 version → FailedPrecondition。
+
+## 域 F AgentEval 应用服务（LOBE-782）
+
+- `eval_service_common.go`：`AgentEvalService` / `NewAgentEvalService`，复用
+  `contextScope`、`ResourceServiceOption`/`WithResourceClock`、`normalizeResourceListLimit`
+  （默认 20/最大 100）；`mapEvalStoreError` 将 eval ID/identifier/association 冲突
+  映射 AlreadyExists，状态机/固定 dataset 映射 FailedPrecondition，其余复用
+  store sentinel 映射与 context 透传。
+- `eval_ids.go`：`evb_` / `ds_` / `exp_` / `run_` / `case_` + 12 位 base36 生成。
+- `eval_service_benchmark.go`：benchmark/dataset CRUD、keyword/include_system
+  列表、identifier/name/evalMode 校验、optional 引用归一化、dataset 详情附带
+  活跃 test cases；写操作要求非 viewer。
+- `eval_service_environment.go`：environment CRUD（config 必填、identifier 可选）
+  与 test case 单条/批量创建（content 必填、environment/evalMode 校验、固定
+  dataset 规则由 store 强制）、列表分页、三态更新。
+- `eval_service_experiment.go`：experiment 创建（benchmark id 去重、至少一个、
+  显式 id 幂等）、详情（benchmarks/datasets/runs）、列表分页、benchmark 替换/
+  add/remove、删除 detach 或 delete-runs。
+- `eval_service_run.go`：run 创建/更新/状态机（stale expected、重复状态幂等、
+  running 时 started_at 单调推进）、结果查询、run-topic 创建/列表/更新/删除；
+  所有读写先经 actor scope，禁止越权 dataset/agent/experiment/topic/case。
+- `eval_service_memory.go`：memory 创建（run/attempt/layer/source/payload/
+  1024 维 embedding 校验）、列表过滤分页、更新与删除；removed 过滤由 store 执行。
+- 未新增独立纯单测；逻辑由 core `eval_test.go`、store 与 api 真实 PG 测试覆盖。

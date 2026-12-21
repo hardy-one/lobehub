@@ -1,0 +1,835 @@
+syntax = "proto3";
+
+package lobehub.v1.agent;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1";
+
+// AgentEvalService persists the agent evaluation data-management tables:
+// benchmarks, datasets, environments, experiments, runs, run topics, test
+// cases and eval memories. The caller and personal/workspace scope come only
+// from the verified kernel.ActorContext; request messages never carry a user
+// id. System rows are readable everywhere and mutable nowhere. Evaluation
+// execution, model calls, grading, River scheduling, memory extraction and
+// conversation cleanup are outside this service.
+service AgentEvalService {
+  // Benchmarks.
+  rpc CreateBenchmark(CreateBenchmarkRequest) returns (CreateBenchmarkResponse);
+  rpc GetBenchmark(GetBenchmarkRequest) returns (GetBenchmarkResponse);
+  rpc ListBenchmarks(ListBenchmarksRequest) returns (ListBenchmarksResponse);
+  rpc UpdateBenchmark(UpdateBenchmarkRequest) returns (UpdateBenchmarkResponse);
+  rpc DeleteBenchmark(DeleteBenchmarkRequest) returns (DeleteBenchmarkResponse);
+
+  // Datasets.
+  rpc CreateDataset(CreateDatasetRequest) returns (CreateDatasetResponse);
+  rpc GetDataset(GetDatasetRequest) returns (GetDatasetResponse);
+  rpc ListDatasets(ListDatasetsRequest) returns (ListDatasetsResponse);
+  rpc UpdateDataset(UpdateDatasetRequest) returns (UpdateDatasetResponse);
+  rpc DeleteDataset(DeleteDatasetRequest) returns (DeleteDatasetResponse);
+
+  // Reusable case environments.
+  rpc CreateEnvironment(CreateEnvironmentRequest) returns (CreateEnvironmentResponse);
+  rpc GetEnvironment(GetEnvironmentRequest) returns (GetEnvironmentResponse);
+  rpc ListEnvironments(ListEnvironmentsRequest) returns (ListEnvironmentsResponse);
+  rpc UpdateEnvironment(UpdateEnvironmentRequest) returns (UpdateEnvironmentResponse);
+  rpc DeleteEnvironment(DeleteEnvironmentRequest) returns (DeleteEnvironmentResponse);
+
+  // Experiments and their benchmark associations.
+  rpc CreateExperiment(CreateExperimentRequest) returns (CreateExperimentResponse);
+  rpc GetExperiment(GetExperimentRequest) returns (GetExperimentResponse);
+  rpc ListExperiments(ListExperimentsRequest) returns (ListExperimentsResponse);
+  rpc UpdateExperiment(UpdateExperimentRequest) returns (UpdateExperimentResponse);
+  rpc DeleteExperiment(DeleteExperimentRequest) returns (DeleteExperimentResponse);
+  rpc AddExperimentBenchmark(AddExperimentBenchmarkRequest) returns (AddExperimentBenchmarkResponse);
+  rpc RemoveExperimentBenchmark(RemoveExperimentBenchmarkRequest) returns (RemoveExperimentBenchmarkResponse);
+
+  // Runs and run results.
+  rpc CreateRun(CreateRunRequest) returns (CreateRunResponse);
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+  rpc UpdateRun(UpdateRunRequest) returns (UpdateRunResponse);
+  rpc UpdateRunStatus(UpdateRunStatusRequest) returns (UpdateRunStatusResponse);
+  rpc DeleteRun(DeleteRunRequest) returns (DeleteRunResponse);
+  rpc GetRunResults(GetRunResultsRequest) returns (GetRunResultsResponse);
+
+  // Test cases.
+  rpc CreateTestCase(CreateTestCaseRequest) returns (CreateTestCaseResponse);
+  rpc BatchCreateTestCases(BatchCreateTestCasesRequest) returns (BatchCreateTestCasesResponse);
+  rpc GetTestCase(GetTestCaseRequest) returns (GetTestCaseResponse);
+  rpc ListTestCases(ListTestCasesRequest) returns (ListTestCasesResponse);
+  rpc UpdateTestCase(UpdateTestCaseRequest) returns (UpdateTestCaseResponse);
+  rpc DeleteTestCase(DeleteTestCaseRequest) returns (DeleteTestCaseResponse);
+
+  // Run-topic associations and case results.
+  rpc CreateRunTopic(CreateRunTopicRequest) returns (CreateRunTopicResponse);
+  rpc GetRunTopic(GetRunTopicRequest) returns (GetRunTopicResponse);
+  rpc ListRunTopics(ListRunTopicsRequest) returns (ListRunTopicsResponse);
+  rpc UpdateRunTopic(UpdateRunTopicRequest) returns (UpdateRunTopicResponse);
+  rpc DeleteRunTopic(DeleteRunTopicRequest) returns (DeleteRunTopicResponse);
+
+  // Eval memories.
+  rpc CreateMemory(CreateMemoryRequest) returns (CreateMemoryResponse);
+  rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
+  rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
+  rpc UpdateMemory(UpdateMemoryRequest) returns (UpdateMemoryResponse);
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+}
+
+enum AgentEvalRunStatus {
+  AGENT_EVAL_RUN_STATUS_UNSPECIFIED = 0;
+  AGENT_EVAL_RUN_STATUS_IDLE = 1;
+  AGENT_EVAL_RUN_STATUS_PENDING = 2;
+  AGENT_EVAL_RUN_STATUS_RUNNING = 3;
+  AGENT_EVAL_RUN_STATUS_COMPLETED = 4;
+  AGENT_EVAL_RUN_STATUS_FAILED = 5;
+  AGENT_EVAL_RUN_STATUS_ABORTED = 6;
+  AGENT_EVAL_RUN_STATUS_EXTERNAL = 7;
+}
+
+enum AgentEvalRunTopicStatus {
+  AGENT_EVAL_RUN_TOPIC_STATUS_UNSPECIFIED = 0;
+  AGENT_EVAL_RUN_TOPIC_STATUS_PENDING = 1;
+  AGENT_EVAL_RUN_TOPIC_STATUS_RUNNING = 2;
+  AGENT_EVAL_RUN_TOPIC_STATUS_PASSED = 3;
+  AGENT_EVAL_RUN_TOPIC_STATUS_FAILED = 4;
+  AGENT_EVAL_RUN_TOPIC_STATUS_ERROR = 5;
+  AGENT_EVAL_RUN_TOPIC_STATUS_TIMEOUT = 6;
+  AGENT_EVAL_RUN_TOPIC_STATUS_EXTERNAL = 7;
+  AGENT_EVAL_RUN_TOPIC_STATUS_COMPLETED = 8;
+  AGENT_EVAL_RUN_TOPIC_STATUS_JUDGE_ERROR = 9;
+}
+
+enum AgentEvalMemoryLayer {
+  AGENT_EVAL_MEMORY_LAYER_UNSPECIFIED = 0;
+  AGENT_EVAL_MEMORY_LAYER_ACTIVITY = 1;
+  AGENT_EVAL_MEMORY_LAYER_CONTEXT = 2;
+  AGENT_EVAL_MEMORY_LAYER_IDENTITY = 3;
+  AGENT_EVAL_MEMORY_LAYER_PERSONA = 4;
+  AGENT_EVAL_MEMORY_LAYER_PREFERENCE = 5;
+}
+
+enum AgentEvalMemorySource {
+  AGENT_EVAL_MEMORY_SOURCE_UNSPECIFIED = 0;
+  AGENT_EVAL_MEMORY_SOURCE_AGENT = 1;
+  AGENT_EVAL_MEMORY_SOURCE_FIXTURE = 2;
+}
+
+// EvalNullableString is a tri-state patch field: absent leaves the column
+// unchanged, present without value clears it to SQL NULL, and present with a
+// value sets it.
+message EvalNullableString {
+  optional string value = 1;
+}
+
+message EvalNullableInt32 {
+  optional int32 value = 1;
+}
+
+message EvalNullableBool {
+  optional bool value = 1;
+}
+
+message EvalNullableDouble {
+  optional double value = 1;
+}
+
+// EvalNullableValue is the arbitrary JSON tri-state counterpart.
+message EvalNullableValue {
+  google.protobuf.Value value = 1;
+}
+
+message EvalNullableStringList {
+  repeated string values = 1;
+}
+
+message EvalNullableDoubleList {
+  repeated double values = 1;
+}
+
+message AgentEvalBenchmark {
+  string id = 1;
+  string identifier = 2;
+  string name = 3;
+  optional string description = 4;
+  google.protobuf.Value rubrics = 5;
+  optional string reference_url = 6;
+  google.protobuf.Value metadata = 7;
+  bool is_system = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  optional string user_id = 12;
+  optional string workspace_id = 13;
+}
+
+message CreateBenchmarkRequest {
+  string identifier = 1;
+  string name = 2;
+  optional string description = 3;
+  google.protobuf.Value rubrics = 4;
+  optional string reference_url = 5;
+  google.protobuf.Value metadata = 6;
+  optional bool is_system = 7;
+}
+
+message CreateBenchmarkResponse {
+  AgentEvalBenchmark benchmark = 1;
+}
+
+message GetBenchmarkRequest {
+  string id = 1;
+}
+
+message GetBenchmarkResponse {
+  AgentEvalBenchmark benchmark = 1;
+}
+
+message ListBenchmarksRequest {
+  optional bool include_system = 1;
+  optional string keyword = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListBenchmarksResponse {
+  repeated AgentEvalBenchmark items = 1;
+  int32 total = 2;
+}
+
+message UpdateBenchmarkRequest {
+  string id = 1;
+  optional string name = 2;
+  EvalNullableString description = 3;
+  google.protobuf.Value rubrics = 4;
+  EvalNullableString reference_url = 5;
+  EvalNullableValue metadata = 6;
+}
+
+message UpdateBenchmarkResponse {
+  AgentEvalBenchmark benchmark = 1;
+}
+
+message DeleteBenchmarkRequest {
+  string id = 1;
+}
+
+message DeleteBenchmarkResponse {
+  bool deleted = 1;
+}
+
+message AgentEvalDataset {
+  string id = 1;
+  optional string benchmark_id = 2;
+  string identifier = 3;
+  optional string user_id = 4;
+  string name = 5;
+  optional string description = 6;
+  optional string eval_mode = 7;
+  google.protobuf.Value eval_config = 8;
+  google.protobuf.Value metadata = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  optional string source_experiment_id = 13;
+  optional string workspace_id = 14;
+}
+
+message CreateDatasetRequest {
+  optional string benchmark_id = 1;
+  optional string source_experiment_id = 2;
+  string identifier = 3;
+  string name = 4;
+  optional string description = 5;
+  optional string eval_mode = 6;
+  google.protobuf.Value eval_config = 7;
+  google.protobuf.Value metadata = 8;
+}
+
+message CreateDatasetResponse {
+  AgentEvalDataset dataset = 1;
+}
+
+message GetDatasetRequest {
+  string id = 1;
+}
+
+message GetDatasetResponse {
+  AgentEvalDataset dataset = 1;
+  repeated AgentEvalTestCase test_cases = 2;
+}
+
+message ListDatasetsRequest {
+  optional string benchmark_id = 1;
+  optional string source_experiment_id = 2;
+  optional string keyword = 3;
+  optional bool include_system = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListDatasetsResponse {
+  repeated AgentEvalDataset items = 1;
+  int32 total = 2;
+}
+
+message UpdateDatasetRequest {
+  string id = 1;
+  EvalNullableString benchmark_id = 2;
+  EvalNullableString source_experiment_id = 3;
+  optional string name = 4;
+  EvalNullableString description = 5;
+  EvalNullableString eval_mode = 6;
+  EvalNullableValue eval_config = 7;
+  EvalNullableValue metadata = 8;
+}
+
+message UpdateDatasetResponse {
+  AgentEvalDataset dataset = 1;
+}
+
+message DeleteDatasetRequest {
+  string id = 1;
+}
+
+message DeleteDatasetResponse {
+  bool deleted = 1;
+}
+
+message AgentEvalEnvironment {
+  string id = 1;
+  optional string user_id = 2;
+  optional string workspace_id = 3;
+  optional string identifier = 4;
+  string name = 5;
+  optional string description = 6;
+  google.protobuf.Value config = 7;
+  google.protobuf.Value metadata = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message CreateEnvironmentRequest {
+  optional string identifier = 1;
+  string name = 2;
+  optional string description = 3;
+  google.protobuf.Value config = 4;
+  google.protobuf.Value metadata = 5;
+}
+
+message CreateEnvironmentResponse {
+  AgentEvalEnvironment environment = 1;
+}
+
+message GetEnvironmentRequest {
+  string id = 1;
+}
+
+message GetEnvironmentResponse {
+  AgentEvalEnvironment environment = 1;
+}
+
+message ListEnvironmentsRequest {
+  optional string keyword = 1;
+  optional bool include_system = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListEnvironmentsResponse {
+  repeated AgentEvalEnvironment items = 1;
+  int32 total = 2;
+}
+
+message UpdateEnvironmentRequest {
+  string id = 1;
+  optional string name = 2;
+  EvalNullableString description = 3;
+  EvalNullableString identifier = 4;
+  google.protobuf.Value config = 5;
+  EvalNullableValue metadata = 6;
+}
+
+message UpdateEnvironmentResponse {
+  AgentEvalEnvironment environment = 1;
+}
+
+message DeleteEnvironmentRequest {
+  string id = 1;
+}
+
+message DeleteEnvironmentResponse {
+  bool deleted = 1;
+}
+
+message AgentEvalExperiment {
+  string id = 1;
+  string user_id = 2;
+  string name = 3;
+  optional string description = 4;
+  google.protobuf.Value metadata = 5;
+  google.protobuf.Timestamp accessed_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  optional string workspace_id = 9;
+}
+
+message AgentEvalExperimentBenchmark {
+  string experiment_id = 1;
+  string benchmark_id = 2;
+  string user_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+  optional string workspace_id = 5;
+}
+
+message CreateExperimentRequest {
+  optional string id = 1;
+  string name = 2;
+  optional string description = 3;
+  google.protobuf.Value metadata = 4;
+  repeated string benchmark_ids = 5;
+}
+
+message CreateExperimentResponse {
+  AgentEvalExperiment experiment = 1;
+  repeated AgentEvalExperimentBenchmark benchmarks = 2;
+  bool created = 3;
+}
+
+message GetExperimentRequest {
+  string id = 1;
+}
+
+message GetExperimentResponse {
+  AgentEvalExperiment experiment = 1;
+  repeated AgentEvalExperimentBenchmark benchmarks = 2;
+  repeated AgentEvalDataset datasets = 3;
+  repeated AgentEvalRun runs = 4;
+}
+
+message ListExperimentsRequest {
+  optional string keyword = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListExperimentsResponse {
+  repeated AgentEvalExperiment items = 1;
+  int32 total = 2;
+}
+
+message UpdateExperimentRequest {
+  string id = 1;
+  optional string name = 2;
+  EvalNullableString description = 3;
+  EvalNullableValue metadata = 4;
+  EvalNullableStringList benchmark_ids = 5;
+}
+
+message UpdateExperimentResponse {
+  AgentEvalExperiment experiment = 1;
+  repeated AgentEvalExperimentBenchmark benchmarks = 2;
+}
+
+message DeleteExperimentRequest {
+  string id = 1;
+  bool delete_runs = 2;
+}
+
+message DeleteExperimentResponse {
+  bool deleted = 1;
+}
+
+message AddExperimentBenchmarkRequest {
+  string experiment_id = 1;
+  string benchmark_id = 2;
+}
+
+message AddExperimentBenchmarkResponse {
+  AgentEvalExperimentBenchmark benchmark = 1;
+  bool created = 2;
+}
+
+message RemoveExperimentBenchmarkRequest {
+  string experiment_id = 1;
+  string benchmark_id = 2;
+}
+
+message RemoveExperimentBenchmarkResponse {
+  bool removed = 1;
+}
+
+message AgentEvalRun {
+  string id = 1;
+  string dataset_id = 2;
+  optional string target_agent_id = 3;
+  string user_id = 4;
+  optional string name = 5;
+  AgentEvalRunStatus status = 6;
+  google.protobuf.Value config = 7;
+  google.protobuf.Value metrics = 8;
+  google.protobuf.Timestamp started_at = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  optional string experiment_id = 13;
+  optional string parent_run_id = 14;
+  optional string workspace_id = 15;
+}
+
+message CreateRunRequest {
+  optional string id = 1;
+  string dataset_id = 2;
+  optional string target_agent_id = 3;
+  optional string name = 4;
+  AgentEvalRunStatus status = 5;
+  google.protobuf.Value config = 6;
+  optional string experiment_id = 7;
+  optional string parent_run_id = 8;
+}
+
+message CreateRunResponse {
+  AgentEvalRun run = 1;
+  bool created = 2;
+}
+
+message GetRunRequest {
+  string id = 1;
+}
+
+message GetRunResponse {
+  AgentEvalRun run = 1;
+}
+
+message ListRunsRequest {
+  optional string dataset_id = 1;
+  optional string experiment_id = 2;
+  optional string benchmark_id = 3;
+  optional string target_agent_id = 4;
+  optional AgentEvalRunStatus status = 5;
+  optional string keyword = 6;
+  int32 limit = 7;
+  int32 offset = 8;
+}
+
+message ListRunsResponse {
+  repeated AgentEvalRun items = 1;
+  int32 total = 2;
+}
+
+message UpdateRunRequest {
+  string id = 1;
+  EvalNullableString name = 2;
+  EvalNullableString dataset_id = 3;
+  EvalNullableString target_agent_id = 4;
+  EvalNullableString experiment_id = 5;
+  EvalNullableValue config = 6;
+}
+
+message UpdateRunResponse {
+  AgentEvalRun run = 1;
+}
+
+message UpdateRunStatusRequest {
+  string id = 1;
+  AgentEvalRunStatus status = 2;
+  optional AgentEvalRunStatus expected_status = 3;
+  EvalNullableValue metrics = 4;
+  google.protobuf.Timestamp started_at = 5;
+}
+
+message UpdateRunStatusResponse {
+  AgentEvalRun run = 1;
+  bool idempotent = 2;
+}
+
+message DeleteRunRequest {
+  string id = 1;
+}
+
+message DeleteRunResponse {
+  bool deleted = 1;
+}
+
+message GetRunResultsRequest {
+  string id = 1;
+}
+
+message GetRunResultsResponse {
+  AgentEvalRun run = 1;
+  repeated AgentEvalRunTopic items = 2;
+  int32 total = 3;
+}
+
+message AgentEvalRunTopic {
+  string user_id = 1;
+  optional string workspace_id = 2;
+  string run_id = 3;
+  string topic_id = 4;
+  string test_case_id = 5;
+  AgentEvalRunTopicStatus status = 6;
+  optional double score = 7;
+  optional bool passed = 8;
+  google.protobuf.Value eval_result = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message CreateRunTopicRequest {
+  string run_id = 1;
+  string topic_id = 2;
+  string test_case_id = 3;
+  AgentEvalRunTopicStatus status = 4;
+  optional double score = 5;
+  optional bool passed = 6;
+  google.protobuf.Value eval_result = 7;
+}
+
+message CreateRunTopicResponse {
+  AgentEvalRunTopic run_topic = 1;
+}
+
+message GetRunTopicRequest {
+  string run_id = 1;
+  string topic_id = 2;
+}
+
+message GetRunTopicResponse {
+  AgentEvalRunTopic run_topic = 1;
+}
+
+message ListRunTopicsRequest {
+  optional string run_id = 1;
+  optional string test_case_id = 2;
+  optional string topic_id = 3;
+  optional AgentEvalRunTopicStatus status = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListRunTopicsResponse {
+  repeated AgentEvalRunTopic items = 1;
+  int32 total = 2;
+}
+
+message UpdateRunTopicRequest {
+  string run_id = 1;
+  string topic_id = 2;
+  optional AgentEvalRunTopicStatus status = 3;
+  optional AgentEvalRunTopicStatus expected_status = 4;
+  EvalNullableDouble score = 5;
+  EvalNullableBool passed = 6;
+  EvalNullableValue eval_result = 7;
+}
+
+message UpdateRunTopicResponse {
+  AgentEvalRunTopic run_topic = 1;
+  bool idempotent = 2;
+}
+
+message DeleteRunTopicRequest {
+  string run_id = 1;
+  string topic_id = 2;
+}
+
+message DeleteRunTopicResponse {
+  bool deleted = 1;
+}
+
+message AgentEvalTestCase {
+  string id = 1;
+  optional string user_id = 2;
+  string dataset_id = 3;
+  google.protobuf.Value content = 4;
+  optional string eval_mode = 5;
+  google.protobuf.Value eval_config = 6;
+  google.protobuf.Value metadata = 7;
+  optional int32 sort_order = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  optional string workspace_id = 12;
+  optional string environment_id = 13;
+}
+
+message AgentEvalTestCaseWrite {
+  google.protobuf.Value content = 1;
+  optional string environment_id = 2;
+  optional string eval_mode = 3;
+  google.protobuf.Value eval_config = 4;
+  google.protobuf.Value metadata = 5;
+  optional int32 sort_order = 6;
+}
+
+message CreateTestCaseRequest {
+  string dataset_id = 1;
+  google.protobuf.Value content = 2;
+  optional string environment_id = 3;
+  optional string eval_mode = 4;
+  google.protobuf.Value eval_config = 5;
+  google.protobuf.Value metadata = 6;
+  optional int32 sort_order = 7;
+}
+
+message CreateTestCaseResponse {
+  AgentEvalTestCase test_case = 1;
+}
+
+message BatchCreateTestCasesRequest {
+  string dataset_id = 1;
+  repeated AgentEvalTestCaseWrite cases = 2;
+}
+
+message BatchCreateTestCasesResponse {
+  repeated AgentEvalTestCase items = 1;
+  int32 count = 2;
+}
+
+message GetTestCaseRequest {
+  string id = 1;
+}
+
+message GetTestCaseResponse {
+  AgentEvalTestCase test_case = 1;
+}
+
+message ListTestCasesRequest {
+  string dataset_id = 1;
+  optional bool include_retired = 2;
+  optional string keyword = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message ListTestCasesResponse {
+  repeated AgentEvalTestCase items = 1;
+  int32 total = 2;
+}
+
+message UpdateTestCaseRequest {
+  string id = 1;
+  EvalNullableString environment_id = 2;
+  google.protobuf.Value content = 3;
+  EvalNullableString eval_mode = 4;
+  EvalNullableValue eval_config = 5;
+  EvalNullableValue metadata = 6;
+  EvalNullableInt32 sort_order = 7;
+}
+
+message UpdateTestCaseResponse {
+  AgentEvalTestCase test_case = 1;
+}
+
+message DeleteTestCaseRequest {
+  string id = 1;
+}
+
+message DeleteTestCaseResponse {
+  bool deleted = 1;
+}
+
+message AgentEvalMemory {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string run_id = 4;
+  optional string topic_id = 5;
+  optional string thread_id = 6;
+  string attempt_id = 7;
+  AgentEvalMemoryLayer layer = 8;
+  AgentEvalMemorySource source = 9;
+  optional string fixture_hash = 10;
+  optional string title = 11;
+  optional string summary = 12;
+  optional string details = 13;
+  optional string memory_category = 14;
+  optional string memory_type = 15;
+  google.protobuf.Value tags = 16;
+  google.protobuf.Value payload = 17;
+  repeated double embedding = 18;
+  google.protobuf.Timestamp captured_at = 19;
+  optional string removed_reason = 20;
+  google.protobuf.Value metadata = 21;
+  google.protobuf.Timestamp accessed_at = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}
+
+message CreateMemoryRequest {
+  string run_id = 1;
+  optional string topic_id = 2;
+  optional string thread_id = 3;
+  string attempt_id = 4;
+  AgentEvalMemoryLayer layer = 5;
+  AgentEvalMemorySource source = 6;
+  optional string fixture_hash = 7;
+  optional string title = 8;
+  optional string summary = 9;
+  optional string details = 10;
+  optional string memory_category = 11;
+  optional string memory_type = 12;
+  google.protobuf.Value tags = 13;
+  google.protobuf.Value payload = 14;
+  repeated double embedding = 15;
+  google.protobuf.Timestamp captured_at = 16;
+  optional string removed_reason = 17;
+  google.protobuf.Value metadata = 18;
+}
+
+message CreateMemoryResponse {
+  AgentEvalMemory memory = 1;
+}
+
+message GetMemoryRequest {
+  string id = 1;
+}
+
+message GetMemoryResponse {
+  AgentEvalMemory memory = 1;
+}
+
+message ListMemoriesRequest {
+  optional string run_id = 1;
+  optional string topic_id = 2;
+  optional string thread_id = 3;
+  optional string attempt_id = 4;
+  optional AgentEvalMemoryLayer layer = 5;
+  optional AgentEvalMemorySource source = 6;
+  optional bool include_removed = 7;
+  optional string keyword = 8;
+  int32 limit = 9;
+  int32 offset = 10;
+}
+
+message ListMemoriesResponse {
+  repeated AgentEvalMemory items = 1;
+  int32 total = 2;
+}
+
+message UpdateMemoryRequest {
+  string id = 1;
+  EvalNullableString fixture_hash = 2;
+  EvalNullableString title = 3;
+  EvalNullableString summary = 4;
+  EvalNullableString details = 5;
+  EvalNullableString memory_category = 6;
+  EvalNullableString memory_type = 7;
+  EvalNullableValue tags = 8;
+  EvalNullableValue payload = 9;
+  EvalNullableDoubleList embedding = 10;
+  EvalNullableString removed_reason = 11;
+  EvalNullableValue metadata = 12;
+}
+
+message UpdateMemoryResponse {
+  AgentEvalMemory memory = 1;
+}
+
+message DeleteMemoryRequest {
+  string id = 1;
+}
+
+message DeleteMemoryResponse {
+  bool deleted = 1;
+}

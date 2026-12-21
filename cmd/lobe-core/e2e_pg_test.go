@@ -479,6 +479,16 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
 		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
+		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
+		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
+		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
+		{"agent.AgentCronJobService", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure},
+		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
+		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
+		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
+		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
+		{"knowledge.DocumentShareService", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
+		{"knowledge.FileShareService", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
 	}
 
 	for _, service := range newServiceProcedures {
@@ -572,6 +582,10 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			{"AgentLabelService.ListAgentLabels", agentv1connect.AgentLabelServiceListAgentLabelsProcedure, "{}"},
 			{"UploadService.ListUploads", knowledgev1connect.UploadServiceListUploadsProcedure, "{}"},
 			{"TrashService.ListTrashItems", conversationv1connect.TrashServiceListTrashItemsProcedure, "{}"},
+			{"GoalService.ListGoals", workspacev1connect.GoalServiceListGoalsProcedure, "{}"},
+			{"WorkService.ListWorks", workspacev1connect.WorkServiceListWorksProcedure, "{}"},
+			{"AgentCronJobService.ListAgentCronJobs", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure, "{}"},
+			{"AgentHistoryJobService.ListAgentHistoryJobs", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure, "{}"},
 		} {
 			resp, body := postConnectJSONBody(
 				t,
@@ -593,6 +607,12 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		}{
 			{"ProjectWorkingDirectoryService.ListProjectWorkingDirectories", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
 			{"AgentShareService.ListAgentShareGrants", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+			{"AgentQuotaService.ListQuotaWindows", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
+			{"KnowledgeBaseOpsService.GetKnowledgeTreeHealth", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
+			{"DocumentCommentService.Summary", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
+			{"DocumentLikeService.Summary", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
+			{"DocumentShareService.GetDocumentShare", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
+			{"FileShareService.GetShareSettings", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
 		} {
 			resp, body := postConnectJSON(
 				t,
@@ -734,6 +754,16 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
 		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
+		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
+		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
+		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
+		{"agent.AgentCronJobService", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure},
+		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
+		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
+		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
+		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
+		{"knowledge.DocumentShareService", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
+		{"knowledge.FileShareService", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
 	}
 	for _, service := range newServiceProcedures {
 		t.Run(service.name, func(t *testing.T) {
@@ -771,6 +801,10 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"AgentLabelService.ListAgentLabels", agentv1connect.AgentLabelServiceListAgentLabelsProcedure, "{}"},
 		{"UploadService.ListUploads", knowledgev1connect.UploadServiceListUploadsProcedure, "{}"},
 		{"TrashService.ListTrashItems", conversationv1connect.TrashServiceListTrashItemsProcedure, "{}"},
+		{"GoalService.ListGoals", workspacev1connect.GoalServiceListGoalsProcedure, "{}"},
+		{"WorkService.ListWorks", workspacev1connect.WorkServiceListWorksProcedure, "{}"},
+		{"AgentCronJobService.ListAgentCronJobs", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure, "{}"},
+		{"AgentHistoryJobService.ListAgentHistoryJobs", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure, "{}"},
 	} {
 		t.Run("api key "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(
@@ -794,6 +828,12 @@ func TestBinarySmokeNewServices(t *testing.T) {
 	}{
 		{"ProjectWorkingDirectoryService.ListProjectWorkingDirectories", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
 		{"AgentShareService.ListAgentShareGrants", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
+		{"AgentQuotaService.ListQuotaWindows", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
+		{"KnowledgeBaseOpsService.GetKnowledgeTreeHealth", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
+		{"DocumentCommentService.Summary", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
+		{"DocumentLikeService.Summary", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
+		{"DocumentShareService.GetDocumentShare", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
+		{"FileShareService.GetShareSettings", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
 	} {
 		t.Run("api key validation "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(

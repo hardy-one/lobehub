@@ -393,6 +393,7 @@ func buildEdgeServer(
 		integrationapi.WithSecretCipher(cipher),
 	}
 	projectHandler := workspaceapi.NewProjectHandler(db, workspaceapp.WithClock(now))
+	knowledgeBaseHandler := knowledgeapi.NewKnowledgeBaseHandler(db)
 
 	services := []edgeserver.ServiceFactory{
 		serviceFactory(identityapi.NewSessionHandler(db)),
@@ -429,7 +430,17 @@ func buildEdgeServer(
 		serviceFactory(projectHandler),
 		serviceHandlerFactory(projectHandler.WorkingDirectoryHandler),
 		serviceFactory(workspaceapi.NewTaskHandler(db)),
-		serviceFactory(knowledgeapi.NewKnowledgeBaseHandler(db)),
+		serviceFactory(workspaceapi.NewGoalHandler(db)),
+		serviceFactory(workspaceapi.NewWorkHandler(db, workspaceapp.WithClock(now))),
+		serviceFactory(agentapi.NewQuotaHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewCronJobHandler(db, agentapi.WithClock(now))),
+		serviceFactory(agentapi.NewHistoryJobHandler(db, agentapi.WithClock(now))),
+		serviceFactory(knowledgeBaseHandler),
+		serviceHandlerFactory(knowledgeBaseHandler.OpsHandler),
+		serviceFactory(knowledgeapi.NewDocumentCommentHandler(db, knowledgeapi.WithSocialClock(now))),
+		serviceFactory(knowledgeapi.NewDocumentLikeHandler(db, knowledgeapi.WithSocialClock(now))),
+		serviceFactory(knowledgeapi.NewDocumentShareHandler(db, knowledgeapi.WithSocialClock(now))),
+		serviceFactory(knowledgeapi.NewFileShareHandler(db, knowledgeapi.WithSocialClock(now))),
 		serviceFactory(knowledgeapi.NewUserMemoryHandler(db)),
 		serviceFactory(knowledgeapi.NewExpertiseHandler(db)),
 		serviceFactory(knowledgeapi.NewFileServiceHandler(

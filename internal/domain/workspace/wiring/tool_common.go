@@ -78,13 +78,18 @@ func mapWorkspaceToolError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrPermissionDenied), errors.Is(err, store.ErrScopeMismatch):
 		return fmt.Errorf("%w: workspace operation is not permitted", tools.ErrPermissionDenied)
+	case errors.Is(err, store.ErrDashboardLevelForbidden),
+		errors.Is(err, store.ErrWidgetPermissionDenied):
+		return fmt.Errorf("%w: workspace operation is not permitted", tools.ErrPermissionDenied)
 	case errors.Is(err, store.ErrInvalidInput),
 		errors.Is(err, store.ErrInvalidRole),
 		errors.Is(err, store.ErrTaskLabelInvalid),
 		errors.Is(err, store.ErrTaskDependencyInvalid),
 		errors.Is(err, store.ErrTaskDependencyCrossProject),
 		errors.Is(err, store.ErrGoalEdgeInvalid),
-		errors.Is(err, store.ErrGoalDecisionInvalid):
+		errors.Is(err, store.ErrGoalDecisionInvalid),
+		errors.Is(err, store.ErrDashboardInvalid),
+		errors.Is(err, store.ErrWidgetInvalid):
 		return fmt.Errorf("%w: invalid workspace input", tools.ErrInvalidInput)
 	case errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrTaskConflict),
@@ -100,7 +105,10 @@ func mapWorkspaceToolError(err error) error {
 		errors.Is(err, store.ErrGoalDecisionConflict),
 		errors.Is(err, store.ErrGoalWorkVersionConflict),
 		errors.Is(err, store.ErrGoalShareConflict),
-		errors.Is(err, store.ErrGoalSubscriptionConflict):
+		errors.Is(err, store.ErrGoalSubscriptionConflict),
+		errors.Is(err, store.ErrWidgetScopeMismatch):
+		return fmt.Errorf("%w: workspace resource conflict", tools.ErrConflict)
+	case errors.Is(err, store.ErrArtboardConflict):
 		return fmt.Errorf("%w: workspace resource conflict", tools.ErrConflict)
 	case errors.Is(err, store.ErrTaskArchiveBlocked),
 		errors.Is(err, store.ErrTaskDependencyCycle),
@@ -108,7 +116,10 @@ func mapWorkspaceToolError(err error) error {
 		errors.Is(err, store.ErrGoalArchiveBlocked),
 		errors.Is(err, store.ErrGoalNodeDeleteBlocked),
 		errors.Is(err, store.ErrGoalEdgeDeleteBlocked),
-		errors.Is(err, store.ErrGoalSubscriptionRevision):
+		errors.Is(err, store.ErrGoalSubscriptionRevision),
+		errors.Is(err, store.ErrArtboardLocked),
+		errors.Is(err, store.ErrDashboardItemLimit),
+		errors.Is(err, store.ErrWidgetDryRunRequired):
 		return fmt.Errorf("%w: workspace operation is not available in the current state", tools.ErrFailedPrecondition)
 	case errors.Is(err, store.ErrReferenceViolation),
 		errors.Is(err, store.ErrTaskNotFound),
@@ -130,8 +141,19 @@ func mapWorkspaceToolError(err error) error {
 		errors.Is(err, store.ErrGoalShareNotFound),
 		errors.Is(err, store.ErrGoalSubscriptionNotFound),
 		errors.Is(err, store.ErrGoalSubscriptionSourceNotFound),
-		errors.Is(err, store.ErrGoalTraceNotFound):
+		errors.Is(err, store.ErrGoalTraceNotFound),
+		errors.Is(err, store.ErrArtboardNotFound),
+		errors.Is(err, store.ErrArtboardCommentNotFound),
+		errors.Is(err, store.ErrDashboardNotFound),
+		errors.Is(err, store.ErrWidgetNotFound),
+		errors.Is(err, store.ErrWidgetVersionNotFound),
+		errors.Is(err, store.ErrWidgetRunNotFound),
+		errors.Is(err, store.ErrWidgetScopedNotFound),
+		errors.Is(err, store.ErrWidgetParentNotFound):
 		return fmt.Errorf("%w: workspace resource not found", tools.ErrNotFound)
+	case errors.Is(err, store.ErrArtboardInvalid),
+		errors.Is(err, store.ErrArtboardCommentInvalid):
+		return fmt.Errorf("%w: invalid workspace input", tools.ErrInvalidInput)
 	default:
 		return err
 	}

@@ -39,6 +39,23 @@ const (
 func resetTables(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		widget_runs,
+		widget_versions,
+		widgets,
+		dashboard_items,
+		dashboards,
+		work_versions,
+		works,
+		artboard_comments,
+		artboard_edges,
+		artboard_boards,
+		artboard_rounds,
+		artboard_groups,
+		artboard_pages,
+		artboards,
+		project_members,
+		projects,
+		topics,
 		goal_traces,
 		goal_subscriptions,
 		goal_shares,
@@ -283,4 +300,71 @@ func seedRestrictedKnowledgeBase(
 		(resource_type, resource_id, workspace_id, access_level, user_id)
 		VALUES ('knowledgeBase', $1, $2, 'use', NULL)`,
 		knowledgeBaseID, workspaceID)
+}
+
+func seedProject(
+	t *testing.T,
+	id, name, ownerID string,
+	workspaceID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO projects
+		(id, slug, name, status, user_id, workspace_id, visibility)
+		VALUES ($1, $2, $3, 'backlog', $4, $5, 'public')`,
+		id, "project-"+id, name, ownerID, nullableStringPtr(workspaceID))
+}
+
+func seedTopic(
+	t *testing.T,
+	id, title, ownerID string,
+	workspaceID *string,
+	projectID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO topics
+		(id, user_id, title, workspace_id, visibility, project_id)
+		VALUES ($1, $2, $3, $4, 'public', $5)`,
+		id, ownerID, title, nullableStringPtr(workspaceID), nullableStringPtr(projectID))
+}
+
+func seedTask(
+	t *testing.T,
+	id, identifier, ownerID string,
+	workspaceID, projectID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO tasks
+		(id, identifier, seq, created_by_user_id, instruction, status,
+		 workspace_id, visibility, project_id)
+		VALUES ($1, $2, 1, $3, 'task instruction', 'backlog', $4, 'public', $5)`,
+		id, identifier, ownerID, nullableStringPtr(workspaceID), nullableStringPtr(projectID))
+}
+
+func seedParsedFileCache(
+	t *testing.T,
+	id, fileID, title, content, ownerID string,
+	workspaceID *string,
+	originalCharCount *float64,
+) {
+	t.Helper()
+	metadata := map[string]any{}
+	if originalCharCount != nil {
+		metadata["originalCharCount"] = *originalCharCount
+	}
+	lines := 1
+	for index := 0; index < len(content); index++ {
+		if content[index] == '\n' {
+			lines++
+		}
+	}
+	execSQL(t, `INSERT INTO documents (
+			id, user_id, workspace_id, file_id, file_type, title, filename,
+			content, slug, source, source_type, visibility, metadata,
+			total_char_count, total_line_count
+		) VALUES (
+			$1, $2, $3, $4, 'text/markdown', $5, $5, $6, $1, 'file', 'file',
+			'public', $7::jsonb, $8, $9
+		)`,
+		id, ownerID, nullableStringPtr(workspaceID), fileID, title, content,
+		jsonArg(t, metadata), len([]rune(content)), lines)
 }

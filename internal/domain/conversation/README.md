@@ -411,3 +411,50 @@ make gen-check
   `Clone/Fork/Branch` 其余 message 子表复制、branch id 哈希口径差异。详见
   [`LOBE-813-delivery-report.md`](./LOBE-813-delivery-report.md)、
   [`store/README.md`](./store/README.md) §15 与 [`api/README.md`](./api/README.md) §16。
+
+
+## Contacts 关系聚合与 workspace external 收尾（L3 conversation 域 I 收尾，LOBE-818）
+
+- 基线：`2466f136fd2a4405d9f758618c5897960b7c7a5e`；分支
+  `refactor/native-layer3-conversation-contact-close-ac`；新增 `ContactService` 10 个 unary RPC
+  （`GetContactScopeRole`/`ListAddressBook`/`SearchContacts`/`GetContactRelation`/`ListPeople`/
+  `GetContactProfile`/`ResolveAgentShare`/`ListExternalWorkspaces`/`OpenToExternal`/
+  `RemoveExternal`）以及 `ContactScopeRole`/`ContactRelation` 枚举、`ContactUserProfile`/
+  `ContactAgentProfile`/`ContactWorkspace`/`AddressBookItem`/`ContactSearchResult` 消息；
+  `Contact` 增加 additive profile/available 字段，`CreateContactRequest` 增加 `agent_share`。
+  Go/Rust/TS 生成物由 `make gen` 重新生成，既有 RPC 保持向后兼容。
+- 角色与作用域：workspace scope 先解析 `workspace_members` 活跃成员（`member`/`admin`/
+  `owner`/`viewer` 原始角色），否则以本人在该 workspace 的 `user_contacts` 用户行判定
+  `external`，两者都不是返回 PermissionDenied。成员看 workspace 外部联系人聚合（含
+  `openedToMe`）与共享 Agent；外部联系人只看已配对的活跃成员、看不到 Agent、search 为空、
+  请求列表为空；`listExternalWorkspaces` 不依赖当前 scope。
+- 外部联系人/邀请：`OpenToExternal` 要求 member 及以上并双向 `ON CONFLICT DO NOTHING`；
+  `RemoveExternal` 要求 admin/owner，事务内删除该外部联系人的全部 workspace 配对并取消
+  addressed-to 其的 pending workspace 邀请。workspace 邀请（`user_contact_requests.workspace_id`）
+  由 addressee 在个人空间通过 id 读取/接受/拒绝/取消，接受时校验 requester 仍为活跃成员、
+  addressee 不是成员，并按请求所属 workspace 写入双向联系人；不再受调用方 strict scope
+  错误归属。
+- 只读聚合：`SearchContacts` 解析 `@handle`/`/a/<slug>`/share id 精确查用户与 link share；
+  `GetContactRelation` 输出 self/member/contact/request_sent/request_received/none；
+  `ListPeople` 成员返回其他成员 + 已向本人打开的 external，外部联系人返回已配对成员；
+  `GetContactProfile` 聚合公开 profile、relation 与 link-shared Agents；
+  `ResolveAgentShare` 只解析 `visibility='link'` 且未软删的 Agent；`ListAddressBook` 输出
+  基线 ContactItem 聚合（user/agent profile、`available` 按 link 或 card live grant、
+  `external`/`openedToMe`、remark）。`Contact`/`ListContacts` 同步附带只读 profile 聚合字段。
+- 写语义：`CreateContact` 的 user 条目在 caller 当前 scope 写双向行（调用方保留
+  remark/description/phones/metadata，反向行默认值），拒绝 self/重复/workspace 成员目标/
+  非成员或 external 调用；agent 条目支持 `agent_share` 或 `agent_id` 传入 link share
+  id/slug/粘贴链接解析他人 Agent，拒绝自己的 Agent。`DeleteContact` 对 user 条目删除当前
+  scope 双向行（tag assignments 级联），对 agent 条目按 scope 删除共享 workspace 行；
+  重复删除已删除 id 幂等返回 deleted=0，存在但跨用户/跨 scope 的行返回 NotFound。
+- 真实 PG 测试：`store/contact_relationship_store_test.go` 与
+  `api/contact_relationship_api_test.go` 覆盖角色/权限、聚合、搜索/关系/people/profile、
+  share 解析、openTo/removeExternal/listExternalWorkspaces、双向 create/delete、workspace
+  邀请从个人空间回答及失败路径；复用 `lobe_native_conversation_{store,api}_*` 临时库，
+  结束 DROP 并查残留，不触碰 `lobechat_test_hl`，`-p 1`。
+- 差异与延后（不在本轮范围）：通知/推送发送、实时好友状态、外部 IM 同步、
+  `openContactConversation`、contact card 分享/Channel card 校验与 agent card grant 写入、
+  emoji pack/custom emoji 写操作/图片上传/对象存储、workspace RBAC 新体系、edge/
+  `cmd/lobe-core` 装配、统一跨域 TrashService 均未实现。详见
+  [`LOBE-818-delivery-report.md`](./LOBE-818-delivery-report.md)、
+  [`store/README.md`](./store/README.md) §16 与 [`api/README.md`](./api/README.md) §17。

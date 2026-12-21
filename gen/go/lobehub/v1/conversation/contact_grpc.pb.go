@@ -19,11 +19,21 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ContactService_CreateContact_FullMethodName = "/lobehub.v1.conversation.ContactService/CreateContact"
-	ContactService_GetContact_FullMethodName    = "/lobehub.v1.conversation.ContactService/GetContact"
-	ContactService_ListContacts_FullMethodName  = "/lobehub.v1.conversation.ContactService/ListContacts"
-	ContactService_UpdateContact_FullMethodName = "/lobehub.v1.conversation.ContactService/UpdateContact"
-	ContactService_DeleteContact_FullMethodName = "/lobehub.v1.conversation.ContactService/DeleteContact"
+	ContactService_CreateContact_FullMethodName          = "/lobehub.v1.conversation.ContactService/CreateContact"
+	ContactService_GetContact_FullMethodName             = "/lobehub.v1.conversation.ContactService/GetContact"
+	ContactService_ListContacts_FullMethodName           = "/lobehub.v1.conversation.ContactService/ListContacts"
+	ContactService_UpdateContact_FullMethodName          = "/lobehub.v1.conversation.ContactService/UpdateContact"
+	ContactService_DeleteContact_FullMethodName          = "/lobehub.v1.conversation.ContactService/DeleteContact"
+	ContactService_GetContactScopeRole_FullMethodName    = "/lobehub.v1.conversation.ContactService/GetContactScopeRole"
+	ContactService_ListAddressBook_FullMethodName        = "/lobehub.v1.conversation.ContactService/ListAddressBook"
+	ContactService_SearchContacts_FullMethodName         = "/lobehub.v1.conversation.ContactService/SearchContacts"
+	ContactService_GetContactRelation_FullMethodName     = "/lobehub.v1.conversation.ContactService/GetContactRelation"
+	ContactService_ListPeople_FullMethodName             = "/lobehub.v1.conversation.ContactService/ListPeople"
+	ContactService_GetContactProfile_FullMethodName      = "/lobehub.v1.conversation.ContactService/GetContactProfile"
+	ContactService_ResolveAgentShare_FullMethodName      = "/lobehub.v1.conversation.ContactService/ResolveAgentShare"
+	ContactService_ListExternalWorkspaces_FullMethodName = "/lobehub.v1.conversation.ContactService/ListExternalWorkspaces"
+	ContactService_OpenToExternal_FullMethodName         = "/lobehub.v1.conversation.ContactService/OpenToExternal"
+	ContactService_RemoveExternal_FullMethodName         = "/lobehub.v1.conversation.ContactService/RemoveExternal"
 )
 
 // ContactServiceClient is the client API for ContactService service.
@@ -46,6 +56,34 @@ type ContactServiceClient interface {
 	UpdateContact(ctx context.Context, in *UpdateContactRequest, opts ...grpc.CallOption) (*UpdateContactResponse, error)
 	// Deletes one caller-owned contact; tag assignments cascade.
 	DeleteContact(ctx context.Context, in *DeleteContactRequest, opts ...grpc.CallOption) (*DeleteContactResponse, error)
+	// Returns the caller's role in the active scope (personal, workspace member
+	// or workspace external contact) plus the raw workspace member role.
+	GetContactScopeRole(ctx context.Context, in *GetContactScopeRoleRequest, opts ...grpc.CallOption) (*GetContactScopeRoleResponse, error)
+	// Lists the aggregated address book of the active scope: personal contacts
+	// or a workspace's external contacts for a member, the paired members for an
+	// external contact, and shared Agents for members.
+	ListAddressBook(ctx context.Context, in *ListAddressBookRequest, opts ...grpc.CallOption) (*ListAddressBookResponse, error)
+	// Exact handle lookup for a person username and an Agent link share (share
+	// id, slug or pasted /a/<slug> link). External contacts find nothing.
+	SearchContacts(ctx context.Context, in *SearchContactsRequest, opts ...grpc.CallOption) (*SearchContactsResponse, error)
+	// Returns the caller's relation to another person in the active scope.
+	GetContactRelation(ctx context.Context, in *GetContactRelationRequest, opts ...grpc.CallOption) (*GetContactRelationResponse, error)
+	// Lists people the caller can talk to one-on-one in the active scope.
+	ListPeople(ctx context.Context, in *ListPeopleRequest, opts ...grpc.CallOption) (*ListPeopleResponse, error)
+	// Returns a person's public profile, relation to the caller and the Agents
+	// they share by link.
+	GetContactProfile(ctx context.Context, in *GetContactProfileRequest, opts ...grpc.CallOption) (*GetContactProfileResponse, error)
+	// Resolves an Agent link share handle to its public profile and relation.
+	ResolveAgentShare(ctx context.Context, in *ResolveAgentShareRequest, opts ...grpc.CallOption) (*ResolveAgentShareResponse, error)
+	// Lists workspaces the caller is an external contact of, independent of the
+	// active scope.
+	ListExternalWorkspaces(ctx context.Context, in *ListExternalWorkspacesRequest, opts ...grpc.CallOption) (*ListExternalWorkspacesResponse, error)
+	// A workspace member opens themselves to one of the workspace's external
+	// contacts, pairing both directions.
+	OpenToExternal(ctx context.Context, in *OpenToExternalRequest, opts ...grpc.CallOption) (*OpenToExternalResponse, error)
+	// An owner or admin removes an external contact from the workspace, deleting
+	// every pairing and cancelling pending invitations for them.
+	RemoveExternal(ctx context.Context, in *RemoveExternalRequest, opts ...grpc.CallOption) (*RemoveExternalResponse, error)
 }
 
 type contactServiceClient struct {
@@ -106,6 +144,106 @@ func (c *contactServiceClient) DeleteContact(ctx context.Context, in *DeleteCont
 	return out, nil
 }
 
+func (c *contactServiceClient) GetContactScopeRole(ctx context.Context, in *GetContactScopeRoleRequest, opts ...grpc.CallOption) (*GetContactScopeRoleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContactScopeRoleResponse)
+	err := c.cc.Invoke(ctx, ContactService_GetContactScopeRole_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) ListAddressBook(ctx context.Context, in *ListAddressBookRequest, opts ...grpc.CallOption) (*ListAddressBookResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAddressBookResponse)
+	err := c.cc.Invoke(ctx, ContactService_ListAddressBook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) SearchContacts(ctx context.Context, in *SearchContactsRequest, opts ...grpc.CallOption) (*SearchContactsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchContactsResponse)
+	err := c.cc.Invoke(ctx, ContactService_SearchContacts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) GetContactRelation(ctx context.Context, in *GetContactRelationRequest, opts ...grpc.CallOption) (*GetContactRelationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContactRelationResponse)
+	err := c.cc.Invoke(ctx, ContactService_GetContactRelation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) ListPeople(ctx context.Context, in *ListPeopleRequest, opts ...grpc.CallOption) (*ListPeopleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPeopleResponse)
+	err := c.cc.Invoke(ctx, ContactService_ListPeople_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) GetContactProfile(ctx context.Context, in *GetContactProfileRequest, opts ...grpc.CallOption) (*GetContactProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContactProfileResponse)
+	err := c.cc.Invoke(ctx, ContactService_GetContactProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) ResolveAgentShare(ctx context.Context, in *ResolveAgentShareRequest, opts ...grpc.CallOption) (*ResolveAgentShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveAgentShareResponse)
+	err := c.cc.Invoke(ctx, ContactService_ResolveAgentShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) ListExternalWorkspaces(ctx context.Context, in *ListExternalWorkspacesRequest, opts ...grpc.CallOption) (*ListExternalWorkspacesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListExternalWorkspacesResponse)
+	err := c.cc.Invoke(ctx, ContactService_ListExternalWorkspaces_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) OpenToExternal(ctx context.Context, in *OpenToExternalRequest, opts ...grpc.CallOption) (*OpenToExternalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OpenToExternalResponse)
+	err := c.cc.Invoke(ctx, ContactService_OpenToExternal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contactServiceClient) RemoveExternal(ctx context.Context, in *RemoveExternalRequest, opts ...grpc.CallOption) (*RemoveExternalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveExternalResponse)
+	err := c.cc.Invoke(ctx, ContactService_RemoveExternal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ContactServiceServer is the server API for ContactService service.
 // All implementations must embed UnimplementedContactServiceServer
 // for forward compatibility.
@@ -126,6 +264,34 @@ type ContactServiceServer interface {
 	UpdateContact(context.Context, *UpdateContactRequest) (*UpdateContactResponse, error)
 	// Deletes one caller-owned contact; tag assignments cascade.
 	DeleteContact(context.Context, *DeleteContactRequest) (*DeleteContactResponse, error)
+	// Returns the caller's role in the active scope (personal, workspace member
+	// or workspace external contact) plus the raw workspace member role.
+	GetContactScopeRole(context.Context, *GetContactScopeRoleRequest) (*GetContactScopeRoleResponse, error)
+	// Lists the aggregated address book of the active scope: personal contacts
+	// or a workspace's external contacts for a member, the paired members for an
+	// external contact, and shared Agents for members.
+	ListAddressBook(context.Context, *ListAddressBookRequest) (*ListAddressBookResponse, error)
+	// Exact handle lookup for a person username and an Agent link share (share
+	// id, slug or pasted /a/<slug> link). External contacts find nothing.
+	SearchContacts(context.Context, *SearchContactsRequest) (*SearchContactsResponse, error)
+	// Returns the caller's relation to another person in the active scope.
+	GetContactRelation(context.Context, *GetContactRelationRequest) (*GetContactRelationResponse, error)
+	// Lists people the caller can talk to one-on-one in the active scope.
+	ListPeople(context.Context, *ListPeopleRequest) (*ListPeopleResponse, error)
+	// Returns a person's public profile, relation to the caller and the Agents
+	// they share by link.
+	GetContactProfile(context.Context, *GetContactProfileRequest) (*GetContactProfileResponse, error)
+	// Resolves an Agent link share handle to its public profile and relation.
+	ResolveAgentShare(context.Context, *ResolveAgentShareRequest) (*ResolveAgentShareResponse, error)
+	// Lists workspaces the caller is an external contact of, independent of the
+	// active scope.
+	ListExternalWorkspaces(context.Context, *ListExternalWorkspacesRequest) (*ListExternalWorkspacesResponse, error)
+	// A workspace member opens themselves to one of the workspace's external
+	// contacts, pairing both directions.
+	OpenToExternal(context.Context, *OpenToExternalRequest) (*OpenToExternalResponse, error)
+	// An owner or admin removes an external contact from the workspace, deleting
+	// every pairing and cancelling pending invitations for them.
+	RemoveExternal(context.Context, *RemoveExternalRequest) (*RemoveExternalResponse, error)
 	mustEmbedUnimplementedContactServiceServer()
 }
 
@@ -150,6 +316,36 @@ func (UnimplementedContactServiceServer) UpdateContact(context.Context, *UpdateC
 }
 func (UnimplementedContactServiceServer) DeleteContact(context.Context, *DeleteContactRequest) (*DeleteContactResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteContact not implemented")
+}
+func (UnimplementedContactServiceServer) GetContactScopeRole(context.Context, *GetContactScopeRoleRequest) (*GetContactScopeRoleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContactScopeRole not implemented")
+}
+func (UnimplementedContactServiceServer) ListAddressBook(context.Context, *ListAddressBookRequest) (*ListAddressBookResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAddressBook not implemented")
+}
+func (UnimplementedContactServiceServer) SearchContacts(context.Context, *SearchContactsRequest) (*SearchContactsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchContacts not implemented")
+}
+func (UnimplementedContactServiceServer) GetContactRelation(context.Context, *GetContactRelationRequest) (*GetContactRelationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContactRelation not implemented")
+}
+func (UnimplementedContactServiceServer) ListPeople(context.Context, *ListPeopleRequest) (*ListPeopleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPeople not implemented")
+}
+func (UnimplementedContactServiceServer) GetContactProfile(context.Context, *GetContactProfileRequest) (*GetContactProfileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContactProfile not implemented")
+}
+func (UnimplementedContactServiceServer) ResolveAgentShare(context.Context, *ResolveAgentShareRequest) (*ResolveAgentShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveAgentShare not implemented")
+}
+func (UnimplementedContactServiceServer) ListExternalWorkspaces(context.Context, *ListExternalWorkspacesRequest) (*ListExternalWorkspacesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListExternalWorkspaces not implemented")
+}
+func (UnimplementedContactServiceServer) OpenToExternal(context.Context, *OpenToExternalRequest) (*OpenToExternalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenToExternal not implemented")
+}
+func (UnimplementedContactServiceServer) RemoveExternal(context.Context, *RemoveExternalRequest) (*RemoveExternalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RemoveExternal not implemented")
 }
 func (UnimplementedContactServiceServer) mustEmbedUnimplementedContactServiceServer() {}
 func (UnimplementedContactServiceServer) testEmbeddedByValue()                        {}
@@ -262,6 +458,186 @@ func _ContactService_DeleteContact_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ContactService_GetContactScopeRole_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContactScopeRoleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).GetContactScopeRole(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_GetContactScopeRole_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).GetContactScopeRole(ctx, req.(*GetContactScopeRoleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_ListAddressBook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAddressBookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).ListAddressBook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_ListAddressBook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).ListAddressBook(ctx, req.(*ListAddressBookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_SearchContacts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchContactsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).SearchContacts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_SearchContacts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).SearchContacts(ctx, req.(*SearchContactsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_GetContactRelation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContactRelationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).GetContactRelation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_GetContactRelation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).GetContactRelation(ctx, req.(*GetContactRelationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_ListPeople_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPeopleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).ListPeople(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_ListPeople_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).ListPeople(ctx, req.(*ListPeopleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_GetContactProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContactProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).GetContactProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_GetContactProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).GetContactProfile(ctx, req.(*GetContactProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_ResolveAgentShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveAgentShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).ResolveAgentShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_ResolveAgentShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).ResolveAgentShare(ctx, req.(*ResolveAgentShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_ListExternalWorkspaces_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListExternalWorkspacesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).ListExternalWorkspaces(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_ListExternalWorkspaces_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).ListExternalWorkspaces(ctx, req.(*ListExternalWorkspacesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_OpenToExternal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OpenToExternalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).OpenToExternal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_OpenToExternal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).OpenToExternal(ctx, req.(*OpenToExternalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContactService_RemoveExternal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveExternalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContactServiceServer).RemoveExternal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContactService_RemoveExternal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContactServiceServer).RemoveExternal(ctx, req.(*RemoveExternalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ContactService_ServiceDesc is the grpc.ServiceDesc for ContactService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -288,6 +664,46 @@ var ContactService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteContact",
 			Handler:    _ContactService_DeleteContact_Handler,
+		},
+		{
+			MethodName: "GetContactScopeRole",
+			Handler:    _ContactService_GetContactScopeRole_Handler,
+		},
+		{
+			MethodName: "ListAddressBook",
+			Handler:    _ContactService_ListAddressBook_Handler,
+		},
+		{
+			MethodName: "SearchContacts",
+			Handler:    _ContactService_SearchContacts_Handler,
+		},
+		{
+			MethodName: "GetContactRelation",
+			Handler:    _ContactService_GetContactRelation_Handler,
+		},
+		{
+			MethodName: "ListPeople",
+			Handler:    _ContactService_ListPeople_Handler,
+		},
+		{
+			MethodName: "GetContactProfile",
+			Handler:    _ContactService_GetContactProfile_Handler,
+		},
+		{
+			MethodName: "ResolveAgentShare",
+			Handler:    _ContactService_ResolveAgentShare_Handler,
+		},
+		{
+			MethodName: "ListExternalWorkspaces",
+			Handler:    _ContactService_ListExternalWorkspaces_Handler,
+		},
+		{
+			MethodName: "OpenToExternal",
+			Handler:    _ContactService_OpenToExternal_Handler,
+		},
+		{
+			MethodName: "RemoveExternal",
+			Handler:    _ContactService_RemoveExternal_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -102,11 +102,16 @@ func normalizeOptionalText(value *string) *string {
 // scope. User entries require an existing user and never allow self; agent
 // entries require an agent visible in caller scope.
 func (s *ContactStore) CreateContact(ctx context.Context, input CreateContactInput) (*ContactRecord, error) {
-	if err := s.requireUser(); err != nil {
+	role, memberRole, err := s.requireScopeRole(ctx, "create contact")
+	if err != nil {
 		return nil, err
 	}
-	if err := contextError("create contact", ctx); err != nil {
-		return nil, err
+	if role == ContactScopeRoleExternal {
+		return nil, contactForbiddenError("create contact", "only members add contacts here")
+	}
+	if role == ContactScopeRoleMember &&
+		workspaceRoleRank(memberRole) < workspaceRoleRank("member") {
+		return nil, contactForbiddenError("create contact", "workspace member role is insufficient")
 	}
 	contactType := strings.TrimSpace(input.Type)
 	if !core.IsValidContactType(contactType) {
@@ -119,19 +124,20 @@ func (s *ContactStore) CreateContact(ctx context.Context, input CreateContactInp
 	description := normalizeOptionalText(input.Description)
 	contactUserID := trimOptionalString(input.ContactUserID)
 	agentID := trimOptionalString(input.AgentID)
+	agentShare := trimOptionalString(input.AgentShare)
 	switch contactType {
 	case string(core.ContactTypeUser):
 		if contactUserID == nil {
 			return nil, invalidInputError("create contact", "contact user id is required for user contacts")
 		}
-		if agentID != nil {
+		if agentID != nil || agentShare != nil {
 			return nil, invalidInputError("create contact", "agent id is not allowed for user contacts")
 		}
 		if *contactUserID == s.userID {
 			return nil, invalidInputError("create contact", "cannot add yourself as a contact")
 		}
 	case string(core.ContactTypeAgent):
-		if agentID == nil {
+		if agentID == nil && agentShare == nil {
 			return nil, invalidInputError("create contact", "agent id is required for agent contacts")
 		}
 		if contactUserID != nil {
@@ -152,16 +158,106 @@ func (s *ContactStore) CreateContact(ctx context.Context, input CreateContactInp
 		return nil, mapDBError("begin create contact transaction", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	now := s.now()
 	if contactType == string(core.ContactTypeUser) {
 		if err := s.validateUserReference(ctx, tx, "create contact", *contactUserID); err != nil {
 			return nil, err
 		}
-	} else {
-		if err := s.validateAgentReference(ctx, tx, "create contact", *agentID); err != nil {
+		if role == ContactScopeRoleMember {
+			isMember, memberErr := s.isActiveMember(ctx, tx, s.workspaceID, *contactUserID)
+			if memberErr != nil {
+				return nil, memberErr
+			}
+			if isMember {
+				return nil, contactMemberConflictError("create contact", "already a member of this workspace")
+			}
+		}
+		// Baseline user contacts always exist in both directions. Keep the
+		// caller's notes on their own row and create the reverse row with
+		// defaults.
+		b := &queryBuilder{}
+		scope := s.contactScopeSQL(b, "user_contacts")
+		callerExpr := b.add(s.userID)
+		targetExpr := b.add(*contactUserID)
+		var one int
+		err := tx.QueryRowContext(ctx, fmt.Sprintf(`
+			SELECT 1 FROM user_contacts
+			WHERE type = 'user' AND %s AND (
+				(user_id = %s AND contact_user_id = %s)
+				OR (user_id = %s AND contact_user_id = %s)
+			) LIMIT 1`, scope, callerExpr, targetExpr, targetExpr, callerExpr),
+			b.args...).Scan(&one)
+		if err == nil {
+			return nil, contactConflictError("create contact",
+				[]error{ErrContactUserConflict}, "user contact already exists in scope")
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, mapDBError("create contact check pair", ctx, err)
+		}
+		row := tx.QueryRowContext(ctx, fmt.Sprintf(`
+			INSERT INTO user_contacts (
+				user_id, workspace_id, type, contact_user_id, agent_id, remark,
+				description, phones, metadata, accessed_at, created_at, updated_at
+			) VALUES (
+				$1, $2, $3, $4, $5, $6, $7,
+				CASE WHEN $8::text IS NULL THEN NULL::text[]
+					ELSE ARRAY(SELECT jsonb_array_elements_text($8::jsonb)) END,
+				$9::jsonb, $10, $10, $10
+			) RETURNING %s`, contactColumns),
+			s.userID, nullableStringArg(s.workspaceIDOrNil()), contactType,
+			nullableStringArg(contactUserID), nil,
+			nullableStringArg(remark), nullableStringArg(description),
+			phonesArg, metadataArg, now,
+		)
+		rec, scanErr := scanContact(row)
+		if scanErr != nil {
+			return nil, mapDBError("create contact", ctx, scanErr)
+		}
+		if _, insertErr := tx.ExecContext(ctx, `
+			INSERT INTO user_contacts (
+				user_id, workspace_id, type, contact_user_id, accessed_at, created_at, updated_at
+			) VALUES ($1, $2, 'user', $3, $4, $4, $4)`,
+			*contactUserID, nullableStringArg(s.workspaceIDOrNil()), s.userID, now); insertErr != nil {
+			return nil, mapDBError("create reverse contact", ctx, insertErr)
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, mapDBError("commit create contact", ctx, err)
+		}
+		if err := s.hydrateContacts(ctx, []*ContactRecord{rec}); err != nil {
 			return nil, err
 		}
+		return rec, nil
 	}
-	now := s.now()
+
+	resolvedAgentID := agentID
+	if agentShare != nil {
+		share, shareErr := s.findLinkShare(ctx, tx, *agentShare)
+		if shareErr != nil {
+			return nil, shareErr
+		}
+		if share == nil {
+			return nil, contactNotFoundError(
+				"create contact", ErrContactShareNotFound, "agent share not found")
+		}
+		if share.Owner.ID == s.userID {
+			return nil, invalidInputError("create contact", "this Agent is already yours")
+		}
+		shareAgentID := share.AgentID
+		resolvedAgentID = &shareAgentID
+	} else if err := s.validateAgentReference(ctx, tx, "create contact", *resolvedAgentID); err != nil {
+		share, shareErr := s.findLinkShare(ctx, tx, *resolvedAgentID)
+		if shareErr != nil {
+			return nil, shareErr
+		}
+		if share == nil {
+			return nil, err
+		}
+		if share.Owner.ID == s.userID {
+			return nil, invalidInputError("create contact", "this Agent is already yours")
+		}
+		shareAgentID := share.AgentID
+		resolvedAgentID = &shareAgentID
+	}
 	row := tx.QueryRowContext(ctx, fmt.Sprintf(`
 		INSERT INTO user_contacts (
 			user_id, workspace_id, type, contact_user_id, agent_id, remark,
@@ -173,7 +269,7 @@ func (s *ContactStore) CreateContact(ctx context.Context, input CreateContactInp
 			$9::jsonb, $10, $10, $10
 		) RETURNING %s`, contactColumns),
 		s.userID, nullableStringArg(s.workspaceIDOrNil()), contactType,
-		nullableStringArg(contactUserID), nullableStringArg(agentID),
+		nil, nullableStringArg(resolvedAgentID),
 		nullableStringArg(remark), nullableStringArg(description),
 		phonesArg, metadataArg, now,
 	)
@@ -184,31 +280,48 @@ func (s *ContactStore) CreateContact(ctx context.Context, input CreateContactInp
 	if err := tx.Commit(); err != nil {
 		return nil, mapDBError("commit create contact", ctx, err)
 	}
+	if err := s.hydrateContacts(ctx, []*ContactRecord{rec}); err != nil {
+		return nil, err
+	}
 	return rec, nil
 }
 
 // FindContact returns one caller-owned contact in caller scope or (nil, nil).
 func (s *ContactStore) FindContact(ctx context.Context, contactID string) (*ContactRecord, error) {
-	if err := s.requireUser(); err != nil {
-		return nil, err
-	}
-	if err := contextError("find contact", ctx); err != nil {
+	role, _, err := s.requireScopeRole(ctx, "find contact")
+	if err != nil {
 		return nil, err
 	}
 	contactID = strings.TrimSpace(contactID)
 	if contactID == "" {
 		return nil, nil
 	}
-	return s.contactByID(ctx, s.db, "find contact", contactID)
+	rec, err := s.contactByID(ctx, s.db, "find contact", contactID)
+	if err != nil || rec == nil {
+		return rec, err
+	}
+	if role == ContactScopeRoleExternal {
+		if rec.Type != "user" || rec.ContactUserID == nil {
+			return nil, nil
+		}
+		isMember, memberErr := s.isActiveMember(ctx, s.db, s.workspaceID, *rec.ContactUserID)
+		if memberErr != nil {
+			return nil, memberErr
+		}
+		if !isMember {
+			return nil, nil
+		}
+	}
+	if err := s.hydrateContacts(ctx, []*ContactRecord{rec}); err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
 // UpdateContact applies a partial update to one caller-owned contact.
 // An empty patch still advances updated_at.
 func (s *ContactStore) UpdateContact(ctx context.Context, contactID string, patch ContactUpdate) (*ContactRecord, error) {
-	if err := s.requireUser(); err != nil {
-		return nil, err
-	}
-	if err := contextError("update contact", ctx); err != nil {
+	if _, _, err := s.requireScopeRole(ctx, "update contact"); err != nil {
 		return nil, err
 	}
 	contactID = strings.TrimSpace(contactID)
@@ -270,27 +383,81 @@ func (s *ContactStore) UpdateContact(ctx context.Context, contactID string, patc
 	if err != nil {
 		return nil, mapDBError("update contact", ctx, err)
 	}
+	if err := s.hydrateContacts(ctx, []*ContactRecord{rec}); err != nil {
+		return nil, err
+	}
 	return rec, nil
 }
 
-// DeleteContact removes one caller-owned contact; tag assignments cascade.
+// DeleteContact removes one caller-owned contact; user contacts are removed in
+// both directions, shared workspace agent entries are removed for the scope,
+// and tag assignments cascade. A repeated delete of an already-removed id is
+// idempotent (0 rows, no error); a row owned by another user or scope is
+// reported as not found.
 func (s *ContactStore) DeleteContact(ctx context.Context, contactID string) (int64, error) {
-	if err := s.requireUser(); err != nil {
-		return 0, err
-	}
-	if err := contextError("delete contact", ctx); err != nil {
+	role, _, err := s.requireScopeRole(ctx, "delete contact")
+	if err != nil {
 		return 0, err
 	}
 	contactID = strings.TrimSpace(contactID)
 	if contactID == "" {
 		return 0, invalidInputError("delete contact", "contact id is required")
 	}
-	b := &queryBuilder{}
-	idExpr := b.add(contactID)
-	scope := s.contactOwnerScopeSQL(b, "user_contacts")
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
-		`DELETE FROM user_contacts WHERE user_contacts.id::text = %s AND %s`, idExpr, scope,
-	), b.args...)
+	lookupBuilder := &queryBuilder{}
+	idExpr := lookupBuilder.add(contactID)
+	rec, scanErr := scanContact(s.db.QueryRowContext(ctx, fmt.Sprintf(
+		`SELECT %s FROM user_contacts WHERE user_contacts.id::text = %s LIMIT 1`,
+		contactColumns, idExpr), lookupBuilder.args...))
+	if errors.Is(scanErr, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if scanErr != nil {
+		return 0, mapDBError("delete contact lookup", ctx, scanErr)
+	}
+	scopeMatches := (s.workspaceID == "" && rec.WorkspaceID == nil) ||
+		(s.workspaceID != "" && rec.WorkspaceID != nil && *rec.WorkspaceID == s.workspaceID)
+	ownerMatches := rec.UserID == s.userID
+	if role == ContactScopeRoleMember && rec.Type == string(core.ContactTypeUser) &&
+		rec.ContactUserID != nil && *rec.ContactUserID == s.userID {
+		ownerMatches = true
+	}
+	if role == ContactScopeRoleMember && rec.Type == string(core.ContactTypeAgent) {
+		ownerMatches = true
+	}
+	if !scopeMatches || !ownerMatches {
+		return 0, contactNotFoundError("delete contact", ErrContactNotFound, "contact not found")
+	}
+
+	delBuilder := &queryBuilder{}
+	delScope := s.contactScopeSQL(delBuilder, "user_contacts")
+	var result sql.Result
+	if rec.Type == string(core.ContactTypeUser) && rec.ContactUserID != nil {
+		other := *rec.ContactUserID
+		if rec.UserID != s.userID {
+			other = rec.UserID
+		}
+		callerExpr := delBuilder.add(s.userID)
+		otherExpr := delBuilder.add(other)
+		result, err = s.db.ExecContext(ctx, fmt.Sprintf(`
+			DELETE FROM user_contacts
+			WHERE type = 'user' AND %s AND (
+				(user_id = %s AND contact_user_id = %s)
+				OR (user_id = %s AND contact_user_id = %s)
+			)`, delScope, callerExpr, otherExpr, otherExpr, callerExpr),
+			delBuilder.args...)
+	} else {
+		agentID := ""
+		if rec.AgentID != nil {
+			agentID = *rec.AgentID
+		}
+		conditions := []string{"type = 'agent'", delScope, "agent_id = " + delBuilder.add(agentID)}
+		if role != ContactScopeRoleMember {
+			conditions = append(conditions, "user_id = "+delBuilder.add(s.userID))
+		}
+		result, err = s.db.ExecContext(ctx, fmt.Sprintf(
+			`DELETE FROM user_contacts WHERE %s`, strings.Join(conditions, " AND ")),
+			delBuilder.args...)
+	}
 	if err != nil {
 		return 0, mapDBError("delete contact", ctx, err)
 	}
@@ -304,10 +471,8 @@ func (s *ContactStore) DeleteContact(ctx context.Context, contactID string) (int
 // QueryContacts lists caller-owned contacts in caller scope with optional
 // type/tag/query filters and pagination, newest-created first.
 func (s *ContactStore) QueryContacts(ctx context.Context, params QueryContactsParams) (QueryContactsResult, error) {
-	if err := s.requireUser(); err != nil {
-		return QueryContactsResult{}, err
-	}
-	if err := contextError("query contacts", ctx); err != nil {
+	role, _, err := s.requireScopeRole(ctx, "query contacts")
+	if err != nil {
 		return QueryContactsResult{}, err
 	}
 	if params.Type != nil && !core.IsValidContactType(*params.Type) {
@@ -319,6 +484,14 @@ func (s *ContactStore) QueryContacts(ctx context.Context, params QueryContactsPa
 	}
 	b := &queryBuilder{}
 	conditions := []string{s.contactOwnerScopeSQL(b, "user_contacts")}
+	if role == ContactScopeRoleExternal {
+		conditions = append(conditions, "user_contacts.type = 'user'")
+		conditions = append(conditions, fmt.Sprintf(`EXISTS (
+			SELECT 1 FROM workspace_members wm
+			WHERE wm.workspace_id = %s AND wm.user_id = user_contacts.contact_user_id
+				AND wm.deleted_at IS NULL
+		)`, b.add(s.workspaceID)))
+	}
 	if params.Type != nil {
 		conditions = append(conditions, "user_contacts.type = "+b.add(*params.Type))
 	}
@@ -377,6 +550,9 @@ func (s *ContactStore) QueryContacts(ctx context.Context, params QueryContactsPa
 	}
 	if err := rows.Err(); err != nil {
 		return QueryContactsResult{}, mapDBError("iterate contact rows", ctx, err)
+	}
+	if err := s.hydrateContacts(ctx, items); err != nil {
+		return QueryContactsResult{}, err
 	}
 	return QueryContactsResult{Items: items, Total: total}, nil
 }

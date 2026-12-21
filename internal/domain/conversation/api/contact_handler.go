@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -78,6 +80,7 @@ func (h *ContactHandler) CreateContact(ctx context.Context, req *connect.Request
 		Description:   copyString(req.Msg.Description),
 		Phones:        copyStrings(req.Msg.GetPhones()),
 		Metadata:      contactStructMap(req.Msg.GetMetadata()),
+		AgentShare:    copyString(req.Msg.AgentShare),
 	})
 	if err != nil {
 		return nil, mapContactStoreError(err)
@@ -199,8 +202,263 @@ func (h *ContactHandler) DeleteContact(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, mapContactStoreError(err)
 	}
-	if deleted == 0 {
-		return nil, notFoundError("contact not found")
-	}
 	return connect.NewResponse(&conversationv1.DeleteContactResponse{Deleted: deleted}), nil
+}
+
+func (h *ContactHandler) GetContactScopeRole(ctx context.Context, req *connect.Request[conversationv1.GetContactScopeRoleRequest]) (*connect.Response[conversationv1.GetContactScopeRoleResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	role, memberRole, err := contactServiceFor(h.db, actor).ScopeRole(ctx)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	protoRole, err := contactScopeRoleRecordToProto(role)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&conversationv1.GetContactScopeRoleResponse{
+		Role:       protoRole,
+		MemberRole: memberRole,
+	}), nil
+}
+
+func (h *ContactHandler) ListAddressBook(ctx context.Context, req *connect.Request[conversationv1.ListAddressBookRequest]) (*connect.Response[conversationv1.ListAddressBookResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	records, err := contactServiceFor(h.db, actor).ListAddressBook(ctx)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	items := make([]*conversationv1.AddressBookItem, len(records))
+	for i, rec := range records {
+		item, mapErr := addressBookItemToProto(rec)
+		if mapErr != nil {
+			return nil, internalError()
+		}
+		items[i] = item
+	}
+	return connect.NewResponse(&conversationv1.ListAddressBookResponse{Items: items}), nil
+}
+
+func (h *ContactHandler) SearchContacts(ctx context.Context, req *connect.Request[conversationv1.SearchContactsRequest]) (*connect.Response[conversationv1.SearchContactsResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	query := strings.TrimSpace(req.Msg.GetQuery())
+	if query == "" {
+		return nil, invalidArgument("query is required")
+	}
+	if utf8.RuneCountInString(query) > 512 {
+		return nil, invalidArgument("query must be at most 512 characters")
+	}
+	records, err := contactServiceFor(h.db, actor).SearchContacts(ctx, query)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	results := make([]*conversationv1.ContactSearchResult, len(records))
+	for i, rec := range records {
+		result, mapErr := contactSearchResultToProto(rec)
+		if mapErr != nil {
+			return nil, internalError()
+		}
+		results[i] = result
+	}
+	return connect.NewResponse(&conversationv1.SearchContactsResponse{Results: results}), nil
+}
+
+func (h *ContactHandler) GetContactRelation(ctx context.Context, req *connect.Request[conversationv1.GetContactRelationRequest]) (*connect.Response[conversationv1.GetContactRelationResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	userID, err := requireID(req.Msg.GetUserId(), "user_id")
+	if err != nil {
+		return nil, err
+	}
+	relation, err := contactServiceFor(h.db, actor).ContactRelation(ctx, userID)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	protoRelation, err := contactRelationRecordToProto(relation)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&conversationv1.GetContactRelationResponse{Relation: protoRelation}), nil
+}
+
+func (h *ContactHandler) ListPeople(ctx context.Context, req *connect.Request[conversationv1.ListPeopleRequest]) (*connect.Response[conversationv1.ListPeopleResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	limit := 50
+	if req.Msg.Limit != nil {
+		if *req.Msg.Limit < 1 || *req.Msg.Limit > 100 {
+			return nil, invalidArgument("limit must be between 1 and 100")
+		}
+		limit = int(*req.Msg.Limit)
+	}
+	result, err := contactServiceFor(h.db, actor).ListPeople(ctx, limit, copyString(req.Msg.Query))
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	people := make([]*conversationv1.ContactUserProfile, len(result.People))
+	for i, rec := range result.People {
+		profile, mapErr := contactUserProfileToProto(rec)
+		if mapErr != nil {
+			return nil, internalError()
+		}
+		people[i] = profile
+	}
+	return connect.NewResponse(&conversationv1.ListPeopleResponse{
+		People:  people,
+		HasMore: result.HasMore,
+	}), nil
+}
+
+func (h *ContactHandler) GetContactProfile(ctx context.Context, req *connect.Request[conversationv1.GetContactProfileRequest]) (*connect.Response[conversationv1.GetContactProfileResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	userID, err := requireID(req.Msg.GetUserId(), "user_id")
+	if err != nil {
+		return nil, err
+	}
+	profile, err := contactServiceFor(h.db, actor).ContactProfile(ctx, userID)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	user, mapErr := contactUserProfileToProto(profile.User)
+	if mapErr != nil {
+		return nil, internalError()
+	}
+	relation, mapErr := contactRelationRecordToProto(profile.Relation)
+	if mapErr != nil {
+		return nil, internalError()
+	}
+	sharedAgents := make([]*conversationv1.ContactAgentProfile, len(profile.SharedAgents))
+	for i, rec := range profile.SharedAgents {
+		agent, agentErr := contactAgentProfileToProto(rec)
+		if agentErr != nil {
+			return nil, internalError()
+		}
+		sharedAgents[i] = agent
+	}
+	return connect.NewResponse(&conversationv1.GetContactProfileResponse{
+		User:         user,
+		Relation:     relation,
+		SharedAgents: sharedAgents,
+	}), nil
+}
+
+func (h *ContactHandler) ResolveAgentShare(ctx context.Context, req *connect.Request[conversationv1.ResolveAgentShareRequest]) (*connect.Response[conversationv1.ResolveAgentShareResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	share := strings.TrimSpace(req.Msg.GetShare())
+	if share == "" {
+		return nil, invalidArgument("share is required")
+	}
+	if utf8.RuneCountInString(share) > 512 {
+		return nil, invalidArgument("share must be at most 512 characters")
+	}
+	agent, relation, err := contactServiceFor(h.db, actor).ResolveAgentShare(ctx, share)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	agentProfile, mapErr := contactAgentProfileToProto(agent)
+	if mapErr != nil {
+		return nil, internalError()
+	}
+	protoRelation, mapErr := contactRelationRecordToProto(relation)
+	if mapErr != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&conversationv1.ResolveAgentShareResponse{
+		Agent:    agentProfile,
+		Relation: protoRelation,
+	}), nil
+}
+
+func (h *ContactHandler) ListExternalWorkspaces(ctx context.Context, req *connect.Request[conversationv1.ListExternalWorkspacesRequest]) (*connect.Response[conversationv1.ListExternalWorkspacesResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	records, err := contactServiceFor(h.db, actor).ListExternalWorkspaces(ctx)
+	if err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	workspaces := make([]*conversationv1.ContactWorkspace, len(records))
+	for i, rec := range records {
+		workspaces[i] = contactWorkspaceToProto(rec)
+	}
+	return connect.NewResponse(&conversationv1.ListExternalWorkspacesResponse{Workspaces: workspaces}), nil
+}
+
+func (h *ContactHandler) OpenToExternal(ctx context.Context, req *connect.Request[conversationv1.OpenToExternalRequest]) (*connect.Response[conversationv1.OpenToExternalResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	userID, err := requireID(req.Msg.GetUserId(), "user_id")
+	if err != nil {
+		return nil, err
+	}
+	if err := contactServiceFor(h.db, actor).OpenToExternal(ctx, userID); err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	return connect.NewResponse(&conversationv1.OpenToExternalResponse{Success: true}), nil
+}
+
+func (h *ContactHandler) RemoveExternal(ctx context.Context, req *connect.Request[conversationv1.RemoveExternalRequest]) (*connect.Response[conversationv1.RemoveExternalResponse], error) {
+	actor, err := resolveContactActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	userID, err := requireID(req.Msg.GetUserId(), "user_id")
+	if err != nil {
+		return nil, err
+	}
+	if err := contactServiceFor(h.db, actor).RemoveExternal(ctx, userID); err != nil {
+		return nil, mapContactStoreError(err)
+	}
+	return connect.NewResponse(&conversationv1.RemoveExternalResponse{Success: true}), nil
 }

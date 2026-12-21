@@ -54,6 +54,36 @@ const (
 	// ContactServiceDeleteContactProcedure is the fully-qualified name of the ContactService's
 	// DeleteContact RPC.
 	ContactServiceDeleteContactProcedure = "/lobehub.v1.conversation.ContactService/DeleteContact"
+	// ContactServiceGetContactScopeRoleProcedure is the fully-qualified name of the ContactService's
+	// GetContactScopeRole RPC.
+	ContactServiceGetContactScopeRoleProcedure = "/lobehub.v1.conversation.ContactService/GetContactScopeRole"
+	// ContactServiceListAddressBookProcedure is the fully-qualified name of the ContactService's
+	// ListAddressBook RPC.
+	ContactServiceListAddressBookProcedure = "/lobehub.v1.conversation.ContactService/ListAddressBook"
+	// ContactServiceSearchContactsProcedure is the fully-qualified name of the ContactService's
+	// SearchContacts RPC.
+	ContactServiceSearchContactsProcedure = "/lobehub.v1.conversation.ContactService/SearchContacts"
+	// ContactServiceGetContactRelationProcedure is the fully-qualified name of the ContactService's
+	// GetContactRelation RPC.
+	ContactServiceGetContactRelationProcedure = "/lobehub.v1.conversation.ContactService/GetContactRelation"
+	// ContactServiceListPeopleProcedure is the fully-qualified name of the ContactService's ListPeople
+	// RPC.
+	ContactServiceListPeopleProcedure = "/lobehub.v1.conversation.ContactService/ListPeople"
+	// ContactServiceGetContactProfileProcedure is the fully-qualified name of the ContactService's
+	// GetContactProfile RPC.
+	ContactServiceGetContactProfileProcedure = "/lobehub.v1.conversation.ContactService/GetContactProfile"
+	// ContactServiceResolveAgentShareProcedure is the fully-qualified name of the ContactService's
+	// ResolveAgentShare RPC.
+	ContactServiceResolveAgentShareProcedure = "/lobehub.v1.conversation.ContactService/ResolveAgentShare"
+	// ContactServiceListExternalWorkspacesProcedure is the fully-qualified name of the ContactService's
+	// ListExternalWorkspaces RPC.
+	ContactServiceListExternalWorkspacesProcedure = "/lobehub.v1.conversation.ContactService/ListExternalWorkspaces"
+	// ContactServiceOpenToExternalProcedure is the fully-qualified name of the ContactService's
+	// OpenToExternal RPC.
+	ContactServiceOpenToExternalProcedure = "/lobehub.v1.conversation.ContactService/OpenToExternal"
+	// ContactServiceRemoveExternalProcedure is the fully-qualified name of the ContactService's
+	// RemoveExternal RPC.
+	ContactServiceRemoveExternalProcedure = "/lobehub.v1.conversation.ContactService/RemoveExternal"
 	// ContactRequestServiceSendContactRequestProcedure is the fully-qualified name of the
 	// ContactRequestService's SendContactRequest RPC.
 	ContactRequestServiceSendContactRequestProcedure = "/lobehub.v1.conversation.ContactRequestService/SendContactRequest"
@@ -129,6 +159,34 @@ type ContactServiceClient interface {
 	UpdateContact(context.Context, *connect.Request[conversation.UpdateContactRequest]) (*connect.Response[conversation.UpdateContactResponse], error)
 	// Deletes one caller-owned contact; tag assignments cascade.
 	DeleteContact(context.Context, *connect.Request[conversation.DeleteContactRequest]) (*connect.Response[conversation.DeleteContactResponse], error)
+	// Returns the caller's role in the active scope (personal, workspace member
+	// or workspace external contact) plus the raw workspace member role.
+	GetContactScopeRole(context.Context, *connect.Request[conversation.GetContactScopeRoleRequest]) (*connect.Response[conversation.GetContactScopeRoleResponse], error)
+	// Lists the aggregated address book of the active scope: personal contacts
+	// or a workspace's external contacts for a member, the paired members for an
+	// external contact, and shared Agents for members.
+	ListAddressBook(context.Context, *connect.Request[conversation.ListAddressBookRequest]) (*connect.Response[conversation.ListAddressBookResponse], error)
+	// Exact handle lookup for a person username and an Agent link share (share
+	// id, slug or pasted /a/<slug> link). External contacts find nothing.
+	SearchContacts(context.Context, *connect.Request[conversation.SearchContactsRequest]) (*connect.Response[conversation.SearchContactsResponse], error)
+	// Returns the caller's relation to another person in the active scope.
+	GetContactRelation(context.Context, *connect.Request[conversation.GetContactRelationRequest]) (*connect.Response[conversation.GetContactRelationResponse], error)
+	// Lists people the caller can talk to one-on-one in the active scope.
+	ListPeople(context.Context, *connect.Request[conversation.ListPeopleRequest]) (*connect.Response[conversation.ListPeopleResponse], error)
+	// Returns a person's public profile, relation to the caller and the Agents
+	// they share by link.
+	GetContactProfile(context.Context, *connect.Request[conversation.GetContactProfileRequest]) (*connect.Response[conversation.GetContactProfileResponse], error)
+	// Resolves an Agent link share handle to its public profile and relation.
+	ResolveAgentShare(context.Context, *connect.Request[conversation.ResolveAgentShareRequest]) (*connect.Response[conversation.ResolveAgentShareResponse], error)
+	// Lists workspaces the caller is an external contact of, independent of the
+	// active scope.
+	ListExternalWorkspaces(context.Context, *connect.Request[conversation.ListExternalWorkspacesRequest]) (*connect.Response[conversation.ListExternalWorkspacesResponse], error)
+	// A workspace member opens themselves to one of the workspace's external
+	// contacts, pairing both directions.
+	OpenToExternal(context.Context, *connect.Request[conversation.OpenToExternalRequest]) (*connect.Response[conversation.OpenToExternalResponse], error)
+	// An owner or admin removes an external contact from the workspace, deleting
+	// every pairing and cancelling pending invitations for them.
+	RemoveExternal(context.Context, *connect.Request[conversation.RemoveExternalRequest]) (*connect.Response[conversation.RemoveExternalResponse], error)
 }
 
 // NewContactServiceClient constructs a client for the lobehub.v1.conversation.ContactService
@@ -172,16 +230,86 @@ func NewContactServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(contactServiceMethods.ByName("DeleteContact")),
 			connect.WithClientOptions(opts...),
 		),
+		getContactScopeRole: connect.NewClient[conversation.GetContactScopeRoleRequest, conversation.GetContactScopeRoleResponse](
+			httpClient,
+			baseURL+ContactServiceGetContactScopeRoleProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("GetContactScopeRole")),
+			connect.WithClientOptions(opts...),
+		),
+		listAddressBook: connect.NewClient[conversation.ListAddressBookRequest, conversation.ListAddressBookResponse](
+			httpClient,
+			baseURL+ContactServiceListAddressBookProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("ListAddressBook")),
+			connect.WithClientOptions(opts...),
+		),
+		searchContacts: connect.NewClient[conversation.SearchContactsRequest, conversation.SearchContactsResponse](
+			httpClient,
+			baseURL+ContactServiceSearchContactsProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("SearchContacts")),
+			connect.WithClientOptions(opts...),
+		),
+		getContactRelation: connect.NewClient[conversation.GetContactRelationRequest, conversation.GetContactRelationResponse](
+			httpClient,
+			baseURL+ContactServiceGetContactRelationProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("GetContactRelation")),
+			connect.WithClientOptions(opts...),
+		),
+		listPeople: connect.NewClient[conversation.ListPeopleRequest, conversation.ListPeopleResponse](
+			httpClient,
+			baseURL+ContactServiceListPeopleProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("ListPeople")),
+			connect.WithClientOptions(opts...),
+		),
+		getContactProfile: connect.NewClient[conversation.GetContactProfileRequest, conversation.GetContactProfileResponse](
+			httpClient,
+			baseURL+ContactServiceGetContactProfileProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("GetContactProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveAgentShare: connect.NewClient[conversation.ResolveAgentShareRequest, conversation.ResolveAgentShareResponse](
+			httpClient,
+			baseURL+ContactServiceResolveAgentShareProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("ResolveAgentShare")),
+			connect.WithClientOptions(opts...),
+		),
+		listExternalWorkspaces: connect.NewClient[conversation.ListExternalWorkspacesRequest, conversation.ListExternalWorkspacesResponse](
+			httpClient,
+			baseURL+ContactServiceListExternalWorkspacesProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("ListExternalWorkspaces")),
+			connect.WithClientOptions(opts...),
+		),
+		openToExternal: connect.NewClient[conversation.OpenToExternalRequest, conversation.OpenToExternalResponse](
+			httpClient,
+			baseURL+ContactServiceOpenToExternalProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("OpenToExternal")),
+			connect.WithClientOptions(opts...),
+		),
+		removeExternal: connect.NewClient[conversation.RemoveExternalRequest, conversation.RemoveExternalResponse](
+			httpClient,
+			baseURL+ContactServiceRemoveExternalProcedure,
+			connect.WithSchema(contactServiceMethods.ByName("RemoveExternal")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // contactServiceClient implements ContactServiceClient.
 type contactServiceClient struct {
-	createContact *connect.Client[conversation.CreateContactRequest, conversation.CreateContactResponse]
-	getContact    *connect.Client[conversation.GetContactRequest, conversation.GetContactResponse]
-	listContacts  *connect.Client[conversation.ListContactsRequest, conversation.ListContactsResponse]
-	updateContact *connect.Client[conversation.UpdateContactRequest, conversation.UpdateContactResponse]
-	deleteContact *connect.Client[conversation.DeleteContactRequest, conversation.DeleteContactResponse]
+	createContact          *connect.Client[conversation.CreateContactRequest, conversation.CreateContactResponse]
+	getContact             *connect.Client[conversation.GetContactRequest, conversation.GetContactResponse]
+	listContacts           *connect.Client[conversation.ListContactsRequest, conversation.ListContactsResponse]
+	updateContact          *connect.Client[conversation.UpdateContactRequest, conversation.UpdateContactResponse]
+	deleteContact          *connect.Client[conversation.DeleteContactRequest, conversation.DeleteContactResponse]
+	getContactScopeRole    *connect.Client[conversation.GetContactScopeRoleRequest, conversation.GetContactScopeRoleResponse]
+	listAddressBook        *connect.Client[conversation.ListAddressBookRequest, conversation.ListAddressBookResponse]
+	searchContacts         *connect.Client[conversation.SearchContactsRequest, conversation.SearchContactsResponse]
+	getContactRelation     *connect.Client[conversation.GetContactRelationRequest, conversation.GetContactRelationResponse]
+	listPeople             *connect.Client[conversation.ListPeopleRequest, conversation.ListPeopleResponse]
+	getContactProfile      *connect.Client[conversation.GetContactProfileRequest, conversation.GetContactProfileResponse]
+	resolveAgentShare      *connect.Client[conversation.ResolveAgentShareRequest, conversation.ResolveAgentShareResponse]
+	listExternalWorkspaces *connect.Client[conversation.ListExternalWorkspacesRequest, conversation.ListExternalWorkspacesResponse]
+	openToExternal         *connect.Client[conversation.OpenToExternalRequest, conversation.OpenToExternalResponse]
+	removeExternal         *connect.Client[conversation.RemoveExternalRequest, conversation.RemoveExternalResponse]
 }
 
 // CreateContact calls lobehub.v1.conversation.ContactService.CreateContact.
@@ -209,6 +337,56 @@ func (c *contactServiceClient) DeleteContact(ctx context.Context, req *connect.R
 	return c.deleteContact.CallUnary(ctx, req)
 }
 
+// GetContactScopeRole calls lobehub.v1.conversation.ContactService.GetContactScopeRole.
+func (c *contactServiceClient) GetContactScopeRole(ctx context.Context, req *connect.Request[conversation.GetContactScopeRoleRequest]) (*connect.Response[conversation.GetContactScopeRoleResponse], error) {
+	return c.getContactScopeRole.CallUnary(ctx, req)
+}
+
+// ListAddressBook calls lobehub.v1.conversation.ContactService.ListAddressBook.
+func (c *contactServiceClient) ListAddressBook(ctx context.Context, req *connect.Request[conversation.ListAddressBookRequest]) (*connect.Response[conversation.ListAddressBookResponse], error) {
+	return c.listAddressBook.CallUnary(ctx, req)
+}
+
+// SearchContacts calls lobehub.v1.conversation.ContactService.SearchContacts.
+func (c *contactServiceClient) SearchContacts(ctx context.Context, req *connect.Request[conversation.SearchContactsRequest]) (*connect.Response[conversation.SearchContactsResponse], error) {
+	return c.searchContacts.CallUnary(ctx, req)
+}
+
+// GetContactRelation calls lobehub.v1.conversation.ContactService.GetContactRelation.
+func (c *contactServiceClient) GetContactRelation(ctx context.Context, req *connect.Request[conversation.GetContactRelationRequest]) (*connect.Response[conversation.GetContactRelationResponse], error) {
+	return c.getContactRelation.CallUnary(ctx, req)
+}
+
+// ListPeople calls lobehub.v1.conversation.ContactService.ListPeople.
+func (c *contactServiceClient) ListPeople(ctx context.Context, req *connect.Request[conversation.ListPeopleRequest]) (*connect.Response[conversation.ListPeopleResponse], error) {
+	return c.listPeople.CallUnary(ctx, req)
+}
+
+// GetContactProfile calls lobehub.v1.conversation.ContactService.GetContactProfile.
+func (c *contactServiceClient) GetContactProfile(ctx context.Context, req *connect.Request[conversation.GetContactProfileRequest]) (*connect.Response[conversation.GetContactProfileResponse], error) {
+	return c.getContactProfile.CallUnary(ctx, req)
+}
+
+// ResolveAgentShare calls lobehub.v1.conversation.ContactService.ResolveAgentShare.
+func (c *contactServiceClient) ResolveAgentShare(ctx context.Context, req *connect.Request[conversation.ResolveAgentShareRequest]) (*connect.Response[conversation.ResolveAgentShareResponse], error) {
+	return c.resolveAgentShare.CallUnary(ctx, req)
+}
+
+// ListExternalWorkspaces calls lobehub.v1.conversation.ContactService.ListExternalWorkspaces.
+func (c *contactServiceClient) ListExternalWorkspaces(ctx context.Context, req *connect.Request[conversation.ListExternalWorkspacesRequest]) (*connect.Response[conversation.ListExternalWorkspacesResponse], error) {
+	return c.listExternalWorkspaces.CallUnary(ctx, req)
+}
+
+// OpenToExternal calls lobehub.v1.conversation.ContactService.OpenToExternal.
+func (c *contactServiceClient) OpenToExternal(ctx context.Context, req *connect.Request[conversation.OpenToExternalRequest]) (*connect.Response[conversation.OpenToExternalResponse], error) {
+	return c.openToExternal.CallUnary(ctx, req)
+}
+
+// RemoveExternal calls lobehub.v1.conversation.ContactService.RemoveExternal.
+func (c *contactServiceClient) RemoveExternal(ctx context.Context, req *connect.Request[conversation.RemoveExternalRequest]) (*connect.Response[conversation.RemoveExternalResponse], error) {
+	return c.removeExternal.CallUnary(ctx, req)
+}
+
 // ContactServiceHandler is an implementation of the lobehub.v1.conversation.ContactService service.
 type ContactServiceHandler interface {
 	// Creates one address book entry owned by the caller in caller scope.
@@ -222,6 +400,34 @@ type ContactServiceHandler interface {
 	UpdateContact(context.Context, *connect.Request[conversation.UpdateContactRequest]) (*connect.Response[conversation.UpdateContactResponse], error)
 	// Deletes one caller-owned contact; tag assignments cascade.
 	DeleteContact(context.Context, *connect.Request[conversation.DeleteContactRequest]) (*connect.Response[conversation.DeleteContactResponse], error)
+	// Returns the caller's role in the active scope (personal, workspace member
+	// or workspace external contact) plus the raw workspace member role.
+	GetContactScopeRole(context.Context, *connect.Request[conversation.GetContactScopeRoleRequest]) (*connect.Response[conversation.GetContactScopeRoleResponse], error)
+	// Lists the aggregated address book of the active scope: personal contacts
+	// or a workspace's external contacts for a member, the paired members for an
+	// external contact, and shared Agents for members.
+	ListAddressBook(context.Context, *connect.Request[conversation.ListAddressBookRequest]) (*connect.Response[conversation.ListAddressBookResponse], error)
+	// Exact handle lookup for a person username and an Agent link share (share
+	// id, slug or pasted /a/<slug> link). External contacts find nothing.
+	SearchContacts(context.Context, *connect.Request[conversation.SearchContactsRequest]) (*connect.Response[conversation.SearchContactsResponse], error)
+	// Returns the caller's relation to another person in the active scope.
+	GetContactRelation(context.Context, *connect.Request[conversation.GetContactRelationRequest]) (*connect.Response[conversation.GetContactRelationResponse], error)
+	// Lists people the caller can talk to one-on-one in the active scope.
+	ListPeople(context.Context, *connect.Request[conversation.ListPeopleRequest]) (*connect.Response[conversation.ListPeopleResponse], error)
+	// Returns a person's public profile, relation to the caller and the Agents
+	// they share by link.
+	GetContactProfile(context.Context, *connect.Request[conversation.GetContactProfileRequest]) (*connect.Response[conversation.GetContactProfileResponse], error)
+	// Resolves an Agent link share handle to its public profile and relation.
+	ResolveAgentShare(context.Context, *connect.Request[conversation.ResolveAgentShareRequest]) (*connect.Response[conversation.ResolveAgentShareResponse], error)
+	// Lists workspaces the caller is an external contact of, independent of the
+	// active scope.
+	ListExternalWorkspaces(context.Context, *connect.Request[conversation.ListExternalWorkspacesRequest]) (*connect.Response[conversation.ListExternalWorkspacesResponse], error)
+	// A workspace member opens themselves to one of the workspace's external
+	// contacts, pairing both directions.
+	OpenToExternal(context.Context, *connect.Request[conversation.OpenToExternalRequest]) (*connect.Response[conversation.OpenToExternalResponse], error)
+	// An owner or admin removes an external contact from the workspace, deleting
+	// every pairing and cancelling pending invitations for them.
+	RemoveExternal(context.Context, *connect.Request[conversation.RemoveExternalRequest]) (*connect.Response[conversation.RemoveExternalResponse], error)
 }
 
 // NewContactServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -261,6 +467,66 @@ func NewContactServiceHandler(svc ContactServiceHandler, opts ...connect.Handler
 		connect.WithSchema(contactServiceMethods.ByName("DeleteContact")),
 		connect.WithHandlerOptions(opts...),
 	)
+	contactServiceGetContactScopeRoleHandler := connect.NewUnaryHandler(
+		ContactServiceGetContactScopeRoleProcedure,
+		svc.GetContactScopeRole,
+		connect.WithSchema(contactServiceMethods.ByName("GetContactScopeRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceListAddressBookHandler := connect.NewUnaryHandler(
+		ContactServiceListAddressBookProcedure,
+		svc.ListAddressBook,
+		connect.WithSchema(contactServiceMethods.ByName("ListAddressBook")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceSearchContactsHandler := connect.NewUnaryHandler(
+		ContactServiceSearchContactsProcedure,
+		svc.SearchContacts,
+		connect.WithSchema(contactServiceMethods.ByName("SearchContacts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceGetContactRelationHandler := connect.NewUnaryHandler(
+		ContactServiceGetContactRelationProcedure,
+		svc.GetContactRelation,
+		connect.WithSchema(contactServiceMethods.ByName("GetContactRelation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceListPeopleHandler := connect.NewUnaryHandler(
+		ContactServiceListPeopleProcedure,
+		svc.ListPeople,
+		connect.WithSchema(contactServiceMethods.ByName("ListPeople")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceGetContactProfileHandler := connect.NewUnaryHandler(
+		ContactServiceGetContactProfileProcedure,
+		svc.GetContactProfile,
+		connect.WithSchema(contactServiceMethods.ByName("GetContactProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceResolveAgentShareHandler := connect.NewUnaryHandler(
+		ContactServiceResolveAgentShareProcedure,
+		svc.ResolveAgentShare,
+		connect.WithSchema(contactServiceMethods.ByName("ResolveAgentShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceListExternalWorkspacesHandler := connect.NewUnaryHandler(
+		ContactServiceListExternalWorkspacesProcedure,
+		svc.ListExternalWorkspaces,
+		connect.WithSchema(contactServiceMethods.ByName("ListExternalWorkspaces")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceOpenToExternalHandler := connect.NewUnaryHandler(
+		ContactServiceOpenToExternalProcedure,
+		svc.OpenToExternal,
+		connect.WithSchema(contactServiceMethods.ByName("OpenToExternal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contactServiceRemoveExternalHandler := connect.NewUnaryHandler(
+		ContactServiceRemoveExternalProcedure,
+		svc.RemoveExternal,
+		connect.WithSchema(contactServiceMethods.ByName("RemoveExternal")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.conversation.ContactService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ContactServiceCreateContactProcedure:
@@ -273,6 +539,26 @@ func NewContactServiceHandler(svc ContactServiceHandler, opts ...connect.Handler
 			contactServiceUpdateContactHandler.ServeHTTP(w, r)
 		case ContactServiceDeleteContactProcedure:
 			contactServiceDeleteContactHandler.ServeHTTP(w, r)
+		case ContactServiceGetContactScopeRoleProcedure:
+			contactServiceGetContactScopeRoleHandler.ServeHTTP(w, r)
+		case ContactServiceListAddressBookProcedure:
+			contactServiceListAddressBookHandler.ServeHTTP(w, r)
+		case ContactServiceSearchContactsProcedure:
+			contactServiceSearchContactsHandler.ServeHTTP(w, r)
+		case ContactServiceGetContactRelationProcedure:
+			contactServiceGetContactRelationHandler.ServeHTTP(w, r)
+		case ContactServiceListPeopleProcedure:
+			contactServiceListPeopleHandler.ServeHTTP(w, r)
+		case ContactServiceGetContactProfileProcedure:
+			contactServiceGetContactProfileHandler.ServeHTTP(w, r)
+		case ContactServiceResolveAgentShareProcedure:
+			contactServiceResolveAgentShareHandler.ServeHTTP(w, r)
+		case ContactServiceListExternalWorkspacesProcedure:
+			contactServiceListExternalWorkspacesHandler.ServeHTTP(w, r)
+		case ContactServiceOpenToExternalProcedure:
+			contactServiceOpenToExternalHandler.ServeHTTP(w, r)
+		case ContactServiceRemoveExternalProcedure:
+			contactServiceRemoveExternalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -300,6 +586,46 @@ func (UnimplementedContactServiceHandler) UpdateContact(context.Context, *connec
 
 func (UnimplementedContactServiceHandler) DeleteContact(context.Context, *connect.Request[conversation.DeleteContactRequest]) (*connect.Response[conversation.DeleteContactResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.DeleteContact is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) GetContactScopeRole(context.Context, *connect.Request[conversation.GetContactScopeRoleRequest]) (*connect.Response[conversation.GetContactScopeRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.GetContactScopeRole is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) ListAddressBook(context.Context, *connect.Request[conversation.ListAddressBookRequest]) (*connect.Response[conversation.ListAddressBookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.ListAddressBook is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) SearchContacts(context.Context, *connect.Request[conversation.SearchContactsRequest]) (*connect.Response[conversation.SearchContactsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.SearchContacts is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) GetContactRelation(context.Context, *connect.Request[conversation.GetContactRelationRequest]) (*connect.Response[conversation.GetContactRelationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.GetContactRelation is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) ListPeople(context.Context, *connect.Request[conversation.ListPeopleRequest]) (*connect.Response[conversation.ListPeopleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.ListPeople is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) GetContactProfile(context.Context, *connect.Request[conversation.GetContactProfileRequest]) (*connect.Response[conversation.GetContactProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.GetContactProfile is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) ResolveAgentShare(context.Context, *connect.Request[conversation.ResolveAgentShareRequest]) (*connect.Response[conversation.ResolveAgentShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.ResolveAgentShare is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) ListExternalWorkspaces(context.Context, *connect.Request[conversation.ListExternalWorkspacesRequest]) (*connect.Response[conversation.ListExternalWorkspacesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.ListExternalWorkspaces is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) OpenToExternal(context.Context, *connect.Request[conversation.OpenToExternalRequest]) (*connect.Response[conversation.OpenToExternalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.OpenToExternal is not implemented"))
+}
+
+func (UnimplementedContactServiceHandler) RemoveExternal(context.Context, *connect.Request[conversation.RemoveExternalRequest]) (*connect.Response[conversation.RemoveExternalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ContactService.RemoveExternal is not implemented"))
 }
 
 // ContactRequestServiceClient is a client for the lobehub.v1.conversation.ContactRequestService

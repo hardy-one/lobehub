@@ -838,3 +838,54 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
 - 缺口：未挂载 edge/`cmd/lobe-core` 新 RPC 之外的统一权限中间件；`GetTopicTranscript`
   仍保持既有 scoped-store 行为（本轮只对 `GetTopicContext` 增加守卫）；FTS candidate
   prefilter 依赖非 pg_search provider 外部仓储，仍延后。
+
+
+## 17. Contacts 关系聚合与 workspace external ConnectRPC（LOBE-818）
+
+### 17.1 文件与 RPC
+
+- `contact_handler.go` 新增 `ContactService` 10 个 RPC 实现：
+  `GetContactScopeRole`、`ListAddressBook`、`SearchContacts`、`GetContactRelation`、
+  `ListPeople`、`GetContactProfile`、`ResolveAgentShare`、`ListExternalWorkspaces`、
+  `OpenToExternal`、`RemoveExternal`；`CreateContact` 透传 `agent_share`。
+- `contact_mapping.go` 新增 profile/workspace/AddressBookItem/ContactSearchResult/枚举映射，
+  并在 `Contact` 映射中附带 `user_profile`/`agent_profile`/`agent_available`/
+  `external_opened_to_me`；`contact_errors.go` 将 `ErrContactForbidden`/`ErrPermissionDenied`
+  映射 PermissionDenied，`ErrContactUserNotFound`/`ErrContactShareNotFound` 映射 NotFound，
+  `ErrContactMemberConflict` 映射 AlreadyExists（`already a member of this workspace`）。
+- `app/contact_ports.go`、`app/contact_service.go` 扩展端口/服务转发；store 新文件
+  `contact_relationship_store.go` 提供聚合与角色逻辑。
+
+### 17.2 行为与错误语义
+
+| RPC | 行为 | 主要错误 |
+| --- | --- | --- |
+| `GetContactScopeRole` | 返回 personal/member/external 与原始 workspace member role | 非成员且非 external→PermissionDenied；nil DB→Internal |
+| `ListAddressBook` | 成员看外部联系人聚合 + workspace 共享 Agent；external 只看已配对成员；personal 看本人条目 | 同 scope role；映射错误→Internal |
+| `SearchContacts` | 精确匹配 `@username` 与 link share（id/slug/`/a/<slug>` URL）；external 返回空 | 空/超长 query→InvalidArgument；scope 非法→PermissionDenied |
+| `GetContactRelation` | self/member/contact/request_sent/request_received/none | 空 user_id→InvalidArgument；scope 非法→PermissionDenied |
+| `ListPeople` | 成员：其他活跃成员 + 已打开 external；external：已配对活跃成员；query 过滤与 limit 1..100/has_more | 越界 limit→InvalidArgument |
+| `GetContactProfile` | 用户 profile + relation + 本人 link shares | 空 user_id→InvalidArgument；缺失用户→NotFound |
+| `ResolveAgentShare` | 解析 link share 并返回 profile/relation | 空/超长→InvalidArgument；缺失/非 link→NotFound |
+| `ListExternalWorkspaces` | 不依赖当前 scope 列出 caller 作为 external 的 workspace | 仅认证校验；nil DB→Internal |
+| `OpenToExternal` | member 及以上双向打开自己给 external；幂等 | 非 member/权限不足→PermissionDenied；目标非 external/self→NotFound |
+| `RemoveExternal` | admin/owner 删除全部配对并取消 pending workspace 邀请 | 非 manager→PermissionDenied；目标非 external→NotFound |
+| `CreateContact` | user 双向写入（调用方 notes + 反向默认）；agent 支持 `agent_share` link 解析；workspace 成员目标拒绝 | 重复→AlreadyExists；成员目标→AlreadyExists；share 缺失→NotFound；自己 Agent/非法输入→InvalidArgument |
+| `DeleteContact` | user 删除 scope 内双向行；agent 删除 scope 共享行；重复删除已删除 id 幂等返回 deleted=0 | 存在但跨用户/跨 scope→NotFound |
+
+`Contact`/`ListContacts`/`GetContact` 额外返回 profile 聚合字段；既有 RPC 字段与语义保持
+向后兼容。workspace 邀请由 addressee 从个人空间 `GetContactRequest`/
+`ListContactRequests`/`AcceptContactRequest`/`DeclineContactRequest` 回答，接受后联系人
+写入请求所属 workspace；requester 仍可从任意 scope 按 id 取消。API 仅从已验证
+`kernel.ActorContext` 取 actor/workspace，不读取请求体或伪造头。
+
+### 17.3 真实 PG 测试与缺口
+
+- `contact_relationship_api_test.go`：`TestContactRelationshipHandlersPGRolesProfilesSearchAndExternal`
+  覆盖新增 10 个 RPC 与 `CreateContact`/`DeleteContact`/请求/联系人聚合端到端、双向写入与
+  删除、workspace 邀请从个人空间接受、external 隔离、Agent share 解析、错误码与
+  Unauthenticated/Internal 路径；`contact_api_test.go` 既有测试适配 workspace 成员与
+  双向语义后回归通过。
+- 缺口（不在本轮范围）：未挂载 edge/`cmd/lobe-core`；未实现通知/推送/实时好友状态/外部
+  IM 同步/`openContactConversation`/contact card 与 Channel card 校验、workspace RBAC 新
+  体系、emoji pack/custom emoji 写入与对象存储、统一跨域 TrashService。

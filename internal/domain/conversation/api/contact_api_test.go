@@ -132,6 +132,8 @@ func TestContactAndRequestHandlersPGRoundTripScopeAndStateMachine(t *testing.T) 
 	insertUser(t, "carol")
 	insertWorkspace(t, "ws1", "alice")
 	insertWorkspace(t, "ws2", "alice")
+	insertWorkspaceMember(t, "ws1", "alice", "owner")
+	insertWorkspaceMember(t, "ws2", "alice", "owner")
 	insertAgent(t, "agt_personal", "alice", nil, "private")
 
 	ctx := contactAPIContext(t)
@@ -239,7 +241,7 @@ func TestContactAndRequestHandlersPGRoundTripScopeAndStateMachine(t *testing.T) 
 	_, err = bob.contacts.DeleteContact(ctx, connect.NewRequest(&conversationv1.DeleteContactRequest{Id: created.GetId()}))
 	requireCode(t, err, connect.CodeNotFound)
 	deleteResp, err := alice.contacts.DeleteContact(ctx, connect.NewRequest(&conversationv1.DeleteContactRequest{Id: created.GetId()}))
-	if err != nil || deleteResp.Msg.GetDeleted() != 1 {
+	if err != nil || deleteResp.Msg.GetDeleted() != 2 {
 		t.Fatalf("DeleteContact = %v, err=%v", deleteResp, err)
 	}
 	_, err = alice.contacts.GetContact(ctx, connect.NewRequest(&conversationv1.GetContactRequest{Id: created.GetId()}))
@@ -347,7 +349,8 @@ func TestContactAndRequestHandlersPGRoundTripScopeAndStateMachine(t *testing.T) 
 	_, err = carol.requests.SendContactRequest(ctx, connect.NewRequest(&conversationv1.SendContactRequestRequest{AddresseeId: "bob"}))
 	requireCode(t, err, connect.CodeAlreadyExists)
 
-	// Workspace request strict scope.
+	// Workspace invitations are answered from the personal space and create
+	// contacts in the request's workspace.
 	wsReq, err := aliceWS1.requests.SendContactRequest(ctx, connect.NewRequest(&conversationv1.SendContactRequestRequest{AddresseeId: "bob"}))
 	if err != nil || wsReq.Msg.GetRequest().GetWorkspaceId() != "ws1" {
 		t.Fatalf("workspace send = %v, err=%v", wsReq, err)
@@ -355,11 +358,13 @@ func TestContactAndRequestHandlersPGRoundTripScopeAndStateMachine(t *testing.T) 
 	wsReqID := wsReq.Msg.GetRequest().GetId()
 	_, err = alice.requests.GetContactRequest(ctx, connect.NewRequest(&conversationv1.GetContactRequestRequest{Id: wsReqID}))
 	requireCode(t, err, connect.CodeNotFound)
-	_, err = bob.requests.AcceptContactRequest(ctx, connect.NewRequest(&conversationv1.AcceptContactRequestRequest{Id: wsReqID}))
-	requireCode(t, err, connect.CodeNotFound)
-	_, err = bobWS1.requests.AcceptContactRequest(ctx, connect.NewRequest(&conversationv1.AcceptContactRequestRequest{Id: wsReqID}))
-	if err != nil {
-		t.Fatalf("workspace accept: %v", err)
+	bobReq, err := bob.requests.GetContactRequest(ctx, connect.NewRequest(&conversationv1.GetContactRequestRequest{Id: wsReqID}))
+	if err != nil || bobReq.Msg.GetRequest().GetWorkspaceId() != "ws1" {
+		t.Fatalf("personal bob get workspace request = %v, err=%v", bobReq, err)
+	}
+	wsAcceptResp, err := bob.requests.AcceptContactRequest(ctx, connect.NewRequest(&conversationv1.AcceptContactRequestRequest{Id: wsReqID}))
+	if err != nil || wsAcceptResp.Msg.GetRequest().GetStatus() != conversationv1.ContactRequestStatus_CONTACT_REQUEST_STATUS_ACCEPTED {
+		t.Fatalf("personal accept workspace request = %v, err=%v", wsAcceptResp, err)
 	}
 	wsContacts, err := bobWS1.contacts.ListContacts(ctx, connect.NewRequest(&conversationv1.ListContactsRequest{}))
 	if err != nil || wsContacts.Msg.GetTotal() != 1 || wsContacts.Msg.GetItems()[0].GetWorkspaceId() != "ws1" {
@@ -380,7 +385,9 @@ func TestContactTagHandlersPGUniqueAssignmentAndCascade(t *testing.T) {
 	resetDatabase(t)
 	insertUser(t, "alice")
 	insertUser(t, "bob")
+	insertUser(t, "carol")
 	insertWorkspace(t, "ws1", "alice")
+	insertWorkspaceMember(t, "ws1", "alice", "owner")
 
 	ctx := contactAPIContext(t)
 	alice := startContactServerForUser(t, testDB, "alice", "")
@@ -399,7 +406,7 @@ func TestContactTagHandlersPGUniqueAssignmentAndCascade(t *testing.T) {
 		return resp.Msg.GetContact()
 	}
 	aliceContact := createContact(alice.contacts, "bob")
-	bobContact := createContact(bob.contacts, "alice")
+	bobContact := createContact(bob.contacts, "carol")
 
 	workResp, err := alice.tags.CreateContactTag(ctx, connect.NewRequest(&conversationv1.CreateContactTagRequest{
 		Name:      "  Work  ",

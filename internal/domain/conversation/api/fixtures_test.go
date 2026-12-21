@@ -31,6 +31,12 @@ func insertWorkspace(t *testing.T, id, primaryOwnerID string) {
 		id, id, id, primaryOwnerID)
 }
 
+func insertWorkspaceMember(t *testing.T, workspaceID, userID, role string) {
+	t.Helper()
+	execSQL(t, `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)`,
+		workspaceID, userID, role)
+}
+
 func insertSession(t *testing.T, id, userID string, workspaceID *string) {
 	t.Helper()
 	var ws any

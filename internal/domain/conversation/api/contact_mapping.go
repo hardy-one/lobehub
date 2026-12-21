@@ -151,20 +151,32 @@ func contactRecordToProto(rec *store.ContactRecord) (*conversationv1.Contact, er
 	if err != nil {
 		return nil, err
 	}
+	userProfile, err := contactUserProfileToProto(rec.UserProfile)
+	if err != nil {
+		return nil, err
+	}
+	agentProfile, err := contactAgentProfileToProto(rec.AgentProfile)
+	if err != nil {
+		return nil, err
+	}
 	return &conversationv1.Contact{
-		Id:            rec.ID,
-		UserId:        rec.UserID,
-		WorkspaceId:   copyString(rec.WorkspaceID),
-		Type:          contactType,
-		ContactUserId: copyString(rec.ContactUserID),
-		AgentId:       copyString(rec.AgentID),
-		Remark:        copyString(rec.Remark),
-		Description:   copyString(rec.Description),
-		Phones:        copyStrings(rec.Phones),
-		Metadata:      metadata,
-		AccessedAt:    accessedAt,
-		CreatedAt:     createdAt,
-		UpdatedAt:     updatedAt,
+		Id:                 rec.ID,
+		UserId:             rec.UserID,
+		WorkspaceId:        copyString(rec.WorkspaceID),
+		Type:               contactType,
+		ContactUserId:      copyString(rec.ContactUserID),
+		AgentId:            copyString(rec.AgentID),
+		Remark:             copyString(rec.Remark),
+		Description:        copyString(rec.Description),
+		Phones:             copyStrings(rec.Phones),
+		Metadata:           metadata,
+		AccessedAt:         accessedAt,
+		CreatedAt:          createdAt,
+		UpdatedAt:          updatedAt,
+		UserProfile:        userProfile,
+		AgentProfile:       agentProfile,
+		AgentAvailable:     rec.AgentAvailable,
+		ExternalOpenedToMe: rec.ExternalOpenedToMe,
 	}, nil
 }
 
@@ -472,6 +484,156 @@ func contactPhonesPatch(value *conversationv1.ContactStringList) store.Optional[
 		return store.SetOptional[[]string](nil)
 	}
 	return store.SetOptional(append([]string(nil), value.Values...))
+}
+
+func contactScopeRoleRecordToProto(value string) (conversationv1.ContactScopeRole, error) {
+	switch value {
+	case "personal":
+		return conversationv1.ContactScopeRole_CONTACT_SCOPE_ROLE_PERSONAL, nil
+	case "member":
+		return conversationv1.ContactScopeRole_CONTACT_SCOPE_ROLE_MEMBER, nil
+	case "external":
+		return conversationv1.ContactScopeRole_CONTACT_SCOPE_ROLE_EXTERNAL, nil
+	default:
+		return conversationv1.ContactScopeRole_CONTACT_SCOPE_ROLE_UNSPECIFIED,
+			fmt.Errorf("unsupported contact scope role %q", value)
+	}
+}
+
+func contactRelationRecordToProto(value string) (conversationv1.ContactRelation, error) {
+	switch value {
+	case "self":
+		return conversationv1.ContactRelation_CONTACT_RELATION_SELF, nil
+	case "contact":
+		return conversationv1.ContactRelation_CONTACT_RELATION_CONTACT, nil
+	case "member":
+		return conversationv1.ContactRelation_CONTACT_RELATION_MEMBER, nil
+	case "request_sent":
+		return conversationv1.ContactRelation_CONTACT_RELATION_REQUEST_SENT, nil
+	case "request_received":
+		return conversationv1.ContactRelation_CONTACT_RELATION_REQUEST_RECEIVED, nil
+	case "none":
+		return conversationv1.ContactRelation_CONTACT_RELATION_NONE, nil
+	default:
+		return conversationv1.ContactRelation_CONTACT_RELATION_UNSPECIFIED,
+			fmt.Errorf("unsupported contact relation %q", value)
+	}
+}
+
+func contactUserProfileToProto(
+	rec *store.ContactUserProfileRecord,
+) (*conversationv1.ContactUserProfile, error) {
+	if rec == nil {
+		return nil, nil
+	}
+	return &conversationv1.ContactUserProfile{
+		Id:       rec.ID,
+		Username: copyString(rec.Username),
+		FullName: copyString(rec.FullName),
+		Avatar:   copyString(rec.Avatar),
+	}, nil
+}
+
+func contactAgentProfileToProto(
+	rec *store.ContactAgentProfileRecord,
+) (*conversationv1.ContactAgentProfile, error) {
+	if rec == nil {
+		return nil, nil
+	}
+	owner, err := contactUserProfileToProto(rec.Owner)
+	if err != nil {
+		return nil, err
+	}
+	return &conversationv1.ContactAgentProfile{
+		AgentId:         rec.AgentID,
+		Avatar:          copyString(rec.Avatar),
+		BackgroundColor: copyString(rec.BackgroundColor),
+		Description:     copyString(rec.Description),
+		Name:            copyString(rec.Name),
+		Owner:           owner,
+		ShareId:         rec.ShareID,
+		Slug:            copyString(rec.Slug),
+		Title:           copyString(rec.Title),
+	}, nil
+}
+
+func contactWorkspaceToProto(
+	rec *store.ContactWorkspaceRecord,
+) *conversationv1.ContactWorkspace {
+	if rec == nil {
+		return nil
+	}
+	return &conversationv1.ContactWorkspace{
+		Id:     rec.ID,
+		Name:   rec.Name,
+		Avatar: copyString(rec.Avatar),
+	}
+}
+
+func addressBookItemToProto(
+	rec *store.AddressBookItemRecord,
+) (*conversationv1.AddressBookItem, error) {
+	if rec == nil {
+		return nil, nil
+	}
+	contactType, err := contactTypeRecordToProto(rec.Type)
+	if err != nil {
+		return nil, err
+	}
+	user, err := contactUserProfileToProto(rec.User)
+	if err != nil {
+		return nil, err
+	}
+	agent, err := contactAgentProfileToProto(rec.Agent)
+	if err != nil {
+		return nil, err
+	}
+	createdAt, err := toProtoTimestamp(rec.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &conversationv1.AddressBookItem{
+		Type:        contactType,
+		User:        user,
+		Agent:       agent,
+		Available:   rec.Available,
+		External:    rec.External,
+		OpenedToMe:  rec.OpenedToMe,
+		CreatedAt:   createdAt,
+		Remark:      copyString(rec.Remark),
+		ContactId:   rec.ContactID,
+		WorkspaceId: copyString(rec.WorkspaceID),
+	}, nil
+}
+
+func contactSearchResultToProto(
+	rec *store.ContactSearchResultRecord,
+) (*conversationv1.ContactSearchResult, error) {
+	if rec == nil {
+		return nil, nil
+	}
+	contactType, err := contactTypeRecordToProto(rec.Type)
+	if err != nil {
+		return nil, err
+	}
+	relation, err := contactRelationRecordToProto(rec.Relation)
+	if err != nil {
+		return nil, err
+	}
+	user, err := contactUserProfileToProto(rec.User)
+	if err != nil {
+		return nil, err
+	}
+	agent, err := contactAgentProfileToProto(rec.Agent)
+	if err != nil {
+		return nil, err
+	}
+	return &conversationv1.ContactSearchResult{
+		Type:     contactType,
+		Relation: relation,
+		User:     user,
+		Agent:    agent,
+	}, nil
 }
 
 func contactPagination(current, pageSize *int32) (int, int, error) {

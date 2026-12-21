@@ -42,6 +42,7 @@ type integrationTestServer struct {
 	installation      integrationv1connect.MessengerInstallationServiceClient
 	messengerLink     integrationv1connect.MessengerAccountLinkServiceClient
 	agentInbox        integrationv1connect.AgentInboxServiceClient
+	agentMail         integrationv1connect.AgentMailServiceClient
 	plugin            integrationv1connect.PluginServiceClient
 	skill             integrationv1connect.SkillServiceClient
 }
@@ -78,6 +79,7 @@ func startIntegrationServer(
 	api.NewMessengerInstallationHandler(db, opts...).Mount(mux)
 	api.NewMessengerAccountLinkHandler(db, opts...).Mount(mux)
 	api.NewAgentInboxHandler(db, opts...).Mount(mux)
+	api.NewAgentMailHandler(db, opts...).Mount(mux)
 	api.NewPluginHandler(db, opts...).Mount(mux)
 	api.NewSkillHandler(db, opts...).Mount(mux)
 	var root http.Handler = mux
@@ -102,6 +104,7 @@ func startIntegrationServer(
 		installation:      integrationv1connect.NewMessengerInstallationServiceClient(httpClient, server.URL),
 		messengerLink:     integrationv1connect.NewMessengerAccountLinkServiceClient(httpClient, server.URL),
 		agentInbox:        integrationv1connect.NewAgentInboxServiceClient(httpClient, server.URL),
+		agentMail:         integrationv1connect.NewAgentMailServiceClient(httpClient, server.URL),
 		plugin:            integrationv1connect.NewPluginServiceClient(httpClient, server.URL),
 		skill:             integrationv1connect.NewSkillServiceClient(httpClient, server.URL),
 	}

@@ -11,6 +11,9 @@
   `redirectUrl`）；skill `validateSkillName`（小写/数字/单连字符 ≤80）、库技能名非空、
   description/identifier 非空、source(builtin|market|user)、visibility(private|public)、
   versionPolicy(latest|pinned) 与 `agent-skills:<name>` identifier 生成。
+- 域 F 校验：agent mail 的 agent/account/direction(inbound|outbound)/provider/
+  providerMessageId/fromAddress/deliveredAt 必填、列表 limit（默认 20、1..100）与
+  thread 选择器（accountId + threadKey）。
 - 域 B 校验：bot provider 的 agent/platform/applicationId、system provider 的
   platform/applicationId/connection_mode（≤20）、messenger installation 的
   platform/tenant/applicationId/accountId、messenger account link 的

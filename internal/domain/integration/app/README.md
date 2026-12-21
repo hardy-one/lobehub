@@ -37,6 +37,9 @@
 - `AgentInboxService`：幂等 source 投递、get/list keyset 分页与 next cursor、
   patch/delete、mark read/mark all read/unread count；workspace viewer 仅允许
   读侧动作。
+- `AgentMailService`：幂等 record、get/list keyset 分页与 next cursor、thread/
+  mailbox 查询、`MarkAgentMailRead`（accessed_at 回执）与硬删；记录/删除要求非
+  viewer，读取与已读回执允许 viewer；引用与冲突错误映射为 caller-safe 错误。
 - `PluginService`：`user_installed_plugins` 作用域列表/查询（分页过滤校验）、
   安装 upsert（保留已存 Composio 块）、更新/启停（workspace 创建者或 owner 行管理，
   settings.enabled 合并）、卸载（owner 删除全部可见 workspace 行、其他人仅自己行，

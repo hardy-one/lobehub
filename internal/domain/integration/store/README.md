@@ -123,6 +123,19 @@
     `Delete` 硬删除；`MarkRead`（≤200 ids，越界/非法 id 报错）与 `MarkAllRead`
     写 `read_at`；`CountUnread` 返回 int64 计数；
   - `wait_consumed_by` 默认 `[]` 并投影为字符串数组。
+- `agent_mail_store.go`：`public.agent_mails`
+  - 作用域为 personal `(user_id, workspace_id IS NULL)` 或 workspace +
+    agent 可用性；`Record` 校验 agent/account/signal 作用域；
+  - `(account_id, provider_message_id)` 幂等：重复返回已有行与 `created=false`，
+    跨作用域冲突返回 `ErrAgentMailConflict`；`from_address` trim+lowercase，
+    `to`/`cc`/`reply_to`/`attachments` 保持基线 camelCase JSON 形状；
+  - `GetByID` / `FindByProviderMessage` 按作用域；`List` 支持 `(delivered_at, id)`
+    keyset 倒序与 agent/account/direction/provider/thread/时间窗/from/subject/
+    full-text contains 过滤；`ListThread` 同 account+thread_key 正序；
+  - `ListMailboxes` 由 `agent_accounts(kind='mail')` LEFT JOIN 派生 message/thread
+    计数与最后投递时间，不选择账号密文字段；
+  - `MarkRead` 以服务时钟 touch `accessed_at`/`updated_at` 作为已读回执；`Delete`
+    硬删并依赖既有 FK 级联（agent/account/user/workspace 删除级联，signal 删除置 NULL）。
 - `plugin_store.go`：`public.user_installed_plugins`
   - personal `(user_id, workspace_id IS NULL)` / workspace `workspace_id = ws`；
     所有查询排除 `source = 'agent-eval'` 行；workspace 读取跨成员所有行，`Get` 按
@@ -245,6 +258,9 @@
   跨用户隔离。
 - `agent_inbox_store_test.go`：投递幂等/unique source、分页与全部过滤、
   account/topic 引用、update/read/delete、workspace 可见性与跨作用域隔离。
+- `agent_mail_store_test.go`：幂等记录/地址规范化/JSON 字段往返、分页游标与全部过滤、
+  thread 顺序、mailbox 计数、MarkRead 时间戳、删除、跨用户/跨 workspace/private 隔离、
+  viewer 与引用校验（agent/account/signal）、account/signal/agent 级联与 nil DB。
 - `plugin_store_test.go`：personal install/reinstall/legacy `agent-eval` 隔离/Update
   三态与清空/Delete/Get/List 过滤分页/校验与数据库隔离；workspace 跨成员 list、
   Get 优先自有、owner/target 行更新与单行/全量删除、跨 workspace 隔离、personal 与
@@ -292,6 +308,10 @@
   用户自有 link。
 - `AgentInbox` 未实现 `agent_mails` 内容 join、wake claim/release/digest、
   `markWaitConsumed`、`waitConsumedBy` 写入与完整 RBAC。
+
+- `AgentMail` 未实现 starred/archived/read 标志（schema 只有 `accessed_at`）；未实现
+  `findTextFromOtherSender` / `findSecretRepeatedFromOtherSender` / `codes` 提取、
+  `hasSentInThreadTo` 与 `AgentInbox` mail join。
 - 未实现 `plugins` / `plugins_tags` 目录与标签持久化：冻结 schema 无这两张表（历史迁移
   已删除），store 不新建绕过上游链的表；目录/标签留给外部 MarketService。
 - `PluginStore` 不实现 `PluginModel` 的 Composio 投影删除（`deleteComposioProjection*` /

@@ -27,6 +27,10 @@ type BuiltinDependencies struct {
 	SkillStore        SkillStorePort
 	SkillMaintainer   SkillMaintainerPort
 	Project           ProjectPort
+
+	// ContentInteraction holds the ports for the content/interaction/verification
+	// Tier 1 batch. All fields are required by NewBuiltinTools.
+	ContentInteraction ContentInteractionDependencies
 }
 
 // NewBuiltinTools builds all registered Tier 1 tools. It fails loudly when a
@@ -151,6 +155,10 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if err != nil {
 		return nil, err
 	}
+	contentTools, err := NewContentInteractionTools(deps.ContentInteraction)
+	if err != nil {
+		return nil, err
+	}
 	tools := []Tool{
 		NewCalculatorTool(),
 		knowledgeBaseTool,
@@ -171,6 +179,7 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 		projectTool,
 	}
 	tools = append(tools, agentSignalTools...)
+	tools = append(tools, contentTools...)
 	return tools, nil
 }
 
@@ -210,6 +219,7 @@ func BuiltinIdentifiers() []string {
 		SkillMaintainerIdentifier,
 		ProjectIdentifier,
 	}
+	identifiers = append(identifiers, ContentInteractionIdentifiers()...)
 	sort.Strings(identifiers)
 	return identifiers
 }

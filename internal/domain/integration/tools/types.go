@@ -218,15 +218,19 @@ func (m Manifest) Action(name string) (ActionManifest, bool) {
 // permissions into tool execution. Callers must populate it from
 // authentication, never from tool arguments.
 type Scope struct {
-	UserID      string   `json:"userId,omitempty"`
-	WorkspaceID string   `json:"workspaceId,omitempty"`
-	AgentID     string   `json:"agentId,omitempty"`
-	ProjectID   string   `json:"projectId,omitempty"`
-	GroupID     string   `json:"groupId,omitempty"`
-	TopicID     string   `json:"topicId,omitempty"`
-	TaskID      string   `json:"taskId,omitempty"`
-	MessageID   string   `json:"messageId,omitempty"`
-	OperationID string   `json:"operationId,omitempty"`
+	UserID      string `json:"userId,omitempty"`
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	AgentID     string `json:"agentId,omitempty"`
+	ProjectID   string `json:"projectId,omitempty"`
+	GroupID     string `json:"groupId,omitempty"`
+	TopicID     string `json:"topicId,omitempty"`
+	// DocumentID identifies the open page/document for page-scoped tools.
+	DocumentID  string `json:"documentId,omitempty"`
+	TaskID      string `json:"taskId,omitempty"`
+	MessageID   string `json:"messageId,omitempty"`
+	OperationID string `json:"operationId,omitempty"`
+	// ToolCallID is the runtime tool-call id used for idempotent source ids.
+	ToolCallID  string   `json:"toolCallId,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
 }
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// minimal ports only used to satisfy NewBuiltinTools registration tests; each
+// minimal ports only used to satisfy NewBuiltinTools registration tests; all
 // tool tests use richer fakes in their own files.
 
 type stubKnowledgeBasePort struct{ KnowledgeBasePort }
@@ -28,6 +28,15 @@ type stubSkillsPort struct{ SkillsPort }
 type stubSkillStorePort struct{ SkillStorePort }
 type stubSkillMaintainerPort struct{ SkillMaintainerPort }
 type stubProjectPort struct{ ProjectPort }
+type stubNotebookPort struct{ NotebookPort }
+type stubPageAgentPort struct{ PageAgentPort }
+type stubBriefPort struct{ BriefPort }
+type stubVerifyPort struct{ VerifyPort }
+type stubAcceptanceEvidencePort struct{ AcceptanceEvidencePort }
+type stubSelfIterationPort struct{ SelfIterationPort }
+type stubActivatorPort struct{ ActivatorPort }
+type stubCredsPort struct{ CredsPort }
+type stubUserInteractionPort struct{ UserInteractionPort }
 
 func stubBuiltinDeps() BuiltinDependencies {
 	return BuiltinDependencies{
@@ -48,12 +57,23 @@ func stubBuiltinDeps() BuiltinDependencies {
 		SkillStore:        &stubSkillStorePort{},
 		SkillMaintainer:   &stubSkillMaintainerPort{},
 		Project:           &stubProjectPort{},
+		ContentInteraction: ContentInteractionDependencies{
+			Notebook:           &stubNotebookPort{},
+			PageAgent:          &stubPageAgentPort{},
+			Brief:              &stubBriefPort{},
+			Verify:             &stubVerifyPort{},
+			AcceptanceEvidence: &stubAcceptanceEvidencePort{},
+			SelfIteration:      &stubSelfIterationPort{},
+			Activator:          &stubActivatorPort{},
+			Creds:              &stubCredsPort{},
+			UserInteraction:    &stubUserInteractionPort{},
+		},
 	}
 }
 
 func TestNewBuiltinToolsRequiresAllPorts(t *testing.T) {
 	base := stubBuiltinDeps()
-	if tools, err := NewBuiltinTools(base); err != nil || len(tools) != 21 {
+	if tools, err := NewBuiltinTools(base); err != nil || len(tools) != 30 {
 		t.Fatalf("NewBuiltinTools base = %d tools, %v", len(tools), err)
 	}
 	for name, mutate := range map[string]func(*BuiltinDependencies){
@@ -81,6 +101,24 @@ func TestNewBuiltinToolsRequiresAllPorts(t *testing.T) {
 			t.Fatalf("missing %s port accepted", name)
 		}
 	}
+	contentPorts := map[string]func(*ContentInteractionDependencies){
+		"Notebook":           func(d *ContentInteractionDependencies) { d.Notebook = nil },
+		"PageAgent":          func(d *ContentInteractionDependencies) { d.PageAgent = nil },
+		"Brief":              func(d *ContentInteractionDependencies) { d.Brief = nil },
+		"Verify":             func(d *ContentInteractionDependencies) { d.Verify = nil },
+		"AcceptanceEvidence": func(d *ContentInteractionDependencies) { d.AcceptanceEvidence = nil },
+		"SelfIteration":      func(d *ContentInteractionDependencies) { d.SelfIteration = nil },
+		"Activator":          func(d *ContentInteractionDependencies) { d.Activator = nil },
+		"Creds":              func(d *ContentInteractionDependencies) { d.Creds = nil },
+		"UserInteraction":    func(d *ContentInteractionDependencies) { d.UserInteraction = nil },
+	}
+	for name, mutate := range contentPorts {
+		deps := base
+		mutate(&deps.ContentInteraction)
+		if _, err := NewBuiltinTools(deps); err == nil {
+			t.Fatalf("missing content %s port accepted", name)
+		}
+	}
 }
 
 func TestBuiltinRegistryManifests(t *testing.T) {
@@ -103,7 +141,7 @@ func TestBuiltinRegistryManifests(t *testing.T) {
 		t.Fatal("legacy goal alias not registered")
 	}
 	manifests := registry.List()
-	if len(manifests) != 21 {
+	if len(manifests) != 30 {
 		t.Fatalf("manifests = %d", len(manifests))
 	}
 	byID := map[string]Manifest{}
@@ -132,6 +170,9 @@ func TestBuiltinRegistryManifests(t *testing.T) {
 	}
 	for _, id := range []string{
 		KnowledgeBaseIdentifier, MemoryIdentifier, MessageIdentifier, TaskIdentifier, GoalIdentifier,
+		NotebookIdentifier, PageAgentIdentifier, BriefIdentifier, VerifyIdentifier,
+		AcceptanceEvidenceIdentifier, SelfIterationIdentifier, ActivatorIdentifier,
+		CredsIdentifier, UserInteractionIdentifier,
 	} {
 		if !byID[id].RequiresActor {
 			t.Fatalf("%s should require an actor", id)

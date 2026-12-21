@@ -1,7 +1,7 @@
 # integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools（L3 integration 域 A/B/C/D/F + ToolRegistry + 第二批 Tier 1 工具）
 
-本目录交付 native integration 限界上下文的七批基础能力（第六批为工具注册与首批 Tier 1 工具，
-第七批为 agent/skill/project/work 领域第二批 Tier 1 工具）：
+本目录交付 native integration 限界上下文的八批基础能力（第六批为工具注册与首批 Tier 1 工具，
+第七批为 agent/skill/project/work 领域第二批 Tier 1 工具，第八批为内容/交互/验证 Tier 1 工具）：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -37,6 +37,14 @@
   `lobe-skill-maintainer`、`builtin-project`；所有执行器仍只依赖本包定义的注入端口，
   `NewBuiltinTools` / `NewBuiltinRegistry` 在缺少任何必需端口时失败。详见
   `tools/README.md` 与 `BUILTIN_TOOLS_AGENT_N_DELIVERY.md`。
+- 第八批（内容/交互/验证 Tier 1 工具，LOBE-802）：在 `internal/domain/integration/tools`
+  现有 ToolRegistry/Manifest/Schema/权限/InterventionPolicy/错误脱敏/Scope 透传体系上新增
+  `lobe-notebook`、`lobe-page-agent`、`lobe-brief`、`lobe-verify`、
+  `lobe-acceptance-evidence`、`lobe-self-feedback-intent`、`lobe-activator`、`lobe-creds`、
+  `lobe-user-interaction` 九个进程内 Go 工具；每个工具通过独立领域端口注入，不跨域访问
+  store，注册进 `NewBuiltinTools`/`NewBuiltinRegistry`（`BuiltinDependencies.ContentInteraction`），
+  敏感能力带显式权限/审批策略与脱敏；详见 `tools/README.md` 与
+  `CONTENT_INTERACTION_TOOLS_O_DELIVERY.md`。
 
 ## 基线与范围
 
@@ -64,6 +72,12 @@
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
   基线 SHA `6fca2da28edb95bc89bcf98ca4ced27b75566607` 创建；未 push。
+- 第三批工具交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-content-o`，
+  分支 `refactor/native-layer3-integration-tools-content-o`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  HEAD `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
+  `CONTENT_INTERACTION_TOOLS_O_DELIVERY.md`。对照
+  `packages/builtin-tool-{notebook,page-agent,brief,verify,acceptance-evidence,self-iteration,activator,creds,user-interaction}`。
 - 行为基线：`/home/hardy/Workspace/LobeHub/lobehub`（冻结基准 `5270b46b30a`）。
 - 域 A 对照：`packages/database/src/models/{device.ts,deviceExecGrant.ts,connector.ts,inboundWebhook.ts}`、
   `apps/server/src/routers/lambda/{device/**,inboundWebhook.ts,connector/**}`、
@@ -122,7 +136,7 @@
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
-| `tools/` | spec §6.5 `ToolRegistry` 与两批 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports；首批 6 个工具（calculator / knowledge-base / memory / message / task / goal），第二批 15 个 identifier（work / agent-builder / agent-documents / agent-management / 四个 agent-signal 模式 / group-agent-builder / group-management / lobe-agent / skills / skill-store / skill-maintainer / project），共 21 个注册工具。 |
+| `tools/` | spec §6.5 `ToolRegistry` 与 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports；首批 6 个工具（calculator / knowledge-base / memory / message / task / goal），第二批 15 个 identifier（work / agent-builder / agent-documents / agent-management / 四个 agent-signal 模式 / group-agent-builder / group-management / lobe-agent / skills / skill-store / skill-maintainer / project），第三批 9 个（notebook / page-agent / brief / verify / acceptance-evidence / self-feedback-intent / activator / creds / user-interaction）工具的 manifest 与执行器；共 30 个注册工具。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
@@ -431,12 +445,14 @@ MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与
   `AgentInbox` mail join；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
   `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
-- `tools/` 只交付 registry 与六个 Tier 1 工具的 port-based 执行器/manifest；不提供真实
-  领域服务/PG/AgentRuntime/Workflow/市场/执行器端口适配器，未接 `cmd/lobe-core` 装配，
-  也未新增 proto/ConnectRPC 服务。第二批 12 个工具包（work、agent-builder、
+- `tools/` 交付 registry 与首批 6 个、第二批 15 个 identifier、第三批 9 个 Tier 1 工具的
+  port-based 执行器/manifest；不提供真实领域服务/PG/AgentRuntime/Workflow/市场/执行器端口适配器，
+  未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。第二批 12 个工具包（work、agent-builder、
   agent-documents、agent-management、四模式 agent-signal、group-agent-builder、
   group-management、lobe-agent、skills、skill-store、skill-maintainer、project）同样是
   port-based 实现，真实适配器留给后续 wiring 任务；`group-management.vote` 按基线显式
-  返回未实现错误。其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的
-  run/schedule/verify 等）仍留待后续批次；详见 `tools/README.md` 与
-  `BUILTIN_TOOLS_AGENT_N_DELIVERY.md`。
+  返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、acceptance-evidence、
+  self-iteration、activator、creds、user-interaction）同样按端口实现，真实适配器留给后续装配。
+  其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）
+  留待后续批次；详见 `tools/README.md`、`BUILTIN_TOOLS_AGENT_N_DELIVERY.md` 与
+  `CONTENT_INTERACTION_TOOLS_O_DELIVERY.md`。

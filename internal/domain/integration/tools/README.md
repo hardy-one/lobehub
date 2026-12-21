@@ -537,10 +537,115 @@ Agent Signal 的四个模式、`lobe-group-agent-builder`、`lobe-group-manageme
 - `group-management.vote` 按基线保持显式未实现；其余基线注释掉的动作不注册。
 - 未对 gateway/外部 Runner/真实网络做任何调用。
 
+## 真实适配器与组合根（LOBE-810：第四批 UI / 产物协议）
+
+第四批六个工具从端口契约推进到真实领域/PG 适配器，并接入
+`internal/domain/integration/tools/wiring` 组合根。适配器按限界上下文落在各自 `wiring`
+包，`integration` 只做组合，不直接访问其他域 store：
+
+| Port | 真实适配器 / 默认实现 | 复用的领域能力 |
+| --- | --- | --- |
+| `AttachmentsPort` | `internal/domain/knowledge/wiring.NewAttachmentsAdapter` | `KnowledgeBaseSearchService.GetFileContents`（`FileStore` + `DocumentStore` 解析缓存）、`DocumentViewAccessResolver.IsActiveWorkspaceMember`、受限知识库权限守卫与普通文件可见性（user/workspace/private/deleted） |
+| `ArtboardPort` | `internal/domain/workspace/wiring.NewArtboardAdapter` | 新增 `workspace/store.ArtboardStore`（`artboards`、`artboard_pages`、`artboard_rounds`、`artboard_groups`、`artboard_boards`、`artboard_edges`、`artboard_comments`、`files` source=`artboard`、`global_files`）、`TaskStore.FindByReference`、`ProjectStore.FindByReference`、workspace 成员/编辑器权限；完整 14 种 op、引用解析、布局包裹/重叠检查、revision 冲突、journey 锁定与评论线程 |
+| `CanvasPort` | `internal/domain/workspace/wiring.NewCanvasAdapter` | 新增 `workspace/store.CanvasStore`（复用 `WorkStore` 的 `works`/`work_versions`，登记 `files` source=`canvas` 与 `global_files`）；`CanvasBlobStore`、`CanvasProjectValidator`、`CanvasFileRefResolver`、`CanvasGuideSource` 为可注入端口 |
+| `DashboardPort` | `internal/domain/workspace/wiring.NewDashboardAdapter` | 新增 `workspace/store.DashboardStore`（`dashboards`、`dashboard_items`、`widgets`、`widget_versions`、`widget_runs`）；真实 board/widget/draft/publish/runs 落库与内容哈希 dry-run 发布门；`WidgetRunExecutor`、`WidgetPresetCatalog` 为可注入端口 |
+| `A2UIPort` | `wiring.NewDeferredA2UIPort`（默认 fail-closed；可用 `WithA2UIPort` 注入真实实现） | 无 Go 侧 A2UI processor/catalog；所有动作返回 `unavailable` 并说明原因，不伪造校验/渲染结果 |
+| `AUVPort` | `wiring.NewDeferredAUVPort`（默认 fail-closed；可用 `WithAUVPort` 注入真实实现） | 无 Go 侧设备 gateway；所有调用返回 `unavailable`，不伪造 argv/exitCode/output |
+
+### 分层与组合根
+
+- `internal/domain/knowledge/wiring`：`NewAttachmentsAdapter`（`WithAttachmentsClock` /
+  `WithAttachmentsEmbedding`）。读取前检查 workspace active membership；缺失/不可见文件
+  返回 per-file error（工具映射 `not_found`），受限知识库/非成员返回
+  `permission_denied`，原始上游错误不外泄。
+- `internal/domain/workspace/wiring`：`NewArtboardAdapter` / `NewCanvasAdapter` /
+  `NewDashboardAdapter` 及各自选项。artboard 文件字节、canvas blob/前端协议/guide 状态、
+  widget sandbox runner/preset catalog 均在端口边界之后；端口缺失时对应动作 fail closed
+  （`unavailable`），其余已落库动作仍可工作。
+- `internal/domain/integration/tools/wiring`：
+  - `WithUI()` 启用第四批六个工具；默认 `NewBuiltinDependencies` / `NewBuiltinTools` /
+    `NewRegistry` 仍严格保持首批六工具（LOBE-805 行为不变）。
+  - `NewUIBuiltinDependencies(db, opts...)`、`NewUIBuiltinTools(db, opts...)`、
+    `NewUIRegistry(db, opts...)` 可单独构造/注册六个 UI 工具；`db == nil` 或显式
+    `WithUIPorts` 缺任一端口即返回错误（fail closed）。
+  - 可组合选项：`WithUIPorts`、`WithAttachmentsPort`、`WithArtboardPort`、
+    `WithCanvasPort`、`WithDashboardPort`、`WithA2UIPort`、`WithAUVPort`、
+    `WithArtboardBlobStore`、`WithArtboardFileRefResolver`、`WithArtboardCanvasImporter`、
+    `WithCanvasBlobStore`、`WithCanvasProjectValidator`、`WithCanvasFileRefResolver`、
+    `WithCanvasGuideSource`、`WithWidgetRunExecutor`、`WithWidgetPresetCatalog`、
+    `WithA2UIDeferredReason`、`WithAUVDeferredReason`。
+  - `NewBuiltinTools(db, WithUI())` / `NewRegistry(db, WithUI())` 返回首批六工具 + 六个
+    UI 工具的 12 工具集合；`WithUIPorts` 必须提供完整非空六端口。
+
+### 逐工具领域映射与延后项
+
+- **attachments**：`GetFileContents` 复用 knowledge 域的解析缓存读取与权限规则；
+  `readAttachment` 分页由工具层 `text_window.go` 完成。解析器 worker（worker gRPC）与
+  非文本对象读取仍在既有知识入库/文件能力内，不由本批新增。
+- **artboard**：10/10 动作落库（含 14 种 op、refs、`wrapBoards` 布局、edge 默认唯一、
+  journey finalized 锁定、评论 ask/reply/resolve/list 与 `delivered_at` 标记）；文件
+  元数据写 `files`/`global_files`。**延后**：artboard 文件字节对象存储（需注入
+  `ArtboardBlobStore`）、`fileRef` 图片解析（`ArtboardFileRefResolver`）、`fromCanvas`
+  导入（`ArtboardCanvasImporter`，依赖 canvas 运行时）；未注入时对应动作返回
+  `unavailable`。`onWorkRegistration` 仍由上层 Work 装配负责。
+- **canvas**：`List` 真实读取 `works`；`Create`/`Update`/`Read` 在注入 blob/validator/
+  guide-state 后可完整落库 `works`/`work_versions`/`files`/`global_files`（含 text/base64/
+  fileRef、edits 唯一匹配、deletes、`index.html` 与 64 文件/512KB 文本/5MB 单文件/20MB
+  总量结构限制）。**延后**：`@lobechat/canvas` 组件/标签全量校验（`CanvasProjectValidator`）、
+  对象存储（`CanvasBlobStore`）、`fileRef` 解析（`CanvasFileRefResolver`）、guide 文本与
+  会话级已读标记（`CanvasGuideSource`，基线来自 messages plugin state）；未注入时
+  create/update/read-guide 返回 `unavailable`。Canvas 发布/部署与 work 卡片注册不在本批。
+- **dashboard**：10/10 动作落库；board/widget CRUD、dashboard_items 摆放（200 上限、
+  同 board+widget 幂等）、widget_versions 内容哈希去重、dry-run 审批门、`requestPublish`
+  的 `hasSucceededRunForContentHash` 发布门、手动首刷与 widget_runs 查询均真实 PG；
+  `listDashboards`/`listWidgets` 按 conversation 的 agent/project 层级与 workspace 可见性
+  过滤。**延后**：sandbox 执行（`WidgetRunExecutor`）、预设 catalog（`WidgetPresetCatalog`，
+  基线脚本/组件在 `packages/widget-spec` 前端侧）；未注入时 `dryRunWidget`/
+  `listWidgetPresets` 返回 `unavailable`，发布前无可用 dry-run 时返回
+  `failed_precondition`。**差异**：manifest/view 的完整 `@lobechat/widget-spec` JSON
+  Schema 校验（仅做 runtime/outputType 枚举、脚本/changeNote 上限与结构校验）、cron
+  调度自动采纳/校验（保持既有 schedule 字段，不自动生成 next_run_at）与动态 dry-run
+  审批/standing grants 仍延后；`requestPublish` 在无 runner 时仅发布并保持 manual 刷新，
+  不伪造首刷状态。
+- **a2ui**：四个动作通过 `A2UIPort` 端口接入组合根；因 A2UI catalog/processor 与
+  LiveSurface sandbox 属前端协议/外部执行，默认注册为 fail-closed 延迟端口，任何调用
+  返回 `unavailable`；可经 `WithA2UIPort` 注入真实实现。React 渲染/Inspector 仍在 SPA。
+- **computer-use**：`runCommand` 通过 `AUVPort` 接入；设备能力探测/desktop 或
+  `lh connect --auv` 路由、replay 安全由外部 gateway 提供；默认延迟端口在审批通过后
+  仍返回 `unavailable`，不伪造 exit code 或 output，可经 `WithAUVPort` 注入真实实现。
+
+### LOBE-810 真实 PG 测试覆盖
+
+新增 `internal/domain/integration/tools/wiring/ui_*_pg_test.go`（继续使用
+`lobe_native_integration_tools_wiring_*` 临时库、Goose 全量迁移与退出清理，不触碰
+`lobechat_test_hl`）：
+
+- `TestAttachmentsPortRealPG`：解析缓存读取/分页、成员与 viewer 可读、缺失/私有/个人跨
+  作用域 NotFound、受限知识库/非成员/缺权限 PermissionDenied、schema 参数校验与
+  nil-DB fail-closed。
+- `TestArtboardPortRealPG`：任务解析/项目解析/落库、文件写入与 blob/global_files/files
+  记录、14 op（addPage/addRound/addGroup/addBoard/addEdge/setCheck/updatePage/
+  updateBoard）、refs/布局、revision 冲突、未知 op 目标、list by project/topic、
+  write/edit/read file、ask/list/reply/resolve 评论、viewer/非成员权限、finalized journey
+  文件锁定、缺 blob 端口 unavailable 与参数校验。
+- `TestCanvasPortRealPG`：`works`/`work_versions`/`files`/`global_files` 落库、guide、
+  create/read/list/update（write/edit/delete/fileRef）与版本递增、validator 拒绝、
+  缺 index.html/坏路径/坏 edit/缺失 canvas/非 owner、权限/非成员、缺失参数，以及未配置
+  blob/validator/guide 端口时的 unavailable。
+- `TestDashboardPortRealPG`：dashboard/widget/version/run 落库，meta-only 与内容 draft
+  （内容哈希去重）、dry-run 审批门与 preview run、publish 审批门/成功发布/首刷 manual
+  run/未 dry-run 的 failed_precondition、preset list/create、board 摆放与幂等/new board
+  原子创建/未知 widget 不产生 board、updateDashboard 清空描述、project 作用域隔离、
+  viewer/非成员/非 owner/缺权限/参数错误与缺失 runner/preset catalog 的 unavailable。
+- `TestA2UIAndComputerUseFailClosed`：A2UI 四方法与 AUV 调用 fail-closed、参数错误、
+  权限与审批门；`TestCompositionRootPreservesFirstBatchAndAddsUI`：默认六工具/UI nil
+  保持、WithUI 12 工具、UI-only 注册、显式端口缺失 fail-closed。
+
 ## 验证
 
 ```bash
 go test -p 1 -count=1 ./internal/domain/integration/...
+go test -p 1 -count=1 ./internal/domain/integration/... ./internal/domain/knowledge/... ./internal/domain/workspace/...
 go vet ./internal/domain/integration/...
 golangci-lint run ./internal/domain/integration/...
 go build ./...

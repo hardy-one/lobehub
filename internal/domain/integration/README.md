@@ -65,6 +65,14 @@
   位于 `conversation/wiring`，任务/目标适配器位于 `workspace/wiring`，由
   `integration/tools/wiring.NewRegistry` / `NewBuiltinTools` 装配并 fail closed。详见
   `tools/README.md`、`BUILTIN_TOOLS_L_DELIVERY.md` 与 `BUILTIN_TOOLS_WIRING_DELIVERY.md`。
+- 第十三批（UI/产物协议真实适配器与组合根，LOBE-810）：第四批六个工具从 fake ports
+  推进到真实领域/PG 适配器：`attachments` 位于 `knowledge/wiring`（解析缓存 + 权限），
+  `artboard`/`canvas`/`dashboard` 位于 `workspace/wiring`（新增 `ArtboardStore`、
+  `CanvasStore`、`DashboardStore`，复用 `WorkStore`/任务/项目作用域与权限规则）；
+  `a2ui`/`computer-use` 以明确端口 + 默认 fail-closed 延迟实现接入，依赖前端协议/sandbox
+  runner/gateway 的部分不伪造结果。`tools/wiring` 新增 `WithUI()`、`NewUIBuiltinDependencies`、
+  `NewUIBuiltinTools`、`NewUIRegistry` 及可组合选项，默认仍保持首批六工具行为。详见
+  `tools/README.md` 与 `BUILTIN_TOOLS_UI_WIRING_DELIVERY.md`。
 - 第十二批（远程 MCP 接线，LOBE-806）：扩展现有 `ConnectorToolService`，新增
   `SyncRemoteConnectorTools` 与 `CallConnectorTool` 两个 RPC，基于冻结表
   `user_connectors` / `user_connector_tools`（含加密 OAuth accounts）与
@@ -112,6 +120,12 @@
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
   基线 SHA `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
   `BUILTIN_TOOLS_WIRING_DELIVERY.md`。
+- 第四批 UI/产物协议真实适配器交付 worktree：
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-wiring-ui-v`，
+  分支 `refactor/native-layer3-integration-tools-wiring-ui-v`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  HEAD `c00222018c004d63433e8b76f6635ab235ab3723` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_UI_WIRING_DELIVERY.md`。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -547,9 +561,14 @@ cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/
   port-based 实现，真实适配器留给后续 wiring 任务；`group-management.vote` 按基线显式
   返回未实现错误。第三批 9 个工具包（notebook、page-agent、brief、verify、acceptance-evidence、
   self-iteration、activator、creds、user-interaction）同样按端口实现，真实适配器留给后续装配。
-  第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）通过
-  `BuiltinUIDependencies` 可选注入；前端渲染/Inspector、A2UI processor、Canvas guide/校验、
-  Artboard 工作流、Dashboard sandbox runner/动态 dry-run 审批与 AUV device gateway 留给后续装配。
+  第四批 6 个 UI/产物协议工具（a2ui、artboard、canvas、dashboard、attachments、auv）已由
+  LOBE-810 接入真实/PG 适配器与组合根：attachments 复用知识库解析缓存与权限；
+  artboard/canvas/dashboard 真实落库（artboards/artboard_*、works/work_versions/files、
+  dashboards/dashboard_items/widgets/widget_versions/widget_runs），文件字节、前端协议、
+  canvas guide 状态、sandbox runner、preset catalog 与 AUV device gateway 通过明确端口
+  注入并在缺失时 fail closed；A2UI processor 与 Computer Use 默认使用 fail-closed 延迟
+  端口。前端 React 渲染/Inspector 仍留在 SPA；完整 widget manifest/view 校验、cron 调度、
+  A2UI/LiveSurface 与 AUV gateway 仍属后续装配。
   第五批 11 个 Tier 2/3 与网络工具通过 `Tier2Dependencies` 可选注入，提供 Runner/DeviceRelay/
   HTTP/SSRF 端口契约与 parked/Resume/Cancel 状态，不实现真实 gateway、设备隧道、外部 runner
   或网络访问。805 的 Message 适配器基于 conversation 域 `ChannelStore`（平台信息保存在

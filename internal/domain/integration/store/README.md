@@ -77,6 +77,46 @@
     `Delete` 硬删除；`MarkRead`（≤200 ids，越界/非法 id 报错）与 `MarkAllRead`
     写 `read_at`；`CountUnread` 返回 int64 计数；
   - `wait_consumed_by` 默认 `[]` 并投影为字符串数组。
+- `plugin_store.go`：`public.user_installed_plugins`
+  - personal `(user_id, workspace_id IS NULL)` / workspace `workspace_id = ws`；
+    所有查询排除 `source = 'agent-eval'` 行；workspace 读取跨成员所有行，`Get` 按
+    `(user_id = caller) DESC, created_at ASC, user_id ASC` 优先调用者行；
+  - `List` 支持 type/source/identifier-or-manifest 不区分大小写查询与
+    limit/offset 分页（默认 50，负数报错）+ 未分页 total，顺序
+    `created_at DESC, identifier ASC, user_id ASC`；
+  - `Install` 在事务中先把同 `(user_id, identifier)` 的 legacy `agent-eval` 行重命名为
+    `agent-eval:<uuid>`，再按 PK upsert（更新 type/manifest/settings/custom_params/
+    source/workspace_id/updated_at，保留 created/accessed），返回 `(record, created)`；
+  - `Update` 支持 manifest/settings/custom_params 三态 patch（可清 SQL NULL 并刷新
+    `updated_at`）并限定 `ownerUserID + identifier + scope`；`Delete` 可指定单行 owner
+    或删除作用域内该 identifier 的全部可见行。
+- `skill_store.go` / `skill_version_store.go` / `skill_binding_store.go`：
+  `public.agent_skills` / `agent_skill_versions` / `agent_skill_bindings`
+  - 作用域：personal `(user_id = caller, workspace_id IS NULL)`；workspace
+    `workspace_id = ws` + visibility-aware（public 或自己的 private）；全部排除
+    `is_deleted IS TRUE`；agent 自有行要求 owning agent 可用
+    （`agents` 未删 + personal/workspace 与 visibility 谓词）。
+  - `SkillStore.GetByID` / `GetByIdentifier` / `GetByName` / `List`：`GetByName` 无
+    agent 上下文优先库技能，`preferAgentID` 时先该 agent 自有技能再库技能；`List`
+    无 `AgentID` 仅库技能，有 `AgentID` 为库 + 该 agent 自有（`OwnedOnly` 仅自有）；
+    支持 source 与 name/description 不区分大小写查询、limit/offset（默认 50）与
+    total，顺序 `updated_at DESC, id ASC`。
+  - `Create`：单事务插入技能行；`InitialVersion` 存在时写初始版本 1 并设
+    `latest_version = 1`；agent 自有技能校验 owning agent 可用性并令 visibility 镜像
+    agent（缺省 public）。
+  - `Update`：库/agent 技能字段三态 patch（manifest 不可清空，content/editor_data/
+    resources/zip hash/upstream 可清空），刷新 `updated_at`；`Delete` 硬删并级联版本
+    与绑定。
+  - `PublishVersion`：事务锁 `SELECT ... FOR UPDATE` 读取 `latest_version`（NULL 视为
+    0），`baseVersion` 缺省取当前值，不匹配返回 `ErrSkillVersionStale`；插入下一
+    不可变版本并同步技能行 content/manifest/resources/zip hash/latest_version/
+    updated_at，description 仅在提供时更新；`ListVersions`/`GetVersion` 按可见技能
+    join 过滤。
+  - `BindAgentSkill`：校验 agent 可用、技能为可见库技能（`owner_agent_id IS NULL`）；
+    `pinned` 要求正数版本且该版本存在；`(agent_id, skill_id)` 冲突仅在调用者 ownership
+    作用域内原地更新 policy/pinned/updated_at，跨作用域已有行映射
+    `ErrSkillBindingConflict`；`UnbindAgentSkill` / `ListAgentSkillBindings` 校验 agent
+    可用并按 ownership 作用域过滤。
 - `db.go`：`Optional` 三态 patch、`MembershipStore.ActiveRole` /
   `IsActiveMember`（读取活跃 `workspace_members`）、JSON/时间/字符串辅助函数。
 
@@ -97,6 +137,9 @@
 | `MessengerInstallationStore` 方法 | `MessengerInstallationModel`（findById/listByInstallerUserId/upsert/markRevoked/updateRotatedToken） |
 | `MessengerAccountLinkStore` 方法 | `MessengerAccountLinkModel`（upsertForPlatform/findByPlatform/findById/list/setActiveAgent/delete/deleteByPlatform） |
 | `AgentInboxStore` 方法 | `AgentInboxModel`（deliver、findById、list/listSummaries、markRead/markAllRead/unreadCount 的行/分页/过滤部分） |
+| `PluginStore.Get` / `Install` / `Update` / `Delete` / `List` | `PluginModel`（findById/findOwnedById/create/update/delete/deleteOwned/query 的行与契约；Composio forClient/镜像清理留给运行期装配） |
+| `SkillStore.Create` / `Update` / `Delete` / `List` / 查询 | `AgentSkillModel`（ownership/visibility/draft/version 列） |
+| `SkillStore` 代理自有技能 + `PublishVersion` / `ListVersions` / `GetVersion` / bindings | `AgentSkillRegistryModel`（createOwned/publishVersion/findVersion/listVersions/bind/unbind/listBindings；未实现同一 operation 原地修订） |
 
 ## 错误映射
 
@@ -112,7 +155,15 @@
   `ErrLinkRelinkRequired`；
   `messenger_account_links_platform_tenant_application_unique` →
   `ErrLinkApplicationConflict`；
-  `agent_inbox_messages_source_unique` → `ErrInboxSourceConflict`）。
+  `agent_inbox_messages_source_unique` → `ErrInboxSourceConflict`；
+  `user_installed_plugins_user_id_identifier_pk` → `ErrPluginConflict`；
+  `agent_skills_pkey` → `ErrSkillIDConflict`；
+  `agent_skills_{user_id,workspace_id,owner_agent_id}_name_unique` →
+  `ErrSkillNameConflict`；
+  `agent_skill_versions_skill_id_version_unique` / `agent_skill_versions_pkey` →
+  `ErrSkillVersionConflict`；
+  `agent_skill_bindings_agent_id_skill_id_unique` / `agent_skill_bindings_pkey` →
+  `ErrSkillBindingConflict`）；另 `ErrSkillVersionStale` 为应用层并发发布冲突。
 - `23503` → `ErrReferenceViolation`。
 - `23502` / `23514` / `22001` / `22003` / `22P02` / `22007` / `22008` / `22012`
   → `ErrInvalidInput`。
@@ -143,6 +194,15 @@
   跨用户隔离。
 - `agent_inbox_store_test.go`：投递幂等/unique source、分页与全部过滤、
   account/topic 引用、update/read/delete、workspace 可见性与跨作用域隔离。
+- `plugin_store_test.go`：personal install/reinstall/legacy `agent-eval` 隔离/Update
+  三态与清空/Delete/Get/List 过滤分页/校验与数据库隔离；workspace 跨成员 list、
+  Get 优先自有、owner/target 行更新与单行/全量删除、跨 workspace 隔离、personal 与
+  workspace 同 identifier 迁移及 nil DB/canceled。
+- `skill_store_test.go`：库技能 CRUD/名称与 ID 唯一冲突/查询与分页/三态 patch/清空/
+  级联；workspace public/private 可见性隔离；agent 自有技能初始版本/agent 可用性与
+  visibility 镜像/库列表排除/带 agent 列表与 owned-only；版本发布/递增/陈旧冲突/
+  description 保留/跨用户隐藏；绑定 latest↔pinned/版本校验/agent-owned 拒绝/跨域
+  冲突/解绑幂等/workspace 共享绑定与删除级联。
 
 ## 缺口
 
@@ -161,3 +221,17 @@
   用户自有 link。
 - `AgentInbox` 未实现 `agent_mails` 内容 join、wake claim/release/digest、
   `markWaitConsumed`、`waitConsumedBy` 写入与完整 RBAC。
+- 未实现 `plugins` / `plugins_tags` 目录与标签持久化：冻结 schema 无这两张表（历史迁移
+  已删除），store 不新建绕过上游链的表；目录/标签留给外部 MarketService。
+- `PluginStore` 不实现 `PluginModel` 的 Composio 投影删除（`deleteComposioProjection*` /
+  `deleteAll` 运行期清理）与 `queryComposioMirrors`；`Get`/`List` 不执行 forClient
+  的 teammate private connector 过滤（仅 `SanitizePluginCustomParams` 在 API 层脱敏）。
+- `SkillStore` 不实现 `AgentSkillModel` 的 `findGitHubInstalls` / `findImportMatches` /
+  `withImportLock` / `replaceImportedSkill` / `listResources`，也不实现
+  `UserSkillModel` 的 `documents`/`files` 用户技能库；不实现 `AgentSkillModel.update`
+  的行锁 manifest merge（直接 patch）。
+- `SkillStore.PublishVersion` 不实现 `AgentSkillRegistryModel.revisesPublishedVersion`
+  的同 operation 原地修订；每次发布追加新版本。
+- skill agent-owned 写权限只做作用域与 agent 可用性校验，未实现 agent `edit`
+  resource-permission 矩阵；`syncOwnedVisibility` / `promoteToLibrary` / `deleteOwned`
+  的跨域级联未暴露。

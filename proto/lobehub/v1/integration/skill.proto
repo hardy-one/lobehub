@@ -1,0 +1,302 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/integration/integration.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// SkillService exposes the skill registry persistence surface backed by
+// public.agent_skills, public.agent_skill_versions and
+// public.agent_skill_bindings. Every RPC derives the acting user and workspace
+// scope exclusively from the verified kernel.ActorContext; request messages
+// never carry a caller user id.
+//
+// Library skills have owner_agent_id NULL and are readable according to
+// personal/workspace visibility. Agent-owned skills set owner_agent_id and are
+// only addressable when the owning agent is visible and usable in the caller's
+// scope. Versions are immutable rows; publishing a package updates the skill's
+// current-content columns and latest_version in one transaction. Bindings
+// attach a library skill to an agent with the latest or a pinned version.
+//
+// This service persists metadata only: it does not pack ZIP archives, store
+// resource blobs, execute scripts or inject skills into a model run.
+service SkillService {
+  // Creates a library skill (owner_agent_id NULL) or, when agent_id is set, an
+  // agent-owned skill together with its initial version 1. Unique names per
+  // owner/workspace/agent are enforced and return AlreadyExists.
+  rpc CreateSkill(CreateSkillRequest) returns (CreateSkillResponse);
+
+  // Looks up one visible skill by id, identifier or (case-insensitive) name.
+  rpc GetSkill(GetSkillRequest) returns (GetSkillResponse);
+
+  // Lists visible skills. Without agent_id only library skills are listed;
+  // with agent_id the result contains library skills plus that agent's owned
+  // skills (or only the agent's own skills when owned_only is true). Filterable
+  // by source and a case-insensitive name/description query with limit/offset
+  // pagination and total count.
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+
+  // Patches metadata fields of one visible skill row. Workspace library rows
+  // are manageable by their creator or the workspace owner.
+  rpc UpdateSkill(UpdateSkillRequest) returns (UpdateSkillResponse);
+
+  // Hard-deletes one visible skill; versions and bindings cascade.
+  rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse);
+
+  // Publishes the next immutable version of a visible skill, mirroring the
+  // package onto the skill row's current-content columns and latest_version.
+  // A base_version older than latest_version returns FailedPrecondition.
+  rpc PublishSkillVersion(PublishSkillVersionRequest) returns (PublishSkillVersionResponse);
+
+  // Lists every published version of a visible skill, newest first.
+  rpc ListSkillVersions(ListSkillVersionsRequest) returns (ListSkillVersionsResponse);
+
+  // Returns one published version package of a visible skill.
+  rpc GetSkillVersion(GetSkillVersionRequest) returns (GetSkillVersionResponse);
+
+  // Binds a library skill to an agent, or updates an existing binding's version
+  // policy. Pinned bindings require an existing version of the skill.
+  rpc BindAgentSkill(BindAgentSkillRequest) returns (BindAgentSkillResponse);
+
+  // Removes an agent's binding to a library skill.
+  rpc UnbindAgentSkill(UnbindAgentSkillRequest) returns (UnbindAgentSkillResponse);
+
+  // Lists the bindings of an agent usable in the caller's scope.
+  rpc ListAgentSkillBindings(ListAgentSkillBindingsRequest) returns (ListAgentSkillBindingsResponse);
+}
+
+// SkillSource mirrors the baseline agent_skills.source values.
+enum SkillSource {
+  SKILL_SOURCE_UNSPECIFIED = 0;
+  SKILL_SOURCE_BUILTIN = 1;
+  SKILL_SOURCE_MARKET = 2;
+  SKILL_SOURCE_USER = 3;
+}
+
+// SkillVisibility mirrors the baseline agent_skills.visibility values.
+enum SkillVisibility {
+  SKILL_VISIBILITY_UNSPECIFIED = 0;
+  SKILL_VISIBILITY_PRIVATE = 1;
+  SKILL_VISIBILITY_PUBLIC = 2;
+}
+
+// SkillBindingVersionPolicy mirrors agent_skill_bindings.version_policy.
+enum SkillBindingVersionPolicy {
+  SKILL_BINDING_VERSION_POLICY_UNSPECIFIED = 0;
+  SKILL_BINDING_VERSION_POLICY_LATEST = 1;
+  SKILL_BINDING_VERSION_POLICY_PINNED = 2;
+}
+
+// Skill mirrors one public.agent_skills row.
+message Skill {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string identifier = 4;
+  SkillSource source = 5;
+  google.protobuf.Struct manifest = 6;
+  optional string content = 7;
+  google.protobuf.Struct editor_data = 8;
+  google.protobuf.Struct resources = 9;
+  optional string zip_file_hash = 10;
+  google.protobuf.Struct upstream = 11;
+  optional int32 latest_version = 12;
+  optional string draft_document_id = 13;
+  google.protobuf.Struct forked_from = 14;
+  optional string owner_agent_id = 15;
+  SkillVisibility visibility = 16;
+  string user_id = 17;
+  optional string workspace_id = 18;
+  google.protobuf.Timestamp accessed_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+// SkillVersion mirrors one immutable public.agent_skill_versions row.
+message SkillVersion {
+  string id = 1;
+  string skill_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  int32 version = 5;
+  string content = 6;
+  google.protobuf.Struct manifest = 7;
+  google.protobuf.Struct resources = 8;
+  optional string zip_file_hash = 9;
+  optional string note = 10;
+  google.protobuf.Struct origin = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+// SkillBinding mirrors one public.agent_skill_bindings row.
+message SkillBinding {
+  string id = 1;
+  string agent_id = 2;
+  string skill_id = 3;
+  string user_id = 4;
+  optional string workspace_id = 5;
+  SkillBindingVersionPolicy version_policy = 6;
+  optional int32 pinned_version = 7;
+  google.protobuf.Timestamp accessed_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message CreateSkillRequest {
+  // Optional caller-supplied skill id; generated as skl_<nanoid> when empty.
+  optional string id = 1;
+  // When set, creates an agent-owned skill and its initial version 1.
+  optional string agent_id = 2;
+  string name = 3;
+  string description = 4;
+  // When empty defaults to agent-skills:<name> for an agent-owned skill and
+  // to a generated user.<nanoid> identifier for a library skill.
+  optional string identifier = 5;
+  // UNSPECIFIED defaults to SKILL_SOURCE_USER.
+  SkillSource source = 6;
+  google.protobuf.Struct manifest = 7;
+  optional string content = 8;
+  google.protobuf.Struct editor_data = 9;
+  google.protobuf.Struct resources = 10;
+  optional string zip_file_hash = 11;
+  // UNSPECIFIED defaults to SKILL_VISIBILITY_PUBLIC. An agent-owned skill
+  // mirrors its owning agent's visibility instead.
+  SkillVisibility visibility = 12;
+  // Initial version metadata for agent-owned skills.
+  optional string note = 13;
+  google.protobuf.Struct origin = 14;
+}
+
+message CreateSkillResponse {
+  Skill skill = 1;
+  // Present for agent-owned skills (initial version 1).
+  SkillVersion version = 2;
+}
+
+message GetSkillRequest {
+  optional string id = 1;
+  optional string identifier = 2;
+  optional string name = 3;
+  // Optional agent context when resolving a name shared with an agent's own
+  // skill; the agent's own skill is preferred.
+  optional string agent_id = 4;
+}
+
+message GetSkillResponse {
+  Skill skill = 1;
+}
+
+message ListSkillsRequest {
+  SkillSource source = 1;
+  optional string agent_id = 2;
+  bool owned_only = 3;
+  optional string query = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListSkillsResponse {
+  repeated Skill items = 1;
+  int64 total = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message UpdateSkillRequest {
+  string id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional string identifier = 4;
+  // UNSPECIFIED leaves the source unchanged.
+  SkillSource source = 5;
+  integration.NullableStruct manifest = 6;
+  integration.NullableString content = 7;
+  integration.NullableStruct editor_data = 8;
+  integration.NullableStruct resources = 9;
+  integration.NullableString zip_file_hash = 10;
+  integration.NullableStruct upstream = 11;
+  // UNSPECIFIED leaves the visibility unchanged. An agent-owned skill's
+  // visibility follows its owning agent and cannot be patched here.
+  SkillVisibility visibility = 12;
+}
+
+message UpdateSkillResponse {
+  Skill skill = 1;
+}
+
+message DeleteSkillRequest {
+  string id = 1;
+}
+
+message DeleteSkillResponse {
+  bool success = 1;
+}
+
+message PublishSkillVersionRequest {
+  string skill_id = 1;
+  // Expected latest version; omitted means the current latest_version (or 0
+  // for a skill written before versions existed). A mismatch fails with
+  // FailedPrecondition.
+  optional int32 base_version = 2;
+  string content = 3;
+  optional string description = 4;
+  google.protobuf.Struct manifest = 5;
+  google.protobuf.Struct resources = 6;
+  optional string zip_file_hash = 7;
+  optional string note = 8;
+  google.protobuf.Struct origin = 9;
+}
+
+message PublishSkillVersionResponse {
+  Skill skill = 1;
+  SkillVersion version = 2;
+}
+
+message ListSkillVersionsRequest {
+  string skill_id = 1;
+}
+
+message ListSkillVersionsResponse {
+  repeated SkillVersion items = 1;
+}
+
+message GetSkillVersionRequest {
+  string skill_id = 1;
+  int32 version = 2;
+}
+
+message GetSkillVersionResponse {
+  SkillVersion version = 1;
+}
+
+message BindAgentSkillRequest {
+  string agent_id = 1;
+  string skill_id = 2;
+  // UNSPECIFIED defaults to LATEST.
+  SkillBindingVersionPolicy version_policy = 3;
+  optional int32 pinned_version = 4;
+}
+
+message BindAgentSkillResponse {
+  SkillBinding binding = 1;
+}
+
+message UnbindAgentSkillRequest {
+  string agent_id = 1;
+  string skill_id = 2;
+}
+
+message UnbindAgentSkillResponse {
+  bool removed = 1;
+}
+
+message ListAgentSkillBindingsRequest {
+  string agent_id = 1;
+}
+
+message ListAgentSkillBindingsResponse {
+  repeated SkillBinding items = 1;
+}

@@ -1,10 +1,13 @@
-# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox（L3 integration 域 A/B）
+# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill（L3 integration 域 A/B/C）
 
-本目录交付 native integration 限界上下文的两批基础能力：
+本目录交付 native integration 限界上下文的三批基础能力：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
   `MessengerAccountLink`、`AgentInbox`。
+- 第三批（域 C）：`PluginService`（legacy `user_installed_plugins` 元数据/安装/启停/卸载）与
+  `SkillService`（`agent_skills` / `agent_skill_versions` / `agent_skill_bindings` 库、
+  agent 自有技能、不可变版本与绑定）。
 
 ## 基线与范围
 
@@ -16,6 +19,18 @@
 - 域 A 对照：`packages/database/src/models/{device.ts,deviceExecGrant.ts,connector.ts,inboundWebhook.ts}`、
   `apps/server/src/routers/lambda/{device/**,inboundWebhook.ts,connector/**}`、
   `packages/types/src/{inboundWebhook.ts,managedDevice.ts}`、`db/schema.sql`。
+- 域 C worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-plugin-skill-c`，
+  分支 `refactor/native-layer3-integration-plugin-skill-c`，从主线 `refactor/native-backend`
+  基线 SHA `2d31a0f26ad5fedc5074e122c8bdb5b3cf0d1ebc` 创建；未 push。交付报告见
+  `PLUGIN_SKILL_C_DELIVERY.md`。
+- 域 C 对照：
+  `packages/database/src/models/{plugin.ts,agentSkill.ts,agentSkillRegistry.ts,userSkill.ts}`、
+  `apps/server/src/routers/lambda/{plugin.ts,agentSkills.ts,agentSkillRegistry.ts}`、
+  `apps/server/src/routers/lambda/_helpers/{assertWorkspaceRowManageable.ts,composioProjection.ts}`、
+  `packages/types/src/skill/index.ts`、`packages/database/src/schemas/agentSkill.ts`、
+  `db/schema.sql`（`user_installed_plugins` / `agent_skills` / `agent_skill_versions` /
+  `agent_skill_bindings`）。历史 `public.plugins` / `public.plugins_tags` 不在冻结 schema 中，
+  目录/标签不造本地表，留给外部 MarketService。
 - 域 B 对照：
   `packages/database/src/models/{agentBotProvider.ts,systemBotProvider.ts,messengerInstallation.ts,messengerAccountLink.ts,agentInbox.ts}`、
   `apps/server/src/routers/lambda/{agentBotProvider.ts,messenger/**,agentInbox.ts,agentAccount.ts}`、
@@ -26,16 +41,19 @@
   - `public.agent_bot_providers`、`public.system_bot_providers`、`public.messenger_installations`、
     `public.messenger_account_links`、`public.agent_inbox_messages`；
   - 域 B 直接校验的关联表：`public.agents`、`public.agent_accounts`、`public.topics`、
-    `public.workspace_members`、`public.users`、`public.workspaces`。
+    `public.workspace_members`、`public.users`、`public.workspaces`；
+  - 域 C 表：`public.user_installed_plugins`、`public.agent_skills`、
+    `public.agent_skill_versions`、`public.agent_skill_bindings`，并校验 `public.agents`、
+    `public.users`、`public.workspaces`。
 
 ## 目录结构
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限。 |
-| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`MembershipStore`；作用域谓词与错误分类。 |
-| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
-| `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验。 |
+| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`MembershipStore`；作用域谓词与错误分类。 |
+| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
+| `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
@@ -69,6 +87,15 @@
       `ListInboxMessages`、`UpdateInboxMessage`、`DeleteInboxMessage`、
       `MarkInboxMessagesRead`、`MarkAgentInboxRead`、
       `CountUnreadInboxMessages`。
+- 域 C：
+  - `plugin.proto`：`PluginService` 6 个 RPC（`ListInstalledPlugins`、
+    `GetInstalledPlugin`、`InstallPlugin`、`UpdateInstalledPlugin`、
+    `SetInstalledPluginEnabled`、`UninstallPlugin`）。proto 注释说明历史
+    `plugins` / `plugins_tags` 表已在 0010 删除，目录/标签为外部 MarketService 关注点。
+  - `skill.proto`：`SkillService` 11 个 RPC（`CreateSkill`、`GetSkill`、`ListSkills`、
+    `UpdateSkill`、`DeleteSkill`、`PublishSkillVersion`、`ListSkillVersions`、
+    `GetSkillVersion`、`BindAgentSkill`、`UnbindAgentSkill`、
+    `ListAgentSkillBindings`）。
 - 生成物：`gen/go`、`gen/ts`、`gen/rust` 一并提交；`make gen-check` 验证不漂移。
 
 ## 作用域与访问规则
@@ -131,6 +158,44 @@
   显式清空 active agent 同时清空 `workspace_id`。workspace viewer 可读与
   confirm 个人绑定，但 `UnlinkMessenger` 按写权限拒绝 viewer。link credentials
   经 keyvault 加密，永不返回明文或密文。
+- **Plugin（user_installed_plugins）**：personal 读写
+  `(user_id = caller, workspace_id IS NULL)`；workspace 读跨成员同 workspace 行，写要求
+  非 viewer，且非 owner 只能管理自己创建的行（`CanManageInstalledPlugin`）。`Get` 优先
+  调用者自己的行；`Install` 按 `(user_id, identifier)` upsert 并保留 created/accessed，
+  安装非 `agent-eval` 前把同键 legacy `agent-eval` 行隔离重命名为
+  `agent-eval:<uuid>`；`source = 'agent-eval'` 行对所有普通读取隐藏。
+  `settings.enabled` 是启停状态（无独立列），缺省 true。`custom_params.composio` 为
+  服务端写入块：客户端输入不会覆盖/创建，已存块在更新与清空中保留；workspace 读取时
+  非 `linkedByUserId` 的调用者收不到 `redirectUrl`（`SanitizePluginCustomParams`）。
+  `Uninstall` owner 删除该 workspace 全部可见行，其他调用者经行管理权限后只删自己的行，
+  缺失返回 `deleted=false`。不拉取/校验/执行插件代码。
+- **Skill（agent_skills / versions / bindings）**：
+  - personal：`user_id = caller AND workspace_id IS NULL`；workspace：
+    同 workspace 且 visibility-aware（public + 自己的 private）；所有查询排除
+    `is_deleted` 行，并要求 `owner_agent_id IS NULL` 或 owning agent 在当前作用域可用
+    （personal 归属、workspace public/自有、未软删）。无 agent 上下文的 `ListSkills`
+    只列库技能；带 `agent_id` 列库技能 + 该 agent 自有技能，`owned_only` 只列后者。
+    `GetSkill` 按 id/identifier/name 三选一；按 name 时无 agent 上下文优先库技能，
+    带 `agent_id` 优先该 agent 自有技能。
+  - `CreateSkill`：库技能校验非空 name/description，identifier 缺省生成
+    `user.<nanoid>`；agent 自有技能校验 `validateSkillName` 模式（小写/数字/单连字符
+    ≤80），identifier 缺省 `agent-skills:<name>`，visibility 跟随 owning agent（public
+    或 private），并在同一事务写初始版本 1。id 缺省生成 `skl_<nanoid>`；name/id 唯一冲突
+    映射 `AlreadyExists`。
+  - `UpdateSkill` / `DeleteSkill`：workspace 行仅创建者或 owner 可写，viewer 一律拒绝；
+    库技能可 patch 名称/描述/identifier/source/manifest/可空 content/editor_data/
+    resources/zip hash/upstream/visibility，manifest 不可清空；agent 自有技能 visibility
+    不可单独改。删除硬删并级联版本/绑定。
+  - 版本：`PublishSkillVersion` 锁行校验 `base_version == latest_version`（旧版本返回
+    `FailedPrecondition`），插入下一不可变版本并把 content/manifest/resources/zip hash
+    同步回技能行、递增 `latest_version`（description 显式提供时才更新）。`ListSkillVersions`
+    新版本优先；`GetSkillVersion` 只读可见技能的版本包。首次发布对 `latest_version IS NULL`
+    的 legacy 行按 base 0 计算。
+  - 绑定：仅允许可见库技能（`owner_agent_id IS NULL`）绑定到可用 agent；
+    `(agent_id, skill_id)` 唯一，同作用域重绑原地更新 policy/pinned version；
+    `pinned` 必须提供正数版本且该版本存在（否则 `InvalidArgument` / `NotFound`）；
+    `latest` 忽略 pinned version。跨作用域已有绑定冲突映射 `AlreadyExists` 且不泄露
+    持有者；`List/Unbind` 要求 agent 在调用者作用域可用。
 - **AgentInbox**：作用域为 personal `(user_id, workspace_id IS NULL)` 或
   workspace + agent 可用性；workspace 行不按单个 user_id 隐藏公开 agent 的
   inbox。`DeliverInboxMessage` 按 `(source_type, source_id)` 幂等，重复投递返回
@@ -188,6 +253,16 @@ make gen-check
   留给 gateway 装配层。
 - `SystemBotProvider` 当前只有认证门，没有部署管理员 RBAC；真实部署入口应在
   edge/develop-center 补上管理员权限校验。
+- `PluginService` 不提供 marketplace 目录/标签查询：冻结 schema 无
+  `plugins` / `plugins_tags` 表（历史迁移已删除），不新建表；也不实现真实插件安装执行、
+  MCP 远程连接/工具调用、Composio OAuth 连接、connector 迁移/镜像清理或其他成员
+  Composio 账户投影维护。
+- `SkillService` 不实现 `userSkill.ts` 的 `documents`/`files` 用户技能库、ZIP 打包/上传/
+  CAS、资源文件读取、GitHub Marketplace 导入/更新、脚本执行或模型注入；不镜像
+  `AgentSkillRegistryModel` 的“同一 operation 内原地修订同一版本”优化（每次发布追加
+  新版本，保守保留历史不可变语义）；不实现 agent 编辑权限矩阵（`agent:update` /
+  resource permission），只按 workspace 角色 + 创建者/owner 行管理规则；不实现
+  `draftDocumentId` / `forkedFrom` 的写入路径（保留透传/存储列）。
 - 不实现 `AgentInbox` 的 `agent_mails` 内容 join（正文/附件/codes）、wake
   claim/digest/`waitConsumedBy` 写入、投递配额、wake 调度与运行期上下文注入；
   `agent_accounts` / `topics` 仅做直接引用与作用域校验，未交付完整 agent

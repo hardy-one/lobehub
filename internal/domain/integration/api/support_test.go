@@ -39,6 +39,8 @@ type integrationTestServer struct {
 	installation      integrationv1connect.MessengerInstallationServiceClient
 	messengerLink     integrationv1connect.MessengerAccountLinkServiceClient
 	agentInbox        integrationv1connect.AgentInboxServiceClient
+	plugin            integrationv1connect.PluginServiceClient
+	skill             integrationv1connect.SkillServiceClient
 }
 
 func newTestH2CClient(t *testing.T) *http.Client {
@@ -70,6 +72,8 @@ func startIntegrationServer(
 	api.NewMessengerInstallationHandler(db, opts...).Mount(mux)
 	api.NewMessengerAccountLinkHandler(db, opts...).Mount(mux)
 	api.NewAgentInboxHandler(db, opts...).Mount(mux)
+	api.NewPluginHandler(db, opts...).Mount(mux)
+	api.NewSkillHandler(db, opts...).Mount(mux)
 	var root http.Handler = mux
 	if actor != nil {
 		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -89,6 +93,8 @@ func startIntegrationServer(
 		installation:      integrationv1connect.NewMessengerInstallationServiceClient(httpClient, server.URL),
 		messengerLink:     integrationv1connect.NewMessengerAccountLinkServiceClient(httpClient, server.URL),
 		agentInbox:        integrationv1connect.NewAgentInboxServiceClient(httpClient, server.URL),
+		plugin:            integrationv1connect.NewPluginServiceClient(httpClient, server.URL),
+		skill:             integrationv1connect.NewSkillServiceClient(httpClient, server.URL),
 	}
 }
 

@@ -1566,5 +1566,580 @@ pub struct UnlinkMessengerResponse {
     #[prost(int32, tag="1")]
     pub deleted_count: i32,
 }
+/// InstalledPlugin is the safe projection of one user_installed_plugins row.
+/// manifest, settings and custom_params are arbitrary JSON objects. enabled is
+/// derived from settings.enabled (default true when unset).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InstalledPlugin {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(enumeration="PluginType", tag="3")]
+    pub r#type: i32,
+    #[prost(message, optional, tag="4")]
+    pub manifest: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub settings: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub custom_params: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="7")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="9")]
+    pub enabled: bool,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListInstalledPluginsRequest {
+    /// UNSPECIFIED lists both plugin types.
+    #[prost(enumeration="PluginType", tag="1")]
+    pub r#type: i32,
+    #[prost(string, optional, tag="2")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="4")]
+    pub limit: i32,
+    #[prost(int32, tag="5")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListInstalledPluginsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<InstalledPlugin>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+    #[prost(int32, tag="4")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInstalledPluginRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstalledPluginResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<InstalledPlugin>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InstallPluginRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(enumeration="PluginType", tag="2")]
+    pub r#type: i32,
+    #[prost(message, optional, tag="3")]
+    pub manifest: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub settings: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub custom_params: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="6")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InstallPluginResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<InstalledPlugin>,
+    /// True when a new row was inserted, false when an existing row was updated.
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateInstalledPluginRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub manifest: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="3")]
+    pub settings: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="4")]
+    pub custom_params: ::core::option::Option<NullableStruct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateInstalledPluginResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<InstalledPlugin>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetInstalledPluginEnabledRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub enabled: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SetInstalledPluginEnabledResponse {
+    #[prost(message, optional, tag="1")]
+    pub plugin: ::core::option::Option<InstalledPlugin>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UninstallPluginRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UninstallPluginResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// PluginType mirrors the baseline user_installed_plugins.type values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum PluginType {
+    Unspecified = 0,
+    Plugin = 1,
+    CustomPlugin = 2,
+}
+impl PluginType {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PLUGIN_TYPE_UNSPECIFIED",
+            Self::Plugin => "PLUGIN_TYPE_PLUGIN",
+            Self::CustomPlugin => "PLUGIN_TYPE_CUSTOM_PLUGIN",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PLUGIN_TYPE_UNSPECIFIED" => Some(Self::Unspecified),
+            "PLUGIN_TYPE_PLUGIN" => Some(Self::Plugin),
+            "PLUGIN_TYPE_CUSTOM_PLUGIN" => Some(Self::CustomPlugin),
+            _ => None,
+        }
+    }
+}
+/// Skill mirrors one public.agent_skills row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Skill {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(enumeration="SkillSource", tag="5")]
+    pub source: i32,
+    #[prost(message, optional, tag="6")]
+    pub manifest: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="7")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="8")]
+    pub editor_data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="9")]
+    pub resources: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="10")]
+    pub zip_file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub upstream: ::core::option::Option<::prost_types::Struct>,
+    #[prost(int32, optional, tag="12")]
+    pub latest_version: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="13")]
+    pub draft_document_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="14")]
+    pub forked_from: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="15")]
+    pub owner_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="SkillVisibility", tag="16")]
+    pub visibility: i32,
+    #[prost(string, tag="17")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="18")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="19")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="21")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// SkillVersion mirrors one immutable public.agent_skill_versions row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SkillVersion {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub skill_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="5")]
+    pub version: i32,
+    #[prost(string, tag="6")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="7")]
+    pub manifest: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="8")]
+    pub resources: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="9")]
+    pub zip_file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub note: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="11")]
+    pub origin: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// SkillBinding mirrors one public.agent_skill_bindings row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SkillBinding {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub skill_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="SkillBindingVersionPolicy", tag="6")]
+    pub version_policy: i32,
+    #[prost(int32, optional, tag="7")]
+    pub pinned_version: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateSkillRequest {
+    /// Optional caller-supplied skill id; generated as skl_<nanoid> when empty.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    /// When set, creates an agent-owned skill and its initial version 1.
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub description: ::prost::alloc::string::String,
+    /// When empty defaults to agent-skills:<name> for an agent-owned skill and
+    /// to a generated user.<nanoid> identifier for a library skill.
+    #[prost(string, optional, tag="5")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    /// UNSPECIFIED defaults to SKILL_SOURCE_USER.
+    #[prost(enumeration="SkillSource", tag="6")]
+    pub source: i32,
+    #[prost(message, optional, tag="7")]
+    pub manifest: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub editor_data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="10")]
+    pub resources: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="11")]
+    pub zip_file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    /// UNSPECIFIED defaults to SKILL_VISIBILITY_PUBLIC. An agent-owned skill
+    /// mirrors its owning agent's visibility instead.
+    #[prost(enumeration="SkillVisibility", tag="12")]
+    pub visibility: i32,
+    /// Initial version metadata for agent-owned skills.
+    #[prost(string, optional, tag="13")]
+    pub note: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="14")]
+    pub origin: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateSkillResponse {
+    #[prost(message, optional, tag="1")]
+    pub skill: ::core::option::Option<Skill>,
+    /// Present for agent-owned skills (initial version 1).
+    #[prost(message, optional, tag="2")]
+    pub version: ::core::option::Option<SkillVersion>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSkillRequest {
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional agent context when resolving a name shared with an agent's own
+    /// skill; the agent's own skill is preferred.
+    #[prost(string, optional, tag="4")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetSkillResponse {
+    #[prost(message, optional, tag="1")]
+    pub skill: ::core::option::Option<Skill>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListSkillsRequest {
+    #[prost(enumeration="SkillSource", tag="1")]
+    pub source: i32,
+    #[prost(string, optional, tag="2")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="3")]
+    pub owned_only: bool,
+    #[prost(string, optional, tag="4")]
+    pub query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="5")]
+    pub limit: i32,
+    #[prost(int32, tag="6")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListSkillsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Skill>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+    #[prost(int32, tag="3")]
+    pub limit: i32,
+    #[prost(int32, tag="4")]
+    pub offset: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateSkillRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    /// UNSPECIFIED leaves the source unchanged.
+    #[prost(enumeration="SkillSource", tag="5")]
+    pub source: i32,
+    #[prost(message, optional, tag="6")]
+    pub manifest: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="7")]
+    pub content: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="8")]
+    pub editor_data: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="9")]
+    pub resources: ::core::option::Option<NullableStruct>,
+    #[prost(message, optional, tag="10")]
+    pub zip_file_hash: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="11")]
+    pub upstream: ::core::option::Option<NullableStruct>,
+    /// UNSPECIFIED leaves the visibility unchanged. An agent-owned skill's
+    /// visibility follows its owning agent and cannot be patched here.
+    #[prost(enumeration="SkillVisibility", tag="12")]
+    pub visibility: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateSkillResponse {
+    #[prost(message, optional, tag="1")]
+    pub skill: ::core::option::Option<Skill>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteSkillRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteSkillResponse {
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PublishSkillVersionRequest {
+    #[prost(string, tag="1")]
+    pub skill_id: ::prost::alloc::string::String,
+    /// Expected latest version; omitted means the current latest_version (or 0
+    /// for a skill written before versions existed). A mismatch fails with
+    /// FailedPrecondition.
+    #[prost(int32, optional, tag="2")]
+    pub base_version: ::core::option::Option<i32>,
+    #[prost(string, tag="3")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub manifest: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub resources: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="7")]
+    pub zip_file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub note: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub origin: ::core::option::Option<::prost_types::Struct>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PublishSkillVersionResponse {
+    #[prost(message, optional, tag="1")]
+    pub skill: ::core::option::Option<Skill>,
+    #[prost(message, optional, tag="2")]
+    pub version: ::core::option::Option<SkillVersion>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListSkillVersionsRequest {
+    #[prost(string, tag="1")]
+    pub skill_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListSkillVersionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<SkillVersion>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSkillVersionRequest {
+    #[prost(string, tag="1")]
+    pub skill_id: ::prost::alloc::string::String,
+    #[prost(int32, tag="2")]
+    pub version: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetSkillVersionResponse {
+    #[prost(message, optional, tag="1")]
+    pub version: ::core::option::Option<SkillVersion>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BindAgentSkillRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub skill_id: ::prost::alloc::string::String,
+    /// UNSPECIFIED defaults to LATEST.
+    #[prost(enumeration="SkillBindingVersionPolicy", tag="3")]
+    pub version_policy: i32,
+    #[prost(int32, optional, tag="4")]
+    pub pinned_version: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BindAgentSkillResponse {
+    #[prost(message, optional, tag="1")]
+    pub binding: ::core::option::Option<SkillBinding>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnbindAgentSkillRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub skill_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UnbindAgentSkillResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentSkillBindingsRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentSkillBindingsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<SkillBinding>,
+}
+/// SkillSource mirrors the baseline agent_skills.source values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SkillSource {
+    Unspecified = 0,
+    Builtin = 1,
+    Market = 2,
+    User = 3,
+}
+impl SkillSource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SKILL_SOURCE_UNSPECIFIED",
+            Self::Builtin => "SKILL_SOURCE_BUILTIN",
+            Self::Market => "SKILL_SOURCE_MARKET",
+            Self::User => "SKILL_SOURCE_USER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SKILL_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "SKILL_SOURCE_BUILTIN" => Some(Self::Builtin),
+            "SKILL_SOURCE_MARKET" => Some(Self::Market),
+            "SKILL_SOURCE_USER" => Some(Self::User),
+            _ => None,
+        }
+    }
+}
+/// SkillVisibility mirrors the baseline agent_skills.visibility values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SkillVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl SkillVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SKILL_VISIBILITY_UNSPECIFIED",
+            Self::Private => "SKILL_VISIBILITY_PRIVATE",
+            Self::Public => "SKILL_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SKILL_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "SKILL_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "SKILL_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// SkillBindingVersionPolicy mirrors agent_skill_bindings.version_policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SkillBindingVersionPolicy {
+    Unspecified = 0,
+    Latest = 1,
+    Pinned = 2,
+}
+impl SkillBindingVersionPolicy {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SKILL_BINDING_VERSION_POLICY_UNSPECIFIED",
+            Self::Latest => "SKILL_BINDING_VERSION_POLICY_LATEST",
+            Self::Pinned => "SKILL_BINDING_VERSION_POLICY_PINNED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SKILL_BINDING_VERSION_POLICY_UNSPECIFIED" => Some(Self::Unspecified),
+            "SKILL_BINDING_VERSION_POLICY_LATEST" => Some(Self::Latest),
+            "SKILL_BINDING_VERSION_POLICY_PINNED" => Some(Self::Pinned),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.integration.tonic.rs");
 // @@protoc_insertion_point(module)

@@ -23,6 +23,14 @@
 - `AgentInboxService`：幂等 source 投递、get/list keyset 分页与 next cursor、
   patch/delete、mark read/mark all read/unread count；workspace viewer 仅允许
   读侧动作。
+- `PluginService`：`user_installed_plugins` 作用域列表/查询（分页过滤校验）、
+  安装 upsert（保留已存 Composio 块）、更新/启停（workspace 创建者或 owner 行管理，
+  settings.enabled 合并）、卸载（owner 删除全部可见 workspace 行、其他人仅自己行，
+  幂等）、读取脱敏（`SanitizePluginCustomParams`）。
+- `SkillService`：库/agent 自有技能创建（默认值、identifier/id 生成、agent 可用性、
+  初始版本事务）、按 id/identifier/name 查询、列表过滤分页、patch 校验与行管理权限、
+  硬删、不可变版本发布/陈旧基线 `FailedPrecondition`/版本列表读取、绑定/解绑/列表
+  （latest/pinned 校验、跨作用域冲突与 agent/技能可用性）。
 - `secret_object.go`：将 credentials `map[string]any` 序列化为 JSON 后经
   `integration.SecretCipher` 加密；无 cipher 返回 `FailedPrecondition`。
 - `KeyVaultCipher`：`internal/platform/crypto.KeyVaultsGateKeeper` 到

@@ -221,6 +221,8 @@ type Scope struct {
 	UserID      string   `json:"userId,omitempty"`
 	WorkspaceID string   `json:"workspaceId,omitempty"`
 	AgentID     string   `json:"agentId,omitempty"`
+	ProjectID   string   `json:"projectId,omitempty"`
+	GroupID     string   `json:"groupId,omitempty"`
 	TopicID     string   `json:"topicId,omitempty"`
 	TaskID      string   `json:"taskId,omitempty"`
 	MessageID   string   `json:"messageId,omitempty"`

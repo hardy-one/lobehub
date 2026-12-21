@@ -1,6 +1,7 @@
-# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools（L3 integration 域 A/B/C/D/F + ToolRegistry）
+# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools（L3 integration 域 A/B/C/D/F + ToolRegistry + 第二批 Tier 1 工具）
 
-本目录交付 native integration 限界上下文的六批基础能力（第六批为工具注册与首批 Tier 1 工具）：
+本目录交付 native integration 限界上下文的七批基础能力（第六批为工具注册与首批 Tier 1 工具，
+第七批为 agent/skill/project/work 领域第二批 Tier 1 工具）：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -27,6 +28,15 @@
   `builtin-goal`（alias `lobe-goal`）六个进程内 Go 工具；执行器只依赖本包定义并注入的
   领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。详见 `tools/README.md` 与
   `BUILTIN_TOOLS_L_DELIVERY.md`。
+- 第七批（第二批 Tier 1 工具）：`internal/domain/integration/tools` 增加
+  `lobe-work`、`lobe-agent-builder`、`lobe-agent-documents`、`lobe-agent-management`、
+  Agent Signal 四模式（`agent-signal-review` / `agent-signal-reflection` /
+  `agent-signal-feedback-intent` / `agent-signal-skill-management`）、
+  `lobe-group-agent-builder`、`lobe-group-management`、`lobe-agent`、
+  `builtin-skills`（alias `lobe-skills`）、`lobe-skill-store`、
+  `lobe-skill-maintainer`、`builtin-project`；所有执行器仍只依赖本包定义的注入端口，
+  `NewBuiltinTools` / `NewBuiltinRegistry` 在缺少任何必需端口时失败。详见
+  `tools/README.md` 与 `BUILTIN_TOOLS_AGENT_N_DELIVERY.md`。
 
 ## 基线与范围
 
@@ -43,6 +53,13 @@
   基线 SHA `b1258adbb883ad7c4c02cef0f00a926326dab012` 创建；未 push。交付报告见
   `BUILTIN_TOOLS_L_DELIVERY.md`。对照
   `packages/builtin-tool-{calculator,knowledge-base,memory,message,task,goal}`。
+- 第二批工具交付 worktree：
+  `/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-agent-n`，分支
+  `refactor/native-layer3-integration-tools-agent-n`，从主线 `refactor/native-backend`
+  基线 SHA `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_AGENT_N_DELIVERY.md`。对照
+  `packages/builtin-tool-{work,agent-builder,agent-documents,agent-management,agent-signal,group-agent-builder,group-management,lobe-agent,skills,skill-store,skill-maintainer,project}`
+  与 `apps/server/src/services/toolExecution/serverRuntimes/` 对应 runtime。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -105,7 +122,7 @@
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
-| `tools/` | spec §6.5 `ToolRegistry` 与首批 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports、6 个工具的 manifest 与执行器（calculator / knowledge-base / memory / message / task / goal）。 |
+| `tools/` | spec §6.5 `ToolRegistry` 与两批 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports；首批 6 个工具（calculator / knowledge-base / memory / message / task / goal），第二批 15 个 identifier（work / agent-builder / agent-documents / agent-management / 四个 agent-signal 模式 / group-agent-builder / group-management / lobe-agent / skills / skill-store / skill-maintainer / project），共 21 个注册工具。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
@@ -347,6 +364,9 @@ make gen-check
 MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与本地
 `httptest` HTTP/SSE 服务，不依赖外网或 PostgreSQL。
 
+`tools` 包两批工具的测试全部使用注入端口 fake，不访问外网、不启动真实 runner/sandbox，
+也不创建临时数据库。
+
 ## 差异与缺口
 
 - 不实现 gateway 长连接 / RPC 隧道、真实设备命令执行、并发本地执行器与远程
@@ -412,6 +432,11 @@ MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与
   `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
 - `tools/` 只交付 registry 与六个 Tier 1 工具的 port-based 执行器/manifest；不提供真实
-  领域服务/PG 端口适配器，未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。
-  其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）
-  留待后续批次；详见 `tools/README.md`。
+  领域服务/PG/AgentRuntime/Workflow/市场/执行器端口适配器，未接 `cmd/lobe-core` 装配，
+  也未新增 proto/ConnectRPC 服务。第二批 12 个工具包（work、agent-builder、
+  agent-documents、agent-management、四模式 agent-signal、group-agent-builder、
+  group-management、lobe-agent、skills、skill-store、skill-maintainer、project）同样是
+  port-based 实现，真实适配器留给后续 wiring 任务；`group-management.vote` 按基线显式
+  返回未实现错误。其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的
+  run/schedule/verify 等）仍留待后续批次；详见 `tools/README.md` 与
+  `BUILTIN_TOOLS_AGENT_N_DELIVERY.md`。

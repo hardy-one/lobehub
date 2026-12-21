@@ -8,32 +8,72 @@ import (
 	"testing"
 )
 
-// minimal ports only used to satisfy NewBuiltinTools registration tests; all
-// six tool tests use richer fakes in their own files.
+// minimal ports only used to satisfy NewBuiltinTools registration tests; each
+// tool tests use richer fakes in their own files.
 
 type stubKnowledgeBasePort struct{ KnowledgeBasePort }
 type stubMemoryPort struct{ MemoryPort }
 type stubMessagePort struct{ MessagePort }
 type stubTaskPort struct{ TaskPort }
 type stubGoalPort struct{ GoalPort }
+type stubWorkPort struct{ WorkPort }
+type stubAgentBuilderPort struct{ AgentBuilderPort }
+type stubAgentDocumentsPort struct{ AgentDocumentsPort }
+type stubAgentManagementPort struct{ AgentManagementPort }
+type stubAgentSignalPort struct{ AgentSignalPort }
+type stubGroupAgentBuilderPort struct{ GroupAgentBuilderPort }
+type stubGroupManagementPort struct{ GroupManagementPort }
+type stubLobeAgentPort struct{ LobeAgentPort }
+type stubSkillsPort struct{ SkillsPort }
+type stubSkillStorePort struct{ SkillStorePort }
+type stubSkillMaintainerPort struct{ SkillMaintainerPort }
+type stubProjectPort struct{ ProjectPort }
+
+func stubBuiltinDeps() BuiltinDependencies {
+	return BuiltinDependencies{
+		KnowledgeBase:     &stubKnowledgeBasePort{},
+		Memory:            &stubMemoryPort{},
+		Message:           &stubMessagePort{},
+		Task:              &stubTaskPort{},
+		Goal:              &stubGoalPort{},
+		Work:              &stubWorkPort{},
+		AgentBuilder:      &stubAgentBuilderPort{},
+		AgentDocuments:    &stubAgentDocumentsPort{},
+		AgentManagement:   &stubAgentManagementPort{},
+		AgentSignal:       &stubAgentSignalPort{},
+		GroupAgentBuilder: &stubGroupAgentBuilderPort{},
+		GroupManagement:   &stubGroupManagementPort{},
+		LobeAgent:         &stubLobeAgentPort{},
+		Skills:            &stubSkillsPort{},
+		SkillStore:        &stubSkillStorePort{},
+		SkillMaintainer:   &stubSkillMaintainerPort{},
+		Project:           &stubProjectPort{},
+	}
+}
 
 func TestNewBuiltinToolsRequiresAllPorts(t *testing.T) {
-	base := BuiltinDependencies{
-		KnowledgeBase: &stubKnowledgeBasePort{},
-		Memory:        &stubMemoryPort{},
-		Message:       &stubMessagePort{},
-		Task:          &stubTaskPort{},
-		Goal:          &stubGoalPort{},
-	}
-	if tools, err := NewBuiltinTools(base); err != nil || len(tools) != 6 {
+	base := stubBuiltinDeps()
+	if tools, err := NewBuiltinTools(base); err != nil || len(tools) != 21 {
 		t.Fatalf("NewBuiltinTools base = %d tools, %v", len(tools), err)
 	}
 	for name, mutate := range map[string]func(*BuiltinDependencies){
-		"KnowledgeBase": func(d *BuiltinDependencies) { d.KnowledgeBase = nil },
-		"Memory":        func(d *BuiltinDependencies) { d.Memory = nil },
-		"Message":       func(d *BuiltinDependencies) { d.Message = nil },
-		"Task":          func(d *BuiltinDependencies) { d.Task = nil },
-		"Goal":          func(d *BuiltinDependencies) { d.Goal = nil },
+		"KnowledgeBase":     func(d *BuiltinDependencies) { d.KnowledgeBase = nil },
+		"Memory":            func(d *BuiltinDependencies) { d.Memory = nil },
+		"Message":           func(d *BuiltinDependencies) { d.Message = nil },
+		"Task":              func(d *BuiltinDependencies) { d.Task = nil },
+		"Goal":              func(d *BuiltinDependencies) { d.Goal = nil },
+		"Work":              func(d *BuiltinDependencies) { d.Work = nil },
+		"AgentBuilder":      func(d *BuiltinDependencies) { d.AgentBuilder = nil },
+		"AgentDocuments":    func(d *BuiltinDependencies) { d.AgentDocuments = nil },
+		"AgentManagement":   func(d *BuiltinDependencies) { d.AgentManagement = nil },
+		"AgentSignal":       func(d *BuiltinDependencies) { d.AgentSignal = nil },
+		"GroupAgentBuilder": func(d *BuiltinDependencies) { d.GroupAgentBuilder = nil },
+		"GroupManagement":   func(d *BuiltinDependencies) { d.GroupManagement = nil },
+		"LobeAgent":         func(d *BuiltinDependencies) { d.LobeAgent = nil },
+		"Skills":            func(d *BuiltinDependencies) { d.Skills = nil },
+		"SkillStore":        func(d *BuiltinDependencies) { d.SkillStore = nil },
+		"SkillMaintainer":   func(d *BuiltinDependencies) { d.SkillMaintainer = nil },
+		"Project":           func(d *BuiltinDependencies) { d.Project = nil },
 	} {
 		deps := base
 		mutate(&deps)
@@ -44,13 +84,7 @@ func TestNewBuiltinToolsRequiresAllPorts(t *testing.T) {
 }
 
 func TestBuiltinRegistryManifests(t *testing.T) {
-	registry, err := NewBuiltinRegistry(BuiltinDependencies{
-		KnowledgeBase: &stubKnowledgeBasePort{},
-		Memory:        &stubMemoryPort{},
-		Message:       &stubMessagePort{},
-		Task:          &stubTaskPort{},
-		Goal:          &stubGoalPort{},
-	})
+	registry, err := NewBuiltinRegistry(stubBuiltinDeps())
 	if err != nil {
 		t.Fatalf("NewBuiltinRegistry: %v", err)
 	}
@@ -69,7 +103,7 @@ func TestBuiltinRegistryManifests(t *testing.T) {
 		t.Fatal("legacy goal alias not registered")
 	}
 	manifests := registry.List()
-	if len(manifests) != 6 {
+	if len(manifests) != 21 {
 		t.Fatalf("manifests = %d", len(manifests))
 	}
 	byID := map[string]Manifest{}
@@ -87,6 +121,12 @@ func TestBuiltinRegistryManifests(t *testing.T) {
 		for _, action := range manifest.Actions {
 			if action.Intervention.Normalized().Mode == "" {
 				t.Fatalf("%s.%s missing intervention mode", manifest.Identifier, action.Name)
+			}
+			if _, ok := action.Parameters["type"]; !ok {
+				t.Fatalf("%s.%s parameters schema has no type", manifest.Identifier, action.Name)
+			}
+			if len(action.Permissions) == 0 {
+				t.Fatalf("%s.%s has no permission declaration", manifest.Identifier, action.Name)
 			}
 		}
 	}
@@ -112,16 +152,23 @@ func TestBuiltinRegistryManifests(t *testing.T) {
 	if !ok || memorySearch.MaxCallsPerOperation != 20 {
 		t.Fatalf("memory search manifest = %#v", memorySearch)
 	}
+	for _, id := range []string{
+		WorkIdentifier, AgentBuilderIdentifier, AgentDocumentsIdentifier, AgentManagementIdentifier,
+		AgentSignalReviewIdentifier, AgentSignalReflectionIdentifier, AgentSignalFeedbackIdentifier,
+		AgentSignalSkillMgrIdentifier, GroupAgentBuilderIdentifier, GroupManagementIdentifier,
+		LobeAgentIdentifier, SkillsIdentifier, SkillStoreIdentifier, SkillMaintainerIdentifier, ProjectIdentifier,
+	} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("missing second-batch manifest %s", id)
+		}
+		if !byID[id].RequiresActor {
+			t.Fatalf("%s should require an actor", id)
+		}
+	}
 }
 
 func TestBuiltinRegistryExecuteCalculatorThroughRegistry(t *testing.T) {
-	registry, err := NewBuiltinRegistry(BuiltinDependencies{
-		KnowledgeBase: &stubKnowledgeBasePort{},
-		Memory:        &stubMemoryPort{},
-		Message:       &stubMessagePort{},
-		Task:          &stubTaskPort{},
-		Goal:          &stubGoalPort{},
-	})
+	registry, err := NewBuiltinRegistry(stubBuiltinDeps())
 	if err != nil {
 		t.Fatalf("NewBuiltinRegistry: %v", err)
 	}

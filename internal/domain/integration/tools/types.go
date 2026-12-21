@@ -224,6 +224,7 @@ type Scope struct {
 	TopicID     string   `json:"topicId,omitempty"`
 	TaskID      string   `json:"taskId,omitempty"`
 	MessageID   string   `json:"messageId,omitempty"`
+	DeviceID    string   `json:"deviceId,omitempty"`
 	OperationID string   `json:"operationId,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
 }
@@ -257,11 +258,13 @@ type Call struct {
 
 // Execution is the successful result of a tool call.
 type Execution struct {
-	ToolIdentifier string `json:"toolIdentifier"`
-	Action         string `json:"action"`
-	Content        string `json:"content"`
-	Output         any    `json:"output,omitempty"`
-	Success        bool   `json:"success"`
+	ToolIdentifier string       `json:"toolIdentifier"`
+	Action         string       `json:"action"`
+	Content        string       `json:"content"`
+	Output         any          `json:"output,omitempty"`
+	Success        bool         `json:"success"`
+	Status         string       `json:"status,omitempty"`
+	Parked         *ParkedState `json:"parked,omitempty"`
 }
 
 // Invocation is handed to a Tool executor after the registry has validated
@@ -276,6 +279,8 @@ type Invocation struct {
 type ToolOutput struct {
 	Content string
 	Output  any
+	Status  string
+	Parked  *ParkedState
 }
 
 // Tool is implemented by every builtin tool executor.

@@ -205,6 +205,9 @@ func TestDocumentServicePGGetDocument(t *testing.T) {
 	}
 	insertWorkspace(t, "ws_1", "alice")
 	insertWorkspace(t, "ws_2", "carol")
+	writeInsertMember(t, "ws_1", "alice", "owner")
+	writeInsertMember(t, "ws_1", "bob", "member")
+	writeInsertMember(t, "ws_2", "carol", "owner")
 
 	createdAt := time.Date(2026, 5, 1, 8, 0, 0, 0, time.UTC)
 	updatedAt := createdAt.Add(2 * time.Hour)
@@ -331,7 +334,6 @@ func TestDocumentServicePGGetDocument(t *testing.T) {
 	}{
 		"cross-user personal":                  {alicePersonal, "bob_missing_but_other_user"},
 		"alice ws cannot read personal":        {aliceWS, "doc_alice_personal"},
-		"alice ws cannot read bob private":     {aliceWS, "doc_ws_private_bob"},
 		"alice ws cannot read ws2":             {aliceWS, "doc_ws2_public"},
 		"bob ws cannot read alice personal":    {bobWS, "doc_alice_personal"},
 		"carol cannot read ws1 public":         {carolPersonal, "doc_ws_public"},
@@ -340,6 +342,17 @@ func TestDocumentServicePGGetDocument(t *testing.T) {
 		_, err := id.server.client.GetDocument(ctx, connect.NewRequest(&knowledgev1.GetDocumentRequest{Id: id.id}))
 		requireCode(t, err, connect.CodeNotFound)
 		_ = name
+	}
+
+	// Another member's private document inside the same workspace is visible to
+	// the permission resolver and denied with FORBIDDEN, not disguised as 404.
+	if _, err := aliceWS.client.GetDocument(ctx, connect.NewRequest(&knowledgev1.GetDocumentRequest{Id: "doc_ws_private_bob"})); err == nil {
+		t.Fatal("alice ws read bob private document")
+	} else {
+		connectErr := requireCode(t, err, connect.CodePermissionDenied)
+		if connectErr.Message() != "You do not have permission to view this document" {
+			t.Fatalf("alice ws bob private message = %q", connectErr.Message())
+		}
 	}
 
 	// Cross-user personal row isolation.
@@ -387,6 +400,9 @@ func TestDocumentServicePGHistory(t *testing.T) {
 	}
 	insertWorkspace(t, "ws_1", "alice")
 	insertWorkspace(t, "ws_2", "carol")
+	writeInsertMember(t, "ws_1", "alice", "owner")
+	writeInsertMember(t, "ws_1", "bob", "member")
+	writeInsertMember(t, "ws_2", "carol", "owner")
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	headUpdatedAt := now.Add(-30 * time.Minute)

@@ -9,6 +9,7 @@ import (
 
 	knowledgev1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge"
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/store"
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
@@ -71,6 +72,10 @@ func (h *KnowledgeBaseHandler) GetDocument(ctx context.Context, req *connect.Req
 		return nil, invalidArgument("id is required")
 	}
 
+	if err := h.assertNotRestricted(ctx, actor, id); err != nil {
+		return nil, err
+	}
+
 	st, err := h.requestDocumentStore(actor)
 	if err != nil {
 		return nil, err
@@ -80,7 +85,28 @@ func (h *KnowledgeBaseHandler) GetDocument(ctx context.Context, req *connect.Req
 		return nil, mapStoreError(err)
 	}
 	if rec == nil {
+		if actor.WorkspaceID() != "" {
+			access, viewErr := h.checkDocumentViewAccess(ctx, actor, id)
+			if viewErr != nil {
+				return nil, viewErr
+			}
+			if access == wiring.DocumentViewAccessDenied {
+				return nil, permissionDenied(documentViewForbiddenMessage)
+			}
+		}
 		return nil, documentNotFoundError()
+	}
+	if actor.WorkspaceID() != "" {
+		access, viewErr := h.checkDocumentViewAccess(ctx, actor, id)
+		if viewErr != nil {
+			return nil, viewErr
+		}
+		if access == wiring.DocumentViewAccessDenied {
+			return nil, permissionDenied(documentViewForbiddenMessage)
+		}
+		if access != wiring.DocumentViewAccessAllowed {
+			return nil, documentNotFoundError()
+		}
 	}
 	document, err := mapDocumentRecord(*rec)
 	if err != nil {
@@ -132,6 +158,13 @@ func (h *KnowledgeBaseHandler) ListDocumentHistory(ctx context.Context, req *con
 		input.BeforeSavedAt = &beforeSavedAt
 	}
 
+	if err := h.assertNotRestricted(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+	if err := h.authorizeDocumentView(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+
 	st, err := h.requestHistoryStore(actor)
 	if err != nil {
 		return nil, err
@@ -176,6 +209,13 @@ func (h *KnowledgeBaseHandler) GetDocumentHistoryItem(ctx context.Context, req *
 		return nil, invalidArgument("historyId is required")
 	}
 
+	if err := h.assertNotRestricted(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+	if err := h.authorizeDocumentView(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+
 	st, err := h.requestHistoryStore(actor)
 	if err != nil {
 		return nil, err
@@ -214,6 +254,13 @@ func (h *KnowledgeBaseHandler) CompareDocumentHistoryItems(ctx context.Context, 
 	toHistoryID := msg.GetToHistoryId()
 	if toHistoryID == "" {
 		return nil, invalidArgument("toHistoryId is required")
+	}
+
+	if err := h.assertNotRestricted(ctx, actor, documentID); err != nil {
+		return nil, err
+	}
+	if err := h.authorizeDocumentView(ctx, actor, documentID); err != nil {
+		return nil, err
 	}
 
 	st, err := h.requestHistoryStore(actor)

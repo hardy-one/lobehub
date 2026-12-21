@@ -195,6 +195,31 @@ func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBase(
 	return assertContentsNotInRestrictedKB(ctx, a.db, a.now, actor, ids)
 }
 
+// RestrictedKnowledgeBaseIDs mirrors getRestrictedKnowledgeBaseIds: it returns
+// the workspace's public knowledge bases carrying a workspace-wide `use` row
+// that the caller may not browse, minus the caller's own libraries,
+// knowledge_base:update:all curators and collaborator `edit` grants. Personal
+// scope and empty ids return an empty slice. The result is used by document
+// listings to drop restricted-KB documents inside the query so pagination and
+// totals stay correct.
+func (a *KnowledgeBaseAccess) RestrictedKnowledgeBaseIDs(
+	ctx context.Context,
+	actor app.Actor,
+) ([]string, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if a == nil || a.db == nil {
+		return nil, store.ErrNilDB
+	}
+	workspaceID := strings.TrimSpace(actor.WorkspaceID)
+	if workspaceID == "" {
+		return nil, nil
+	}
+	return restrictedKnowledgeBaseIDs(ctx, a.db, a.now, workspaceID, actor.UserID)
+}
+
 func assertContentsNotInRestrictedKB(
 	ctx context.Context,
 	db *sql.DB,

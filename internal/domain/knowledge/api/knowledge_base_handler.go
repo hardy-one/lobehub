@@ -61,6 +61,8 @@ type KnowledgeBaseHandler struct {
 	newHistoryStore     documentHistoryStoreFactory
 	newWriteContext     func(app.Actor) *app.DocumentWriteContext
 	canEditDocumentPage func(context.Context, app.Actor, string) (bool, error)
+	knowledgeBaseAccess *wiring.KnowledgeBaseAccess
+	documentViewAccess  *wiring.DocumentViewAccessResolver
 	now                 func() time.Time
 }
 
@@ -84,6 +86,8 @@ func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
 			return wiring.NewDocumentWriteContext(db, actor)
 		},
 		canEditDocumentPage: pageAccess.CanEditPage,
+		knowledgeBaseAccess: wiring.NewKnowledgeBaseAccess(db),
+		documentViewAccess:  wiring.NewDocumentViewAccessResolver(db),
 		now:                 time.Now,
 	}
 }

@@ -69,6 +69,19 @@ func WithKnowledgeBaseAccessClock(now func() time.Time) KnowledgeBaseAccessOptio
 func NewKnowledgeBaseAccess(db *sql.DB, opts ...KnowledgeBaseAccessOption) *KnowledgeBaseAccess
 func (a *KnowledgeBaseAccess) AssertKnowledgeBaseBrowsable(ctx context.Context, actor app.Actor, knowledgeBaseID string) error
 func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBase(ctx context.Context, actor app.Actor, ids []string) error
+func (a *KnowledgeBaseAccess) RestrictedKnowledgeBaseIDs(ctx context.Context, actor app.Actor) ([]string, error)
+
+type DocumentViewAccess string
+const (
+    DocumentViewAccessNone    DocumentViewAccess = "none"
+    DocumentViewAccessDenied  DocumentViewAccess = "denied"
+    DocumentViewAccessAllowed DocumentViewAccess = "allowed"
+)
+type DocumentViewAccessResolverOption func(*DocumentViewAccessResolver)
+func WithDocumentViewAccessClock(now func() time.Time) DocumentViewAccessResolverOption
+func NewDocumentViewAccessResolver(db *sql.DB, opts ...DocumentViewAccessResolverOption) *DocumentViewAccessResolver
+func (r *DocumentViewAccessResolver) ResolveDocumentViewAccess(ctx context.Context, actor app.Actor, documentID string) (DocumentViewAccess, error)
+func (r *DocumentViewAccessResolver) IsActiveWorkspaceMember(ctx context.Context, actor app.Actor) (bool, error)
 
 type DocumentContentAccessOption func(*DocumentContentAccessChecker)
 func WithDocumentContentAccessClock(now func() time.Time) DocumentContentAccessOption
@@ -116,6 +129,9 @@ func (c *DocumentContentAccessChecker) CanViewDocumentContent(ctx context.Contex
 | `KnowledgeBaseAccess.AssertKnowledgeBaseBrowsable`           | `apps/server/src/services/knowledgeBaseAccess/index.ts:37-47` `assertKnowledgeBaseBrowsable` + `apps/server/src/services/resourcePermission/index.ts:93-127` `getResourceMeta`、`:214-347` `canPerformResourceAction` / `assertCanPerformResourceAction` | 无作用域读取未删除 `knowledge_bases` 元数据；workspace 不匹配或缺失返回 NOT_FOUND `"Resource not found"`；用 `identity.PermissionEvaluator` 评估 `knowledgeBase` `view`（等价 `edit` 级别），拒绝返回 FORBIDDEN `"You do not have permission to view this resource"` |
 | `KnowledgeBaseAccess.AssertContentsNotInRestrictedKnowledgeBase` | `apps/server/src/services/knowledgeBaseAccess/index.ts:95-146` `getRestrictedKnowledgeBaseIds` + `:298-374` `assertContentsNotInRestrictedKnowledgeBase`                                                              | workspace 内 public KB + workspace-wide (`user_id IS NULL`) `use` row，排除 KB 创建者、`knowledge_base:update:all` 持有者与 collaborator `edit` grant；`docs_` ids 查 `documents.knowledge_base_id` / `documents.file_id → knowledge_base_files`，其余查 `knowledge_base_files.file_id`，命中返回 FORBIDDEN 文件 / 文档消息 |
 | `DocumentContentAccessChecker.CanViewDocumentContent`        | `apps/server/src/services/documentAccess/index.ts:14-35` `canViewDocumentContent` + `apps/server/src/services/resourcePermission/index.ts:214-347` `canPerformResourceAction`                                              | 用 `grantedPermissions`（nil 时按基线 `??` 解析 active 成员角色 / 全局 DB 授权）+ `meta` + user/workspace 调 `identity.PermissionEvaluator` 评估 `document` `view`（基线 `effectiveAccessLevel='view'`）；拒绝返回 `false, nil`；再执行 restricted KB 检查，FORBIDDEN 映射为 `false, nil`，其余错误保留传播 |
+| `KnowledgeBaseAccess.RestrictedKnowledgeBaseIDs` | `apps/server/src/services/knowledgeBaseAccess/index.ts:95-146` `getRestrictedKnowledgeBaseIds` | 导出与受限守卫相同的 restricted 集合计算（public KB + workspace-wide `use` 行，排除 KB 创建者、`knowledge_base:update:all`、collaborator `edit`）；personal/空 workspace 返回空；供 `QueryDocuments` 传入 `ExcludeKnowledgeBaseIDs` |
+| `DocumentViewAccessResolver.ResolveDocumentViewAccess` | `apps/server/src/services/documentAccess/index.ts:53-77` `getDocumentForViewer` + `:14-35` `canViewDocumentContent` | 无作用域读取 live `documents` 元数据；缺失/软删/跨 workspace → `None`；同 workspace 用 identity `PermissionEvaluator`（active 成员 RBAC codes + visibility + view 级 general gate）判定 `Allowed` / `Denied`；personal 仅 owner `Allowed`、其余 `None` |
+| `DocumentViewAccessResolver.IsActiveWorkspaceMember` | 基线 `resolveWorkspaceGrantedPermissions` 的成员门 | 复用 `WorkspacePermissionsReader` 的 active membership 判定；personal/空 workspace 返回 false（API 仅 workspace 路径调用），供 `QueryDocuments` / `GetFolderBreadcrumb` 拒绝非成员 |
 
 ## 3. `DocumentWriter` 行为
 
@@ -326,10 +342,10 @@ node id，也不提供往返 Markdown 导出；需要完全等价时用 `WithSna
      （`knowledgeBaseAccess/index.ts:171-260`）允许 agent 挂载者对受限 KB 的检索豁免；本端口签名没有
      resolver 选项，因此 `assertContentsNotInRestrictedKnowledgeBase` 始终不应用挂载豁免，受限内容保持阻断。
      基线中的 `UsableKnowledgeBaseResolver` 留待后续 agent 接线层实现。
-  2. 仅实现端口需要的 `assertKnowledgeBaseBrowsable` 与
-     `assertContentsNotInRestrictedKnowledgeBase`；未实现 `getUseLevelKnowledgeBaseIds`、
-     `assertFileNotInRestrictedKnowledgeBase`、`filterRestrictedKnowledgeBases`、
-     `assertKnowledgeItemsAccessible` 等基线便捷方法。
+  2. 端口需要的 `assertKnowledgeBaseBrowsable`、`assertContentsNotInRestrictedKnowledgeBase`
+     已实现，LOBE-753 补充导出了 `RestrictedKnowledgeBaseIDs`（与 restricted 集合同一 SQL/权限
+     规则）；仍未实现 `getUseLevelKnowledgeBaseIds`、`assertFileNotInRestrictedKnowledgeBase`、
+     `filterRestrictedKnowledgeBases`、`assertKnowledgeItemsAccessible` 等基线便捷方法。
   3. 元数据读取遵循基线 `getResourceMeta` 的 `is_deleted IS NOT TRUE`（不额外判断 `deleted_at`）；
      restricted SQL 与基线 Drizzle 查询一致，不附加 `kb.workspace_id` / `kb.is_deleted` 过滤，只按
      `visibility='public'` 与 `kb.user_id <> caller` 约束（额外 `DISTINCT` 去重不影响结果）。

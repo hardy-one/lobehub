@@ -86,6 +86,17 @@ func (h *KnowledgeBaseHandler) QueryDocuments(
 		params.StandaloneOnly = msg.GetStandaloneOnly()
 	}
 
+	if err := h.requireWorkspaceMember(ctx, actor); err != nil {
+		return nil, err
+	}
+	restrictedIDs, err := h.restrictedKnowledgeBaseIDs(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if len(restrictedIDs) > 0 {
+		params.ExcludeKnowledgeBaseIDs = restrictedIDs
+	}
+
 	st, err := h.requestDocumentStore(actor)
 	if err != nil {
 		return nil, err
@@ -128,6 +139,10 @@ func (h *KnowledgeBaseHandler) GetFolderBreadcrumb(
 	slug := req.Msg.GetSlug()
 	if slug == "" {
 		return nil, invalidArgument("slug is required")
+	}
+
+	if err := h.requireWorkspaceMember(ctx, actor); err != nil {
+		return nil, err
 	}
 
 	st, err := h.requestDocumentStore(actor)

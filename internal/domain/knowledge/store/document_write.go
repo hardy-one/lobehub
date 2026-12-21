@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
@@ -30,14 +31,6 @@ const notFileBackedPlaceholderPredicate = `NOT (
 	AND file_type IS DISTINCT FROM 'custom/document'
 )`
 
-// ordinaryFileReferencePredicate mirrors fileReferenceMatchesAccessScope with
-// ordinaryFileAccessScope in packages/database/src/utils/fileVisibility.ts.
-const ordinaryFileReferencePredicate = `NOT EXISTS (
-	SELECT 1 FROM files
-	WHERE files.id = documents.file_id
-		AND COALESCE(files.metadata ? 'agentShare', false)
-)`
-
 // FindOrCreateFolder returns the caller's folder with the given name under
 // parentID (nil or empty means root), creating one when no visible folder
 // matches.
@@ -53,6 +46,9 @@ func (s *DocumentStore) FindOrCreateFolder(
 ) (*DocumentRecord, error) {
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
+	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
 	}
 
 	args := []any{name, DocumentFolderFileType}
@@ -111,6 +107,9 @@ func (s *DocumentStore) Create(ctx context.Context, input CreateDocumentRecord) 
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
 
 	id := input.ID
 	if id == "" {
@@ -137,7 +136,7 @@ func (s *DocumentStore) Create(ctx context.Context, input CreateDocumentRecord) 
 		visibility = *input.Visibility
 	}
 
-	metadataArg, err := encodeJSONArg("metadata", scopeMetadata(input.Metadata))
+	metadataArg, err := encodeJSONArg("metadata", s.scopeMetadata(input.Metadata))
 	if err != nil {
 		return nil, err
 	}
@@ -246,6 +245,9 @@ func (s *DocumentStore) Update(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
 
 	sets := make([]string, 0, 12)
 	args := []any{id}
@@ -294,7 +296,7 @@ func (s *DocumentStore) Update(
 		add("created_by_agent_id", nullableString(patch.CreatedByAgentID.Value))
 	}
 	if patch.Metadata.Set {
-		encoded, err := encodeJSONArg("metadata", scopeMetadata(patch.Metadata.Value))
+		encoded, err := encodeJSONArg("metadata", s.scopeMetadata(patch.Metadata.Value))
 		if err != nil {
 			return nil, err
 		}
@@ -378,6 +380,9 @@ func (s *DocumentStore) SyncFromFile(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return nil, err
+	}
 	if !patch.Name.Set && !patch.ParentID.Set {
 		return []string{}, nil
 	}
@@ -459,6 +464,9 @@ func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return 0, err
+	}
 	scopeSQL, scopeArgs := s.readScopePredicate(2)
 	args := append([]any{id}, scopeArgs...)
 	query := fmt.Sprintf(
@@ -511,6 +519,9 @@ func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error) {
 func (s *DocumentStore) DeleteSubtree(ctx context.Context, id string) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
+	}
+	if err := s.validateAccessScope(); err != nil {
+		return 0, err
 	}
 	if id == "" {
 		return 0, nil
@@ -572,6 +583,9 @@ func (s *DocumentStore) DeleteAll(ctx context.Context) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return 0, err
+	}
 	scopeSQL, scopeArgs := s.readScopePredicate(1)
 	query := fmt.Sprintf(`DELETE FROM documents WHERE (%s) RETURNING id`, scopeSQL)
 
@@ -616,19 +630,42 @@ func scanStringColumn(rows *sql.Rows) ([]string, error) {
 	return values, nil
 }
 
-// scopeMetadata mirrors DocumentModel.scopeMetadata for the ordinary document
-// access scope: strip top-level agentShare provenance from caller metadata.
-// It returns a new map and never mutates the caller's map.
-func scopeMetadata(metadata map[string]any) map[string]any {
-	if metadata == nil {
-		return nil
+// scopeMetadata mirrors DocumentModel.scopeMetadata: strip top-level
+// agentShare provenance from caller metadata, and for an agentShare access
+// scope inject this store's provenance ({shareId, topicId, visitorUserId}).
+// It returns a new map and never mutates the caller's map. Ordinary scope with
+// nil metadata keeps nil (SQL NULL); agentShare scope with nil metadata returns
+// a map containing only the provenance.
+func (s *DocumentStore) scopeMetadata(metadata map[string]any) map[string]any {
+	if s.accessScope.Type != core.DocumentAccessScopeTypeAgentShare {
+		if metadata == nil {
+			return nil
+		}
+		sanitized := make(map[string]any, len(metadata))
+		for key, value := range metadata {
+			if key == "agentShare" {
+				continue
+			}
+			sanitized[key] = value
+		}
+		return sanitized
 	}
-	sanitized := make(map[string]any, len(metadata))
+
+	size := len(metadata)
+	if metadata == nil {
+		size = 0
+	}
+	sanitized := make(map[string]any, size+1)
 	for key, value := range metadata {
 		if key == "agentShare" {
 			continue
 		}
 		sanitized[key] = value
+	}
+	sanitized["agentShare"] = map[string]any{
+		"shareId":       s.accessScope.ShareID,
+		"topicId":       s.accessScope.TopicID,
+		"visitorUserId": s.accessScope.VisitorUserID,
 	}
 	return sanitized
 }

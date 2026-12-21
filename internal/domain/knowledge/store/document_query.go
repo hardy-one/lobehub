@@ -113,6 +113,9 @@ func (s *DocumentStore) QueryDocuments(
 	if s == nil || s.db == nil {
 		return QueryDocumentsResult{}, ErrNilDB
 	}
+	if err := s.validateAccessScope(); err != nil {
+		return QueryDocumentsResult{}, err
+	}
 
 	sortBy := params.SortBy
 	if sortBy == "" {

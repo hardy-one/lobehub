@@ -91,6 +91,21 @@ migrate.UpWithOptions(ctx, db, migrate.Options{...}) // 显式开关 + 结果回
 `goose_db_version` 位于 `public`（goose 默认表名），因此带记账表的库在 `public` 有 267 张表
 （266 业务表 + 1 记账表）；统计业务表时按表名排除它。
 
+## 00023_agent_runtime_execution.sql（version 23）
+
+L4A-3 AgentRuntime 执行器所需持久化表（3 张，public schema）：
+
+- `operation_leases`：`operation_id` 主键、`owner_id`、严格递增 `fencing_token`、
+  `expires_at`；PG 原子抢占/过期接管，持有者以 `(owner_id, fencing_token)` 做写入 fencing。
+- `operation_runtime_states`：`operation_id` 主键、`state jsonb`（完整 `AgentState`）、
+  `step_count`、`status`、`wait_kind`/`wait_token`/`timeout_at`（`waiting_human` /
+  `waiting_device` 挂起与超时收割）以及最近一次 lease owner/fencing token。
+  Redis `AgentStateManager` 作为热缓存镜像该状态。
+- `operation_messages`：`(operation_id, message_id)` 主键的 MessageStore 备份表。
+
+应用 00023 后 business table 数为 **277 public**（266 基线 + 5 River + 3 workflow + 3
+agent runtime）+ 2 hardy，goose 版本链 1/2/20/21/22/23。
+
 ## 测试
 
 真实 PostgreSQL 17 集成测试（本机 Docker 容器 `lobe-postgres`，`paradedb/paradedb:latest-pg17`；

@@ -1,6 +1,8 @@
 package queue
 
 import (
+	"time"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 )
@@ -38,6 +40,10 @@ type (
 
 // JobCancel wraps err so a worker can cancel its job without retrying.
 func JobCancel(err error) error { return river.JobCancel(err) }
+
+// JobSnooze reschedules the current job after duration without consuming an
+// attempt.
+func JobSnooze(duration time.Duration) error { return river.JobSnooze(duration) }
 
 // River constants re-exported for callers that configure queues and jobs.
 const (

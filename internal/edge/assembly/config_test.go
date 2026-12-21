@@ -3,9 +3,13 @@ package assembly
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log/slog"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -331,4 +335,37 @@ func TestNewRejectsZeroConfig(t *testing.T) {
 		t.Fatal("New returned a runtime for zero config")
 	}
 	requireConfigError(t, err, EnvDatabaseURL)
+}
+
+func testInternalJWKS(t *testing.T) string {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("rsa.GenerateKey: %v", err)
+	}
+	n := base64.RawURLEncoding.EncodeToString(key.PublicKey.N.Bytes())
+	e := base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.PublicKey.E)).Bytes())
+	return fmt.Sprintf(`{"keys":[{"kty":"RSA","alg":"RS256","kid":"internal-kid","n":%q,"e":%q}]}`, n, e)
+}
+
+func TestLoadConfigInternalJWKSForHeteroOperationVerifier(t *testing.T) {
+	env := validEnv()
+	env[EnvInternalJWKS] = testInternalJWKS(t)
+	cfg, err := loadFromMap(env)
+	if err != nil {
+		t.Fatalf("LoadConfig with LOBE_INTERNAL_JWKS: %v", err)
+	}
+	if cfg.internalJWKS == nil {
+		t.Fatal("internalJWKS was not parsed")
+	}
+	if strings.Contains(fmt.Sprintf("%v %#v %+v", cfg, cfg, cfg), "internal-kid") {
+		t.Fatal("Config formatting leaked internal JWKS material")
+	}
+
+	env = validEnv()
+	env[EnvInternalJWKS] = "{not-a-jwks"
+	configErr := requireConfigError(t, errFromLoad(env), EnvInternalJWKS)
+	if strings.Contains(configErr.Reason, "not-a-jwks") {
+		t.Fatalf("ConfigError leaked raw JWKS: %q", configErr.Reason)
+	}
 }

@@ -1,8 +1,11 @@
 package app
 
 import (
+	"context"
 	"strings"
 	"time"
+
+	"github.com/hardy-one/lobehub-native/internal/domain/agent/store"
 )
 
 // ResourceServiceOption customizes DocumentService, ShareService and
@@ -10,7 +13,44 @@ import (
 type ResourceServiceOption func(*resourceServiceConfig)
 
 type resourceServiceConfig struct {
-	clock func() time.Time
+	clock                     func() time.Time
+	interventionResolvedHook  InterventionResolvedHook
+	interventionCancelledHook InterventionCancelledHook
+}
+
+// InterventionResolutionEvent is delivered after an intervention batch is
+// resolved or cancelled so the AgentRuntime executor can continue a parked
+// operation. Items carry the sealed batch rows and Resolution the decision.
+type InterventionResolutionEvent struct {
+	OperationID string
+	BatchID     string
+	Source      string
+	ActorID     string
+	Action      map[string]any
+	Items       []*store.AgentInterventionRecord
+	Resolution  *store.AgentInterventionResolutionRecord
+	Idempotent  bool
+}
+
+// InterventionResolvedHook receives resolved intervention batches. Returning
+// an error surfaces to the RPC caller so the continuation enqueue can retry.
+type InterventionResolvedHook func(ctx context.Context, event InterventionResolutionEvent) error
+
+// InterventionCancelledHook receives cancelled intervention items.
+type InterventionCancelledHook func(ctx context.Context, event InterventionResolutionEvent) error
+
+// WithInterventionResolvedHook wires the AgentRuntime continuation hook.
+func WithInterventionResolvedHook(hook InterventionResolvedHook) ResourceServiceOption {
+	return func(c *resourceServiceConfig) {
+		c.interventionResolvedHook = hook
+	}
+}
+
+// WithInterventionCancelledHook wires the cancellation continuation hook.
+func WithInterventionCancelledHook(hook InterventionCancelledHook) ResourceServiceOption {
+	return func(c *resourceServiceConfig) {
+		c.interventionCancelledHook = hook
+	}
 }
 
 // WithResourceClock overrides the clock used for persisted resource

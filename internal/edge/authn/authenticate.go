@@ -38,8 +38,56 @@ type Authenticator struct {
 	APIKeys  *APIKeyVerifier
 	Sessions *SessionVerifier
 	OIDC     *OIDCVerifier
+	// Internal verifies hetero-operation RS256 operation tokens for
+	// Authorization Bearer requests on tRPC/route-handler surfaces and
+	// gateway operation calls.
+	Internal *HeteroOperationVerifier
 	// OpenAPIAllowClientCredentials mirrors getOpenPlatformFlags().clientCredentials.
 	OpenAPIAllowClientCredentials bool
+}
+
+// AuthenticateOperationToken verifies an internal hetero-operation Bearer JWT
+// without running the public API-key/OIDC/session fallback chain. The caller
+// still authorizes the requested route through HeteroOperationResult.AuthorizeRoute.
+func (a *Authenticator) AuthenticateOperationToken(
+	ctx context.Context,
+	req Request,
+	edge EdgeInfo,
+) (*HeteroOperationResult, error) {
+	if a == nil || a.Internal == nil {
+		return nil, fmt.Errorf("%w: operation token verifier is not configured", ErrMisconfigured)
+	}
+	token, ok := req.BearerToken()
+	if !ok {
+		return nil, fmt.Errorf("%w: authorization bearer token missing", ErrUnauthenticated)
+	}
+	return a.Internal.Verify(ctx, token, req.HeaderValue(HeaderWorkspaceID), edge)
+}
+
+func (a *Authenticator) tryInternalOperation(
+	ctx context.Context,
+	req Request,
+	edge EdgeInfo,
+) (*AuthOutcome, error) {
+	if a.Internal == nil {
+		return nil, nil
+	}
+	if _, ok := req.BearerToken(); !ok {
+		return nil, nil
+	}
+	result, err := a.AuthenticateOperationToken(ctx, req, edge)
+	if err != nil {
+		if errors.Is(err, ErrMisconfigured) {
+			return nil, err
+		}
+		return nil, err
+	}
+	return &AuthOutcome{
+		Actor:         result.Actor,
+		PrincipalType: kernel.PrincipalInternal,
+		Method:        "internal_operation",
+		Internal:      result,
+	}, nil
 }
 
 func (a *Authenticator) cloneOIDC(transport Transport, allowClientCredentials, allowScopedTokens bool) *OIDCVerifier {
@@ -111,6 +159,11 @@ func (a *Authenticator) authenticateLambda(ctx context.Context, req Request, edg
 	}
 
 	authFailure := ""
+	if internal, internalErr := a.tryInternalOperation(ctx, req, edge); internalErr != nil {
+		authFailure = classifyFailure(internalErr)
+	} else if internal != nil {
+		return internal, nil
+	}
 	if verifier := a.cloneOIDC(TransportTRPC, false, false); verifier != nil {
 		result, err := verifier.Verify(ctx, req, edge)
 		if err == nil {
@@ -155,6 +208,11 @@ func (a *Authenticator) authenticateLambda(ctx context.Context, req Request, edg
 
 func (a *Authenticator) authenticateRouteHandler(ctx context.Context, req Request, edge EdgeInfo) (*AuthOutcome, error) {
 	authFailure := ""
+	if internal, internalErr := a.tryInternalOperation(ctx, req, edge); internalErr != nil {
+		authFailure = classifyFailure(internalErr)
+	} else if internal != nil {
+		return internal, nil
+	}
 	if verifier := a.cloneOIDC(TransportRouteHandler, false, false); verifier != nil {
 		result, err := verifier.Verify(ctx, req, edge)
 		if err == nil {

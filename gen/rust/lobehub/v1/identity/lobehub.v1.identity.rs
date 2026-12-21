@@ -2064,6 +2064,696 @@ pub struct ListNotificationDeliveriesResponse {
     #[prost(message, repeated, tag="1")]
     pub items: ::prost::alloc::vec::Vec<NotificationDelivery>,
 }
+/// OauthAuthorizationCode mirrors one public.oidc_authorization_codes row. Its
+/// id is the stored HMAC hash, never the plaintext code.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthAuthorizationCode {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub grant_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub consumed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthAccessToken mirrors one public.oidc_access_tokens row. Its id is the
+/// stored HMAC hash, never the plaintext token.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthAccessToken {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub grant_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub consumed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthRefreshToken mirrors one public.oidc_refresh_tokens row. Its id is the
+/// stored HMAC hash, never the plaintext token.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthRefreshToken {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub grant_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub consumed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthGrant mirrors one public.oidc_grants row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthGrant {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="5")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub consumed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthConsent mirrors one public.oidc_consents row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OauthConsent {
+    #[prost(string, tag="1")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="3")]
+    pub scopes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthInteraction mirrors one public.oidc_interactions row. Its id is the
+/// stored HMAC hash of the interaction_id capability, never the plaintext id.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthInteraction {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="4")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthSession mirrors one public.oidc_sessions row. Its id is the stored HMAC
+/// hash of the session_id capability, never the plaintext id.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthSession {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="5")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// OauthDeviceCode mirrors one public.oidc_device_codes row. Neither the
+/// plaintext device_code nor the user_code (nor its stored hash) is ever
+/// returned; set status on PollDeviceCode carries the lifecycle state.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OauthDeviceCode {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub grant_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="6")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub consumed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateAuthorizationCodeRequest creates one hashed authorization code.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAuthorizationCodeRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub grant_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateAuthorizationCodeResponse returns the plaintext code exactly once and
+/// the persisted metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAuthorizationCodeResponse {
+    #[prost(string, tag="1")]
+    pub code: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthAuthorizationCode>,
+}
+/// ConsumeAuthorizationCodeRequest consumes one code for the caller and client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConsumeAuthorizationCodeRequest {
+    #[prost(string, tag="1")]
+    pub code: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// ConsumeAuthorizationCodeResponse returns the consumed metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConsumeAuthorizationCodeResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthAuthorizationCode>,
+}
+/// IssueAccessTokenRequest issues one hashed opaque access token.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct IssueAccessTokenRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub grant_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// IssueAccessTokenResponse returns the plaintext token exactly once and the
+/// persisted metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct IssueAccessTokenResponse {
+    #[prost(string, tag="1")]
+    pub access_token: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthAccessToken>,
+}
+/// ValidateAccessTokenRequest validates one access token for the caller and
+/// client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ValidateAccessTokenRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// ValidateAccessTokenResponse reports whether the token is currently active
+/// and carries the metadata record. Plaintext tokens are never returned.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ValidateAccessTokenResponse {
+    #[prost(bool, tag="1")]
+    pub active: bool,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthAccessToken>,
+}
+/// RevokeAccessTokenRequest revokes one access token for the caller and client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAccessTokenRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// RevokeAccessTokenResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeAccessTokenResponse {
+    #[prost(bool, tag="1")]
+    pub revoked: bool,
+}
+/// IssueRefreshTokenRequest issues one hashed opaque refresh token.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct IssueRefreshTokenRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub grant_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// IssueRefreshTokenResponse returns the plaintext token exactly once and the
+/// persisted metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct IssueRefreshTokenResponse {
+    #[prost(string, tag="1")]
+    pub refresh_token: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthRefreshToken>,
+}
+/// ValidateRefreshTokenRequest validates one refresh token for the caller and
+/// client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ValidateRefreshTokenRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// ValidateRefreshTokenResponse reports whether the token is currently active
+/// (unexpired and either unused or within the 180-second grace window) and
+/// carries the metadata record. Plaintext tokens are never returned.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ValidateRefreshTokenResponse {
+    #[prost(bool, tag="1")]
+    pub active: bool,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthRefreshToken>,
+}
+/// RotateRefreshTokenRequest consumes one refresh token and issues its
+/// successor. expires_at overrides the successor expiry; when absent the
+/// presented token's expiry is reused.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RotateRefreshTokenRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// RotateRefreshTokenResponse returns the new plaintext refresh token exactly
+/// once and its metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RotateRefreshTokenResponse {
+    #[prost(string, tag="1")]
+    pub refresh_token: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthRefreshToken>,
+}
+/// RevokeRefreshTokenRequest revokes one refresh token for the caller and
+/// client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeRefreshTokenRequest {
+    #[prost(string, tag="1")]
+    pub token: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// RevokeRefreshTokenResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeRefreshTokenResponse {
+    #[prost(bool, tag="1")]
+    pub revoked: bool,
+}
+/// UpsertGrantRequest creates or updates one grant row. An empty id generates a
+/// new grant id.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertGrantRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UpsertGrantResponse returns the persisted grant row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpsertGrantResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthGrant>,
+}
+/// GetGrantRequest returns one grant owned by the caller.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetGrantRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetGrantResponse returns the grant row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetGrantResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthGrant>,
+}
+/// ListGrantsRequest lists the caller's grants, optionally filtered by client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListGrantsRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// ListGrantsResponse lists grant rows ordered by created_at DESC, id DESC.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListGrantsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<OauthGrant>,
+}
+/// RevokeGrantRequest revokes one grant and its dependent artifacts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeGrantRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// RevokeGrantResponse reports whether a grant row was removed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeGrantResponse {
+    #[prost(bool, tag="1")]
+    pub revoked: bool,
+}
+/// GrantConsentRequest creates or updates the caller's consent for a client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GrantConsentRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub scopes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// GrantConsentResponse returns the persisted consent row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GrantConsentResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthConsent>,
+}
+/// GetConsentRequest returns the caller's consent for a client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetConsentRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// GetConsentResponse returns the consent row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetConsentResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthConsent>,
+}
+/// ListConsentsRequest lists the caller's consents.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListConsentsRequest {
+}
+/// ListConsentsResponse lists consent rows ordered by created_at DESC,
+/// client_id ASC.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListConsentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<OauthConsent>,
+}
+/// RevokeConsentRequest deletes the caller's consent for a client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeConsentRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// RevokeConsentResponse reports whether a consent row was removed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeConsentResponse {
+    #[prost(bool, tag="1")]
+    pub revoked: bool,
+}
+/// CreateInteractionRequest creates one interaction capability.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateInteractionRequest {
+    #[prost(message, optional, tag="1")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="2")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateInteractionResponse returns the plaintext interaction_id exactly once
+/// and the persisted metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateInteractionResponse {
+    #[prost(string, tag="1")]
+    pub interaction_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthInteraction>,
+}
+/// GetInteractionRequest reads one interaction by plaintext interaction_id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetInteractionRequest {
+    #[prost(string, tag="1")]
+    pub interaction_id: ::prost::alloc::string::String,
+}
+/// GetInteractionResponse returns the interaction metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInteractionResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthInteraction>,
+}
+/// UpdateInteractionRequest replaces one interaction's data and expiry.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateInteractionRequest {
+    #[prost(string, tag="1")]
+    pub interaction_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UpdateInteractionResponse returns the updated metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateInteractionResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthInteraction>,
+}
+/// DeleteInteractionRequest deletes one interaction by plaintext
+/// interaction_id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteInteractionRequest {
+    #[prost(string, tag="1")]
+    pub interaction_id: ::prost::alloc::string::String,
+}
+/// DeleteInteractionResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteInteractionResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// CreateOauthSessionRequest creates one provider session capability.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateOauthSessionRequest {
+    #[prost(message, optional, tag="1")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="2")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateOauthSessionResponse returns the plaintext session_id exactly once and the
+/// persisted metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateOauthSessionResponse {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthSession>,
+}
+/// GetOauthSessionRequest reads one session by plaintext session_id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetOauthSessionRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+/// GetOauthSessionResponse returns the session metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetOauthSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthSession>,
+}
+/// UpdateOauthSessionRequest replaces one session's data and expiry.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateOauthSessionRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="3")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UpdateOauthSessionResponse returns the updated metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateOauthSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthSession>,
+}
+/// ListOauthSessionsRequest lists the caller's sessions.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListOauthSessionsRequest {
+}
+/// ListOauthSessionsResponse lists session rows ordered by created_at DESC, id DESC.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListOauthSessionsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<OauthSession>,
+}
+/// DeleteOauthSessionRequest deletes one session by plaintext session_id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteOauthSessionRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+/// DeleteOauthSessionResponse reports whether a row was deleted.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteOauthSessionResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
+/// CreateDeviceCodeRequest creates one device authorization code pair.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDeviceCodeRequest {
+    #[prost(string, tag="1")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub grant_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub data: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="4")]
+    pub expires_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// CreateDeviceCodeResponse returns the plaintext device_code and user_code
+/// exactly once and the persisted metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateDeviceCodeResponse {
+    #[prost(string, tag="1")]
+    pub device_code: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_code: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub record: ::core::option::Option<OauthDeviceCode>,
+}
+/// PollDeviceCodeRequest reports the lifecycle state of one device code.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PollDeviceCodeRequest {
+    #[prost(string, tag="1")]
+    pub device_code: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// PollDeviceCodeResponse carries the derived state and metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PollDeviceCodeResponse {
+    #[prost(enumeration="OauthDeviceCodeStatus", tag="1")]
+    pub status: i32,
+    #[prost(message, optional, tag="2")]
+    pub record: ::core::option::Option<OauthDeviceCode>,
+}
+/// ApproveDeviceCodeRequest approves a pending device code by user_code.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ApproveDeviceCodeRequest {
+    #[prost(string, tag="1")]
+    pub user_code: ::prost::alloc::string::String,
+}
+/// ApproveDeviceCodeResponse returns the approved metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ApproveDeviceCodeResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthDeviceCode>,
+}
+/// DenyDeviceCodeRequest denies a pending device code by user_code.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DenyDeviceCodeRequest {
+    #[prost(string, tag="1")]
+    pub user_code: ::prost::alloc::string::String,
+}
+/// DenyDeviceCodeResponse returns the denied metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DenyDeviceCodeResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthDeviceCode>,
+}
+/// ConsumeDeviceCodeRequest consumes an approved device code for the caller
+/// user and client.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConsumeDeviceCodeRequest {
+    #[prost(string, tag="1")]
+    pub device_code: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+}
+/// ConsumeDeviceCodeResponse returns the consumed metadata record.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConsumeDeviceCodeResponse {
+    #[prost(message, optional, tag="1")]
+    pub record: ::core::option::Option<OauthDeviceCode>,
+}
+/// OauthDeviceCodeStatus is the derived device-code lifecycle state at the
+/// query clock. Expiry takes precedence over every other state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum OauthDeviceCodeStatus {
+    Unspecified = 0,
+    Pending = 1,
+    Approved = 2,
+    Denied = 3,
+    Consumed = 4,
+    Expired = 5,
+}
+impl OauthDeviceCodeStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "OAUTH_DEVICE_CODE_STATUS_UNSPECIFIED",
+            Self::Pending => "OAUTH_DEVICE_CODE_STATUS_PENDING",
+            Self::Approved => "OAUTH_DEVICE_CODE_STATUS_APPROVED",
+            Self::Denied => "OAUTH_DEVICE_CODE_STATUS_DENIED",
+            Self::Consumed => "OAUTH_DEVICE_CODE_STATUS_CONSUMED",
+            Self::Expired => "OAUTH_DEVICE_CODE_STATUS_EXPIRED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "OAUTH_DEVICE_CODE_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "OAUTH_DEVICE_CODE_STATUS_PENDING" => Some(Self::Pending),
+            "OAUTH_DEVICE_CODE_STATUS_APPROVED" => Some(Self::Approved),
+            "OAUTH_DEVICE_CODE_STATUS_DENIED" => Some(Self::Denied),
+            "OAUTH_DEVICE_CODE_STATUS_CONSUMED" => Some(Self::Consumed),
+            "OAUTH_DEVICE_CODE_STATUS_EXPIRED" => Some(Self::Expired),
+            _ => None,
+        }
+    }
+}
 /// OauthApp mirrors one public.oidc_clients row without the secret column.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct OauthApp {

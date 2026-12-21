@@ -20,6 +20,8 @@ func resetDatabase(t *testing.T) {
 		oidc_access_tokens,
 		oidc_device_codes,
 		oidc_authorization_codes,
+		oidc_interactions,
+		oidc_sessions,
 		oidc_clients,
 		api_keys,
 		chat_groups_agents,

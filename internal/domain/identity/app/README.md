@@ -274,3 +274,32 @@ svc := app.NewAuthService(db,
 - 本切片未接入 `withScopedPermission` / `oauth_app:read|write` API key scope 守卫、workspace 审计日志、动态注册 token/`openPlatform` RPC；OIDC workspace 成员/管理员校验依赖本层直接查询 `workspace_members`。
 - 未实现完整 OIDC 授权端点、回调路由、token 交换、PKCE/设备授权流程与 OIDC provider 持久化。
 - 未实现邮件/短信/推送发送、APNs/FCM 集成、Lobot Live Activity 业务注册、notification 实时流或 retention worker；`NotificationStore` 的写入只影响数据库状态。
+
+## 8. OAuth/OIDC 授权服务编排（L3 identity 域 D，LOBE-778）
+
+新增 `oauth_server_service.go`（code/access/refresh/grant/consent）与 `oauth_server_flow_service.go`（interaction/session/device code），将 `store.OAuthServerStore` 包装为业务服务：
+
+### 8.1 构造与选项
+
+```go
+svc := app.NewOAuthServerService(db,
+    app.WithOAuthServerClock(now),
+    app.WithOAuthServerHashSecrets(store.HashSecrets{Active: ..., Fallback: ...}),
+    app.WithOAuthServerTokenGenerator(fn),
+    app.WithOAuthServerUserCodeGenerator(fn),
+)
+```
+
+`OAuthServerActor{UserID, WorkspaceID, PrincipalType}` 仅来自 `kernel.ActorContext`；每个 RPC 先 `normalizeDataActor`（非空用户 + 有效非匿名 principal，否则 UNAUTHENTICATED），workspace 非空时调用 `requireActiveWorkspaceMembership`（活跃成员否则 FORBIDDEN `"workspace membership required"`）。
+
+### 8.2 规则与错误映射
+
+- 输入经 `core` 校验（client_id/grant_id/code/token/interaction/session/device/user_code、expires_at 必填且严格晚于 clock、consent scopes 归一化）→ BAD_REQUEST；store 参数错误同样映射 BAD_REQUEST。
+- `mapOAuthServerStoreError`：`ErrOAuthClientUnavailable → NotFound "oauth client not found"`；`ErrOAuthClientDisabled → FailedPrecondition "oauth client is disabled"`；`ErrOAuthArtifactNotFound → NotFound "<resource> not found"`；`ErrOAuthArtifactExpired → FailedPrecondition "<resource> expired"`；`ErrOAuthCodeReused → FailedPrecondition "authorization code already consumed"`；`ErrOAuthRefreshTokenReused → FailedPrecondition "refresh token reuse detected"`；device 状态错误分别为 `has not been approved` / `was denied` / `already approved` / `already consumed`；`ErrDataConflict → AlreadyExists "resource already exists"`；`ErrDataReferenceViolation → FailedPrecondition`；nil DB / 缺 `KEY_VAULTS_SECRET` / 其他 store/SQL 故障统一 INTERNAL 固定消息 `"internal error"`（cause 仅通过 Unwrap 保留）；context canceled/deadline 透传给 API 映射。
+- 所有响应记录由 store 返回（`id` 为哈希），明文 code/token/device_code/user_code/interaction_id/session_id 仅存于 result/issue 字段供 API 一次性返回；`OAuthServerService` 不记录日志、不打印 struct。
+- 缺口：不实现 OAuth/OIDC HTTP 端点、回调路由、token introspection 端点、JWT 密钥轮换、IDP 联邦、企业 SSO、动态客户端注册 token；interactions 无 user_id 表列，严格隔离仅依赖高熵 capability（app 仍要求认证 actor）；workspace 审计日志与 `withScopedPermission`/API key scope 守卫未接入。
+
+### 8.3 测试
+
+- `oauth_server_service_test.go`（离线）：actor 认证、各类非法输入（BAD_REQUEST）、nil DB/缺 secret 的固定 INTERNAL、全部 store sentinel → app ErrorKind/消息映射与 context 透传。
+- 真实 PG 行为由 `store`/`api` 包真实 PG 测试覆盖（含 workspace 非成员 FORBIDDEN、跨用户/跨 workspace 冲突与撤销）。

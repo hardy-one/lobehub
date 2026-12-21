@@ -463,3 +463,37 @@ func GenerateAPIKey(prefix string) (string, error)
 - `oidc_clients.client_secret` 仅有加密写入与轮换，不提供解密读取 API（OIDC token endpoint 不在本轮，后续 provider 需通过受控 decrypt 路径接入）。
 - Notification 无 `countLinkedToTransfers`、无 retention cron、无实时事件/实际发送；delivery 仅持久化状态，不调用 Resend/APNs/FCM。
 - Push token 无 APNs/FCM 投递、无 Live Activity 业务注册表（`push_live_activities` 不在本切片）、无公开未认证 unregister 路由。
+
+## 10. OAuth/OIDC 授权服务持久化 store（L3 identity 域 D，LOBE-778）
+
+新增 `oauth_server_errors.go`、`oauth_server_store.go`、`oauth_server_codes.go`、`oauth_server_grants.go`、`oauth_server_flow.go`，按真实 `db/schema.sql`（不改 schema/迁移）覆盖八张表：
+
+| 表 | Store API | 关键规则 |
+| --- | --- | --- |
+| `oidc_authorization_codes` | `CreateAuthorizationCode` / `ConsumeAuthorizationCode` | `id = HMAC-SHA-256(code)`；一次性消费 `consumed_at`；过期 `ErrOAuthArtifactExpired`；已消费重放触发 `deleteOAuthArtifactsByGrantID`（按 grant 清 access/refresh/device/auth code）并返回 `ErrOAuthCodeReused`；错误 client/user 不消费 |
+| `oidc_access_tokens` | `IssueAccessToken` / `ValidateAccessToken` / `RevokeAccessToken` | `id = HMAC(token)`；校验返回记录与 `active = 未过期 && consumed_at IS NULL`；撤销为 scoped DELETE，重复/越权返回 `false` |
+| `oidc_refresh_tokens` | `IssueRefreshToken` / `ValidateRefreshToken` / `RotateRefreshToken` / `RevokeRefreshToken` | `id = HMAC(token)`；轮换事务内消费旧 token（首次 `consumed_at` 不移动）并签发同 user/client/grant/data 的新 token，可覆盖新 `expires_at`；180s grace 内重试允许，超 grace 触发 family 撤销并返回 `ErrOAuthRefreshTokenReused`（`IsOAuthRefreshTokenActive` 校验口径） |
+| `oidc_grants` | `UpsertGrant` / `GetGrant` / `ListGrants` / `RevokeGrant` | grant id 随机 `lob_gr_`（非秘密）；`ON CONFLICT (id) ... WHERE user_id/client_id` 冲突返回 `ErrDataConflict` 不覆盖他人行；列表 `created_at DESC, id DESC`；`RevokeGrant` 事务删 grant + 依赖 artifacts（含未绑定 pending device codes） |
+| `oidc_consents` | `GrantConsent` / `GetConsent` / `ListConsents` / `RevokeConsent` | `(user_id, client_id)` upsert，更新 scopes/expires_at/updated_at，保留 `created_at`/`accessed_at`；scopes 用 `text[]` 并以 `array_to_json` 读出；按 `created_at DESC, client_id ASC` 列表 |
+| `oidc_interactions` | `CreateInteraction` / `GetInteraction` / `UpdateInteraction` / `DeleteInteraction` | 无 user/client 列：隔离依赖不可猜 capability（`id = HMAC(interaction_id)`）；过期 Get 返回 NotFound；Create 仅一次返回明文 id |
+| `oidc_sessions` | `CreateOAuthSession` / `GetOAuthSession` / `UpdateOAuthSession` / `ListOAuthSessions` / `DeleteOAuthSession` | `id = HMAC(session_id)` 且固定 `user_id = actor`；文件无 workspace/client 列，按用户隔离；过期 Get NotFound，列表包含过期行（带 expires_at） |
+| `oidc_device_codes` | `CreateDeviceCode` / `PollDeviceCode` / `ApproveDeviceCode` / `DenyDeviceCode` / `ConsumeDeviceCode` | `id = HMAC(device_code)`，`user_code = HMAC(user_code)`（`user_code` 列不存明文）；pending=`user_id NULL`；approve 绑定 actor；deny=`consumed_at` + user NULL；consume 仅批准且未过期且 user 匹配，重放触发 grant 撤销并返回 `ErrOAuthDeviceCodeReused`；状态由 `core.DeriveOAuthDeviceCodeStatus` 推导 |
+
+### 10.1 哈希与 scope 安全边界
+
+- 代码/令牌/设备码/用户码/interaction/session capability 仅存 **HMAC-SHA-256 lowercase hex**（`id`/`user_code` 列，64 字符），使用 `HashSecrets` 或环境 `KEY_VAULTS_SECRET`/`KEY_VAULTS_FALLBACK_SECRET`（复用 `api_key_hash.go` 规则）；查询按 active/fallback 候选哈希（支持密钥轮换）；明文只在 Create/Issue/Rotate/DeviceCreate 返回，读/校验/轮询/消费/审批响应和错误均不含明文；DB `data` jsonb 也只存调用方 payload。
+- `OAuthServerStoreOptions{UserID, WorkspaceID}` 来自 actor；store 要求非空 UserID。客户端 scope：personal 要求 `workspace_id IS NULL AND (user_id = actor OR is_first_party = true)`；workspace 要求 `workspace_id = actor workspace`；禁用 (`enabled IS FALSE`) → `ErrOAuthClientDisabled`；confidential client (`token_endpoint_auth_method LIKE 'client_secret%'`) 未签发 secret → `ErrOAuthClientUnavailable`。写/发放/交互/设备审批要求“可用 client”，校验/撤销/列表过滤要求“in-scope client”（忽略 disabled）。
+- 所有 artifact 查询额外带 `EXISTS (SELECT 1 FROM oidc_clients c WHERE c.id = client_id AND <scope>)` 且 `user_id = actor`；跨 client/user/workspace 返回 NotFound（`ErrOAuthArtifactNotFound` / `ErrOAuthClientUnavailable`），不消费/不修改；consents/grants 同样受 client scope 限制；sessions 固定 user；interactions 仅 capability 隔离（schema 无 user 列）。
+
+### 10.2 事务、时序与错误
+
+- 消费授权码、轮换 refresh token、撤销 grant、approve/deny/consume device code 均使用 `BeginTx` + `SELECT ... FOR UPDATE`；授权码/refresh/device 重放触发的 grant artifact 删除在消费事务内提交，原子生效。
+- `expires_at <= now` 视为过期（精确边界测试）；refresh token grace 边界 `now == consumed_at+180s` 仍有效，`+1ns` 失效并触发 reuse。
+- `StoreDataError` 仅带 operation/kind/SQLSTATE/constraint；新增 sentinels：`ErrOAuthClientUnavailable`、`ErrOAuthClientDisabled`、`ErrOAuthArtifactNotFound`、`ErrOAuthArtifactExpired`、`ErrOAuthCodeReused`、`ErrOAuthRefreshTokenReused`、`ErrOAuthDeviceCodeNotApproved/Denied/AlreadyApproved/Reused`；不携带 SQL、token、secret、payload。
+- 缺口/差异：不实现 JWT 签名/密钥轮换、授权/令牌/设备 HTTP 端点、PKCE/动态注册；baseline adapter 的 180s refresh grace 仅保留“可重试/校验有效”语义，但 store 不存 successor 明文（轮换重试会签发新 token 而非返回同一明文）；interactions/sessions 无 workspace 列故不做 workspace 过滤；无过期数据清理 RPC（仅在读/消费时过期检查）。
+
+### 10.3 真实 PG 测试
+
+`main_test.go` 临时库 `lobe_native_identity_store_*`（迁移全部 Goose，结束 DROP + 残留检查，不触碰 `lobechat_test_hl`）：
+
+- `oauth_server_store_test.go`：授权码/access token 生命周期与 hash 落库、过期/重放/跨 client/user；refresh 轮换、grace 精确边界、重用撤销、fallback hash；grants/consents upsert/冲突/级联/workspace 与 first-party client scope；interactions/sessions/device 全生命周期（poll 状态、approve/deny/consume/expiry/reuse）、跨用户/client/workspace；nil DB 与参数校验。运行 `go test -p 1 -count=1 ./internal/domain/identity/store`。

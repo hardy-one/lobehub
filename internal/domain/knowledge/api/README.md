@@ -48,6 +48,9 @@ Layer 3 的 PostgreSQL store `internal/domain/knowledge/store`（`NewKnowledgeBa
 | `document_write_handler_internal_test.go` | 包内单元/fake 测试：5 个写/删除 RPC 的 actor 缺失/匿名、请求校验（内容/editorData 长度、visibility、saveSource、Timestamp、id 空值）、请求→`app` input 映射（含 `parent_id` 三态、metadata presence）、响应映射、创建后 `FindByIDFull` 回读、`mapAppError` 错误码矩阵与脱敏 |
 | `document_write_handler_test.go` | 无 DB Connect 端到端测试：5 个写/删除 RPC 的 actor 缺失/匿名 → `Unauthenticated`，以及参数校验 → `InvalidArgument` |
 | `knowledge_base_pg_test.go`、`main_test.go` | 真实 PostgreSQL 17 集成测试（唯一临时库 + 全量 Goose 迁移，结束 `DROP DATABASE ... WITH (FORCE)` 且校验无残留）：8 个 KnowledgeBase RPC 生命周期、personal/workspace 作用域隔离、不可见资源 `NotFound`、workspace 文件/文档关联、DeleteAll 作用域与专用库保护 |
+| `knowledge_base_ops_handler.go` | LOBE-770：`KnowledgeBaseOpsService` 8 个 RPC（`SetKnowledgeBaseVisibility`、`PublishKnowledgeBaseToWorkspace`、`TransferKnowledgeBase`、`CopyKnowledgeBaseToWorkspace`、`ReorderKnowledgeItems`、`RepairKnowledgeTree`、`GetKnowledgeTreeHealth`、`GetAgentSpaces`）；与 `KnowledgeBaseHandler` 共用 store/权限适配器，经 `OpsHandler`/`MountOps` 挂载 |
+| `knowledge_base_ops_handler_test.go`、`knowledge_base_ops_handler_internal_test.go`、`knowledge_base_ops_pg_test.go` | LOBE-770：新 RPC 的 actor/参数/错误脱敏单测、fake store 映射测试与真实 PG 权限/可见性/转移/复制/重排/修复/agentSpaces 集成测试 |
+| `proto/lobehub/v1/knowledge/knowledge_base_ops.proto` | `KnowledgeBaseOpsService` 独立契约；`knowledge.proto` 追加 `KnowledgeBase.member_restricted` / `permission_manageable`（17/18）字段 |
 | `document_handler_pg_test.go` | 真实 PG 集成测试：`GetDocument` 全字段（content/editorData/pages/metadata）与 scope 隔离；历史列表/head/游标分页/30 天窗口/compare；跨用户与跨 workspace 不可见、空列表、软删与 agentShare provenance 隐藏 |
 | `document_query_pg_test.go` | 真实 PG 集成测试（经 ConnectRPC client + 生产 handler）：`QueryDocuments` personal/workspace 成功、fileTypes/sourceTypes/creator/standaloneOnly 过滤、title/createdAt/updatedAt 排序、current/pageSize 分页与 total、空结果与跨 scope 隔离；`GetFolderBreadcrumb` 嵌套链、slug/id 解析、filename/id 回退、不可见父截断、缺失/软删/跨 scope `NotFound`；`SaveDocumentHistory` personal/workspace 写入、diff 节点归一、manual 重复建新版本、autosave 桶合并、五种 source、跨 scope/软删/缺失 `NotFound`；`SnapshotPageVersion` personal owner / workspace owner·member·viewer / general view 拒绝 / collaborator edit 允许 / 私有与跨 scope、不写 history；actor 缺失与参数校验 |
 | `document_write_pg_test.go` | 真实 PG 集成测试（经生成的 ConnectRPC client 与生产 handler）：创建/批量创建/更新/删除/批量删除的 personal 与 workspace 成功路径、slug 父解析、非法父/环/非法 editorData 写前零写入、受限知识库/跨 scope/他人 private 拒绝、字符统计（UTF-16 与行数）、history/save_source 字段、批量部分失败语义、权限行清理、actor 缺失与参数错误 |
@@ -627,28 +630,29 @@ CGO_ENABLED=0 go build ./...
 4. **其余 Document 基线能力不在范围**：`parseDocument`、`parseFileContent`、
    文档锁（acquire/get/release）、文档分享 / transfer / visibility 切换仍未暴露 RPC；
    Domain 写入自身的差异见第 16–22 条。
-5. **未暴露的基线 KnowledgeBase procedures**：`setKnowledgeBaseVisibility`、
-   `publishKnowledgeBaseToWorkspace`、`transferKnowledgeBase`、
-   `copyKnowledgeBaseToWorkspace`、`reorderKnowledgeItems`、`repairKnowledgeTree`、
-   `getAgentSpaces`。对应 store 能力（`setVisibility` / `transferTo` /
-   `copyToWorkspace` / `reorderItems` / `reRootUnreachableDocuments` / agentSpaces）
-   尚未实现，故不在本任务新增 RPC。
-6. **KnowledgeBase 权限与资源可见性**：基线 `assertKnowledgeBaseBrowsable`、
-   `filterRestrictedKnowledgeBases`、`getUseLevelKnowledgeBaseIds`、
+5. **KnowledgeBase 高级 procedures（LOBE-770 已补齐，见 §12）**：
+   `setKnowledgeBaseVisibility`、`publishKnowledgeBaseToWorkspace`、
+   `transferKnowledgeBase`、`copyKnowledgeBaseToWorkspace`、`reorderKnowledgeItems`、
+   `repairKnowledgeTree`、`getKnowledgeTreeHealth`、`getAgentSpaces` 已通过独立
+   `KnowledgeBaseOpsService` 暴露，store 能力（`SetVisibility` / `TransferTo` /
+   `CopyToWorkspace` / `ReorderItems` / `InspectDocumentTree` /
+   `ReRootUnreachableDocuments` / `AgentSpaces`）已实现；剩余差异见 §12.5。
+6. **KnowledgeBase 权限与资源可见性（LOBE-770 已补齐，见 §12）**：
+   `AssertKnowledgeBaseBrowsable`、`filterRestrictedKnowledgeBases`
+   （`RestrictedKnowledgeBaseIDs`）、`getUseLevelKnowledgeBaseIds`、
    `getWorkspaceScopedPermissionMatches`、`withScopedPermission`（RBAC
-   `knowledge_base:create/update/delete`）、`assertKnowledgeItemsAccessible` 均未在
-   handler 实现；列表不返回 `memberRestricted` / `permissionManageable`。当前仅按
-   store 的 user/workspace/visibility 作用域隔离。`DeleteKnowledgeBase` 的
-   agent/project 专用库守卫已保留，但无 permission resource 过滤。
+   `knowledge_base:create/update/delete` 的 `:all`/`:owner`）、
+   `assertKnowledgeItemsAccessible` 已在 handler 接入；列表返回
+   `member_restricted` / `permission_manageable`。剩余差异见 §12.5。
 7. **KnowledgeBase 文件对象存储清理**：基线 `removeKnowledgeBase` /
    `removeAllKnowledgeBases` 使用 `deleteWithFiles` 并调用 `FileService.deleteFiles`
    删除 exclusive 文件；本层 `DeleteAllKnowledgeBases` 逐个调用 `Delete`，只执行数据库
    删除（`knowledge_base_files` 级联、`documents.knowledge_base_id` 置 NULL），不删除
    `files` 行或对象存储文件。
 8. **DeleteAll 与基线的剩余差异**：`DeleteAllKnowledgeBases` 先 `store.Query`（与基线
-   `query()` 一致，套 `isUserKnowledgeBase()` 排除 `agent` / `project` 专用库）再顺序
-   逐个 `store.Delete`。未实现的仅是后续的 `filterRestrictedKnowledgeBases` 与
-   `deleteWithFiles` 文件对象清理（见第 6、7 条）；restricted 库暂不会被跳过。
+   `query()` 一致，套 `isUserKnowledgeBase()` 排除 `agent` / `project` 专用库）并按
+   LOBE-770 的 `RestrictedKnowledgeBaseIDs` 跳过受限库，再顺序逐个 `store.Delete`。
+   未实现的仅是 `deleteWithFiles` 文件对象清理（见第 7 条）。
 9. **KnowledgeBase Update 无法表达 `null` 清空**：基线 `updatableKnowledgeBaseFields` 中
    `avatar` / `cover` / `description` 为 `nullish()`，`null` 会写 SQL NULL；proto3
    `optional string` 只能区分「未设置」与「设置为某字符串」，无法表达显式 `null`。当前
@@ -1042,7 +1046,6 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
    分片列表由对象存储 `ListParts` 校验；`CompleteUpload` 支持可选客户端 parts 但以服务端列表为准。
 
-
 ## 11. Document social services（LOBE-769，独立 `document_social.proto`）
 
 新增 `proto/lobehub/v1/knowledge/document_social.proto`（`package lobehub.v1.knowledge`，不改
@@ -1121,3 +1124,161 @@ social 错误在 `errors.go` 扩展：评论/父评论/share 缺失 → `NotFoun
 - 文件 share 公共视图不返回 `ShareID`（调用方已持有 token）；文档 share 公共视图无 share id 字段。
 - 创建 share 目标已存在但不在 caller ownership 时返回冲突（基线 model 可能返回 null）；个人/workspace
   作用域隔离比基线 model 的宽松 workspace 读取更严格地要求资源 live 且排除 `agentShare` provenance。
+## 12. KnowledgeBaseOpsService（LOBE-770，独立 `knowledge_base_ops.proto`）
+
+本任务补齐 knowledge 域的 KnowledgeBase 高级生命周期操作与 scoped 权限缺口。
+新增独立 `proto/lobehub/v1/knowledge/knowledge_base_ops.proto`（`package
+lobehub.v1.knowledge`，服务 `KnowledgeBaseOpsService`，8 个 unary RPC），并在既有
+`knowledge.proto` 的 `KnowledgeBase` 消息追加两个可选字段
+`member_restricted = 17` / `permission_manageable = 18`（追加字段，不改既有语义）。
+生成物覆盖 Go（`knowledge_base_ops*.go` / `knowledgev1connect/knowledge_base_ops.connect.go`）、
+Rust（同一 package 的 `lobehub.v1.knowledge.rs` / `.tonic.rs`）与 TS
+（`knowledge_base_ops_pb.ts` / `knowledge_base_ops_connect.ts`）。
+`make gen && make gen-check` 零差异。
+
+### 12.1 文件与职责
+
+| 文件 | 职责 |
+| --- | --- |
+| `proto/lobehub/v1/knowledge/knowledge_base_ops.proto` | `KnowledgeBaseOpsService` 8 RPC + 请求/响应/枚举（`ReorderPosition`、`KnowledgeItemSorter`、`SortDirection`） |
+| `proto/lobehub/v1/knowledge/knowledge.proto` | `KnowledgeBase` 追加 `member_restricted` / `permission_manageable`（17/18） |
+| `../store/knowledge_base_ops.go` | `KnowledgeBaseStore.SetVisibility` / `TransferTo` / `CopyToWorkspace`：事务内转移/复制图、名称去重、linked files/documents 同步与 FTS outbox |
+| `../store/knowledge_items_reorder.go` | `KnowledgeBaseStore.ReorderItems`：文件/文档 UNION 同级查询、natural sort、folder/file 分组与边界移动、`sortOrder` 批量回写 |
+| `../store/knowledge_tree_health.go` | `InspectDocumentTree` / `ReRootUnreachableDocuments`：递归 CTE（512 深度上限）、环/孤儿识别、mirror file parent 清理 |
+| `../store/agent_spaces.go` | `AgentSpaces`：`agents_knowledge_bases` + `knowledge_bases(type='agent')` + `settings.owner.id` join，按 `agents.updated_at DESC` |
+| `../wiring/knowledge_base_access.go` | 新增 `AssertWorkspaceScopedPermission`、`WorkspaceScopedPermissionMatches`、`HasWorkspaceScopedPermission`、`IsWorkspaceOwner`、`UseLevelKnowledgeBaseIDs`；复用既有 `AssertKnowledgeBaseBrowsable` / `RestrictedKnowledgeBaseIDs` / `AssertContentsNotInRestrictedKnowledgeBase` |
+| `access_guards.go` | handler 侧权限门：`assertKnowledgeBaseBrowsable`、`assertScopedPermission`、`workspaceScopedPermissionMatches`、`useLevelKnowledgeBaseIDSet`、`isWorkspaceOwner`、`assertWorkspaceRowManageable`、`hasWorkspaceScopedPermission`、`assertKnowledgeItemsAccessible` |
+| `knowledge_base_handler.go` | 既有 8 个 KnowledgeBase RPC 接入 scoped RBAC、browsable 守卫、受限库过滤与列表权限字段；新增 `OpsHandler` / `MountOps` |
+| `knowledge_base_ops_handler.go` | `KnowledgeBaseOpsService` 实现（与 `KnowledgeBaseHandler` 共用 db/store/权限适配器） |
+| `knowledge_base_ops_handler_test.go` | 无 DB：8 个新 RPC 缺失/匿名 actor → `Unauthenticated`；参数校验 → `InvalidArgument`；nil DB → 固定 `Internal "internal error"` |
+| `knowledge_base_ops_handler_internal_test.go` | 包内 fake store：可见性/发布、转移/复制、重排枚举/分页参数、树健康/孤儿 parent、agentSpaces 字段映射与 creator/dedicated 拒绝 |
+| `knowledge_base_ops_pg_test.go` | 真实 PG 17：列表权限字段/受限库过滤、Get/Update/Add/Remove 的 scoped RBAC、SetVisibility/Publish、Transfer/Copy、Reorder、Tree Health/Repair、AgentSpaces、DeleteAll 跳过受限库 |
+
+### 12.2 RPC ↔ 基线映射
+
+| Proto RPC | 基线 procedure / 模型 / repo | 本层实现 | 请求 → 响应 |
+| --- | --- | --- | --- |
+| `SetKnowledgeBaseVisibility` | `setKnowledgeBaseVisibility` → `KnowledgeBaseModel.setVisibility` | `handler`（workspace + creator + scoped `knowledge_base:update`）→ `KnowledgeBaseStore.SetVisibility` | `{id, visibility}` → `{success}`；personal 拒绝为 `InvalidArgument`；非 creator 为 `PermissionDenied` |
+| `PublishKnowledgeBaseToWorkspace` | `publishKnowledgeBaseToWorkspace` → `publishToWorkspace` → `setVisibility(id, 'public')` | `handler`（workspace + creator + scoped `knowledge_base:update`）→ `KnowledgeBaseStore.SetVisibility(id, "public")` | `{id}` → `{success}` |
+| `TransferKnowledgeBase` | `transferKnowledgeBase` → `KnowledgeBaseModel.transferTo` + `ResourcePermissionModel.removeAll` / `setAccessLevel` | `handler`（同 workspace 拒绝、dedicated 拒绝、row 可管理、非 owner 外链检查、目标 workspace `knowledge_base:create`）→ `KnowledgeBaseStore.TransferTo` → `wiring.ResourcePermissionRemover/Writer` | `{id, target_workspace_id?, target_visibility?}` → `{id}` |
+| `CopyKnowledgeBaseToWorkspace` | `copyKnowledgeBaseToWorkspace` → `KnowledgeBaseModel.copyToWorkspace` | `handler`（row 可管理、目标 workspace `knowledge_base:create`）→ `KnowledgeBaseStore.CopyToWorkspace` | `{id, target_workspace_id?, target_visibility?}` → `{id}`（新 KB id） |
+| `ReorderKnowledgeItems` | `reorderKnowledgeItems` → `KnowledgeRepo.reorderItems` | `handler`（scoped `knowledge_base:update`、browsable、`assertKnowledgeItemsAccessible`）→ `KnowledgeBaseStore.ReorderItems` | `{knowledge_base_id, drag_ids[], target_id, position, parent_id?, sorter?, sort_type?}` → `{success}` |
+| `RepairKnowledgeTree` | `repairKnowledgeTree` → `KnowledgeRepo.reRootUnreachableDocuments` | `handler`（scoped `knowledge_base:update`、browsable）→ `KnowledgeBaseStore.ReRootUnreachableDocuments` | `{knowledge_base_id}` → `{repaired}` |
+| `GetKnowledgeTreeHealth` | `knowledge.getKnowledgeTreeHealth` → `KnowledgeRepo.inspectDocumentTree` | `handler`（FindByID + browsable）→ `KnowledgeBaseStore.InspectDocumentTree` | `{knowledge_base_id}` → `{cycle[], orphan[], unreachable}` |
+| `GetAgentSpaces` | `getAgentSpaces` → `AgentSpaceRepository.list` + `filterRestrictedKnowledgeBases` | `handler`（workspace 成员校验 + 受限库过滤）→ `KnowledgeBaseStore.AgentSpaces` | `{}` → `{spaces[]{id, agent_id, title?, avatar?, description?, background_color?}}` |
+
+### 12.3 既有 8 个 KnowledgeBase RPC 的权限变更
+
+| RPC | scoped RBAC | 资源可见性 / 过滤 | 响应变化 |
+| --- | --- | --- | --- |
+| `CreateKnowledgeBase` | `knowledge_base:create`（workspace） | 沿用 store scope | 无 |
+| `GetKnowledgeBase` | — | store scope + `assertKnowledgeBaseBrowsable`（受限库/非成员 → `PermissionDenied`，缺失/跨 scope → `NotFound`） | 无 |
+| `ListKnowledgeBases` | — | workspace 要求 active 成员；`RestrictedKnowledgeBaseIDs` 过滤受限库 | workspace：`member_restricted`（`UseLevelKnowledgeBaseIDs` 命中）、`permission_manageable`（caller 为 creator 或持有 `knowledge_base:update:all`）；personal 不设置 |
+| `UpdateKnowledgeBase` | `knowledge_base:update` | store scope + `assertKnowledgeBaseBrowsable` | 无 |
+| `DeleteKnowledgeBase` | `knowledge_base:delete` | dedicated（agent/project）拒绝 + `assertKnowledgeBaseBrowsable` | 无 |
+| `DeleteAllKnowledgeBases` | `knowledge_base:delete` | 过滤 `RestrictedKnowledgeBaseIDs` 后再删除 | 无 |
+| `AddFilesToKnowledgeBase` | `knowledge_base:update` | `assertKnowledgeBaseBrowsable` + `assertKnowledgeItemsAccessible`（scope + 受限库内容守卫） | 无 |
+| `RemoveFilesFromKnowledgeBase` | `knowledge_base:update` | `assertKnowledgeBaseBrowsable` + `assertKnowledgeItemsAccessible` | 无 |
+
+权限语义与基线一致：
+
+- `withScopedPermission(action)`：workspace 下要求 active member 且持有
+  `action:all` 或 `action:owner`（内置角色矩阵 + active/未过期全局 RBAC grant）；personal
+  作用域为 no-op。失败返回 `PermissionDenied "You do not have permission to perform this
+  action"`。
+- `assertKnowledgeBaseBrowsable`：复用 753 的 identity evaluator；workspace 下要求
+  active 成员、`knowledge_base:read:*`、非 private（或 creator）、general access /
+  collaborator `edit`（KB 的 browse 需要 `edit`），失败消息为
+  `"You do not have permission to view this resource"`；缺失/跨 workspace 返回
+  `NotFound "Resource not found"`（经 `mapAppError` 映射）。
+- 受限知识库（workspace-wide `use` 行且 KB `public`）在列表中对普通成员隐藏；creator、
+  `knowledge_base:update:all` 管理员与 `edit` collaborator 可见；`memberRestricted`
+  仅由 `UseLevelKnowledgeBaseIDs` 决定，`permissionManageable` 由 creator 或
+  `knowledge_base:update:all` 决定。
+- `assertKnowledgeItemsAccessible` 先去重并分别用 scoped `DocumentStore.FindByIDs` /
+  `FileStore.FindByIDs` 校验每个 `docs_*` / file id 可访问，再执行受限 KB 内容守卫
+  （文件消息 `"Only knowledge base managers can view this file"`，文档消息
+  `"Only knowledge base managers can view this document"`）。
+- 转移/复制的行级管理：workspace owner 可管理任意行，其他成员只能管理自己创建的行；
+  非 owner 成员不能转移含有他人 linked rows 的 KB；目标 workspace 必须具备
+  `knowledge_base:create`。
+
+### 12.4 真实 PG 测试矩阵
+
+`knowledge_base_ops_pg_test.go` 复用 API harness 的临时库
+`lobe_native_knowledge_api_<pid>_<token>_main`（全量 Goose 迁移、结束 `DROP ... WITH
+  (FORCE)` 并校验无残留）：
+
+- **列表字段与受限库过滤**：owner 看到受限库（`memberRestricted=true`,
+  `permissionManageable=true`）、普通成员看不到受限库、collaborator `edit` 可见但
+  `permissionManageable=false`、viewer 全部 `permissionManageable=false`；
+  `GetKnowledgeBase` 的 creator/collaborator/member/viewer/跨 workspace 矩阵；
+  `UpdateKnowledgeBase` 的 scoped RBAC 与 browse 拒绝；`Add/RemoveFiles` 的 scope、
+  缺失资源与受限库内容拒绝；`SetVisibility/Publish` 的 workspace/creator/scoped 校验与
+  creator linked files/documents 同步。
+- **Transfer / Copy**：workspace→workspace（重名 ` (1)`、visibility 覆盖、关联
+  files/documents/links 迁移、源 workspace 权限清理、目标 workspace 默认 `edit`
+  权限行）、同 workspace 拒绝、viewer 拒绝、非 owner 成员拒绝、非 owner 含他人文件拒绝、
+  目标 workspace 无写权限拒绝、dedicated agent KB 拒绝、跨 workspace `NotFound`、
+  copy 到 personal / target workspace（复制图、`duplicatedFrom`、file/parent 重映射、
+  权限拒绝）。
+- **Reorder**：`custom` 同级排序 + `sortOrder = (index+1)*1000` 回写；folder/file
+  分组与边界移动；未知 target 静默成功；restricted KB 内容 `PermissionDenied`；
+  viewer 无 scoped 权限；跨 workspace `NotFound`；参数校验；`updated_at` 不因重排变化。
+- **Tree Health / Repair**：环（自环 + 两节点环）、孤儿（parent 在另一个库）、
+  子节点计数、修复后 `repaired`/健康归零、孤儿 mirror file parent 清理、trashed/他人
+  文档不受影响、browsable/scoped/跨 workspace 拒绝。
+- **AgentSpaces**：public/private agent 与 space 的 workspace 可见性、trashed agent
+  排除、受限 space 对普通成员过滤（creator/管理员保留）、跨 workspace 空列表。
+- **DeleteAll**：workspace-wide `use` 受限库被跳过、其余可见库删除。
+
+`internal/domain/knowledge/store/knowledge_base_ops_test.go` 额外覆盖 store 级成功/越权/
+跨 scope 矩阵及故障触发器下的事务回滚：`SetVisibility`（creator 内容同步、幂等重建、
+FTS outbox、非 creator/跨 workspace 不生效）、`TransferTo`（名称去重、ownership 全图、
+personal 保留 visibility、文档/文件/链接/outbox 回滚）、`CopyToWorkspace`（父/文件/父
+文档重映射、`duplicatedFrom`、个人目标默认 visibility、全图回滚）、`ReorderItems`
+（custom + name + 边界、跨 workspace、回滚、`updated_at` 不变）、`InspectDocumentTree`
+/ `ReRootUnreachableDocuments`（环/孤儿/`filed_elsewhere`/trashed/他人隔离）、
+`AgentSpaces`（排序、scope、trashed）。
+
+`internal/domain/knowledge/wiring/knowledge_base_permission_integration_test.go` 覆盖
+`WorkspaceScopedPermissionMatches` / `AssertWorkspaceScopedPermission`（owner/admin/
+member/viewer/removed/non-member/personal + 全局 RBAC grant 生效/过期）、
+`HasWorkspaceScopedPermission`（目标 workspace 成员/非成员/viewer）、`IsWorkspaceOwner`
+与 `UseLevelKnowledgeBaseIDs`（public/private/workspace-wide vs collaborator/other ws）。
+
+### 12.5 已知差异 / 缺口
+
+1. **`acceptKnowledgeBase` 不在冻结基线中**：基线 `/home/hardy/Workspace/LobeHub/lobehub`
+   不存在该 procedure/方法；本任务按基线实际存在的 `assertKnowledgeBaseBrowsable`、
+   `filterRestrictedKnowledgeBases`、`getUseLevelKnowledgeBaseIds`、
+   `getWorkspaceScopedPermissionMatches`、`withScopedPermission`、
+   `assertKnowledgeItemsAccessible` 补齐 scoped 守卫与过滤。
+2. **`enableAgentKnowledgeSpace` 特性开关**：native 尚无 runtime-config feature flag
+   服务；`GetAgentSpaces` 等价于基线开关开启分支（始终查询并按受限库过滤）。需要关闭时
+   可在后续装配层增加 handler option。
+3. **存储配额检查未实现**：基线 `transferKnowledgeBase` / `copyKnowledgeBaseToWorkspace`
+   在写入前调用 `businessFileTransferStorageCheck`（目标用户/workspace 配额）；native
+   没有 billing/配额子系统，本层未调用，其余顺序与拒绝语义一致。
+4. **`deleteWithFiles` 文件对象清理仍未实现**：`DeleteKnowledgeBase` /
+   `DeleteAllKnowledgeBases` 只做数据库删除（`knowledge_base_files` 级联、
+   `documents.knowledge_base_id` 置 NULL），不删除 `files` 行或对象存储对象（沿用 §6
+   第 7 条）；`DeleteAllKnowledgeBases` 现已过滤受限库。
+5. **`GetKnowledgeTreeHealth` 缺失/不可见错误差异**：基线在 personal 模式跳过
+   `findById` 直接返回空树；本层先做 scoped `FindByID`（跨用户/跨 workspace →
+   `NotFound`），再 `assertKnowledgeBaseBrowsable`（同 workspace 他人 private 也因
+   store scope 返回 `NotFound`，而非基线的 `Forbidden`）。
+6. **`ListKnowledgeBases` / `GetAgentSpaces` 增加 active membership 校验**：workspace 下
+   handler 调用 `requireWorkspaceMember`；基线依赖 `wsCompatProcedure` / cloud workspace
+   auth 中间件在 procedure 前完成同等校验。
+7. **`CopyToWorkspace` 复制软删文档**：与基线 `copyToWorkspace` 一样按
+   `knowledge_base_id`/`file_id` 选出全部 `documents` 行（不筛 `is_deleted`）；如目标
+   需要排除软删行应作为后续行为收紧。
+8. **重排同级查询的实现方式**：`ReorderItems` 在 Go 侧完成 natural name key 排序（与基线
+   `naturalNameKey` 同编码：数字 run 去前导零、20 位补零、超长 fallback、`\x01` 后缀、
+   `COLLATE "C"` 字节序），排序键读取与 `KnowledgeRepo.query` 的 file/document UNION
+   一致；不计算 chunk/embedding 状态（重排不需要）。`KnowledgeItemSorter` 与
+   `SortDirection` 在 proto 中用 optional 枚举表达，未设置时等价于基线 `custom` / `asc`。
+9. **`TransferTo` / `CopyToWorkspace` 目标 workspace 存在性**：目标 workspace 不存在时
+   由 PostgreSQL 外键/约束失败映射为固定 `Internal`，与其它未校验 FK 的写路径一致。
+10. **知识库可见性审计/事件**：基线 router 未发布 resource event；本层同样未发布。

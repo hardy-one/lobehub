@@ -20,12 +20,28 @@ const (
 	messageKnowledgeBaseForbidden      = "You do not have permission to view this resource"
 	messageRestrictedKnowledgeBaseFile = "Only knowledge base managers can view this file"
 	messageRestrictedKnowledgeBaseDoc  = "Only knowledge base managers can view this document"
+	messageScopedPermissionForbidden   = "You do not have permission to perform this action"
 
 	// knowledgeBaseUpdateAllPermissionCode is the workspace-scoped permission
 	// code checked by getWorkspaceScopedPermissionMatches(KNOWLEDGE_BASE_UPDATE)
 	// in apps/server/src/services/knowledgeBaseAccess/index.ts:116-121.
 	knowledgeBaseUpdateAllPermissionCode = "knowledge_base:update:all"
 )
+
+// useLevelKnowledgeBaseIDsSQL mirrors getUseLevelKnowledgeBaseIds in
+// apps/server/src/services/knowledgeBaseAccess/index.ts:54-80: every public
+// knowledge base in the workspace carrying a workspace-wide (user_id IS NULL)
+// `use` resource-permission row. Caller-independent.
+const useLevelKnowledgeBaseIDsSQL = `
+SELECT DISTINCT rp.resource_id
+FROM resource_permissions AS rp
+INNER JOIN knowledge_bases AS kb ON kb.id = rp.resource_id
+WHERE rp.workspace_id = $1
+  AND rp.resource_type = 'knowledgeBase'
+  AND rp.user_id IS NULL
+  AND rp.access_level = 'use'
+  AND kb.visibility = 'public'
+`
 
 // restrictedKnowledgeBaseIDsSQL mirrors getRestrictedKnowledgeBaseIds in
 // apps/server/src/services/knowledgeBaseAccess/index.ts:95-146. Workspace-wide
@@ -218,6 +234,242 @@ func (a *KnowledgeBaseAccess) RestrictedKnowledgeBaseIDs(
 		return nil, nil
 	}
 	return restrictedKnowledgeBaseIDs(ctx, a.db, a.now, workspaceID, actor.UserID)
+}
+
+// WorkspaceScopedPermissionMatches mirrors getWorkspaceScopedPermissionMatches
+// for a workspace-scoped action base code (for example
+// "knowledge_base:update"): it resolves the caller's effective workspace
+// permission codes (built-in role matrix plus active, unexpired global grants)
+// and reports whether the `:all` / `:owner` scopes are held. Personal scope and
+// inactive memberships report (false, false, nil).
+func (a *KnowledgeBaseAccess) WorkspaceScopedPermissionMatches(
+	ctx context.Context,
+	actor app.Actor,
+	action string,
+) (bool, bool, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return false, false, err
+	}
+	if a == nil || a.db == nil {
+		return false, false, store.ErrNilDB
+	}
+	workspaceID := strings.TrimSpace(actor.WorkspaceID)
+	if workspaceID == "" || strings.TrimSpace(action) == "" {
+		return false, false, nil
+	}
+	codes, active, err := loadActiveWorkspacePermissionCodes(
+		ctx, a.db, workspaceID, actor.UserID, a.now,
+	)
+	if err != nil {
+		return false, false, err
+	}
+	if !active {
+		return false, false, nil
+	}
+	return containsPermissionCode(codes, action+":all"),
+		containsPermissionCode(codes, action+":owner"), nil
+}
+
+// AssertWorkspaceScopedPermission mirrors the `withScopedPermission(action)`
+// tRPC middleware: in workspace scope the active caller must hold either the
+// `:all` or `:owner` scope of the action's permission code. Personal scope
+// passes through, matching the baseline middleware behavior.
+func (a *KnowledgeBaseAccess) AssertWorkspaceScopedPermission(
+	ctx context.Context,
+	actor app.Actor,
+	action string,
+) error {
+	hasAll, hasOwner, err := a.WorkspaceScopedPermissionMatches(ctx, actor, action)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(actor.WorkspaceID) == "" {
+		return nil
+	}
+	if !hasAll && !hasOwner {
+		return app.NewForbiddenError(messageScopedPermissionForbidden)
+	}
+	return nil
+}
+
+// HasWorkspaceScopedPermission mirrors hasWorkspaceScopedPermission for an
+// arbitrary target workspace (used when transferring or copying a knowledge
+// base into a workspace other than the actor's current one). It resolves the
+// target membership and that workspace's effective permission codes without
+// requiring the caller to be scoped to the target workspace.
+func (a *KnowledgeBaseAccess) HasWorkspaceScopedPermission(
+	ctx context.Context,
+	userID string,
+	workspaceID string,
+	action string,
+) (bool, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if a == nil || a.db == nil {
+		return false, store.ErrNilDB
+	}
+	workspaceID = strings.TrimSpace(workspaceID)
+	userID = strings.TrimSpace(userID)
+	if workspaceID == "" || userID == "" || strings.TrimSpace(action) == "" {
+		return false, nil
+	}
+	codes, active, err := loadWorkspacePermissionCodesForUser(
+		ctx, a.db, workspaceID, userID, a.now,
+	)
+	if err != nil {
+		return false, err
+	}
+	if !active {
+		return false, nil
+	}
+	return containsPermissionCode(codes, action+":all") ||
+		containsPermissionCode(codes, action+":owner"), nil
+}
+
+// IsWorkspaceOwner reports whether userID is an active owner of workspaceID.
+// It mirrors the baseline ctx.workspaceRole === 'owner' check used by
+// assertWorkspaceRowManageable/isWorkspaceNonOwner.
+func (a *KnowledgeBaseAccess) IsWorkspaceOwner(
+	ctx context.Context,
+	userID string,
+	workspaceID string,
+) (bool, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if a == nil || a.db == nil {
+		return false, store.ErrNilDB
+	}
+	workspaceID = strings.TrimSpace(workspaceID)
+	userID = strings.TrimSpace(userID)
+	if workspaceID == "" || userID == "" {
+		return false, nil
+	}
+	var (
+		rawRole        string
+		primaryOwnerID string
+	)
+	err := a.db.QueryRowContext(ctx, activeMembershipSQL, workspaceID, userID).
+		Scan(&rawRole, &primaryOwnerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("knowledge/wiring: load workspace owner role: %w", err)
+	}
+	role := identity.NormalizeWorkspaceRole(rawRole, primaryOwnerID == userID)
+	return role == identity.WorkspaceRoleOwner, nil
+}
+
+// UseLevelKnowledgeBaseIDs mirrors getUseLevelKnowledgeBaseIds: all public
+// knowledge bases in workspaceID that carry a workspace-wide `use` row. The
+// result is caller-independent; listings use it to flag memberRestricted
+// libraries for managers.
+func (a *KnowledgeBaseAccess) UseLevelKnowledgeBaseIDs(
+	ctx context.Context,
+	workspaceID string,
+) ([]string, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if a == nil || a.db == nil {
+		return nil, store.ErrNilDB
+	}
+	workspaceID = strings.TrimSpace(workspaceID)
+	if workspaceID == "" {
+		return nil, nil
+	}
+	rows, err := a.db.QueryContext(ctx, useLevelKnowledgeBaseIDsSQL, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge/wiring: list use-level knowledge bases: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var result []string
+	for rows.Next() {
+		var id string
+		if scanErr := rows.Scan(&id); scanErr != nil {
+			return nil, fmt.Errorf("knowledge/wiring: scan use-level knowledge base: %w", scanErr)
+		}
+		result = append(result, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("knowledge/wiring: iterate use-level knowledge bases: %w", err)
+	}
+	return result, nil
+}
+
+func containsPermissionCode(codes []string, code string) bool {
+	for _, value := range codes {
+		if value == code {
+			return true
+		}
+	}
+	return false
+}
+
+// loadWorkspacePermissionCodesForUser resolves one user's effective permission
+// codes in an arbitrary workspace (membership role matrix unioned with active,
+// unexpired global RBAC grants) and reports whether the user is an active
+// member. It mirrors workspacePermission.resolveWorkspaceGrantedPermissions.
+func loadWorkspacePermissionCodesForUser(
+	ctx context.Context,
+	db *sql.DB,
+	workspaceID string,
+	userID string,
+	now func() time.Time,
+) ([]string, bool, error) {
+	var (
+		rawRole        string
+		primaryOwnerID string
+	)
+	err := db.QueryRowContext(ctx, activeMembershipSQL, workspaceID, userID).
+		Scan(&rawRole, &primaryOwnerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf(
+			"knowledge/wiring: load workspace membership for %q: %w", userID, err,
+		)
+	}
+	at := time.Now()
+	if now != nil {
+		at = now()
+	}
+	rows, err := db.QueryContext(ctx, globalPermissionCodesSQL, userID, at)
+	if err != nil {
+		return nil, false, fmt.Errorf(
+			"knowledge/wiring: load effective permission codes for %q: %w", userID, err,
+		)
+	}
+	defer func() { _ = rows.Close() }()
+	var grants []identity.PermissionGrant
+	for rows.Next() {
+		var code string
+		if scanErr := rows.Scan(&code); scanErr != nil {
+			return nil, false, fmt.Errorf(
+				"knowledge/wiring: scan effective permission code for %q: %w", userID, scanErr,
+			)
+		}
+		grants = append(grants, identity.PermissionGrant{
+			Code:             code,
+			RoleActive:       true,
+			PermissionActive: true,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, fmt.Errorf(
+			"knowledge/wiring: iterate effective permission codes for %q: %w", userID, err,
+		)
+	}
+	return identity.ResolveWorkspacePermissionCodes(
+		rawRole, primaryOwnerID == userID, grants, at,
+	), true, nil
 }
 
 func assertContentsNotInRestrictedKB(

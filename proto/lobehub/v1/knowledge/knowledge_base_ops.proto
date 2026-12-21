@@ -1,0 +1,203 @@
+syntax = "proto3";
+
+package lobehub.v1.knowledge;
+
+import "lobehub/v1/knowledge/knowledge.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowledge;knowledgev1";
+
+// KnowledgeBaseOpsService covers the knowledge-base lifecycle operations that
+// sit alongside KnowledgeService: workspace visibility, publish/transfer/copy,
+// tree reorder/repair and agent spaces. Every RPC derives its actor and
+// workspace scope exclusively from the verified kernel.ActorContext injected
+// by the edge authn layer. Request messages never carry a caller user id or
+// workspace id.
+service KnowledgeBaseOpsService {
+  // Flips a workspace knowledge base between private and public (creator
+  // only), reconciling creator-owned linked files and documents. Baseline
+  // setKnowledgeBaseVisibility.
+  rpc SetKnowledgeBaseVisibility(SetKnowledgeBaseVisibilityRequest) returns (SetKnowledgeBaseVisibilityResponse);
+
+  // Publishes a private workspace knowledge base to the workspace (creator
+  // only). Baseline publishKnowledgeBaseToWorkspace.
+  rpc PublishKnowledgeBaseToWorkspace(PublishKnowledgeBaseToWorkspaceRequest) returns (PublishKnowledgeBaseToWorkspaceResponse);
+
+  // Rehomes a knowledge base and its linked files/documents to another
+  // workspace or to personal scope. Baseline transferKnowledgeBase.
+  rpc TransferKnowledgeBase(TransferKnowledgeBaseRequest) returns (TransferKnowledgeBaseResponse);
+
+  // Copies a knowledge base, its linked files and its documents into a target
+  // workspace or personal scope. Baseline copyKnowledgeBaseToWorkspace.
+  rpc CopyKnowledgeBaseToWorkspace(CopyKnowledgeBaseToWorkspaceRequest) returns (CopyKnowledgeBaseToWorkspaceResponse);
+
+  // Persists a new sibling order for knowledge items in one library folder.
+  // Baseline reorderKnowledgeItems.
+  rpc ReorderKnowledgeItems(ReorderKnowledgeItemsRequest) returns (ReorderKnowledgeItemsResponse);
+
+  // Detaches unreachable orphan/cycle document tops in a library so its tree
+  // renders again. Baseline repairKnowledgeTree.
+  rpc RepairKnowledgeTree(RepairKnowledgeTreeRequest) returns (RepairKnowledgeTreeResponse);
+
+  // Reports unreachable orphan/cycle document tops in a library. Baseline
+  // getKnowledgeTreeHealth.
+  rpc GetKnowledgeTreeHealth(GetKnowledgeTreeHealthRequest) returns (GetKnowledgeTreeHealthResponse);
+
+  // Lists the dedicated knowledge-base spaces of agents visible to the caller.
+  // Baseline getAgentSpaces.
+  rpc GetAgentSpaces(GetAgentSpacesRequest) returns (GetAgentSpacesResponse);
+}
+
+message SetKnowledgeBaseVisibilityRequest {
+  // Knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+  // Target visibility; UNSPECIFIED is rejected.
+  KnowledgeBaseVisibility visibility = 2;
+}
+
+message SetKnowledgeBaseVisibilityResponse {
+  // True when the operation completed (baseline { success: true }).
+  bool success = 1;
+}
+
+message PublishKnowledgeBaseToWorkspaceRequest {
+  // Knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+}
+
+message PublishKnowledgeBaseToWorkspaceResponse {
+  // True when the operation completed (baseline { success: true }).
+  bool success = 1;
+}
+
+message TransferKnowledgeBaseRequest {
+  // Knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+  // Destination workspace; unset or blank transfers to personal scope
+  // (baseline targetWorkspaceId: null).
+  optional string target_workspace_id = 2;
+  // Visibility in the destination workspace; unset leaves the stored value
+  // unchanged (personal scope ignores visibility).
+  optional KnowledgeBaseVisibility target_visibility = 3;
+}
+
+message TransferKnowledgeBaseResponse {
+  // The transferred knowledge base id (baseline transferTo result).
+  string id = 1;
+}
+
+message CopyKnowledgeBaseToWorkspaceRequest {
+  // Source knowledge base id. Never carries user/workspace identity.
+  string id = 1;
+  // Destination workspace; unset or blank copies into personal scope
+  // (baseline targetWorkspaceId: null).
+  optional string target_workspace_id = 2;
+  // Visibility in the destination workspace; unset uses the schema default.
+  optional KnowledgeBaseVisibility target_visibility = 3;
+}
+
+message CopyKnowledgeBaseToWorkspaceResponse {
+  // The newly created knowledge base id.
+  string id = 1;
+}
+
+// ReorderPosition mirrors the baseline before/after enum.
+enum ReorderPosition {
+  REORDER_POSITION_UNSPECIFIED = 0;
+  REORDER_POSITION_BEFORE = 1;
+  REORDER_POSITION_AFTER = 2;
+}
+
+// KnowledgeItemSorter mirrors the baseline sorter enum of
+// reorderKnowledgeItems.
+enum KnowledgeItemSorter {
+  KNOWLEDGE_ITEM_SORTER_UNSPECIFIED = 0;
+  KNOWLEDGE_ITEM_SORTER_CUSTOM = 1;
+  KNOWLEDGE_ITEM_SORTER_NAME = 2;
+  KNOWLEDGE_ITEM_SORTER_CREATED_AT = 3;
+  KNOWLEDGE_ITEM_SORTER_SIZE = 4;
+  KNOWLEDGE_ITEM_SORTER_UPDATED_AT = 5;
+}
+
+// SortDirection mirrors the baseline asc/desc sort direction.
+enum SortDirection {
+  SORT_DIRECTION_UNSPECIFIED = 0;
+  SORT_DIRECTION_ASC = 1;
+  SORT_DIRECTION_DESC = 2;
+}
+
+message ReorderKnowledgeItemsRequest {
+  // Target knowledge base id. Never carries user/workspace identity.
+  string knowledge_base_id = 1;
+  // Item ids being moved (page ids or file ids), 1..10000 entries.
+  repeated string drag_ids = 2;
+  // Sibling the items are positioned relative to.
+  string target_id = 3;
+  // Whether the dragged items land before or after target_id.
+  ReorderPosition position = 4;
+  // Parent folder id; unset selects the library root (baseline parentId: null).
+  optional string parent_id = 5;
+  // Sibling ordering used to read the current list; unset uses custom.
+  optional KnowledgeItemSorter sorter = 6;
+  // Ordering direction; unset uses ascending for sorter custom.
+  optional SortDirection sort_type = 7;
+}
+
+message ReorderKnowledgeItemsResponse {
+  // Baseline result { success: boolean }.
+  bool success = 1;
+}
+
+message RepairKnowledgeTreeRequest {
+  // Target knowledge base id. Never carries user/workspace identity.
+  string knowledge_base_id = 1;
+}
+
+message RepairKnowledgeTreeResponse {
+  // Number of document tops detached to the library root.
+  int64 repaired = 1;
+}
+
+message GetKnowledgeTreeHealthRequest {
+  // Target knowledge base id. Never carries user/workspace identity.
+  string knowledge_base_id = 1;
+}
+
+// KnowledgeTreeHealthIssue is one unreachable document top: a cycle member or
+// an orphan whose parent belongs to another scope.
+message KnowledgeTreeHealthIssue {
+  string id = 1;
+  // Display name: title, filename, or id (baseline name fallback).
+  string name = 2;
+  // Missing parent id; only set for orphan rows.
+  optional string parent_id = 3;
+}
+
+message GetKnowledgeTreeHealthResponse {
+  // Document tops that only point at each other (one-row loops included).
+  repeated KnowledgeTreeHealthIssue cycle = 1;
+  // Document tops whose parent is not a member of this library.
+  repeated KnowledgeTreeHealthIssue orphan = 2;
+  // Every row the library root cannot reach, children of the tops included.
+  int64 unreachable = 3;
+}
+
+message GetAgentSpacesRequest {
+  // Empty marker; identity is derived from kernel.ActorContext.
+}
+
+// AgentKnowledgeSpace mirrors one item of AgentSpaceRepository.list.
+message AgentKnowledgeSpace {
+  // Dedicated knowledge base id.
+  string id = 1;
+  // Owning agent id.
+  string agent_id = 2;
+  optional string title = 3;
+  optional string avatar = 4;
+  optional string description = 5;
+  optional string background_color = 6;
+}
+
+message GetAgentSpacesResponse {
+  // Agent spaces ordered by agents.updated_at DESC.
+  repeated AgentKnowledgeSpace spaces = 1;
+}

@@ -2302,7 +2302,6 @@ priority 取最小与 dead-letter 复活沿用 `queue.EnqueueSQLTx` 的 upsert �
   分片 ETag/Size 由对象存储 `ListParts` 与 `Complete` 校验，数据库不持久化逐分片元数据；
 - `Complete` 对已存在 `files.file_hash` 仍只依赖 FK 约束，不自动写入 `global_files`。
 
-
 ## 13. Document social stores（LOBE-769）
 
 `document_comment_store.go`、`document_like_store.go`、`document_share_store.go`、
@@ -2381,3 +2380,83 @@ accessor 派生 URL，本层留给后续 S3/edge 装配）；文档 share 公共
 游标采用 RFC3339Nano|uuid（基线为 PG text 时间戳|id，均不透明）；create 冲突且已有 share 不在 caller
 ownership 内时返回 conflict sentinel（基线 model 可能返回 null）；评论 mention 仅从 `editorData` 的
 member mention 节点提取（不解析 markdown fallback）；通知/实时事件/评论活动投递不在本层。
+## 14. KnowledgeBase 高级生命周期操作（LOBE-770）
+
+新增 `knowledge_base_ops.go`、`knowledge_items_reorder.go`、`knowledge_tree_health.go`
+与 `agent_spaces.go`，全部落在 `KnowledgeBaseStore` 上，复用其 `UserID` /
+`WorkspaceID` 作用域（personal: `user_id = caller AND workspace_id IS NULL`；
+workspace: `workspace_id = ws AND (visibility IS NULL OR public OR (private/owner AND
+user_id = caller))`）与 `is_deleted IS NOT TRUE` 过滤。
+
+### 14.1 基线 file:line 映射
+
+| Store 方法 | 基线实现 | 语义 |
+| --- | --- | --- |
+| `SetVisibility(ctx, id, visibility)` | `packages/database/src/models/knowledgeBase.ts` `setVisibility` | 事务内 creator-only 翻转入库；仅当 visibility 变化时更新 KB 行与 `updated_at`；无论是否变化都把 creator 名下的 linked files（含 `updated_at`）与匹配 documents（`knowledge_base_id = id OR file_id IN linkedFileIds`，不改 `updated_at`）同步到目标 visibility；foreign-owned 行不动；返回 KB 行是否变化（基线 `returning` 行集） |
+| `TransferTo(ctx, id, targetWorkspaceID, targetUserID, targetVisibility)` | 同文件 `transferTo` + `resolveAvailableName` | 事务内：作用域内查 KB；目标作用域重名追加 ` (n)`；KB / `knowledge_base_files` / linked `files` / 匹配 `documents` 的 `user_id`、`workspace_id` 全部迁移；仅目标为 workspace 且给定 visibility 时覆盖；linked files 更新 `updated_at`、documents 不更新；返回原 id |
+| `CopyToWorkspace(ctx, id, targetWorkspaceID, targetUserID, targetVisibility)` | 同文件 `copyToWorkspace` + `resolveAvailableName` | 事务内：复制 KB（name/description/avatar/type/is_public/settings 原样；目标为 workspace 且有 visibility 时覆盖，否则 schema 默认 `public`）；按父子拓扑复制 documents（`client_id=null`、`file_id=null`、`metadata.duplicatedFrom`、父 id 重映射、`knowledge_base_id` 映射仅针对被复制的 KB）；复制 linked files（`chunk_task_id/embedding_task_id/client_id=null`、`metadata.duplicatedFrom`、`parent_id` 经 document 映射）；复制 `knowledge_base_files` 链接；回填 copied document 的 `file_id` |
+| `ReorderItems(ctx, params)` | `packages/database/src/repositories/knowledge/index.ts` `reorderItems` | 事务内：KB 不可见返回 `(false, nil)`；同级列表按 file/document UNION 查询（file arm 含隐藏 source / agentShare / workspace visibility 过滤，document arm 排除 `source_type='file'`/`file_id IS NOT NULL`/`agent-tool-results`）；按 `custom`/`name`/`createdAt`/`size`/`updatedAt` 与 asc/desc 排序（folder 优先；`custom` 用 `metadata.sortOrder`，nulls last）；执行 folder/file 分组、前后插入与 folder↔file 边界移动；回写 `documents.metadata.sortOrder` 与（linked）`files.metadata.sortOrder = (index+1)*1000`，不改 `updated_at`；未知 target 返回 `(true, nil)` |
+| `InspectDocumentTree(ctx, kbID)` | `packages/database/src/repositories/knowledge/treeHealth.ts` `inspectDocumentTree` | 递归 CTE：`library_file`（`knowledge_base_files`）→ `member`（`knowledge_base_id = kb OR file_id IN library_file`，按调用者 scope + 未软删）→ `reachable`（root 向下）→ `candidate`（`parent_present`、`filed_elsewhere`）→ `broken` → `walk`（512 深度、路径判环）→ `cycle_member`；返回 `cycle[]`、`orphan[]`（仅 parent 不在库内）与 `unreachable`（broken 行总数，含子节点） |
+| `ReRootUnreachableDocuments(ctx, kbID)` | 同文件 `reRootUnreachableDocuments` | 调用 `InspectDocumentTree`，对 cycle + orphan 的唯一 top id 在事务内 `parent_id = NULL`，`updated_at = GREATEST(date_trunc('milliseconds', clock_timestamp()), updated_at + 1ms)`；对返回的 `file_id` 同步清空 `files.parent_id`；返回 `len(ids)` |
+| `AgentSpaces(ctx)` | `packages/database/src/repositories/agentSpace/index.ts` `AgentSpaceRepository.list` | `agents_knowledge_bases` join `knowledge_bases` join `agents`；要求 agents 与 KB 都在调用者 scope 且未软删、`kb.type='agent'`、`kb.settings -> 'owner' ->> 'id' = agents.id`；按 `agents.updated_at DESC` 返回 `{id, agent_id, title, avatar, description, background_color}` |
+
+### 14.2 事务、FTS outbox 与回滚
+
+- 每个写操作（`SetVisibility`、`TransferTo`、`CopyToWorkspace`、`ReorderItems`、
+  `ReRootUnreachableDocuments`）都在单个 `BeginTx` 内完成，`defer Rollback`；任何一步失败
+  都不会留下部分写入。
+- FTS outbox 与业务写同事务：
+  - `SetVisibility`：KB/files/documents 变更按 destructive priority 0 入队；
+  - `TransferTo`：KB、`knowledge_base_files` fan-out（files + mirror documents，priority 0）、
+    files/documents（priority 0）；
+  - `CopyToWorkspace`：新 KB、copied files、copied documents（priority 10）；
+  - `ReorderItems`：被更新 documents/files（priority 10，metadata-only）；
+  - `ReRootUnreachableDocuments`：被修复 documents/files（priority 10）。
+- 回滚测试通过临时触发器强制 `UPDATE documents` / `INSERT knowledge_base_files` 失败，
+  验证业务行与关联行完整回滚；触发器在 `t.Cleanup` 中删除。
+
+### 14.3 真实 PG 测试
+
+`knowledge_base_ops_test.go` 与既有 `main_test.go` 临时库
+`lobe_native_knowledge_store_<pid>_<token>_main`（全量 Goose 迁移、结束 DROP 并校验
+无残留）：
+
+- `TestKnowledgeBaseStoreSetVisibilityReconcilesCreatorContent` /
+  `TestKnowledgeBaseStoreSetVisibilityPersonalScope`：workspace/personal 成功、creator
+  linked files/documents 同步、foreign/unrelated 不动、幂等调用保留 KB `updated_at`
+  且仍修复漂移内容、非 creator/跨 workspace 不生效、无效 visibility `ErrInvalidInput`、
+  FTS outbox 优先级。
+- `TestKnowledgeBaseStoreTransferToScopeAndName` /
+  `TestKnowledgeBaseStoreTransferToRollback`：workspace→workspace（重名 ` (1)`、
+  ownership/visibility/updated_at、所有关联行）、→personal（重名 ` (1) (1)`、忽略
+  targetVisibility）；缺失/越权 `ErrNotFound`；非法 visibility `ErrInvalidInput`；事务
+  回滚。
+- `TestKnowledgeBaseStoreCopyToWorkspaceGraph` /
+  `TestKnowledgeBaseStoreCopyToWorkspaceRollback`：copy 到 workspace（KB 字段、文件/
+  文档/链接图、`duplicatedFrom`、parent/file_id 重映射、保留非源 KB 归属、`is_public`
+  与 settings 复制）、copy 到 personal（默认 public、workspace NULL）、缺失/非法入参、
+  链接插入失败整图回滚。
+- `TestKnowledgeBaseStoreReorderItemsCustomAndBoundary` /
+  `TestKnowledgeBaseStoreReorderItemsRollback`：custom asc 排序与 `sortOrder` 回写、
+  folder/file 边界移动、未知 target 静默成功、跨 workspace `(false,nil)`、非法入参、
+  `updated_at` 不变、文档更新失败回滚。
+- `TestKnowledgeBaseStoreTreeHealthAndRepair`：环（self + 2-cycle）、孤儿、子节点计数、
+  `filed_elsewhere` 排除、`unreachable=6`、`repaired=4`、mirror file parent 清理、
+  trashed/他人/跨库文档不受影响、修复后归零。
+- `TestKnowledgeBaseStoreAgentSpacesScopeAndOrdering`：personal/workspace 作用域、
+  public/private agent 与 space、trashed 排除、`settings.owner.id` 匹配、按
+  `agents.updated_at DESC` 排序、跨用户隔离。
+
+### 14.4 已知差异 / 缺口
+
+- store 层只负责数据与作用域，不执行 RBAC/creator/dedicated/目标 workspace 权限判断；
+  这些由 `api` + `wiring.KnowledgeBaseAccess` 完成（见 `../api/README.md` §12）。
+- `CopyToWorkspace` 沿用基线不筛 `is_deleted` 的行为；`TransferTo` 同样搬运匹配到的
+  全部行（含软删行）。
+- `ReorderItems` 的 natural sort 在 Go 侧实现（与基线 SQL `naturalNameKey` 相同编码），
+  不受数据库 collation 影响；PostgreSQL `lower()` 与 Go `strings.ToLower` 在极端 Unicode
+  大小写映射上可能存在细微差异。
+- 不实现基线 `AgentSpaceRepository.ensure` / `migrateBatch` / `ejectSkillFilesWithTx`：
+  它们属于 agent document 空间迁移/后台流程，不在本任务范围。
+- 存储配额（`businessFileTransferStorageCheck`）与 `deleteWithFiles` 文件对象清理不在
+  store 层实现，见 API README §12.5。

@@ -7940,6 +7940,939 @@ pub mod knowledge_service_server {
     }
 }
 /// Generated client implementations.
+pub mod knowledge_base_ops_service_client {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    use tonic::codegen::http::Uri;
+    #[derive(Debug, Clone)]
+    pub struct KnowledgeBaseOpsServiceClient<T> {
+        inner: tonic::client::Grpc<T>,
+    }
+    impl KnowledgeBaseOpsServiceClient<tonic::transport::Channel> {
+        /// Attempt to create a new client by connecting to a given endpoint.
+        pub async fn connect<D>(dst: D) -> Result<Self, tonic::transport::Error>
+        where
+            D: TryInto<tonic::transport::Endpoint>,
+            D::Error: Into<StdError>,
+        {
+            let conn = tonic::transport::Endpoint::new(dst)?.connect().await?;
+            Ok(Self::new(conn))
+        }
+    }
+    impl<T> KnowledgeBaseOpsServiceClient<T>
+    where
+        T: tonic::client::GrpcService<tonic::body::Body>,
+        T::Error: Into<StdError>,
+        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
+        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
+    {
+        pub fn new(inner: T) -> Self {
+            let inner = tonic::client::Grpc::new(inner);
+            Self { inner }
+        }
+        pub fn with_origin(inner: T, origin: Uri) -> Self {
+            let inner = tonic::client::Grpc::with_origin(inner, origin);
+            Self { inner }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> KnowledgeBaseOpsServiceClient<InterceptedService<T, F>>
+        where
+            F: tonic::service::Interceptor,
+            T::ResponseBody: Default,
+            T: tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+                Response = http::Response<
+                    <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
+                >,
+            >,
+            <T as tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+            >>::Error: Into<StdError> + std::marker::Send + std::marker::Sync,
+        {
+            KnowledgeBaseOpsServiceClient::new(
+                InterceptedService::new(inner, interceptor),
+            )
+        }
+        /// Compress requests with the given encoding.
+        ///
+        /// This requires the server to support it otherwise it might respond with an
+        /// error.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.send_compressed(encoding);
+            self
+        }
+        /// Enable decompressing responses.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.accept_compressed(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_decoding_message_size(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_encoding_message_size(limit);
+            self
+        }
+        pub async fn set_knowledge_base_visibility(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SetKnowledgeBaseVisibilityRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SetKnowledgeBaseVisibilityResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/SetKnowledgeBaseVisibility",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "SetKnowledgeBaseVisibility",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn publish_knowledge_base_to_workspace(
+            &mut self,
+            request: impl tonic::IntoRequest<
+                super::PublishKnowledgeBaseToWorkspaceRequest,
+            >,
+        ) -> std::result::Result<
+            tonic::Response<super::PublishKnowledgeBaseToWorkspaceResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/PublishKnowledgeBaseToWorkspace",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "PublishKnowledgeBaseToWorkspace",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn transfer_knowledge_base(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TransferKnowledgeBaseRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TransferKnowledgeBaseResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/TransferKnowledgeBase",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "TransferKnowledgeBase",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn copy_knowledge_base_to_workspace(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CopyKnowledgeBaseToWorkspaceRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CopyKnowledgeBaseToWorkspaceResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/CopyKnowledgeBaseToWorkspace",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "CopyKnowledgeBaseToWorkspace",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn reorder_knowledge_items(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ReorderKnowledgeItemsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderKnowledgeItemsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/ReorderKnowledgeItems",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "ReorderKnowledgeItems",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn repair_knowledge_tree(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RepairKnowledgeTreeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RepairKnowledgeTreeResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/RepairKnowledgeTree",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "RepairKnowledgeTree",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_knowledge_tree_health(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetKnowledgeTreeHealthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetKnowledgeTreeHealthResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/GetKnowledgeTreeHealth",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "GetKnowledgeTreeHealth",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_agent_spaces(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetAgentSpacesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetAgentSpacesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/GetAgentSpaces",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.knowledge.KnowledgeBaseOpsService",
+                        "GetAgentSpaces",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+    }
+}
+/// Generated server implementations.
+pub mod knowledge_base_ops_service_server {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    /// Generated trait containing gRPC methods that should be implemented for use with KnowledgeBaseOpsServiceServer.
+    #[async_trait]
+    pub trait KnowledgeBaseOpsService: std::marker::Send + std::marker::Sync + 'static {
+        async fn set_knowledge_base_visibility(
+            &self,
+            request: tonic::Request<super::SetKnowledgeBaseVisibilityRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SetKnowledgeBaseVisibilityResponse>,
+            tonic::Status,
+        >;
+        async fn publish_knowledge_base_to_workspace(
+            &self,
+            request: tonic::Request<super::PublishKnowledgeBaseToWorkspaceRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::PublishKnowledgeBaseToWorkspaceResponse>,
+            tonic::Status,
+        >;
+        async fn transfer_knowledge_base(
+            &self,
+            request: tonic::Request<super::TransferKnowledgeBaseRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TransferKnowledgeBaseResponse>,
+            tonic::Status,
+        >;
+        async fn copy_knowledge_base_to_workspace(
+            &self,
+            request: tonic::Request<super::CopyKnowledgeBaseToWorkspaceRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CopyKnowledgeBaseToWorkspaceResponse>,
+            tonic::Status,
+        >;
+        async fn reorder_knowledge_items(
+            &self,
+            request: tonic::Request<super::ReorderKnowledgeItemsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderKnowledgeItemsResponse>,
+            tonic::Status,
+        >;
+        async fn repair_knowledge_tree(
+            &self,
+            request: tonic::Request<super::RepairKnowledgeTreeRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RepairKnowledgeTreeResponse>,
+            tonic::Status,
+        >;
+        async fn get_knowledge_tree_health(
+            &self,
+            request: tonic::Request<super::GetKnowledgeTreeHealthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetKnowledgeTreeHealthResponse>,
+            tonic::Status,
+        >;
+        async fn get_agent_spaces(
+            &self,
+            request: tonic::Request<super::GetAgentSpacesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetAgentSpacesResponse>,
+            tonic::Status,
+        >;
+    }
+    #[derive(Debug)]
+    pub struct KnowledgeBaseOpsServiceServer<T> {
+        inner: Arc<T>,
+        accept_compression_encodings: EnabledCompressionEncodings,
+        send_compression_encodings: EnabledCompressionEncodings,
+        max_decoding_message_size: Option<usize>,
+        max_encoding_message_size: Option<usize>,
+    }
+    impl<T> KnowledgeBaseOpsServiceServer<T> {
+        pub fn new(inner: T) -> Self {
+            Self::from_arc(Arc::new(inner))
+        }
+        pub fn from_arc(inner: Arc<T>) -> Self {
+            Self {
+                inner,
+                accept_compression_encodings: Default::default(),
+                send_compression_encodings: Default::default(),
+                max_decoding_message_size: None,
+                max_encoding_message_size: None,
+            }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> InterceptedService<Self, F>
+        where
+            F: tonic::service::Interceptor,
+        {
+            InterceptedService::new(Self::new(inner), interceptor)
+        }
+        /// Enable decompressing requests with the given encoding.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.accept_compression_encodings.enable(encoding);
+            self
+        }
+        /// Compress responses with the given encoding, if the client supports it.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.send_compression_encodings.enable(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.max_decoding_message_size = Some(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.max_encoding_message_size = Some(limit);
+            self
+        }
+    }
+    impl<T, B> tonic::codegen::Service<http::Request<B>>
+    for KnowledgeBaseOpsServiceServer<T>
+    where
+        T: KnowledgeBaseOpsService,
+        B: Body + std::marker::Send + 'static,
+        B::Error: Into<StdError> + std::marker::Send + 'static,
+    {
+        type Response = http::Response<tonic::body::Body>;
+        type Error = std::convert::Infallible;
+        type Future = BoxFuture<Self::Response, Self::Error>;
+        fn poll_ready(
+            &mut self,
+            _cx: &mut Context<'_>,
+        ) -> Poll<std::result::Result<(), Self::Error>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, req: http::Request<B>) -> Self::Future {
+            match req.uri().path() {
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/SetKnowledgeBaseVisibility" => {
+                    #[allow(non_camel_case_types)]
+                    struct SetKnowledgeBaseVisibilitySvc<T: KnowledgeBaseOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<
+                        super::SetKnowledgeBaseVisibilityRequest,
+                    > for SetKnowledgeBaseVisibilitySvc<T> {
+                        type Response = super::SetKnowledgeBaseVisibilityResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::SetKnowledgeBaseVisibilityRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::set_knowledge_base_visibility(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SetKnowledgeBaseVisibilitySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/PublishKnowledgeBaseToWorkspace" => {
+                    #[allow(non_camel_case_types)]
+                    struct PublishKnowledgeBaseToWorkspaceSvc<
+                        T: KnowledgeBaseOpsService,
+                    >(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<
+                        super::PublishKnowledgeBaseToWorkspaceRequest,
+                    > for PublishKnowledgeBaseToWorkspaceSvc<T> {
+                        type Response = super::PublishKnowledgeBaseToWorkspaceResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::PublishKnowledgeBaseToWorkspaceRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::publish_knowledge_base_to_workspace(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = PublishKnowledgeBaseToWorkspaceSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/TransferKnowledgeBase" => {
+                    #[allow(non_camel_case_types)]
+                    struct TransferKnowledgeBaseSvc<T: KnowledgeBaseOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<super::TransferKnowledgeBaseRequest>
+                    for TransferKnowledgeBaseSvc<T> {
+                        type Response = super::TransferKnowledgeBaseResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::TransferKnowledgeBaseRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::transfer_knowledge_base(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TransferKnowledgeBaseSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/CopyKnowledgeBaseToWorkspace" => {
+                    #[allow(non_camel_case_types)]
+                    struct CopyKnowledgeBaseToWorkspaceSvc<T: KnowledgeBaseOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<
+                        super::CopyKnowledgeBaseToWorkspaceRequest,
+                    > for CopyKnowledgeBaseToWorkspaceSvc<T> {
+                        type Response = super::CopyKnowledgeBaseToWorkspaceResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CopyKnowledgeBaseToWorkspaceRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::copy_knowledge_base_to_workspace(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CopyKnowledgeBaseToWorkspaceSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/ReorderKnowledgeItems" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReorderKnowledgeItemsSvc<T: KnowledgeBaseOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<super::ReorderKnowledgeItemsRequest>
+                    for ReorderKnowledgeItemsSvc<T> {
+                        type Response = super::ReorderKnowledgeItemsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ReorderKnowledgeItemsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::reorder_knowledge_items(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReorderKnowledgeItemsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/RepairKnowledgeTree" => {
+                    #[allow(non_camel_case_types)]
+                    struct RepairKnowledgeTreeSvc<T: KnowledgeBaseOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<super::RepairKnowledgeTreeRequest>
+                    for RepairKnowledgeTreeSvc<T> {
+                        type Response = super::RepairKnowledgeTreeResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::RepairKnowledgeTreeRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::repair_knowledge_tree(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RepairKnowledgeTreeSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/GetKnowledgeTreeHealth" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetKnowledgeTreeHealthSvc<T: KnowledgeBaseOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<super::GetKnowledgeTreeHealthRequest>
+                    for GetKnowledgeTreeHealthSvc<T> {
+                        type Response = super::GetKnowledgeTreeHealthResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetKnowledgeTreeHealthRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::get_knowledge_tree_health(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetKnowledgeTreeHealthSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.knowledge.KnowledgeBaseOpsService/GetAgentSpaces" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetAgentSpacesSvc<T: KnowledgeBaseOpsService>(pub Arc<T>);
+                    impl<
+                        T: KnowledgeBaseOpsService,
+                    > tonic::server::UnaryService<super::GetAgentSpacesRequest>
+                    for GetAgentSpacesSvc<T> {
+                        type Response = super::GetAgentSpacesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetAgentSpacesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as KnowledgeBaseOpsService>::get_agent_spaces(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetAgentSpacesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                _ => {
+                    Box::pin(async move {
+                        let mut response = http::Response::new(
+                            tonic::body::Body::default(),
+                        );
+                        let headers = response.headers_mut();
+                        headers
+                            .insert(
+                                tonic::Status::GRPC_STATUS,
+                                (tonic::Code::Unimplemented as i32).into(),
+                            );
+                        headers
+                            .insert(
+                                http::header::CONTENT_TYPE,
+                                tonic::metadata::GRPC_CONTENT_TYPE,
+                            );
+                        Ok(response)
+                    })
+                }
+            }
+        }
+    }
+    impl<T> Clone for KnowledgeBaseOpsServiceServer<T> {
+        fn clone(&self) -> Self {
+            let inner = self.inner.clone();
+            Self {
+                inner,
+                accept_compression_encodings: self.accept_compression_encodings,
+                send_compression_encodings: self.send_compression_encodings,
+                max_decoding_message_size: self.max_decoding_message_size,
+                max_encoding_message_size: self.max_encoding_message_size,
+            }
+        }
+    }
+    /// Generated gRPC service name
+    pub const SERVICE_NAME: &str = "lobehub.v1.knowledge.KnowledgeBaseOpsService";
+    impl<T> tonic::server::NamedService for KnowledgeBaseOpsServiceServer<T> {
+        const NAME: &'static str = SERVICE_NAME;
+    }
+}
+/// Generated client implementations.
 pub mod upload_service_client {
     #![allow(
         unused_variables,

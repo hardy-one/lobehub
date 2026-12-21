@@ -1141,25 +1141,31 @@ func (x *RemoveFilesFromKnowledgeBaseResponse) GetRemoved() int64 {
 // encoded as unset when empty. settings keeps JSON object presence: nil map =>
 // unset, non-nil map (including `{}`) => a Struct message.
 type KnowledgeBase struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Id            string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   *string                 `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Avatar        *string                 `protobuf:"bytes,4,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
-	Type          *string                 `protobuf:"bytes,5,opt,name=type,proto3,oneof" json:"type,omitempty"`
-	UserId        string                  `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	ClientId      *string                 `protobuf:"bytes,7,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
-	IsPublic      *bool                   `protobuf:"varint,8,opt,name=is_public,json=isPublic,proto3,oneof" json:"is_public,omitempty"`
-	Settings      *structpb.Struct        `protobuf:"bytes,9,opt,name=settings,proto3" json:"settings,omitempty"`
-	WorkspaceId   *string                 `protobuf:"bytes,10,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
-	Visibility    KnowledgeBaseVisibility `protobuf:"varint,11,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.KnowledgeBaseVisibility" json:"visibility,omitempty"`
-	IsDeleted     *bool                   `protobuf:"varint,12,opt,name=is_deleted,json=isDeleted,proto3,oneof" json:"is_deleted,omitempty"`
-	DeletedAt     *timestamppb.Timestamp  `protobuf:"bytes,13,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
-	AccessedAt    *timestamppb.Timestamp  `protobuf:"bytes,14,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp  `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp  `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState  `protogen:"open.v1"`
+	Id          string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name        string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description *string                 `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Avatar      *string                 `protobuf:"bytes,4,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	Type        *string                 `protobuf:"bytes,5,opt,name=type,proto3,oneof" json:"type,omitempty"`
+	UserId      string                  `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ClientId    *string                 `protobuf:"bytes,7,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	IsPublic    *bool                   `protobuf:"varint,8,opt,name=is_public,json=isPublic,proto3,oneof" json:"is_public,omitempty"`
+	Settings    *structpb.Struct        `protobuf:"bytes,9,opt,name=settings,proto3" json:"settings,omitempty"`
+	WorkspaceId *string                 `protobuf:"bytes,10,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Visibility  KnowledgeBaseVisibility `protobuf:"varint,11,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.KnowledgeBaseVisibility" json:"visibility,omitempty"`
+	IsDeleted   *bool                   `protobuf:"varint,12,opt,name=is_deleted,json=isDeleted,proto3,oneof" json:"is_deleted,omitempty"`
+	DeletedAt   *timestamppb.Timestamp  `protobuf:"bytes,13,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	AccessedAt  *timestamppb.Timestamp  `protobuf:"bytes,14,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
+	CreatedAt   *timestamppb.Timestamp  `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   *timestamppb.Timestamp  `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// List-only workspace permission flags (baseline getKnowledgeBases): true
+	// when a workspace-wide `use` row restricts the library for ordinary
+	// members, and true when the caller may manage its permissions (creator or
+	// `knowledge_base:update:all`). Unset outside the workspace list response.
+	MemberRestricted     *bool `protobuf:"varint,17,opt,name=member_restricted,json=memberRestricted,proto3,oneof" json:"member_restricted,omitempty"`
+	PermissionManageable *bool `protobuf:"varint,18,opt,name=permission_manageable,json=permissionManageable,proto3,oneof" json:"permission_manageable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *KnowledgeBase) Reset() {
@@ -1302,6 +1308,20 @@ func (x *KnowledgeBase) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *KnowledgeBase) GetMemberRestricted() bool {
+	if x != nil && x.MemberRestricted != nil {
+		return *x.MemberRestricted
+	}
+	return false
+}
+
+func (x *KnowledgeBase) GetPermissionManageable() bool {
+	if x != nil && x.PermissionManageable != nil {
+		return *x.PermissionManageable
+	}
+	return false
 }
 
 // KnowledgeBaseFile mirrors a knowledge_base_files row returned by
@@ -3640,7 +3660,7 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\x11knowledge_base_id\x18\x01 \x01(\tR\x0fknowledgeBaseId\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\tR\x03ids\"@\n" +
 	"$RemoveFilesFromKnowledgeBaseResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\x03R\aremoved\"\x8b\x06\n" +
+	"\aremoved\x18\x01 \x01(\x03R\aremoved\"\xa7\a\n" +
 	"\rKnowledgeBase\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -3665,7 +3685,9 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0e\n" +
+	"updated_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x120\n" +
+	"\x11member_restricted\x18\x11 \x01(\bH\aR\x10memberRestricted\x88\x01\x01\x128\n" +
+	"\x15permission_manageable\x18\x12 \x01(\bH\bR\x14permissionManageable\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\t\n" +
 	"\a_avatarB\a\n" +
 	"\x05_typeB\f\n" +
@@ -3674,7 +3696,9 @@ const file_lobehub_v1_knowledge_knowledge_proto_rawDesc = "" +
 	"\n" +
 	"_is_publicB\x0f\n" +
 	"\r_workspace_idB\r\n" +
-	"\v_is_deleted\"\xe5\x01\n" +
+	"\v_is_deletedB\x14\n" +
+	"\x12_member_restrictedB\x18\n" +
+	"\x16_permission_manageable\"\xe5\x01\n" +
 	"\x11KnowledgeBaseFile\x12*\n" +
 	"\x11knowledge_base_id\x18\x01 \x01(\tR\x0fknowledgeBaseId\x12\x17\n" +
 	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x17\n" +

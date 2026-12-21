@@ -2220,6 +2220,14 @@ pub struct KnowledgeBase {
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(message, optional, tag="16")]
     pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// List-only workspace permission flags (baseline getKnowledgeBases): true
+    /// when a workspace-wide `use` row restricts the library for ordinary
+    /// members, and true when the caller may manage its permissions (creator or
+    /// `knowledge_base:update:all`). Unset outside the workspace list response.
+    #[prost(bool, optional, tag="17")]
+    pub member_restricted: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="18")]
+    pub permission_manageable: ::core::option::Option<bool>,
 }
 /// KnowledgeBaseFile mirrors a knowledge_base_files row returned by
 /// KnowledgeBaseModel.addFilesToKnowledgeBase.
@@ -2830,6 +2838,273 @@ impl DocumentQuerySortBy {
             "DOCUMENT_QUERY_SORT_BY_UPDATED_AT" => Some(Self::UpdatedAt),
             "DOCUMENT_QUERY_SORT_BY_CREATED_AT" => Some(Self::CreatedAt),
             "DOCUMENT_QUERY_SORT_BY_TITLE" => Some(Self::Title),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetKnowledgeBaseVisibilityRequest {
+    /// Knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Target visibility; UNSPECIFIED is rejected.
+    #[prost(enumeration="KnowledgeBaseVisibility", tag="2")]
+    pub visibility: i32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetKnowledgeBaseVisibilityResponse {
+    /// True when the operation completed (baseline { success: true }).
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishKnowledgeBaseToWorkspaceRequest {
+    /// Knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PublishKnowledgeBaseToWorkspaceResponse {
+    /// True when the operation completed (baseline { success: true }).
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferKnowledgeBaseRequest {
+    /// Knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Destination workspace; unset or blank transfers to personal scope
+    /// (baseline targetWorkspaceId: null).
+    #[prost(string, optional, tag="2")]
+    pub target_workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Visibility in the destination workspace; unset leaves the stored value
+    /// unchanged (personal scope ignores visibility).
+    #[prost(enumeration="KnowledgeBaseVisibility", optional, tag="3")]
+    pub target_visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferKnowledgeBaseResponse {
+    /// The transferred knowledge base id (baseline transferTo result).
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CopyKnowledgeBaseToWorkspaceRequest {
+    /// Source knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Destination workspace; unset or blank copies into personal scope
+    /// (baseline targetWorkspaceId: null).
+    #[prost(string, optional, tag="2")]
+    pub target_workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Visibility in the destination workspace; unset uses the schema default.
+    #[prost(enumeration="KnowledgeBaseVisibility", optional, tag="3")]
+    pub target_visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CopyKnowledgeBaseToWorkspaceResponse {
+    /// The newly created knowledge base id.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReorderKnowledgeItemsRequest {
+    /// Target knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+    /// Item ids being moved (page ids or file ids), 1..10000 entries.
+    #[prost(string, repeated, tag="2")]
+    pub drag_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Sibling the items are positioned relative to.
+    #[prost(string, tag="3")]
+    pub target_id: ::prost::alloc::string::String,
+    /// Whether the dragged items land before or after target_id.
+    #[prost(enumeration="ReorderPosition", tag="4")]
+    pub position: i32,
+    /// Parent folder id; unset selects the library root (baseline parentId: null).
+    #[prost(string, optional, tag="5")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Sibling ordering used to read the current list; unset uses custom.
+    #[prost(enumeration="KnowledgeItemSorter", optional, tag="6")]
+    pub sorter: ::core::option::Option<i32>,
+    /// Ordering direction; unset uses ascending for sorter custom.
+    #[prost(enumeration="SortDirection", optional, tag="7")]
+    pub sort_type: ::core::option::Option<i32>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReorderKnowledgeItemsResponse {
+    /// Baseline result { success: boolean }.
+    #[prost(bool, tag="1")]
+    pub success: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RepairKnowledgeTreeRequest {
+    /// Target knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RepairKnowledgeTreeResponse {
+    /// Number of document tops detached to the library root.
+    #[prost(int64, tag="1")]
+    pub repaired: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetKnowledgeTreeHealthRequest {
+    /// Target knowledge base id. Never carries user/workspace identity.
+    #[prost(string, tag="1")]
+    pub knowledge_base_id: ::prost::alloc::string::String,
+}
+/// KnowledgeTreeHealthIssue is one unreachable document top: a cycle member or
+/// an orphan whose parent belongs to another scope.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct KnowledgeTreeHealthIssue {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Display name: title, filename, or id (baseline name fallback).
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    /// Missing parent id; only set for orphan rows.
+    #[prost(string, optional, tag="3")]
+    pub parent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetKnowledgeTreeHealthResponse {
+    /// Document tops that only point at each other (one-row loops included).
+    #[prost(message, repeated, tag="1")]
+    pub cycle: ::prost::alloc::vec::Vec<KnowledgeTreeHealthIssue>,
+    /// Document tops whose parent is not a member of this library.
+    #[prost(message, repeated, tag="2")]
+    pub orphan: ::prost::alloc::vec::Vec<KnowledgeTreeHealthIssue>,
+    /// Every row the library root cannot reach, children of the tops included.
+    #[prost(int64, tag="3")]
+    pub unreachable: i64,
+}
+/// Empty marker; identity is derived from kernel.ActorContext.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentSpacesRequest {
+}
+/// AgentKnowledgeSpace mirrors one item of AgentSpaceRepository.list.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentKnowledgeSpace {
+    /// Dedicated knowledge base id.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Owning agent id.
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAgentSpacesResponse {
+    /// Agent spaces ordered by agents.updated_at DESC.
+    #[prost(message, repeated, tag="1")]
+    pub spaces: ::prost::alloc::vec::Vec<AgentKnowledgeSpace>,
+}
+/// ReorderPosition mirrors the baseline before/after enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ReorderPosition {
+    Unspecified = 0,
+    Before = 1,
+    After = 2,
+}
+impl ReorderPosition {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "REORDER_POSITION_UNSPECIFIED",
+            Self::Before => "REORDER_POSITION_BEFORE",
+            Self::After => "REORDER_POSITION_AFTER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "REORDER_POSITION_UNSPECIFIED" => Some(Self::Unspecified),
+            "REORDER_POSITION_BEFORE" => Some(Self::Before),
+            "REORDER_POSITION_AFTER" => Some(Self::After),
+            _ => None,
+        }
+    }
+}
+/// KnowledgeItemSorter mirrors the baseline sorter enum of
+/// reorderKnowledgeItems.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum KnowledgeItemSorter {
+    Unspecified = 0,
+    Custom = 1,
+    Name = 2,
+    CreatedAt = 3,
+    Size = 4,
+    UpdatedAt = 5,
+}
+impl KnowledgeItemSorter {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "KNOWLEDGE_ITEM_SORTER_UNSPECIFIED",
+            Self::Custom => "KNOWLEDGE_ITEM_SORTER_CUSTOM",
+            Self::Name => "KNOWLEDGE_ITEM_SORTER_NAME",
+            Self::CreatedAt => "KNOWLEDGE_ITEM_SORTER_CREATED_AT",
+            Self::Size => "KNOWLEDGE_ITEM_SORTER_SIZE",
+            Self::UpdatedAt => "KNOWLEDGE_ITEM_SORTER_UPDATED_AT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "KNOWLEDGE_ITEM_SORTER_UNSPECIFIED" => Some(Self::Unspecified),
+            "KNOWLEDGE_ITEM_SORTER_CUSTOM" => Some(Self::Custom),
+            "KNOWLEDGE_ITEM_SORTER_NAME" => Some(Self::Name),
+            "KNOWLEDGE_ITEM_SORTER_CREATED_AT" => Some(Self::CreatedAt),
+            "KNOWLEDGE_ITEM_SORTER_SIZE" => Some(Self::Size),
+            "KNOWLEDGE_ITEM_SORTER_UPDATED_AT" => Some(Self::UpdatedAt),
+            _ => None,
+        }
+    }
+}
+/// SortDirection mirrors the baseline asc/desc sort direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SortDirection {
+    Unspecified = 0,
+    Asc = 1,
+    Desc = 2,
+}
+impl SortDirection {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SORT_DIRECTION_UNSPECIFIED",
+            Self::Asc => "SORT_DIRECTION_ASC",
+            Self::Desc => "SORT_DIRECTION_DESC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SORT_DIRECTION_UNSPECIFIED" => Some(Self::Unspecified),
+            "SORT_DIRECTION_ASC" => Some(Self::Asc),
+            "SORT_DIRECTION_DESC" => Some(Self::Desc),
             _ => None,
         }
     }

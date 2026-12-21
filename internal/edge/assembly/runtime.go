@@ -389,6 +389,23 @@ func buildEdgeServer(
 		serviceFactory(identityapi.NewSessionHandler(db)),
 		serviceFactory(identityapi.NewApiKeyHandlerWithService(apiKeyService)),
 		serviceFactory(identityapi.NewAuthHandlerWithService(authService, identityapi.WithAuthHandlerClock(now))),
+		serviceFactory(identityapi.NewNotificationHandler(
+			db,
+			identityapp.WithNotificationClock(now),
+		)),
+		serviceFactory(identityapi.NewOauthAppHandler(
+			db,
+			identityapp.WithOAuthAppClock(now),
+			identityapp.WithOAuthAppGateKeeper(gateKeeper),
+		)),
+		serviceFactory(identityapi.NewOauthHandoffHandler(
+			db,
+			identityapp.WithOAuthHandoffClock(now),
+		)),
+		serviceFactory(identityapi.NewPushTokenHandler(
+			db,
+			identityapp.WithPushTokenClock(now),
+		)),
 		serviceFactory(agentapi.NewAgentHandler(
 			db,
 			agentapi.WithClock(now),
@@ -407,6 +424,8 @@ func buildEdgeServer(
 		serviceFactory(integrationapi.NewMessengerInstallationHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewMessengerAccountLinkHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewAgentInboxHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewPluginHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewSkillHandler(db, integrationOpts...)),
 	}
 
 	edgeServer, err := edgeserver.New(edgeserver.Options{

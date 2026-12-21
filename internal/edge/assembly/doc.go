@@ -9,8 +9,10 @@
 //
 // The assembly layer deliberately keeps missing or not-yet-delivered optional
 // subsystems explicit:
-//   - browser-session and OIDC authentication are disabled because their
-//     stores/verifiers are not delivered; configuring OIDC fails startup.
+//   - browser-session and OIDC sign-in authentication are disabled because
+//     their stores/verifiers are not delivered; configuring OIDC fails startup.
+//     OauthAppService and OauthHandoffService are mounted for client
+//     configuration and one-time handoff storage, not sign-in.
 //   - the LLM tracing payload store follows the baseline switch: S3 when
 //     ENABLE_LLM_GENERATION_TRACING_S3=1, the local file store in development
 //     (or when LOBE_CORE_TRACING_DIR is set), and disabled otherwise.

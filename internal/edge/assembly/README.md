@@ -16,7 +16,7 @@
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                        |
 | `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                     |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                |
-| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、19 个 ConnectRPC 服务路径注册（含 738 Agent、739 Auth、742 Messenger/BotProvider/AgentInbox）、未认证 401、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径 |
+| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、25 个 ConnectRPC 服务路径注册（含 LOBE-746～750 新增 OIDC/Notification/PushToken/Plugin/Skill 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径 |
 
 ## 2. 启动方式
 
@@ -67,19 +67,22 @@ Ping 一次，失败即退出并返回非零状态。
 | `ENABLE_LLM_GENERATION_TRACING_S3`                                                                                                                                                                                                   | `1` 启用 S3 tracing store（需完整 `S3_*` 配置；配置缺失 / 非法启动即失败）；`0` 或空为关闭；其他值配置错误 |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_ENDPOINT` / `S3_INTERNAL_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ENABLE_PATH_STYLE` / `S3_SET_ACL` / `S3_PREVIEW_URL_EXPIRE_IN` / `S3_PUBLIC_DOMAIN` / `NEXT_PUBLIC_S3_DOMAIN` | 仅 S3 tracing 启用时由 `internal/platform/storage` 读取 / 校验                                             |
 | `COMFYUI_DEFAULT_URL`                                                                                                                                                                                                                | ComfyUI 客户端默认 base URL；请求内显式 `baseURL` 优先                                                     |
-| `ENABLE_OIDC`                                                                                                                                                                                                                        | **当前显式拒绝**：OIDC / 用户状态 store 尚未交付；设为真值会以配置错误阻止启动                             |
+| `OIDC_ENABLE_API_SCOPES`                                                                                                                                                                                                             | 仅 `OauthAppService` 读取：值为 `1` 时允许 API Key scope 作为 OAuth client scope；未设置时仅允许 OIDC 内建 scope |
+| `ENABLE_OIDC`                                                                                                                                                                                                                        | **当前显式拒绝**：OIDC 登录认证所需用户状态 / 浏览器 Session store 尚未交付；设为真值会以配置错误阻止启动   |
 | `JWKS_KEY`                                                                                                                                                                                                                           | **当前显式拒绝**：同上；非空会以配置错误阻止启动                                                           |
 
 说明：浏览器 Session Cookie 认证当前也未接线（`SessionStore` 尚未交付）。
-`internal/edge/authn.Authenticator` 只注入已交付的 API Key verifier；无凭证请求
-统一落到 handler 的 `Unauthenticated`，不会静默当作匿名成功。上述拒绝规则保证
-配置了 OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
+`internal/edge/authn.Authenticator` 只注入已交付的 API Key verifier；除有意公开的
+`OauthHandoffService` 外，无凭证请求由各 handler 的 actor 校验返回 `Unauthenticated`，
+不会静默当作匿名成功。`OauthAppService` 与 `OauthHandoffService` 的 ConnectRPC
+数据面已挂载，但 OIDC 登录/授权/token 交换仍不在本装配内。上述拒绝规则保证配置了
+OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 
 ## 4. 已挂载服务
 
 `edge/server.New` 必填 `ResourcePermissionService` 与 `LLMGenerationTracingService`，
 其余通过 `ServiceFactory` 封装各 `api.New*Handler(db, opts...).Handler(...)`，
-共挂载全部 19 个已实现 edge ConnectRPC 服务：
+共挂载全部 25 个已实现 edge ConnectRPC 服务：
 
 | ConnectRPC 服务                                 | 路径前缀                                          | 实现来源                                                                                                         |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -87,6 +90,10 @@ Ping 一次，失败即退出并返回非零状态。
 | `lobehub.v1.identity.IdentityService`           | `/lobehub.v1.identity.IdentityService/`           | `identity/api.NewSessionHandler`                                                                                 |
 | `lobehub.v1.identity.ApiKeyService`             | `/lobehub.v1.identity.ApiKeyService/`             | `identity/api.NewApiKeyHandlerWithService`（显式注入 hash secrets /gatekeeper/clock）                            |
 | `lobehub.v1.identity.AuthService`               | `/lobehub.v1.identity.AuthService/`               | `identity/api.NewAuthHandlerWithService` + `identity/app.NewAuthService`（显式注入 clock）                        |
+| `lobehub.v1.identity.NotificationService`       | `/lobehub.v1.identity.NotificationService/`       | `identity/api.NewNotificationHandler`（注入 `WithNotificationClock(now)`）                                       |
+| `lobehub.v1.identity.OauthAppService`           | `/lobehub.v1.identity.OauthAppService/`           | `identity/api.NewOauthAppHandler`（注入 `WithOAuthAppClock(now)` 与 KeyVaults `WithOAuthAppGateKeeper(gateKeeper)`） |
+| `lobehub.v1.identity.OauthHandoffService`       | `/lobehub.v1.identity.OauthHandoffService/`       | `identity/api.NewOauthHandoffHandler`（公开服务，注入 `WithOAuthHandoffClock(now)`）                              |
+| `lobehub.v1.identity.PushTokenService`          | `/lobehub.v1.identity.PushTokenService/`          | `identity/api.NewPushTokenHandler`（注入 `WithPushTokenClock(now)`）                                              |
 | `lobehub.v1.model.LLMGenerationTracingService`  | `/lobehub.v1.model.LLMGenerationTracingService/`  | `model/api.NewLLMGenerationTracingHandler` + `model/app/tracing.NewService` + `model/store.NewTracingRepository` |
 | `lobehub.v1.agent.AgentService`                 | `/lobehub.v1.agent.AgentService/`                 | `agent/api.NewAgentHandler`（Agent + AgentAccount，注入 clock 与 KeyVaults cipher）                               |
 | `lobehub.v1.conversation.ConversationService`   | `/lobehub.v1.conversation.ConversationService/`   | `conversation/api.NewConversationHandler`（Topic + Message）                                                     |
@@ -102,6 +109,8 @@ Ping 一次，失败即退出并返回非零状态。
 | `lobehub.v1.integration.MessengerInstallationService` | `/lobehub.v1.integration.MessengerInstallationService/` | `integration/api.NewMessengerInstallationHandler`（注入 clock 与 KeyVaults cipher）                        |
 | `lobehub.v1.integration.MessengerAccountLinkService` | `/lobehub.v1.integration.MessengerAccountLinkService/` | `integration/api.NewMessengerAccountLinkHandler`（注入 clock 与 KeyVaults cipher）                         |
 | `lobehub.v1.integration.AgentInboxService` | `/lobehub.v1.integration.AgentInboxService/` | `integration/api.NewAgentInboxHandler`（注入 clock）                                                             |
+| `lobehub.v1.integration.PluginService` | `/lobehub.v1.integration.PluginService/` | `integration/api.NewPluginHandler`（注入 clock）                                                                  |
+| `lobehub.v1.integration.SkillService` | `/lobehub.v1.integration.SkillService/` | `integration/api.NewSkillHandler`（注入 clock）                                                                    |
 
 HTTP 路由：
 
@@ -117,14 +126,15 @@ HTTP 路由：
   `*sql.DB` 供领域 handler 使用。关闭时先关 `*sql.DB` 再关 pgxpool。
 - KeyVaults：启动时用 `KEY_VAULTS_SECRET` / 可选 fallback 构造
   `crypto.KeyVaultsGateKeeper`，同时注入 API Key verifier、API Key 签发服务、
-  integration cipher 与 ComfyUI handler。
+  OAuthApp client secret 加密、integration cipher 与 ComfyUI handler。
 - tracing payload store：
   - `ENABLE_LLM_GENERATION_TRACING_S3=1`：必须提供合法 S3 配置，否则 `New` 返回错误；
   - 未启用 S3 且 `LOBE_CORE_TRACING_DIR` 非空或 `NODE_ENV=development`：使用文件 store；
   - 否则 payload store 为 `nil`（`TracingService.IsEnabled()==false`），但 tracing 查询与
     feedback 更新仍通过 PostgreSQL repository 工作；启动日志会明确记录 `tracing_store=disabled`。
-- 浏览器 Session / OIDC：未交付 store，当前关闭；显式设置 `ENABLE_OIDC` 或 `JWKS_KEY`
-  返回配置错误。
+- 浏览器 Session / OIDC 登录：未交付 store，当前关闭；显式设置 `ENABLE_OIDC` 或
+  `JWKS_KEY` 返回配置错误。`OauthAppService` / `OauthHandoffService` 仅提供 OIDC
+  客户端配置和一次性 handoff 数据面，不提供登录/授权/token 交换。
 - Redis / Rust worker / 外部 Provider：启动阶段不连接；未挂载 / 占位服务见下一节，
   不伪造空实现。
 
@@ -152,20 +162,22 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
 `DROP DATABASE ... WITH (FORCE)` 并只检查本次 run 前缀的残留；不会触碰
 `lobechat_test_hl` 或其他已有数据库。测试监听 `127.0.0.1:0` / `httptest`，不使用固定端口。
 
-- `internal/edge/assembly`：对全部 19 个已挂载服务路径发送未认证请求，断言返回
-  Connect `unauthenticated`（401）而非 404；覆盖 health、ComfyUI 401、API Key 认证
-  闭环（含新挂载 `AgentService`）、graceful shutdown、ExtraRoutes、不可达 DB 与
-  S3 配置失败路径。
+- `internal/edge/assembly`：对 24 个需要认证的已挂载服务路径发送未认证请求，断言返回
+  Connect `unauthenticated`（401）而非 404；对有意公开的 `OauthHandoffService`
+  验证无凭证 `OauthHandoffExists` 返回 200 而非 404；覆盖 health、ComfyUI 401、
+  API Key 认证闭环（`AgentService`、`NotificationService`、`PluginService`）、
+  graceful shutdown、ExtraRoutes、不可达 DB 与 S3 配置失败路径。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
-  7 个新挂载服务 401（非 404）、API Key 认证访问 `AgentService/ListAgents`、
+  12 个新挂载服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
+  API Key 认证访问 `AgentService/ListAgents` 与 `NotificationService/ListNotifications`、
   未知路径 404 与上下文取消后的优雅停机；并保留缺配置 / 非法 DSN 失败路径测试。
 
 ## 7. 明确未做
 
 - 不启动 Redis、River worker、Rust `lobe-worker` 或外部模型 Provider；
 - 不执行数据库迁移（启动流程只连接和 Ping；迁移由部署 / 运维命令执行）；
-- 不实现浏览器 Session 认证、OIDC Provider / 回调、Passkey/2FA；
-- 不挂载 SPA / 静态资源、`/api/v1`、OpenIDs/OAuth 回调、webhook 回调或其它
+- 不实现浏览器 Session 认证、OIDC 登录/授权/token 交换、OIDC HTTP 回调、Passkey/2FA；
+- 不挂载 SPA / 静态资源、`/api/v1`、OIDC/OAuth HTTP 回调、webhook 回调或其它
   `webapi/*` 路由；
 - 不实现 TLS 终止、容器编排或完整生产部署配置；
 - 不修改任何业务域行为、proto 或生成物。

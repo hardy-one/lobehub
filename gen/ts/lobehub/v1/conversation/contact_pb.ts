@@ -3789,6 +3789,16 @@ export class CustomEmoji extends Message<CustomEmoji> {
    */
   updatedAt?: Timestamp;
 
+  /**
+   * @generated from field: optional string url = 16;
+   */
+  url?: string;
+
+  /**
+   * @generated from field: optional string file_type = 17;
+   */
+  fileType?: string;
+
   constructor(data?: PartialMessage<CustomEmoji>) {
     super();
     proto3.util.initPartial(data, this);
@@ -3812,6 +3822,8 @@ export class CustomEmoji extends Message<CustomEmoji> {
     { no: 13, name: "accessed_at", kind: "message", T: Timestamp },
     { no: 14, name: "created_at", kind: "message", T: Timestamp },
     { no: 15, name: "updated_at", kind: "message", T: Timestamp },
+    { no: 16, name: "url", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 17, name: "file_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CustomEmoji {
@@ -4014,6 +4026,16 @@ export class GetEmojiPackRequest extends Message<GetEmojiPackRequest> {
    */
   packId = "";
 
+  /**
+   * @generated from field: optional int32 current = 2;
+   */
+  current?: number;
+
+  /**
+   * @generated from field: optional int32 page_size = 3;
+   */
+  pageSize?: number;
+
   constructor(data?: PartialMessage<GetEmojiPackRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -4023,6 +4045,8 @@ export class GetEmojiPackRequest extends Message<GetEmojiPackRequest> {
   static readonly typeName = "lobehub.v1.conversation.GetEmojiPackRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "pack_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "current", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 3, name: "page_size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEmojiPackRequest {
@@ -4334,6 +4358,1238 @@ export class RemoveUserEmojiPackResponse extends Message<RemoveUserEmojiPackResp
 
   static equals(a: RemoveUserEmojiPackResponse | PlainMessage<RemoveUserEmojiPackResponse> | undefined, b: RemoveUserEmojiPackResponse | PlainMessage<RemoveUserEmojiPackResponse> | undefined): boolean {
     return proto3.util.equals(RemoveUserEmojiPackResponse, a, b);
+  }
+}
+
+/**
+ * EmojiStringList is the replace-list patch wrapper for custom emoji fields.
+ * Present with no values clears the list; absent leaves it unchanged.
+ *
+ * @generated from message lobehub.v1.conversation.EmojiStringList
+ */
+export class EmojiStringList extends Message<EmojiStringList> {
+  /**
+   * @generated from field: repeated string values = 1;
+   */
+  values: string[] = [];
+
+  constructor(data?: PartialMessage<EmojiStringList>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.EmojiStringList";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "values", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmojiStringList {
+    return new EmojiStringList().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EmojiStringList {
+    return new EmojiStringList().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EmojiStringList {
+    return new EmojiStringList().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EmojiStringList | PlainMessage<EmojiStringList> | undefined, b: EmojiStringList | PlainMessage<EmojiStringList> | undefined): boolean {
+    return proto3.util.equals(EmojiStringList, a, b);
+  }
+}
+
+/**
+ * EmojiPackCollection is one accessible pack with its live emoji metadata.
+ *
+ * @generated from message lobehub.v1.conversation.EmojiPackCollection
+ */
+export class EmojiPackCollection extends Message<EmojiPackCollection> {
+  /**
+   * @generated from field: lobehub.v1.conversation.EmojiPack pack = 1;
+   */
+  pack?: EmojiPack;
+
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.CustomEmoji emojis = 2;
+   */
+  emojis: CustomEmoji[] = [];
+
+  /**
+   * @generated from field: int64 total_emojis = 3;
+   */
+  totalEmojis = protoInt64.zero;
+
+  /**
+   * @generated from field: bool owned = 4;
+   */
+  owned = false;
+
+  /**
+   * @generated from field: bool in_user_packs = 5;
+   */
+  inUserPacks = false;
+
+  /**
+   * @generated from field: optional int32 sort_order = 6;
+   */
+  sortOrder?: number;
+
+  constructor(data?: PartialMessage<EmojiPackCollection>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.EmojiPackCollection";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack", kind: "message", T: EmojiPack },
+    { no: 2, name: "emojis", kind: "message", T: CustomEmoji, repeated: true },
+    { no: 3, name: "total_emojis", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "owned", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "in_user_packs", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "sort_order", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmojiPackCollection {
+    return new EmojiPackCollection().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EmojiPackCollection {
+    return new EmojiPackCollection().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EmojiPackCollection {
+    return new EmojiPackCollection().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EmojiPackCollection | PlainMessage<EmojiPackCollection> | undefined, b: EmojiPackCollection | PlainMessage<EmojiPackCollection> | undefined): boolean {
+    return proto3.util.equals(EmojiPackCollection, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateEmojiPackRequest
+ */
+export class CreateEmojiPackRequest extends Message<CreateEmojiPackRequest> {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title = "";
+
+  constructor(data?: PartialMessage<CreateEmojiPackRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateEmojiPackRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateEmojiPackRequest {
+    return new CreateEmojiPackRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateEmojiPackRequest {
+    return new CreateEmojiPackRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateEmojiPackRequest {
+    return new CreateEmojiPackRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateEmojiPackRequest | PlainMessage<CreateEmojiPackRequest> | undefined, b: CreateEmojiPackRequest | PlainMessage<CreateEmojiPackRequest> | undefined): boolean {
+    return proto3.util.equals(CreateEmojiPackRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateEmojiPackResponse
+ */
+export class CreateEmojiPackResponse extends Message<CreateEmojiPackResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.EmojiPack pack = 1;
+   */
+  pack?: EmojiPack;
+
+  constructor(data?: PartialMessage<CreateEmojiPackResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateEmojiPackResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack", kind: "message", T: EmojiPack },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateEmojiPackResponse {
+    return new CreateEmojiPackResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateEmojiPackResponse {
+    return new CreateEmojiPackResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateEmojiPackResponse {
+    return new CreateEmojiPackResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateEmojiPackResponse | PlainMessage<CreateEmojiPackResponse> | undefined, b: CreateEmojiPackResponse | PlainMessage<CreateEmojiPackResponse> | undefined): boolean {
+    return proto3.util.equals(CreateEmojiPackResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RenameEmojiPackRequest
+ */
+export class RenameEmojiPackRequest extends Message<RenameEmojiPackRequest> {
+  /**
+   * @generated from field: string pack_id = 1;
+   */
+  packId = "";
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title = "";
+
+  constructor(data?: PartialMessage<RenameEmojiPackRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RenameEmojiPackRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "title", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RenameEmojiPackRequest {
+    return new RenameEmojiPackRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RenameEmojiPackRequest {
+    return new RenameEmojiPackRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RenameEmojiPackRequest {
+    return new RenameEmojiPackRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RenameEmojiPackRequest | PlainMessage<RenameEmojiPackRequest> | undefined, b: RenameEmojiPackRequest | PlainMessage<RenameEmojiPackRequest> | undefined): boolean {
+    return proto3.util.equals(RenameEmojiPackRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.RenameEmojiPackResponse
+ */
+export class RenameEmojiPackResponse extends Message<RenameEmojiPackResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.EmojiPack pack = 1;
+   */
+  pack?: EmojiPack;
+
+  constructor(data?: PartialMessage<RenameEmojiPackResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.RenameEmojiPackResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack", kind: "message", T: EmojiPack },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RenameEmojiPackResponse {
+    return new RenameEmojiPackResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RenameEmojiPackResponse {
+    return new RenameEmojiPackResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RenameEmojiPackResponse {
+    return new RenameEmojiPackResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RenameEmojiPackResponse | PlainMessage<RenameEmojiPackResponse> | undefined, b: RenameEmojiPackResponse | PlainMessage<RenameEmojiPackResponse> | undefined): boolean {
+    return proto3.util.equals(RenameEmojiPackResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DeleteEmojiPackRequest
+ */
+export class DeleteEmojiPackRequest extends Message<DeleteEmojiPackRequest> {
+  /**
+   * @generated from field: string pack_id = 1;
+   */
+  packId = "";
+
+  constructor(data?: PartialMessage<DeleteEmojiPackRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DeleteEmojiPackRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteEmojiPackRequest {
+    return new DeleteEmojiPackRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeleteEmojiPackRequest {
+    return new DeleteEmojiPackRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeleteEmojiPackRequest {
+    return new DeleteEmojiPackRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeleteEmojiPackRequest | PlainMessage<DeleteEmojiPackRequest> | undefined, b: DeleteEmojiPackRequest | PlainMessage<DeleteEmojiPackRequest> | undefined): boolean {
+    return proto3.util.equals(DeleteEmojiPackRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DeleteEmojiPackResponse
+ */
+export class DeleteEmojiPackResponse extends Message<DeleteEmojiPackResponse> {
+  /**
+   * @generated from field: int64 deleted = 1;
+   */
+  deleted = protoInt64.zero;
+
+  constructor(data?: PartialMessage<DeleteEmojiPackResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DeleteEmojiPackResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteEmojiPackResponse {
+    return new DeleteEmojiPackResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeleteEmojiPackResponse {
+    return new DeleteEmojiPackResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeleteEmojiPackResponse {
+    return new DeleteEmojiPackResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeleteEmojiPackResponse | PlainMessage<DeleteEmojiPackResponse> | undefined, b: DeleteEmojiPackResponse | PlainMessage<DeleteEmojiPackResponse> | undefined): boolean {
+    return proto3.util.equals(DeleteEmojiPackResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.UpdateEmojiPackVisibilityRequest
+ */
+export class UpdateEmojiPackVisibilityRequest extends Message<UpdateEmojiPackVisibilityRequest> {
+  /**
+   * @generated from field: string pack_id = 1;
+   */
+  packId = "";
+
+  /**
+   * @generated from field: lobehub.v1.conversation.EmojiPackVisibility visibility = 2;
+   */
+  visibility = EmojiPackVisibility.UNSPECIFIED;
+
+  constructor(data?: PartialMessage<UpdateEmojiPackVisibilityRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.UpdateEmojiPackVisibilityRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "visibility", kind: "enum", T: proto3.getEnumType(EmojiPackVisibility) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateEmojiPackVisibilityRequest {
+    return new UpdateEmojiPackVisibilityRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateEmojiPackVisibilityRequest {
+    return new UpdateEmojiPackVisibilityRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateEmojiPackVisibilityRequest {
+    return new UpdateEmojiPackVisibilityRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateEmojiPackVisibilityRequest | PlainMessage<UpdateEmojiPackVisibilityRequest> | undefined, b: UpdateEmojiPackVisibilityRequest | PlainMessage<UpdateEmojiPackVisibilityRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateEmojiPackVisibilityRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.UpdateEmojiPackVisibilityResponse
+ */
+export class UpdateEmojiPackVisibilityResponse extends Message<UpdateEmojiPackVisibilityResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.EmojiPack pack = 1;
+   */
+  pack?: EmojiPack;
+
+  constructor(data?: PartialMessage<UpdateEmojiPackVisibilityResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.UpdateEmojiPackVisibilityResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack", kind: "message", T: EmojiPack },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateEmojiPackVisibilityResponse {
+    return new UpdateEmojiPackVisibilityResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateEmojiPackVisibilityResponse {
+    return new UpdateEmojiPackVisibilityResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateEmojiPackVisibilityResponse {
+    return new UpdateEmojiPackVisibilityResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateEmojiPackVisibilityResponse | PlainMessage<UpdateEmojiPackVisibilityResponse> | undefined, b: UpdateEmojiPackVisibilityResponse | PlainMessage<UpdateEmojiPackVisibilityResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateEmojiPackVisibilityResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListAccessibleEmojiPacksRequest
+ */
+export class ListAccessibleEmojiPacksRequest extends Message<ListAccessibleEmojiPacksRequest> {
+  /**
+   * @generated from field: optional lobehub.v1.conversation.EmojiPackScope scope = 1;
+   */
+  scope?: EmojiPackScope;
+
+  /**
+   * @generated from field: optional lobehub.v1.conversation.EmojiPackKind kind = 2;
+   */
+  kind?: EmojiPackKind;
+
+  /**
+   * @generated from field: optional lobehub.v1.conversation.EmojiPackVisibility visibility = 3;
+   */
+  visibility?: EmojiPackVisibility;
+
+  /**
+   * @generated from field: optional string query = 4;
+   */
+  query?: string;
+
+  /**
+   * @generated from field: optional bool owned_only = 5;
+   */
+  ownedOnly?: boolean;
+
+  /**
+   * @generated from field: optional bool in_user_packs_only = 6;
+   */
+  inUserPacksOnly?: boolean;
+
+  /**
+   * @generated from field: optional int32 current = 7;
+   */
+  current?: number;
+
+  /**
+   * @generated from field: optional int32 page_size = 8;
+   */
+  pageSize?: number;
+
+  constructor(data?: PartialMessage<ListAccessibleEmojiPacksRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListAccessibleEmojiPacksRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "scope", kind: "enum", T: proto3.getEnumType(EmojiPackScope), opt: true },
+    { no: 2, name: "kind", kind: "enum", T: proto3.getEnumType(EmojiPackKind), opt: true },
+    { no: 3, name: "visibility", kind: "enum", T: proto3.getEnumType(EmojiPackVisibility), opt: true },
+    { no: 4, name: "query", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "owned_only", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+    { no: 6, name: "in_user_packs_only", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+    { no: 7, name: "current", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 8, name: "page_size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListAccessibleEmojiPacksRequest {
+    return new ListAccessibleEmojiPacksRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListAccessibleEmojiPacksRequest {
+    return new ListAccessibleEmojiPacksRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListAccessibleEmojiPacksRequest {
+    return new ListAccessibleEmojiPacksRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListAccessibleEmojiPacksRequest | PlainMessage<ListAccessibleEmojiPacksRequest> | undefined, b: ListAccessibleEmojiPacksRequest | PlainMessage<ListAccessibleEmojiPacksRequest> | undefined): boolean {
+    return proto3.util.equals(ListAccessibleEmojiPacksRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListAccessibleEmojiPacksResponse
+ */
+export class ListAccessibleEmojiPacksResponse extends Message<ListAccessibleEmojiPacksResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.EmojiPackCollection items = 1;
+   */
+  items: EmojiPackCollection[] = [];
+
+  /**
+   * @generated from field: int64 total = 2;
+   */
+  total = protoInt64.zero;
+
+  constructor(data?: PartialMessage<ListAccessibleEmojiPacksResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListAccessibleEmojiPacksResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: EmojiPackCollection, repeated: true },
+    { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListAccessibleEmojiPacksResponse {
+    return new ListAccessibleEmojiPacksResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListAccessibleEmojiPacksResponse {
+    return new ListAccessibleEmojiPacksResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListAccessibleEmojiPacksResponse {
+    return new ListAccessibleEmojiPacksResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListAccessibleEmojiPacksResponse | PlainMessage<ListAccessibleEmojiPacksResponse> | undefined, b: ListAccessibleEmojiPacksResponse | PlainMessage<ListAccessibleEmojiPacksResponse> | undefined): boolean {
+    return proto3.util.equals(ListAccessibleEmojiPacksResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateCustomEmojiRequest
+ */
+export class CreateCustomEmojiRequest extends Message<CreateCustomEmojiRequest> {
+  /**
+   * @generated from field: optional string pack_id = 1;
+   */
+  packId?: string;
+
+  /**
+   * @generated from field: optional string file_id = 2;
+   */
+  fileId?: string;
+
+  /**
+   * @generated from field: optional string file_hash = 3;
+   */
+  fileHash?: string;
+
+  /**
+   * @generated from field: optional string file_type = 4;
+   */
+  fileType?: string;
+
+  /**
+   * @generated from field: optional int32 size = 5;
+   */
+  size?: number;
+
+  /**
+   * @generated from field: optional string url = 6;
+   */
+  url?: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct file_metadata = 7;
+   */
+  fileMetadata?: Struct;
+
+  /**
+   * @generated from field: optional string name = 8;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: repeated string keywords = 9;
+   */
+  keywords: string[] = [];
+
+  /**
+   * @generated from field: repeated string bound_emojis = 10;
+   */
+  boundEmojis: string[] = [];
+
+  /**
+   * @generated from field: optional bool animated = 11;
+   */
+  animated?: boolean;
+
+  /**
+   * @generated from field: optional int32 width = 12;
+   */
+  width?: number;
+
+  /**
+   * @generated from field: optional int32 height = 13;
+   */
+  height?: number;
+
+  /**
+   * @generated from field: optional int32 sort_order = 14;
+   */
+  sortOrder?: number;
+
+  constructor(data?: PartialMessage<CreateCustomEmojiRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateCustomEmojiRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 2, name: "file_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "file_hash", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "file_type", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 5, name: "size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 6, name: "url", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 7, name: "file_metadata", kind: "message", T: Struct },
+    { no: 8, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 9, name: "keywords", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 10, name: "bound_emojis", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 11, name: "animated", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+    { no: 12, name: "width", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 13, name: "height", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 14, name: "sort_order", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCustomEmojiRequest {
+    return new CreateCustomEmojiRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCustomEmojiRequest {
+    return new CreateCustomEmojiRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCustomEmojiRequest {
+    return new CreateCustomEmojiRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCustomEmojiRequest | PlainMessage<CreateCustomEmojiRequest> | undefined, b: CreateCustomEmojiRequest | PlainMessage<CreateCustomEmojiRequest> | undefined): boolean {
+    return proto3.util.equals(CreateCustomEmojiRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateCustomEmojiResponse
+ */
+export class CreateCustomEmojiResponse extends Message<CreateCustomEmojiResponse> {
+  /**
+   * @generated from field: bool created = 1;
+   */
+  created = false;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.CustomEmoji emoji = 2;
+   */
+  emoji?: CustomEmoji;
+
+  constructor(data?: PartialMessage<CreateCustomEmojiResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateCustomEmojiResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "created", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "emoji", kind: "message", T: CustomEmoji },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCustomEmojiResponse {
+    return new CreateCustomEmojiResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCustomEmojiResponse {
+    return new CreateCustomEmojiResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCustomEmojiResponse {
+    return new CreateCustomEmojiResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCustomEmojiResponse | PlainMessage<CreateCustomEmojiResponse> | undefined, b: CreateCustomEmojiResponse | PlainMessage<CreateCustomEmojiResponse> | undefined): boolean {
+    return proto3.util.equals(CreateCustomEmojiResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateCustomEmojiBatchRequest
+ */
+export class CreateCustomEmojiBatchRequest extends Message<CreateCustomEmojiBatchRequest> {
+  /**
+   * @generated from field: optional string pack_id = 1;
+   */
+  packId?: string;
+
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.CreateCustomEmojiRequest items = 2;
+   */
+  items: CreateCustomEmojiRequest[] = [];
+
+  constructor(data?: PartialMessage<CreateCustomEmojiBatchRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateCustomEmojiBatchRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "pack_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 2, name: "items", kind: "message", T: CreateCustomEmojiRequest, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCustomEmojiBatchRequest {
+    return new CreateCustomEmojiBatchRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCustomEmojiBatchRequest {
+    return new CreateCustomEmojiBatchRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCustomEmojiBatchRequest {
+    return new CreateCustomEmojiBatchRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCustomEmojiBatchRequest | PlainMessage<CreateCustomEmojiBatchRequest> | undefined, b: CreateCustomEmojiBatchRequest | PlainMessage<CreateCustomEmojiBatchRequest> | undefined): boolean {
+    return proto3.util.equals(CreateCustomEmojiBatchRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateCustomEmojiBatchResult
+ */
+export class CreateCustomEmojiBatchResult extends Message<CreateCustomEmojiBatchResult> {
+  /**
+   * @generated from field: bool created = 1;
+   */
+  created = false;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.CustomEmoji emoji = 2;
+   */
+  emoji?: CustomEmoji;
+
+  /**
+   * @generated from field: string error_code = 3;
+   */
+  errorCode = "";
+
+  /**
+   * @generated from field: string error_message = 4;
+   */
+  errorMessage = "";
+
+  constructor(data?: PartialMessage<CreateCustomEmojiBatchResult>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateCustomEmojiBatchResult";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "created", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "emoji", kind: "message", T: CustomEmoji },
+    { no: 3, name: "error_code", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "error_message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCustomEmojiBatchResult {
+    return new CreateCustomEmojiBatchResult().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCustomEmojiBatchResult {
+    return new CreateCustomEmojiBatchResult().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCustomEmojiBatchResult {
+    return new CreateCustomEmojiBatchResult().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCustomEmojiBatchResult | PlainMessage<CreateCustomEmojiBatchResult> | undefined, b: CreateCustomEmojiBatchResult | PlainMessage<CreateCustomEmojiBatchResult> | undefined): boolean {
+    return proto3.util.equals(CreateCustomEmojiBatchResult, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.CreateCustomEmojiBatchResponse
+ */
+export class CreateCustomEmojiBatchResponse extends Message<CreateCustomEmojiBatchResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.CreateCustomEmojiBatchResult results = 1;
+   */
+  results: CreateCustomEmojiBatchResult[] = [];
+
+  constructor(data?: PartialMessage<CreateCustomEmojiBatchResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.CreateCustomEmojiBatchResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "results", kind: "message", T: CreateCustomEmojiBatchResult, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateCustomEmojiBatchResponse {
+    return new CreateCustomEmojiBatchResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): CreateCustomEmojiBatchResponse {
+    return new CreateCustomEmojiBatchResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): CreateCustomEmojiBatchResponse {
+    return new CreateCustomEmojiBatchResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: CreateCustomEmojiBatchResponse | PlainMessage<CreateCustomEmojiBatchResponse> | undefined, b: CreateCustomEmojiBatchResponse | PlainMessage<CreateCustomEmojiBatchResponse> | undefined): boolean {
+    return proto3.util.equals(CreateCustomEmojiBatchResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.UpdateCustomEmojiRequest
+ */
+export class UpdateCustomEmojiRequest extends Message<UpdateCustomEmojiRequest> {
+  /**
+   * @generated from field: string emoji_id = 1;
+   */
+  emojiId = "";
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: optional lobehub.v1.conversation.EmojiStringList keywords = 3;
+   */
+  keywords?: EmojiStringList;
+
+  /**
+   * @generated from field: optional lobehub.v1.conversation.EmojiStringList bound_emojis = 4;
+   */
+  boundEmojis?: EmojiStringList;
+
+  /**
+   * @generated from field: optional int32 sort_order = 5;
+   */
+  sortOrder?: number;
+
+  constructor(data?: PartialMessage<UpdateCustomEmojiRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.UpdateCustomEmojiRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "emoji_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "keywords", kind: "message", T: EmojiStringList, opt: true },
+    { no: 4, name: "bound_emojis", kind: "message", T: EmojiStringList, opt: true },
+    { no: 5, name: "sort_order", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateCustomEmojiRequest {
+    return new UpdateCustomEmojiRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateCustomEmojiRequest {
+    return new UpdateCustomEmojiRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateCustomEmojiRequest {
+    return new UpdateCustomEmojiRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateCustomEmojiRequest | PlainMessage<UpdateCustomEmojiRequest> | undefined, b: UpdateCustomEmojiRequest | PlainMessage<UpdateCustomEmojiRequest> | undefined): boolean {
+    return proto3.util.equals(UpdateCustomEmojiRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.UpdateCustomEmojiResponse
+ */
+export class UpdateCustomEmojiResponse extends Message<UpdateCustomEmojiResponse> {
+  /**
+   * @generated from field: lobehub.v1.conversation.CustomEmoji emoji = 1;
+   */
+  emoji?: CustomEmoji;
+
+  constructor(data?: PartialMessage<UpdateCustomEmojiResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.UpdateCustomEmojiResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "emoji", kind: "message", T: CustomEmoji },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateCustomEmojiResponse {
+    return new UpdateCustomEmojiResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UpdateCustomEmojiResponse {
+    return new UpdateCustomEmojiResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UpdateCustomEmojiResponse {
+    return new UpdateCustomEmojiResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UpdateCustomEmojiResponse | PlainMessage<UpdateCustomEmojiResponse> | undefined, b: UpdateCustomEmojiResponse | PlainMessage<UpdateCustomEmojiResponse> | undefined): boolean {
+    return proto3.util.equals(UpdateCustomEmojiResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DeleteCustomEmojiRequest
+ */
+export class DeleteCustomEmojiRequest extends Message<DeleteCustomEmojiRequest> {
+  /**
+   * @generated from field: string emoji_id = 1;
+   */
+  emojiId = "";
+
+  constructor(data?: PartialMessage<DeleteCustomEmojiRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DeleteCustomEmojiRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "emoji_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteCustomEmojiRequest {
+    return new DeleteCustomEmojiRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeleteCustomEmojiRequest {
+    return new DeleteCustomEmojiRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeleteCustomEmojiRequest {
+    return new DeleteCustomEmojiRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeleteCustomEmojiRequest | PlainMessage<DeleteCustomEmojiRequest> | undefined, b: DeleteCustomEmojiRequest | PlainMessage<DeleteCustomEmojiRequest> | undefined): boolean {
+    return proto3.util.equals(DeleteCustomEmojiRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.DeleteCustomEmojiResponse
+ */
+export class DeleteCustomEmojiResponse extends Message<DeleteCustomEmojiResponse> {
+  /**
+   * @generated from field: int64 deleted = 1;
+   */
+  deleted = protoInt64.zero;
+
+  constructor(data?: PartialMessage<DeleteCustomEmojiResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.DeleteCustomEmojiResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "deleted", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeleteCustomEmojiResponse {
+    return new DeleteCustomEmojiResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeleteCustomEmojiResponse {
+    return new DeleteCustomEmojiResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeleteCustomEmojiResponse {
+    return new DeleteCustomEmojiResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeleteCustomEmojiResponse | PlainMessage<DeleteCustomEmojiResponse> | undefined, b: DeleteCustomEmojiResponse | PlainMessage<DeleteCustomEmojiResponse> | undefined): boolean {
+    return proto3.util.equals(DeleteCustomEmojiResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.SaveCustomEmojiRequest
+ */
+export class SaveCustomEmojiRequest extends Message<SaveCustomEmojiRequest> {
+  /**
+   * @generated from field: string emoji_id = 1;
+   */
+  emojiId = "";
+
+  constructor(data?: PartialMessage<SaveCustomEmojiRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.SaveCustomEmojiRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "emoji_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SaveCustomEmojiRequest {
+    return new SaveCustomEmojiRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SaveCustomEmojiRequest {
+    return new SaveCustomEmojiRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SaveCustomEmojiRequest {
+    return new SaveCustomEmojiRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SaveCustomEmojiRequest | PlainMessage<SaveCustomEmojiRequest> | undefined, b: SaveCustomEmojiRequest | PlainMessage<SaveCustomEmojiRequest> | undefined): boolean {
+    return proto3.util.equals(SaveCustomEmojiRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.SaveCustomEmojiResponse
+ */
+export class SaveCustomEmojiResponse extends Message<SaveCustomEmojiResponse> {
+  /**
+   * @generated from field: bool created = 1;
+   */
+  created = false;
+
+  /**
+   * @generated from field: lobehub.v1.conversation.CustomEmoji emoji = 2;
+   */
+  emoji?: CustomEmoji;
+
+  constructor(data?: PartialMessage<SaveCustomEmojiResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.SaveCustomEmojiResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "created", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "emoji", kind: "message", T: CustomEmoji },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SaveCustomEmojiResponse {
+    return new SaveCustomEmojiResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SaveCustomEmojiResponse {
+    return new SaveCustomEmojiResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SaveCustomEmojiResponse {
+    return new SaveCustomEmojiResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SaveCustomEmojiResponse | PlainMessage<SaveCustomEmojiResponse> | undefined, b: SaveCustomEmojiResponse | PlainMessage<SaveCustomEmojiResponse> | undefined): boolean {
+    return proto3.util.equals(SaveCustomEmojiResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListFavoriteEmojisRequest
+ */
+export class ListFavoriteEmojisRequest extends Message<ListFavoriteEmojisRequest> {
+  constructor(data?: PartialMessage<ListFavoriteEmojisRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListFavoriteEmojisRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListFavoriteEmojisRequest {
+    return new ListFavoriteEmojisRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListFavoriteEmojisRequest {
+    return new ListFavoriteEmojisRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListFavoriteEmojisRequest {
+    return new ListFavoriteEmojisRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListFavoriteEmojisRequest | PlainMessage<ListFavoriteEmojisRequest> | undefined, b: ListFavoriteEmojisRequest | PlainMessage<ListFavoriteEmojisRequest> | undefined): boolean {
+    return proto3.util.equals(ListFavoriteEmojisRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ListFavoriteEmojisResponse
+ */
+export class ListFavoriteEmojisResponse extends Message<ListFavoriteEmojisResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.CustomEmoji items = 1;
+   */
+  items: CustomEmoji[] = [];
+
+  /**
+   * @generated from field: int64 total = 2;
+   */
+  total = protoInt64.zero;
+
+  constructor(data?: PartialMessage<ListFavoriteEmojisResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ListFavoriteEmojisResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: CustomEmoji, repeated: true },
+    { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListFavoriteEmojisResponse {
+    return new ListFavoriteEmojisResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListFavoriteEmojisResponse {
+    return new ListFavoriteEmojisResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListFavoriteEmojisResponse {
+    return new ListFavoriteEmojisResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListFavoriteEmojisResponse | PlainMessage<ListFavoriteEmojisResponse> | undefined, b: ListFavoriteEmojisResponse | PlainMessage<ListFavoriteEmojisResponse> | undefined): boolean {
+    return proto3.util.equals(ListFavoriteEmojisResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ResolveCustomEmojisRequest
+ */
+export class ResolveCustomEmojisRequest extends Message<ResolveCustomEmojisRequest> {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[] = [];
+
+  constructor(data?: PartialMessage<ResolveCustomEmojisRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ResolveCustomEmojisRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveCustomEmojisRequest {
+    return new ResolveCustomEmojisRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveCustomEmojisRequest {
+    return new ResolveCustomEmojisRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveCustomEmojisRequest {
+    return new ResolveCustomEmojisRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveCustomEmojisRequest | PlainMessage<ResolveCustomEmojisRequest> | undefined, b: ResolveCustomEmojisRequest | PlainMessage<ResolveCustomEmojisRequest> | undefined): boolean {
+    return proto3.util.equals(ResolveCustomEmojisRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.ResolveCustomEmojisResponse
+ */
+export class ResolveCustomEmojisResponse extends Message<ResolveCustomEmojisResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.CustomEmoji items = 1;
+   */
+  items: CustomEmoji[] = [];
+
+  constructor(data?: PartialMessage<ResolveCustomEmojisResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.ResolveCustomEmojisResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: CustomEmoji, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ResolveCustomEmojisResponse {
+    return new ResolveCustomEmojisResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ResolveCustomEmojisResponse {
+    return new ResolveCustomEmojisResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ResolveCustomEmojisResponse {
+    return new ResolveCustomEmojisResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ResolveCustomEmojisResponse | PlainMessage<ResolveCustomEmojisResponse> | undefined, b: ResolveCustomEmojisResponse | PlainMessage<ResolveCustomEmojisResponse> | undefined): boolean {
+    return proto3.util.equals(ResolveCustomEmojisResponse, a, b);
   }
 }
 

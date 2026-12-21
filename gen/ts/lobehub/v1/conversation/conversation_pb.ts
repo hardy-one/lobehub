@@ -471,6 +471,16 @@ export enum TrashResourceType {
    * @generated from enum value: TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE = 9;
    */
   KNOWLEDGE_BASE = 9,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_CHANNEL = 10;
+   */
+  CHANNEL = 10,
+
+  /**
+   * @generated from enum value: TRASH_RESOURCE_TYPE_CHANNEL_THREAD = 11;
+   */
+  CHANNEL_THREAD = 11,
 }
 // Retrieve enum metadata with: proto3.getEnumType(TrashResourceType)
 proto3.util.setEnumType(TrashResourceType, "lobehub.v1.conversation.TrashResourceType", [
@@ -484,6 +494,8 @@ proto3.util.setEnumType(TrashResourceType, "lobehub.v1.conversation.TrashResourc
   { no: 7, name: "TRASH_RESOURCE_TYPE_DOCUMENT" },
   { no: 8, name: "TRASH_RESOURCE_TYPE_FILE" },
   { no: 9, name: "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE" },
+  { no: 10, name: "TRASH_RESOURCE_TYPE_CHANNEL" },
+  { no: 11, name: "TRASH_RESOURCE_TYPE_CHANNEL_THREAD" },
 ]);
 
 /**

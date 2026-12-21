@@ -23,6 +23,9 @@ func (s *ChannelStore) CreateThread(
 	if err := contextError("create channel thread", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel thread"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	if channelID == "" {
 		return nil, invalidInputError("create channel thread", "channel id is required")
@@ -209,6 +212,9 @@ func (s *ChannelStore) UpdateThread(
 	if err := contextError("update channel thread", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "update channel thread"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	threadID = strings.TrimSpace(threadID)
 	if channelID == "" || threadID == "" {
@@ -308,6 +314,9 @@ func (s *ChannelStore) SoftDeleteThread(ctx context.Context, channelID, threadID
 	if err := contextError("delete channel thread", ctx); err != nil {
 		return 0, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "delete channel thread"); err != nil {
+		return 0, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	threadID = strings.TrimSpace(threadID)
 	if channelID == "" || threadID == "" {
@@ -357,6 +366,13 @@ func (s *ChannelStore) SoftDeleteThread(ctx context.Context, channelID, threadID
 	if err != nil {
 		return 0, mapDBError("delete channel thread rows affected", ctx, err)
 	}
+	if affected > 0 {
+		if err := s.registerChannelThreadTrashRootTx(
+			ctx, tx, "delete channel thread", channelID, threadID, target.RootMessageID, now,
+		); err != nil {
+			return 0, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit delete channel thread", ctx, err)
 	}
@@ -369,6 +385,9 @@ func (s *ChannelStore) AddReaction(ctx context.Context, channelID, messageID, em
 		return nil, ErrNilDB
 	}
 	if err := contextError("add channel message reaction", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "add channel message reaction"); err != nil {
 		return nil, err
 	}
 	channelID = strings.TrimSpace(channelID)
@@ -428,6 +447,9 @@ func (s *ChannelStore) RemoveReaction(ctx context.Context, channelID, messageID,
 		return 0, ErrNilDB
 	}
 	if err := contextError("remove channel message reaction", ctx); err != nil {
+		return 0, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "remove channel message reaction"); err != nil {
 		return 0, err
 	}
 	channelID = strings.TrimSpace(channelID)
@@ -542,6 +564,9 @@ func (s *ChannelStore) PinMessage(ctx context.Context, channelID, messageID stri
 	if err := contextError("pin channel message", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "pin channel message"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	messageID = strings.TrimSpace(messageID)
 	if channelID == "" || messageID == "" {
@@ -621,6 +646,9 @@ func (s *ChannelStore) UnpinMessage(ctx context.Context, channelID, messageID st
 		return 0, ErrNilDB
 	}
 	if err := contextError("unpin channel message", ctx); err != nil {
+		return 0, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "unpin channel message"); err != nil {
 		return 0, err
 	}
 	channelID = strings.TrimSpace(channelID)

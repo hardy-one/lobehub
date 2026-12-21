@@ -37,10 +37,76 @@ func NewChannelStore(db *sql.DB, opts ChannelStoreOptions) *ChannelStore {
 	}
 }
 
+// workspaceMembershipSQL fences workspace mode to active workspace_members
+// rows so non-members cannot read or mutate workspace channels. Personal mode
+// has no fence.
+func (s *ChannelStore) workspaceMembershipSQL(b *queryBuilder) string {
+	if s.workspaceID == "" {
+		return ""
+	}
+	return fmt.Sprintf(
+		"EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.workspace_id = %s AND wm.user_id = %s AND wm.deleted_at IS NULL)",
+		b.add(s.workspaceID), b.add(s.userID),
+	)
+}
+
+// requireWorkspaceWriteAccess requires an active workspace_members row with
+// at least the member role for workspace-scoped writes (viewer cannot write).
+// Personal mode passes through.
+func (s *ChannelStore) requireWorkspaceWriteAccess(ctx context.Context, q dbTX, op string) error {
+	if s.workspaceID == "" {
+		return nil
+	}
+	b := &queryBuilder{}
+	wsExpr := b.add(s.workspaceID)
+	userExpr := b.add(s.userID)
+	var role sql.NullString
+	err := q.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT role FROM workspace_members
+		WHERE workspace_id = %s AND user_id = %s AND deleted_at IS NULL LIMIT 1`,
+		wsExpr, userExpr), b.args...).Scan(&role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return channelForbiddenError(op, "caller is not an active workspace member")
+	}
+	if err != nil {
+		return mapDBError(op+" resolve workspace role", ctx, err)
+	}
+	switch strings.ToLower(strings.TrimSpace(role.String)) {
+	case "owner", "admin", "member":
+		return nil
+	default:
+		return channelForbiddenError(op, "workspace viewer cannot modify channels")
+	}
+}
+
+// validateWorkspaceMemberReference requires the target user to be an active
+// member of the caller's workspace so channels never add workspace outsiders.
+func (s *ChannelStore) validateWorkspaceMemberReference(ctx context.Context, q dbTX, op, userID string) error {
+	if s.workspaceID == "" {
+		return nil
+	}
+	b := &queryBuilder{}
+	wsExpr := b.add(s.workspaceID)
+	userExpr := b.add(userID)
+	var found int
+	err := q.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT 1 FROM workspace_members
+		WHERE workspace_id = %s AND user_id = %s AND deleted_at IS NULL LIMIT 1`,
+		wsExpr, userExpr), b.args...).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return referenceError(op, "user is not an active workspace member")
+	}
+	if err != nil {
+		return mapDBError(op+" validate workspace member", ctx, err)
+	}
+	return nil
+}
+
 // channelBoundarySQL renders the personal/workspace scope boundary for a table
 // carrying workspace_id and optional soft-delete columns. Personal scope
 // (workspaceID empty) matches workspace_id IS NULL; workspace scope matches
-// workspace_id = caller workspace. Membership is enforced separately.
+// workspace_id = caller workspace plus an active workspace membership fence.
+// Channel membership is enforced separately.
 func (s *ChannelStore) channelBoundarySQL(b *queryBuilder, table string, includeDeleted bool) string {
 	prefix := ""
 	if table != "" {
@@ -50,7 +116,7 @@ func (s *ChannelStore) channelBoundarySQL(b *queryBuilder, table string, include
 	if s.workspaceID == "" {
 		cond = prefix + "workspace_id IS NULL"
 	} else {
-		cond = prefix + "workspace_id = " + b.add(s.workspaceID)
+		cond = prefix + "workspace_id = " + b.add(s.workspaceID) + " AND " + s.workspaceMembershipSQL(b)
 	}
 	if !includeDeleted {
 		cond += " AND " + prefix + "is_deleted IS NOT TRUE"

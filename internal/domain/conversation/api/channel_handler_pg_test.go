@@ -64,6 +64,9 @@ func TestChannelHandlerCRUDMembersScopeAndForbiddenHeaders(t *testing.T) {
 	insertUser(t, "carol")
 	insertWorkspace(t, "ws1", "alice")
 	insertWorkspace(t, "ws2", "alice")
+	insertWorkspaceMember(t, "ws1", "alice", "owner")
+	insertWorkspaceMember(t, "ws1", "bob", "member")
+	insertWorkspaceMember(t, "ws2", "alice", "owner")
 	insertAgent(t, "agt_personal", "alice", nil, "private")
 	ctx := channelTestContext(t)
 

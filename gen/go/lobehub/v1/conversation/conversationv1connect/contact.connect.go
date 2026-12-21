@@ -144,6 +144,42 @@ const (
 	// EmojiPackServiceRemoveUserEmojiPackProcedure is the fully-qualified name of the
 	// EmojiPackService's RemoveUserEmojiPack RPC.
 	EmojiPackServiceRemoveUserEmojiPackProcedure = "/lobehub.v1.conversation.EmojiPackService/RemoveUserEmojiPack"
+	// EmojiPackServiceCreateEmojiPackProcedure is the fully-qualified name of the EmojiPackService's
+	// CreateEmojiPack RPC.
+	EmojiPackServiceCreateEmojiPackProcedure = "/lobehub.v1.conversation.EmojiPackService/CreateEmojiPack"
+	// EmojiPackServiceRenameEmojiPackProcedure is the fully-qualified name of the EmojiPackService's
+	// RenameEmojiPack RPC.
+	EmojiPackServiceRenameEmojiPackProcedure = "/lobehub.v1.conversation.EmojiPackService/RenameEmojiPack"
+	// EmojiPackServiceDeleteEmojiPackProcedure is the fully-qualified name of the EmojiPackService's
+	// DeleteEmojiPack RPC.
+	EmojiPackServiceDeleteEmojiPackProcedure = "/lobehub.v1.conversation.EmojiPackService/DeleteEmojiPack"
+	// EmojiPackServiceUpdateEmojiPackVisibilityProcedure is the fully-qualified name of the
+	// EmojiPackService's UpdateEmojiPackVisibility RPC.
+	EmojiPackServiceUpdateEmojiPackVisibilityProcedure = "/lobehub.v1.conversation.EmojiPackService/UpdateEmojiPackVisibility"
+	// EmojiPackServiceListAccessibleEmojiPacksProcedure is the fully-qualified name of the
+	// EmojiPackService's ListAccessibleEmojiPacks RPC.
+	EmojiPackServiceListAccessibleEmojiPacksProcedure = "/lobehub.v1.conversation.EmojiPackService/ListAccessibleEmojiPacks"
+	// EmojiPackServiceCreateCustomEmojiProcedure is the fully-qualified name of the EmojiPackService's
+	// CreateCustomEmoji RPC.
+	EmojiPackServiceCreateCustomEmojiProcedure = "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmoji"
+	// EmojiPackServiceCreateCustomEmojiBatchProcedure is the fully-qualified name of the
+	// EmojiPackService's CreateCustomEmojiBatch RPC.
+	EmojiPackServiceCreateCustomEmojiBatchProcedure = "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmojiBatch"
+	// EmojiPackServiceUpdateCustomEmojiProcedure is the fully-qualified name of the EmojiPackService's
+	// UpdateCustomEmoji RPC.
+	EmojiPackServiceUpdateCustomEmojiProcedure = "/lobehub.v1.conversation.EmojiPackService/UpdateCustomEmoji"
+	// EmojiPackServiceDeleteCustomEmojiProcedure is the fully-qualified name of the EmojiPackService's
+	// DeleteCustomEmoji RPC.
+	EmojiPackServiceDeleteCustomEmojiProcedure = "/lobehub.v1.conversation.EmojiPackService/DeleteCustomEmoji"
+	// EmojiPackServiceSaveCustomEmojiProcedure is the fully-qualified name of the EmojiPackService's
+	// SaveCustomEmoji RPC.
+	EmojiPackServiceSaveCustomEmojiProcedure = "/lobehub.v1.conversation.EmojiPackService/SaveCustomEmoji"
+	// EmojiPackServiceListFavoriteEmojisProcedure is the fully-qualified name of the EmojiPackService's
+	// ListFavoriteEmojis RPC.
+	EmojiPackServiceListFavoriteEmojisProcedure = "/lobehub.v1.conversation.EmojiPackService/ListFavoriteEmojis"
+	// EmojiPackServiceResolveCustomEmojisProcedure is the fully-qualified name of the
+	// EmojiPackService's ResolveCustomEmojis RPC.
+	EmojiPackServiceResolveCustomEmojisProcedure = "/lobehub.v1.conversation.EmojiPackService/ResolveCustomEmojis"
 )
 
 // ContactServiceClient is a client for the lobehub.v1.conversation.ContactService service.
@@ -1160,6 +1196,38 @@ type EmojiPackServiceClient interface {
 	UpdateUserEmojiPack(context.Context, *connect.Request[conversation.UpdateUserEmojiPackRequest]) (*connect.Response[conversation.UpdateUserEmojiPackResponse], error)
 	// Removes one pack from the caller's picker.
 	RemoveUserEmojiPack(context.Context, *connect.Request[conversation.RemoveUserEmojiPackRequest]) (*connect.Response[conversation.RemoveUserEmojiPackResponse], error)
+	// Creates one user-owned emoji pack (kind=pack, private) for the caller.
+	CreateEmojiPack(context.Context, *connect.Request[conversation.CreateEmojiPackRequest]) (*connect.Response[conversation.CreateEmojiPackResponse], error)
+	// Renames one live user-owned emoji pack.
+	RenameEmojiPack(context.Context, *connect.Request[conversation.RenameEmojiPackRequest]) (*connect.Response[conversation.RenameEmojiPackResponse], error)
+	// Hides one user-owned pack (removed_at); existing emoji tokens keep
+	// resolving. Favorites packs cannot be deleted.
+	DeleteEmojiPack(context.Context, *connect.Request[conversation.DeleteEmojiPackRequest]) (*connect.Response[conversation.DeleteEmojiPackResponse], error)
+	// Changes the share visibility of one live user-owned emoji pack.
+	UpdateEmojiPackVisibility(context.Context, *connect.Request[conversation.UpdateEmojiPackVisibilityRequest]) (*connect.Response[conversation.UpdateEmojiPackVisibilityResponse], error)
+	// Lists accessible live packs (own, current workspace, public) with their
+	// live emoji metadata, for picker/discovery/share surfaces.
+	ListAccessibleEmojiPacks(context.Context, *connect.Request[conversation.ListAccessibleEmojiPacksRequest]) (*connect.Response[conversation.ListAccessibleEmojiPacksResponse], error)
+	// Creates one custom emoji in a pack (or the caller's implicit favorites
+	// pack when pack_id is absent). Writes only global_files/custom_emojis
+	// metadata rows; image bytes and object storage are never handled.
+	CreateCustomEmoji(context.Context, *connect.Request[conversation.CreateCustomEmojiRequest]) (*connect.Response[conversation.CreateCustomEmojiResponse], error)
+	// Creates custom emojis in order, reporting per-item outcomes.
+	CreateCustomEmojiBatch(context.Context, *connect.Request[conversation.CreateCustomEmojiBatchRequest]) (*connect.Response[conversation.CreateCustomEmojiBatchResponse], error)
+	// Applies a partial update (name/keywords/bound emojis/sort order) to one
+	// manageable live custom emoji.
+	UpdateCustomEmoji(context.Context, *connect.Request[conversation.UpdateCustomEmojiRequest]) (*connect.Response[conversation.UpdateCustomEmojiResponse], error)
+	// Soft-removes one manageable custom emoji (removed_at); messages that used
+	// it keep resolving.
+	DeleteCustomEmoji(context.Context, *connect.Request[conversation.DeleteCustomEmojiRequest]) (*connect.Response[conversation.DeleteCustomEmojiResponse], error)
+	// Saves an accessible emoji into the caller's implicit favorites pack,
+	// deduplicating by content hash.
+	SaveCustomEmoji(context.Context, *connect.Request[conversation.SaveCustomEmojiRequest]) (*connect.Response[conversation.SaveCustomEmojiResponse], error)
+	// Lists the caller's live favorites-pack emojis, creating the implicit
+	// favorites pack on first use.
+	ListFavoriteEmojis(context.Context, *connect.Request[conversation.ListFavoriteEmojisRequest]) (*connect.Response[conversation.ListFavoriteEmojisResponse], error)
+	// Resolves custom emoji ids for rendering (removed emojis still resolve).
+	ResolveCustomEmojis(context.Context, *connect.Request[conversation.ResolveCustomEmojisRequest]) (*connect.Response[conversation.ResolveCustomEmojisResponse], error)
 }
 
 // NewEmojiPackServiceClient constructs a client for the lobehub.v1.conversation.EmojiPackService
@@ -1203,16 +1271,100 @@ func NewEmojiPackServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(emojiPackServiceMethods.ByName("RemoveUserEmojiPack")),
 			connect.WithClientOptions(opts...),
 		),
+		createEmojiPack: connect.NewClient[conversation.CreateEmojiPackRequest, conversation.CreateEmojiPackResponse](
+			httpClient,
+			baseURL+EmojiPackServiceCreateEmojiPackProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("CreateEmojiPack")),
+			connect.WithClientOptions(opts...),
+		),
+		renameEmojiPack: connect.NewClient[conversation.RenameEmojiPackRequest, conversation.RenameEmojiPackResponse](
+			httpClient,
+			baseURL+EmojiPackServiceRenameEmojiPackProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("RenameEmojiPack")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteEmojiPack: connect.NewClient[conversation.DeleteEmojiPackRequest, conversation.DeleteEmojiPackResponse](
+			httpClient,
+			baseURL+EmojiPackServiceDeleteEmojiPackProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("DeleteEmojiPack")),
+			connect.WithClientOptions(opts...),
+		),
+		updateEmojiPackVisibility: connect.NewClient[conversation.UpdateEmojiPackVisibilityRequest, conversation.UpdateEmojiPackVisibilityResponse](
+			httpClient,
+			baseURL+EmojiPackServiceUpdateEmojiPackVisibilityProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("UpdateEmojiPackVisibility")),
+			connect.WithClientOptions(opts...),
+		),
+		listAccessibleEmojiPacks: connect.NewClient[conversation.ListAccessibleEmojiPacksRequest, conversation.ListAccessibleEmojiPacksResponse](
+			httpClient,
+			baseURL+EmojiPackServiceListAccessibleEmojiPacksProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("ListAccessibleEmojiPacks")),
+			connect.WithClientOptions(opts...),
+		),
+		createCustomEmoji: connect.NewClient[conversation.CreateCustomEmojiRequest, conversation.CreateCustomEmojiResponse](
+			httpClient,
+			baseURL+EmojiPackServiceCreateCustomEmojiProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("CreateCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
+		createCustomEmojiBatch: connect.NewClient[conversation.CreateCustomEmojiBatchRequest, conversation.CreateCustomEmojiBatchResponse](
+			httpClient,
+			baseURL+EmojiPackServiceCreateCustomEmojiBatchProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("CreateCustomEmojiBatch")),
+			connect.WithClientOptions(opts...),
+		),
+		updateCustomEmoji: connect.NewClient[conversation.UpdateCustomEmojiRequest, conversation.UpdateCustomEmojiResponse](
+			httpClient,
+			baseURL+EmojiPackServiceUpdateCustomEmojiProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("UpdateCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteCustomEmoji: connect.NewClient[conversation.DeleteCustomEmojiRequest, conversation.DeleteCustomEmojiResponse](
+			httpClient,
+			baseURL+EmojiPackServiceDeleteCustomEmojiProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("DeleteCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
+		saveCustomEmoji: connect.NewClient[conversation.SaveCustomEmojiRequest, conversation.SaveCustomEmojiResponse](
+			httpClient,
+			baseURL+EmojiPackServiceSaveCustomEmojiProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("SaveCustomEmoji")),
+			connect.WithClientOptions(opts...),
+		),
+		listFavoriteEmojis: connect.NewClient[conversation.ListFavoriteEmojisRequest, conversation.ListFavoriteEmojisResponse](
+			httpClient,
+			baseURL+EmojiPackServiceListFavoriteEmojisProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("ListFavoriteEmojis")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveCustomEmojis: connect.NewClient[conversation.ResolveCustomEmojisRequest, conversation.ResolveCustomEmojisResponse](
+			httpClient,
+			baseURL+EmojiPackServiceResolveCustomEmojisProcedure,
+			connect.WithSchema(emojiPackServiceMethods.ByName("ResolveCustomEmojis")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // emojiPackServiceClient implements EmojiPackServiceClient.
 type emojiPackServiceClient struct {
-	listEmojiPacks      *connect.Client[conversation.ListEmojiPacksRequest, conversation.ListEmojiPacksResponse]
-	getEmojiPack        *connect.Client[conversation.GetEmojiPackRequest, conversation.GetEmojiPackResponse]
-	addUserEmojiPack    *connect.Client[conversation.AddUserEmojiPackRequest, conversation.AddUserEmojiPackResponse]
-	updateUserEmojiPack *connect.Client[conversation.UpdateUserEmojiPackRequest, conversation.UpdateUserEmojiPackResponse]
-	removeUserEmojiPack *connect.Client[conversation.RemoveUserEmojiPackRequest, conversation.RemoveUserEmojiPackResponse]
+	listEmojiPacks            *connect.Client[conversation.ListEmojiPacksRequest, conversation.ListEmojiPacksResponse]
+	getEmojiPack              *connect.Client[conversation.GetEmojiPackRequest, conversation.GetEmojiPackResponse]
+	addUserEmojiPack          *connect.Client[conversation.AddUserEmojiPackRequest, conversation.AddUserEmojiPackResponse]
+	updateUserEmojiPack       *connect.Client[conversation.UpdateUserEmojiPackRequest, conversation.UpdateUserEmojiPackResponse]
+	removeUserEmojiPack       *connect.Client[conversation.RemoveUserEmojiPackRequest, conversation.RemoveUserEmojiPackResponse]
+	createEmojiPack           *connect.Client[conversation.CreateEmojiPackRequest, conversation.CreateEmojiPackResponse]
+	renameEmojiPack           *connect.Client[conversation.RenameEmojiPackRequest, conversation.RenameEmojiPackResponse]
+	deleteEmojiPack           *connect.Client[conversation.DeleteEmojiPackRequest, conversation.DeleteEmojiPackResponse]
+	updateEmojiPackVisibility *connect.Client[conversation.UpdateEmojiPackVisibilityRequest, conversation.UpdateEmojiPackVisibilityResponse]
+	listAccessibleEmojiPacks  *connect.Client[conversation.ListAccessibleEmojiPacksRequest, conversation.ListAccessibleEmojiPacksResponse]
+	createCustomEmoji         *connect.Client[conversation.CreateCustomEmojiRequest, conversation.CreateCustomEmojiResponse]
+	createCustomEmojiBatch    *connect.Client[conversation.CreateCustomEmojiBatchRequest, conversation.CreateCustomEmojiBatchResponse]
+	updateCustomEmoji         *connect.Client[conversation.UpdateCustomEmojiRequest, conversation.UpdateCustomEmojiResponse]
+	deleteCustomEmoji         *connect.Client[conversation.DeleteCustomEmojiRequest, conversation.DeleteCustomEmojiResponse]
+	saveCustomEmoji           *connect.Client[conversation.SaveCustomEmojiRequest, conversation.SaveCustomEmojiResponse]
+	listFavoriteEmojis        *connect.Client[conversation.ListFavoriteEmojisRequest, conversation.ListFavoriteEmojisResponse]
+	resolveCustomEmojis       *connect.Client[conversation.ResolveCustomEmojisRequest, conversation.ResolveCustomEmojisResponse]
 }
 
 // ListEmojiPacks calls lobehub.v1.conversation.EmojiPackService.ListEmojiPacks.
@@ -1240,6 +1392,67 @@ func (c *emojiPackServiceClient) RemoveUserEmojiPack(ctx context.Context, req *c
 	return c.removeUserEmojiPack.CallUnary(ctx, req)
 }
 
+// CreateEmojiPack calls lobehub.v1.conversation.EmojiPackService.CreateEmojiPack.
+func (c *emojiPackServiceClient) CreateEmojiPack(ctx context.Context, req *connect.Request[conversation.CreateEmojiPackRequest]) (*connect.Response[conversation.CreateEmojiPackResponse], error) {
+	return c.createEmojiPack.CallUnary(ctx, req)
+}
+
+// RenameEmojiPack calls lobehub.v1.conversation.EmojiPackService.RenameEmojiPack.
+func (c *emojiPackServiceClient) RenameEmojiPack(ctx context.Context, req *connect.Request[conversation.RenameEmojiPackRequest]) (*connect.Response[conversation.RenameEmojiPackResponse], error) {
+	return c.renameEmojiPack.CallUnary(ctx, req)
+}
+
+// DeleteEmojiPack calls lobehub.v1.conversation.EmojiPackService.DeleteEmojiPack.
+func (c *emojiPackServiceClient) DeleteEmojiPack(ctx context.Context, req *connect.Request[conversation.DeleteEmojiPackRequest]) (*connect.Response[conversation.DeleteEmojiPackResponse], error) {
+	return c.deleteEmojiPack.CallUnary(ctx, req)
+}
+
+// UpdateEmojiPackVisibility calls
+// lobehub.v1.conversation.EmojiPackService.UpdateEmojiPackVisibility.
+func (c *emojiPackServiceClient) UpdateEmojiPackVisibility(ctx context.Context, req *connect.Request[conversation.UpdateEmojiPackVisibilityRequest]) (*connect.Response[conversation.UpdateEmojiPackVisibilityResponse], error) {
+	return c.updateEmojiPackVisibility.CallUnary(ctx, req)
+}
+
+// ListAccessibleEmojiPacks calls lobehub.v1.conversation.EmojiPackService.ListAccessibleEmojiPacks.
+func (c *emojiPackServiceClient) ListAccessibleEmojiPacks(ctx context.Context, req *connect.Request[conversation.ListAccessibleEmojiPacksRequest]) (*connect.Response[conversation.ListAccessibleEmojiPacksResponse], error) {
+	return c.listAccessibleEmojiPacks.CallUnary(ctx, req)
+}
+
+// CreateCustomEmoji calls lobehub.v1.conversation.EmojiPackService.CreateCustomEmoji.
+func (c *emojiPackServiceClient) CreateCustomEmoji(ctx context.Context, req *connect.Request[conversation.CreateCustomEmojiRequest]) (*connect.Response[conversation.CreateCustomEmojiResponse], error) {
+	return c.createCustomEmoji.CallUnary(ctx, req)
+}
+
+// CreateCustomEmojiBatch calls lobehub.v1.conversation.EmojiPackService.CreateCustomEmojiBatch.
+func (c *emojiPackServiceClient) CreateCustomEmojiBatch(ctx context.Context, req *connect.Request[conversation.CreateCustomEmojiBatchRequest]) (*connect.Response[conversation.CreateCustomEmojiBatchResponse], error) {
+	return c.createCustomEmojiBatch.CallUnary(ctx, req)
+}
+
+// UpdateCustomEmoji calls lobehub.v1.conversation.EmojiPackService.UpdateCustomEmoji.
+func (c *emojiPackServiceClient) UpdateCustomEmoji(ctx context.Context, req *connect.Request[conversation.UpdateCustomEmojiRequest]) (*connect.Response[conversation.UpdateCustomEmojiResponse], error) {
+	return c.updateCustomEmoji.CallUnary(ctx, req)
+}
+
+// DeleteCustomEmoji calls lobehub.v1.conversation.EmojiPackService.DeleteCustomEmoji.
+func (c *emojiPackServiceClient) DeleteCustomEmoji(ctx context.Context, req *connect.Request[conversation.DeleteCustomEmojiRequest]) (*connect.Response[conversation.DeleteCustomEmojiResponse], error) {
+	return c.deleteCustomEmoji.CallUnary(ctx, req)
+}
+
+// SaveCustomEmoji calls lobehub.v1.conversation.EmojiPackService.SaveCustomEmoji.
+func (c *emojiPackServiceClient) SaveCustomEmoji(ctx context.Context, req *connect.Request[conversation.SaveCustomEmojiRequest]) (*connect.Response[conversation.SaveCustomEmojiResponse], error) {
+	return c.saveCustomEmoji.CallUnary(ctx, req)
+}
+
+// ListFavoriteEmojis calls lobehub.v1.conversation.EmojiPackService.ListFavoriteEmojis.
+func (c *emojiPackServiceClient) ListFavoriteEmojis(ctx context.Context, req *connect.Request[conversation.ListFavoriteEmojisRequest]) (*connect.Response[conversation.ListFavoriteEmojisResponse], error) {
+	return c.listFavoriteEmojis.CallUnary(ctx, req)
+}
+
+// ResolveCustomEmojis calls lobehub.v1.conversation.EmojiPackService.ResolveCustomEmojis.
+func (c *emojiPackServiceClient) ResolveCustomEmojis(ctx context.Context, req *connect.Request[conversation.ResolveCustomEmojisRequest]) (*connect.Response[conversation.ResolveCustomEmojisResponse], error) {
+	return c.resolveCustomEmojis.CallUnary(ctx, req)
+}
+
 // EmojiPackServiceHandler is an implementation of the lobehub.v1.conversation.EmojiPackService
 // service.
 type EmojiPackServiceHandler interface {
@@ -1254,6 +1467,38 @@ type EmojiPackServiceHandler interface {
 	UpdateUserEmojiPack(context.Context, *connect.Request[conversation.UpdateUserEmojiPackRequest]) (*connect.Response[conversation.UpdateUserEmojiPackResponse], error)
 	// Removes one pack from the caller's picker.
 	RemoveUserEmojiPack(context.Context, *connect.Request[conversation.RemoveUserEmojiPackRequest]) (*connect.Response[conversation.RemoveUserEmojiPackResponse], error)
+	// Creates one user-owned emoji pack (kind=pack, private) for the caller.
+	CreateEmojiPack(context.Context, *connect.Request[conversation.CreateEmojiPackRequest]) (*connect.Response[conversation.CreateEmojiPackResponse], error)
+	// Renames one live user-owned emoji pack.
+	RenameEmojiPack(context.Context, *connect.Request[conversation.RenameEmojiPackRequest]) (*connect.Response[conversation.RenameEmojiPackResponse], error)
+	// Hides one user-owned pack (removed_at); existing emoji tokens keep
+	// resolving. Favorites packs cannot be deleted.
+	DeleteEmojiPack(context.Context, *connect.Request[conversation.DeleteEmojiPackRequest]) (*connect.Response[conversation.DeleteEmojiPackResponse], error)
+	// Changes the share visibility of one live user-owned emoji pack.
+	UpdateEmojiPackVisibility(context.Context, *connect.Request[conversation.UpdateEmojiPackVisibilityRequest]) (*connect.Response[conversation.UpdateEmojiPackVisibilityResponse], error)
+	// Lists accessible live packs (own, current workspace, public) with their
+	// live emoji metadata, for picker/discovery/share surfaces.
+	ListAccessibleEmojiPacks(context.Context, *connect.Request[conversation.ListAccessibleEmojiPacksRequest]) (*connect.Response[conversation.ListAccessibleEmojiPacksResponse], error)
+	// Creates one custom emoji in a pack (or the caller's implicit favorites
+	// pack when pack_id is absent). Writes only global_files/custom_emojis
+	// metadata rows; image bytes and object storage are never handled.
+	CreateCustomEmoji(context.Context, *connect.Request[conversation.CreateCustomEmojiRequest]) (*connect.Response[conversation.CreateCustomEmojiResponse], error)
+	// Creates custom emojis in order, reporting per-item outcomes.
+	CreateCustomEmojiBatch(context.Context, *connect.Request[conversation.CreateCustomEmojiBatchRequest]) (*connect.Response[conversation.CreateCustomEmojiBatchResponse], error)
+	// Applies a partial update (name/keywords/bound emojis/sort order) to one
+	// manageable live custom emoji.
+	UpdateCustomEmoji(context.Context, *connect.Request[conversation.UpdateCustomEmojiRequest]) (*connect.Response[conversation.UpdateCustomEmojiResponse], error)
+	// Soft-removes one manageable custom emoji (removed_at); messages that used
+	// it keep resolving.
+	DeleteCustomEmoji(context.Context, *connect.Request[conversation.DeleteCustomEmojiRequest]) (*connect.Response[conversation.DeleteCustomEmojiResponse], error)
+	// Saves an accessible emoji into the caller's implicit favorites pack,
+	// deduplicating by content hash.
+	SaveCustomEmoji(context.Context, *connect.Request[conversation.SaveCustomEmojiRequest]) (*connect.Response[conversation.SaveCustomEmojiResponse], error)
+	// Lists the caller's live favorites-pack emojis, creating the implicit
+	// favorites pack on first use.
+	ListFavoriteEmojis(context.Context, *connect.Request[conversation.ListFavoriteEmojisRequest]) (*connect.Response[conversation.ListFavoriteEmojisResponse], error)
+	// Resolves custom emoji ids for rendering (removed emojis still resolve).
+	ResolveCustomEmojis(context.Context, *connect.Request[conversation.ResolveCustomEmojisRequest]) (*connect.Response[conversation.ResolveCustomEmojisResponse], error)
 }
 
 // NewEmojiPackServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1293,6 +1538,78 @@ func NewEmojiPackServiceHandler(svc EmojiPackServiceHandler, opts ...connect.Han
 		connect.WithSchema(emojiPackServiceMethods.ByName("RemoveUserEmojiPack")),
 		connect.WithHandlerOptions(opts...),
 	)
+	emojiPackServiceCreateEmojiPackHandler := connect.NewUnaryHandler(
+		EmojiPackServiceCreateEmojiPackProcedure,
+		svc.CreateEmojiPack,
+		connect.WithSchema(emojiPackServiceMethods.ByName("CreateEmojiPack")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceRenameEmojiPackHandler := connect.NewUnaryHandler(
+		EmojiPackServiceRenameEmojiPackProcedure,
+		svc.RenameEmojiPack,
+		connect.WithSchema(emojiPackServiceMethods.ByName("RenameEmojiPack")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceDeleteEmojiPackHandler := connect.NewUnaryHandler(
+		EmojiPackServiceDeleteEmojiPackProcedure,
+		svc.DeleteEmojiPack,
+		connect.WithSchema(emojiPackServiceMethods.ByName("DeleteEmojiPack")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceUpdateEmojiPackVisibilityHandler := connect.NewUnaryHandler(
+		EmojiPackServiceUpdateEmojiPackVisibilityProcedure,
+		svc.UpdateEmojiPackVisibility,
+		connect.WithSchema(emojiPackServiceMethods.ByName("UpdateEmojiPackVisibility")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceListAccessibleEmojiPacksHandler := connect.NewUnaryHandler(
+		EmojiPackServiceListAccessibleEmojiPacksProcedure,
+		svc.ListAccessibleEmojiPacks,
+		connect.WithSchema(emojiPackServiceMethods.ByName("ListAccessibleEmojiPacks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceCreateCustomEmojiHandler := connect.NewUnaryHandler(
+		EmojiPackServiceCreateCustomEmojiProcedure,
+		svc.CreateCustomEmoji,
+		connect.WithSchema(emojiPackServiceMethods.ByName("CreateCustomEmoji")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceCreateCustomEmojiBatchHandler := connect.NewUnaryHandler(
+		EmojiPackServiceCreateCustomEmojiBatchProcedure,
+		svc.CreateCustomEmojiBatch,
+		connect.WithSchema(emojiPackServiceMethods.ByName("CreateCustomEmojiBatch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceUpdateCustomEmojiHandler := connect.NewUnaryHandler(
+		EmojiPackServiceUpdateCustomEmojiProcedure,
+		svc.UpdateCustomEmoji,
+		connect.WithSchema(emojiPackServiceMethods.ByName("UpdateCustomEmoji")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceDeleteCustomEmojiHandler := connect.NewUnaryHandler(
+		EmojiPackServiceDeleteCustomEmojiProcedure,
+		svc.DeleteCustomEmoji,
+		connect.WithSchema(emojiPackServiceMethods.ByName("DeleteCustomEmoji")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceSaveCustomEmojiHandler := connect.NewUnaryHandler(
+		EmojiPackServiceSaveCustomEmojiProcedure,
+		svc.SaveCustomEmoji,
+		connect.WithSchema(emojiPackServiceMethods.ByName("SaveCustomEmoji")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceListFavoriteEmojisHandler := connect.NewUnaryHandler(
+		EmojiPackServiceListFavoriteEmojisProcedure,
+		svc.ListFavoriteEmojis,
+		connect.WithSchema(emojiPackServiceMethods.ByName("ListFavoriteEmojis")),
+		connect.WithHandlerOptions(opts...),
+	)
+	emojiPackServiceResolveCustomEmojisHandler := connect.NewUnaryHandler(
+		EmojiPackServiceResolveCustomEmojisProcedure,
+		svc.ResolveCustomEmojis,
+		connect.WithSchema(emojiPackServiceMethods.ByName("ResolveCustomEmojis")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.conversation.EmojiPackService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EmojiPackServiceListEmojiPacksProcedure:
@@ -1305,6 +1622,30 @@ func NewEmojiPackServiceHandler(svc EmojiPackServiceHandler, opts ...connect.Han
 			emojiPackServiceUpdateUserEmojiPackHandler.ServeHTTP(w, r)
 		case EmojiPackServiceRemoveUserEmojiPackProcedure:
 			emojiPackServiceRemoveUserEmojiPackHandler.ServeHTTP(w, r)
+		case EmojiPackServiceCreateEmojiPackProcedure:
+			emojiPackServiceCreateEmojiPackHandler.ServeHTTP(w, r)
+		case EmojiPackServiceRenameEmojiPackProcedure:
+			emojiPackServiceRenameEmojiPackHandler.ServeHTTP(w, r)
+		case EmojiPackServiceDeleteEmojiPackProcedure:
+			emojiPackServiceDeleteEmojiPackHandler.ServeHTTP(w, r)
+		case EmojiPackServiceUpdateEmojiPackVisibilityProcedure:
+			emojiPackServiceUpdateEmojiPackVisibilityHandler.ServeHTTP(w, r)
+		case EmojiPackServiceListAccessibleEmojiPacksProcedure:
+			emojiPackServiceListAccessibleEmojiPacksHandler.ServeHTTP(w, r)
+		case EmojiPackServiceCreateCustomEmojiProcedure:
+			emojiPackServiceCreateCustomEmojiHandler.ServeHTTP(w, r)
+		case EmojiPackServiceCreateCustomEmojiBatchProcedure:
+			emojiPackServiceCreateCustomEmojiBatchHandler.ServeHTTP(w, r)
+		case EmojiPackServiceUpdateCustomEmojiProcedure:
+			emojiPackServiceUpdateCustomEmojiHandler.ServeHTTP(w, r)
+		case EmojiPackServiceDeleteCustomEmojiProcedure:
+			emojiPackServiceDeleteCustomEmojiHandler.ServeHTTP(w, r)
+		case EmojiPackServiceSaveCustomEmojiProcedure:
+			emojiPackServiceSaveCustomEmojiHandler.ServeHTTP(w, r)
+		case EmojiPackServiceListFavoriteEmojisProcedure:
+			emojiPackServiceListFavoriteEmojisHandler.ServeHTTP(w, r)
+		case EmojiPackServiceResolveCustomEmojisProcedure:
+			emojiPackServiceResolveCustomEmojisHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1332,4 +1673,52 @@ func (UnimplementedEmojiPackServiceHandler) UpdateUserEmojiPack(context.Context,
 
 func (UnimplementedEmojiPackServiceHandler) RemoveUserEmojiPack(context.Context, *connect.Request[conversation.RemoveUserEmojiPackRequest]) (*connect.Response[conversation.RemoveUserEmojiPackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) CreateEmojiPack(context.Context, *connect.Request[conversation.CreateEmojiPackRequest]) (*connect.Response[conversation.CreateEmojiPackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.CreateEmojiPack is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) RenameEmojiPack(context.Context, *connect.Request[conversation.RenameEmojiPackRequest]) (*connect.Response[conversation.RenameEmojiPackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.RenameEmojiPack is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) DeleteEmojiPack(context.Context, *connect.Request[conversation.DeleteEmojiPackRequest]) (*connect.Response[conversation.DeleteEmojiPackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.DeleteEmojiPack is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) UpdateEmojiPackVisibility(context.Context, *connect.Request[conversation.UpdateEmojiPackVisibilityRequest]) (*connect.Response[conversation.UpdateEmojiPackVisibilityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.UpdateEmojiPackVisibility is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) ListAccessibleEmojiPacks(context.Context, *connect.Request[conversation.ListAccessibleEmojiPacksRequest]) (*connect.Response[conversation.ListAccessibleEmojiPacksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.ListAccessibleEmojiPacks is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) CreateCustomEmoji(context.Context, *connect.Request[conversation.CreateCustomEmojiRequest]) (*connect.Response[conversation.CreateCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.CreateCustomEmoji is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) CreateCustomEmojiBatch(context.Context, *connect.Request[conversation.CreateCustomEmojiBatchRequest]) (*connect.Response[conversation.CreateCustomEmojiBatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.CreateCustomEmojiBatch is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) UpdateCustomEmoji(context.Context, *connect.Request[conversation.UpdateCustomEmojiRequest]) (*connect.Response[conversation.UpdateCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.UpdateCustomEmoji is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) DeleteCustomEmoji(context.Context, *connect.Request[conversation.DeleteCustomEmojiRequest]) (*connect.Response[conversation.DeleteCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.DeleteCustomEmoji is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) SaveCustomEmoji(context.Context, *connect.Request[conversation.SaveCustomEmojiRequest]) (*connect.Response[conversation.SaveCustomEmojiResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.SaveCustomEmoji is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) ListFavoriteEmojis(context.Context, *connect.Request[conversation.ListFavoriteEmojisRequest]) (*connect.Response[conversation.ListFavoriteEmojisResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.ListFavoriteEmojis is not implemented"))
+}
+
+func (UnimplementedEmojiPackServiceHandler) ResolveCustomEmojis(context.Context, *connect.Request[conversation.ResolveCustomEmojisRequest]) (*connect.Response[conversation.ResolveCustomEmojisResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.EmojiPackService.ResolveCustomEmojis is not implemented"))
 }

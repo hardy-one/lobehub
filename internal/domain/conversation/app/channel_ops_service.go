@@ -51,6 +51,14 @@ func (s *ChannelOpsService) QuerySections(ctx context.Context) ([]*store.Channel
 	return repo.QuerySections(ctx)
 }
 
+func (s *ChannelOpsService) QuerySectionsPage(ctx context.Context, params store.QueryChannelSectionsParams) (store.QueryChannelSectionsResult, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return store.QueryChannelSectionsResult{}, err
+	}
+	return repo.QuerySectionsPage(ctx, params)
+}
+
 func (s *ChannelOpsService) UpdateSection(ctx context.Context, sectionID string, patch store.ChannelSectionUpdate) (*store.ChannelSectionRecord, error) {
 	repo, err := s.repository()
 	if err != nil {
@@ -97,6 +105,14 @@ func (s *ChannelOpsService) QueryMessageFiles(ctx context.Context, channelID, me
 		return nil, err
 	}
 	return repo.QueryMessageFiles(ctx, channelID, messageID)
+}
+
+func (s *ChannelOpsService) QueryMessageFilesPage(ctx context.Context, channelID, messageID string, current, pageSize int) (store.QueryChannelMessageFilesResult, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return store.QueryChannelMessageFilesResult{}, err
+	}
+	return repo.QueryMessageFilesPage(ctx, channelID, messageID, current, pageSize)
 }
 
 func (s *ChannelOpsService) CreateMemberGrant(ctx context.Context, input store.CreateChannelMemberGrantInput) (*store.ChannelMemberGrantRecord, error) {

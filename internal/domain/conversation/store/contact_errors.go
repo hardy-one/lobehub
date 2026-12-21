@@ -40,6 +40,16 @@ var (
 	ErrEmojiPackConflict = errors.New("conversation/store: emoji pack already added")
 	// ErrEmojiPackEntryNotFound marks a user_emoji_packs picker entry missing.
 	ErrEmojiPackEntryNotFound = errors.New("conversation/store: user emoji pack entry not found")
+	// ErrEmojiPackFavoritesProtected marks attempts to delete the implicit
+	// favorites pack.
+	ErrEmojiPackFavoritesProtected = errors.New("conversation/store: favorites emoji pack cannot be deleted")
+	// ErrEmojiNotFound marks a custom emoji missing or outside caller scope.
+	ErrEmojiNotFound = errors.New("conversation/store: custom emoji not found")
+	// ErrEmojiNameConflict matches custom_emojis_pack_id_name_unique.
+	ErrEmojiNameConflict = errors.New("conversation/store: custom emoji name already exists in pack")
+	// ErrEmojiFileNotFound marks a files row referenced by an emoji create
+	// missing, trashed or outside caller scope.
+	ErrEmojiFileNotFound = errors.New("conversation/store: emoji source file not found")
 	// ErrContactForbidden marks a workspace scope caller who is neither an
 	// active member nor an external contact paired there, or an operation
 	// denied to the caller's scope role.
@@ -111,6 +121,8 @@ func contactConflictSentinels(constraint string) []error {
 		return []error{ErrContactTagAssignmentConflict}
 	case "user_emoji_packs_user_id_pack_id_unique":
 		return []error{ErrEmojiPackConflict}
+	case "custom_emojis_pack_id_name_unique":
+		return []error{ErrEmojiNameConflict}
 	default:
 		return nil
 	}

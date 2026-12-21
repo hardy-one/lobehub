@@ -610,21 +610,25 @@ const (
 	TrashResourceType_TRASH_RESOURCE_TYPE_DOCUMENT       TrashResourceType = 7
 	TrashResourceType_TRASH_RESOURCE_TYPE_FILE           TrashResourceType = 8
 	TrashResourceType_TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE TrashResourceType = 9
+	TrashResourceType_TRASH_RESOURCE_TYPE_CHANNEL        TrashResourceType = 10
+	TrashResourceType_TRASH_RESOURCE_TYPE_CHANNEL_THREAD TrashResourceType = 11
 )
 
 // Enum value maps for TrashResourceType.
 var (
 	TrashResourceType_name = map[int32]string{
-		0: "TRASH_RESOURCE_TYPE_UNSPECIFIED",
-		1: "TRASH_RESOURCE_TYPE_TOPIC",
-		2: "TRASH_RESOURCE_TYPE_MESSAGE",
-		3: "TRASH_RESOURCE_TYPE_THREAD",
-		4: "TRASH_RESOURCE_TYPE_TOPIC_COMMENT",
-		5: "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT",
-		6: "TRASH_RESOURCE_TYPE_AGENT",
-		7: "TRASH_RESOURCE_TYPE_DOCUMENT",
-		8: "TRASH_RESOURCE_TYPE_FILE",
-		9: "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE",
+		0:  "TRASH_RESOURCE_TYPE_UNSPECIFIED",
+		1:  "TRASH_RESOURCE_TYPE_TOPIC",
+		2:  "TRASH_RESOURCE_TYPE_MESSAGE",
+		3:  "TRASH_RESOURCE_TYPE_THREAD",
+		4:  "TRASH_RESOURCE_TYPE_TOPIC_COMMENT",
+		5:  "TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT",
+		6:  "TRASH_RESOURCE_TYPE_AGENT",
+		7:  "TRASH_RESOURCE_TYPE_DOCUMENT",
+		8:  "TRASH_RESOURCE_TYPE_FILE",
+		9:  "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE",
+		10: "TRASH_RESOURCE_TYPE_CHANNEL",
+		11: "TRASH_RESOURCE_TYPE_CHANNEL_THREAD",
 	}
 	TrashResourceType_value = map[string]int32{
 		"TRASH_RESOURCE_TYPE_UNSPECIFIED":    0,
@@ -637,6 +641,8 @@ var (
 		"TRASH_RESOURCE_TYPE_DOCUMENT":       7,
 		"TRASH_RESOURCE_TYPE_FILE":           8,
 		"TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE": 9,
+		"TRASH_RESOURCE_TYPE_CHANNEL":        10,
+		"TRASH_RESOURCE_TYPE_CHANNEL_THREAD": 11,
 	}
 )
 
@@ -23528,7 +23534,7 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x0fTrashVisibility\x12 \n" +
 	"\x1cTRASH_VISIBILITY_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17TRASH_VISIBILITY_PUBLIC\x10\x01\x12\x1c\n" +
-	"\x18TRASH_VISIBILITY_PRIVATE\x10\x02*\xee\x02\n" +
+	"\x18TRASH_VISIBILITY_PRIVATE\x10\x02*\xb7\x03\n" +
 	"\x11TrashResourceType\x12#\n" +
 	"\x1fTRASH_RESOURCE_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19TRASH_RESOURCE_TYPE_TOPIC\x10\x01\x12\x1f\n" +
@@ -23539,7 +23545,10 @@ const file_lobehub_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x19TRASH_RESOURCE_TYPE_AGENT\x10\x06\x12 \n" +
 	"\x1cTRASH_RESOURCE_TYPE_DOCUMENT\x10\a\x12\x1c\n" +
 	"\x18TRASH_RESOURCE_TYPE_FILE\x10\b\x12&\n" +
-	"\"TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE\x10\t2\xc8|\n" +
+	"\"TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE\x10\t\x12\x1f\n" +
+	"\x1bTRASH_RESOURCE_TYPE_CHANNEL\x10\n" +
+	"\x12&\n" +
+	"\"TRASH_RESOURCE_TYPE_CHANNEL_THREAD\x10\v2\xc8|\n" +
 	"\x13ConversationService\x12q\n" +
 	"\x0eGetTopicDetail\x12..lobehub.v1.conversation.GetTopicDetailRequest\x1a/.lobehub.v1.conversation.GetTopicDetailResponse\x12b\n" +
 	"\tGetTopics\x12).lobehub.v1.conversation.GetTopicsRequest\x1a*.lobehub.v1.conversation.GetTopicsResponse\x12h\n" +

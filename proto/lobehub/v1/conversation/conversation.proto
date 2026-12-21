@@ -2856,6 +2856,8 @@ enum TrashResourceType {
   TRASH_RESOURCE_TYPE_DOCUMENT = 7;
   TRASH_RESOURCE_TYPE_FILE = 8;
   TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE = 9;
+  TRASH_RESOURCE_TYPE_CHANNEL = 10;
+  TRASH_RESOURCE_TYPE_CHANNEL_THREAD = 11;
 }
 
 // TrashFailure reports one root that could not be restored or purged in a

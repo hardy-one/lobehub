@@ -83,6 +83,9 @@ func (s *ChannelStore) AttachMessageFile(
 	if err := contextError("attach channel message file", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "attach channel message file"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	messageID := strings.TrimSpace(input.MessageID)
 	fileID := strings.TrimSpace(input.FileID)
@@ -163,6 +166,9 @@ func (s *ChannelStore) DetachMessageFile(
 		return 0, ErrNilDB
 	}
 	if err := contextError("detach channel message file", ctx); err != nil {
+		return 0, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "detach channel message file"); err != nil {
 		return 0, err
 	}
 	channelID = strings.TrimSpace(channelID)
@@ -276,4 +282,74 @@ func (s *ChannelStore) QueryMessageFiles(
 		return nil, mapDBError("iterate channel message file rows", ctx, err)
 	}
 	return items, nil
+}
+
+// QueryMessageFilesPage lists files attached to one message of a visible
+// channel ordered by sort_order then attachment id, with pagination and total.
+func (s *ChannelStore) QueryMessageFilesPage(
+	ctx context.Context,
+	channelID, messageID string,
+	current, pageSize int,
+) (QueryChannelMessageFilesResult, error) {
+	if s == nil || s.db == nil {
+		return QueryChannelMessageFilesResult{}, ErrNilDB
+	}
+	if err := contextError("query channel message files page", ctx); err != nil {
+		return QueryChannelMessageFilesResult{}, err
+	}
+	channelID = strings.TrimSpace(channelID)
+	messageID = strings.TrimSpace(messageID)
+	if channelID == "" || messageID == "" {
+		return QueryChannelMessageFilesResult{}, invalidInputError("query channel message files page", "channel id and message id are required")
+	}
+	if pageSize == 0 {
+		pageSize = DefaultChannelOpsPageSize
+	}
+	if current < 0 || pageSize < 0 {
+		return QueryChannelMessageFilesResult{}, invalidInputError("query channel message files page", "negative pagination values")
+	}
+	offset := current * pageSize
+	if offset < 0 {
+		return QueryChannelMessageFilesResult{}, invalidInputError("query channel message files page", "pagination offset overflow")
+	}
+	if _, _, err := s.requireChannelAccess(ctx, s.db, "query channel message files page", channelID); err != nil {
+		return QueryChannelMessageFilesResult{}, err
+	}
+	message, err := s.channelMessageByID(ctx, s.db, "query channel message files page", channelID, messageID)
+	if err != nil {
+		return QueryChannelMessageFilesResult{}, err
+	}
+	if message == nil {
+		return QueryChannelMessageFilesResult{}, channelNotFoundError("query channel message files page", ErrChannelMessageNotFound, "channel message is missing")
+	}
+	var total int64
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT count(*) FROM channel_message_files WHERE message_id = $1::uuid`, messageID,
+	).Scan(&total); err != nil {
+		return QueryChannelMessageFilesResult{}, mapDBError("count channel message files", ctx, err)
+	}
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM channel_message_files cmf
+		JOIN files f ON f.id = cmf.file_id
+		WHERE cmf.message_id = $1::uuid
+		ORDER BY cmf.sort_order ASC, cmf.id ASC
+		LIMIT $2 OFFSET $3`, channelMessageFileColumns)
+	rows, err := s.db.QueryContext(ctx, query, messageID, pageSize, offset)
+	if err != nil {
+		return QueryChannelMessageFilesResult{}, mapDBError("query channel message files page", ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]*ChannelMessageFileRecord, 0)
+	for rows.Next() {
+		rec, scanErr := scanChannelMessageFile(rows)
+		if scanErr != nil {
+			return QueryChannelMessageFilesResult{}, mapDBError("scan channel message file row", ctx, scanErr)
+		}
+		items = append(items, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return QueryChannelMessageFilesResult{}, mapDBError("iterate channel message file rows", ctx, err)
+	}
+	return QueryChannelMessageFilesResult{Items: items, Total: total}, nil
 }

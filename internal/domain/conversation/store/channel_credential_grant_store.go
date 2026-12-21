@@ -18,7 +18,8 @@ func (s *ChannelStore) credentialGrantScopeSQL(b *queryBuilder, table string) st
 		return fmt.Sprintf("(%sgrantor_id = %s AND %sworkspace_id IS NULL)", prefix, grantorExpr, prefix)
 	}
 	wsExpr := b.add(s.workspaceID)
-	return fmt.Sprintf("(%sgrantor_id = %s AND %sworkspace_id = %s)", prefix, grantorExpr, prefix, wsExpr)
+	return fmt.Sprintf("(%sgrantor_id = %s AND %sworkspace_id = %s AND %s)",
+		prefix, grantorExpr, prefix, wsExpr, s.workspaceMembershipSQL(b))
 }
 
 func (s *ChannelStore) credentialGrantByID(
@@ -54,7 +55,7 @@ func (s *ChannelStore) credentialGrantByIDForResolve(
 	if s.workspaceID == "" {
 		scope = "(workspace_id IS NULL)"
 	} else {
-		scope = "(workspace_id = " + b.add(s.workspaceID) + ")"
+		scope = "(workspace_id = " + b.add(s.workspaceID) + " AND " + s.workspaceMembershipSQL(b) + ")"
 	}
 	query := fmt.Sprintf(
 		`SELECT %s FROM channel_credential_grants WHERE id::text = %s AND %s LIMIT 1`,
@@ -81,6 +82,9 @@ func (s *ChannelStore) CreateCredentialGrant(
 		return nil, ErrNilDB
 	}
 	if err := contextError("create channel credential grant", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel credential grant"); err != nil {
 		return nil, err
 	}
 	agentID := strings.TrimSpace(input.AgentID)
@@ -301,6 +305,9 @@ func (s *ChannelStore) RevokeCredentialGrant(
 	if err := contextError("revoke channel credential grant", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "revoke channel credential grant"); err != nil {
+		return nil, err
+	}
 	grantID = strings.TrimSpace(grantID)
 	if grantID == "" {
 		return nil, invalidInputError("revoke channel credential grant", "grant id is required")
@@ -371,6 +378,9 @@ func (s *ChannelStore) ResolveCredentialGrant(
 		return nil, ErrNilDB
 	}
 	if err := contextError("resolve channel credential grant", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "resolve channel credential grant"); err != nil {
 		return nil, err
 	}
 	grantID = strings.TrimSpace(grantID)

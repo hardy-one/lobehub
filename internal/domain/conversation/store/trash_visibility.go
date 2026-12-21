@@ -147,6 +147,29 @@ func trashPrivateRootSQL() string {
 					AND COALESCE(vis_kb.visibility, 'public') IN ('private', 'owner')
 			)
 		)
+		WHEN 'channel' THEN (
+			NOT EXISTS (SELECT 1 FROM channels src WHERE src.id = ` + ti + `.resource_id)
+			OR EXISTS (
+				SELECT 1 FROM channels vis_ch
+				WHERE vis_ch.id = ` + ti + `.resource_id AND (
+					vis_ch.visibility = 'private'
+					OR ` + privateAgentExpr("vis_ch.agent_id") + `
+					OR ` + privateProjectExpr("vis_ch.project_id") + `
+				)
+			)
+		)
+		WHEN 'channelThread' THEN (
+			NOT EXISTS (SELECT 1 FROM channel_threads src WHERE src.id = ` + ti + `.resource_id)
+			OR EXISTS (
+				SELECT 1 FROM channel_threads vis_thread
+				JOIN channels vis_ch ON vis_ch.id = vis_thread.channel_id
+				WHERE vis_thread.id = ` + ti + `.resource_id AND (
+					vis_ch.visibility = 'private'
+					OR ` + privateAgentExpr("vis_ch.agent_id") + `
+					OR ` + privateProjectExpr("vis_ch.project_id") + `
+				)
+			)
+		)
 		ELSE false
 	END`
 	projectMissingOrPrivate := `(` + ti + `.project_id IS NOT NULL AND (

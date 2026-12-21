@@ -71,6 +71,9 @@ func (s *ChannelStore) CreateJob(
 	if err := contextError("create channel job", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel job"); err != nil {
+		return nil, err
+	}
 	channelID := strings.TrimSpace(input.ChannelID)
 	memberID := strings.TrimSpace(input.MemberID)
 	messageID := strings.TrimSpace(input.MessageID)
@@ -310,6 +313,9 @@ func (s *ChannelStore) UpdateJobStatus(
 	if err := contextError("update channel job status", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "update channel job status"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	jobID = strings.TrimSpace(jobID)
 	if channelID == "" || jobID == "" {
@@ -410,6 +416,9 @@ func (s *ChannelStore) CancelJob(ctx context.Context, channelID, jobID string) (
 		return nil, ErrNilDB
 	}
 	if err := contextError("cancel channel job", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "cancel channel job"); err != nil {
 		return nil, err
 	}
 	channelID = strings.TrimSpace(channelID)

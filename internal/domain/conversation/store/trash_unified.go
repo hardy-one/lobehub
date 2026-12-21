@@ -429,6 +429,10 @@ func orphanRootPredicate(resourceType string) (string, bool) {
 		return `NOT EXISTS (SELECT 1 FROM files src WHERE src.id = trash_items.resource_id AND src.is_deleted IS TRUE)`, true
 	case core.TrashResourceTypeKnowledgeBase:
 		return `NOT EXISTS (SELECT 1 FROM knowledge_bases src WHERE src.id = trash_items.resource_id AND src.is_deleted IS TRUE)`, true
+	case core.TrashResourceTypeChannel:
+		return `NOT EXISTS (SELECT 1 FROM channels src WHERE src.id = trash_items.resource_id AND src.is_deleted IS TRUE)`, true
+	case core.TrashResourceTypeChannelThread:
+		return `NOT EXISTS (SELECT 1 FROM channel_threads src WHERE src.id = trash_items.resource_id AND src.is_deleted IS TRUE)`, true
 	default:
 		return "", false
 	}

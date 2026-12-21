@@ -20,6 +20,9 @@ func (s *ChannelStore) AppendAudit(
 	if err := contextError("append channel audit", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "append channel audit"); err != nil {
+		return nil, err
+	}
 	channelID := strings.TrimSpace(input.ChannelID)
 	event := strings.TrimSpace(input.Event)
 	targetID := strings.TrimSpace(input.TargetID)

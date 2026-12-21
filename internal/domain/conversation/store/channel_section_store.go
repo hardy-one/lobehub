@@ -18,7 +18,8 @@ func (s *ChannelStore) channelSectionScopeSQL(b *queryBuilder, table string) str
 		return fmt.Sprintf("(%suser_id = %s AND %sworkspace_id IS NULL)", prefix, userExpr, prefix)
 	}
 	wsExpr := b.add(s.workspaceID)
-	return fmt.Sprintf("(%suser_id = %s AND %sworkspace_id = %s)", prefix, userExpr, prefix, wsExpr)
+	return fmt.Sprintf("(%suser_id = %s AND %sworkspace_id = %s AND %s)",
+		prefix, userExpr, prefix, wsExpr, s.workspaceMembershipSQL(b))
 }
 
 func (s *ChannelStore) channelSectionByID(
@@ -78,6 +79,9 @@ func (s *ChannelStore) CreateSection(
 		return nil, ErrNilDB
 	}
 	if err := contextError("create channel section", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel section"); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(input.Name)
@@ -189,6 +193,9 @@ func (s *ChannelStore) UpdateSection(
 	if err := contextError("update channel section", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "update channel section"); err != nil {
+		return nil, err
+	}
 	sectionID = strings.TrimSpace(sectionID)
 	if sectionID == "" {
 		return nil, invalidInputError("update channel section", "section id is required")
@@ -260,6 +267,9 @@ func (s *ChannelStore) DeleteSection(ctx context.Context, sectionID string) (int
 	if err := contextError("delete channel section", ctx); err != nil {
 		return 0, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "delete channel section"); err != nil {
+		return 0, err
+	}
 	sectionID = strings.TrimSpace(sectionID)
 	if sectionID == "" {
 		return 0, invalidInputError("delete channel section", "section id is required")
@@ -287,6 +297,9 @@ func (s *ChannelStore) ReorderSections(ctx context.Context, ids []string) ([]*Ch
 		return nil, ErrNilDB
 	}
 	if err := contextError("reorder channel sections", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "reorder channel sections"); err != nil {
 		return nil, err
 	}
 	if len(ids) == 0 {
@@ -347,4 +360,63 @@ func (s *ChannelStore) ReorderSections(ctx context.Context, ids []string) ([]*Ch
 		return nil, mapDBError("commit reorder channel sections", ctx, err)
 	}
 	return s.QuerySections(ctx)
+}
+
+// QuerySectionsPage lists caller-owned sections in caller scope ordered by
+// sort ASC NULLS LAST then created_at, with pagination and total.
+func (s *ChannelStore) QuerySectionsPage(
+	ctx context.Context,
+	params QueryChannelSectionsParams,
+) (QueryChannelSectionsResult, error) {
+	if s == nil || s.db == nil {
+		return QueryChannelSectionsResult{}, ErrNilDB
+	}
+	if err := contextError("query channel sections page", ctx); err != nil {
+		return QueryChannelSectionsResult{}, err
+	}
+	current, pageSize := params.Current, params.PageSize
+	if pageSize == 0 {
+		pageSize = DefaultChannelOpsPageSize
+	}
+	if current < 0 || pageSize < 0 {
+		return QueryChannelSectionsResult{}, invalidInputError("query channel sections page", "negative pagination values")
+	}
+	offset := current * pageSize
+	if offset < 0 {
+		return QueryChannelSectionsResult{}, invalidInputError("query channel sections page", "pagination offset overflow")
+	}
+	b := &queryBuilder{}
+	scope := s.channelSectionScopeSQL(b, "channel_sections")
+	var total int64
+	if err := s.db.QueryRowContext(ctx, fmt.Sprintf(
+		`SELECT count(*) FROM channel_sections WHERE %s`, scope,
+	), b.args...).Scan(&total); err != nil {
+		return QueryChannelSectionsResult{}, mapDBError("count channel sections", ctx, err)
+	}
+	args := append([]any(nil), b.args...)
+	limitExpr := fmt.Sprintf("$%d", len(args)+1)
+	args = append(args, pageSize)
+	offsetExpr := fmt.Sprintf("$%d", len(args)+1)
+	args = append(args, offset)
+	query := fmt.Sprintf(`
+		SELECT %s FROM channel_sections WHERE %s
+		ORDER BY sort ASC NULLS LAST, created_at ASC, id ASC
+		LIMIT %s OFFSET %s`, channelSectionColumns, scope, limitExpr, offsetExpr)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return QueryChannelSectionsResult{}, mapDBError("query channel sections page", ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]*ChannelSectionRecord, 0)
+	for rows.Next() {
+		rec, scanErr := scanChannelSection(rows)
+		if scanErr != nil {
+			return QueryChannelSectionsResult{}, mapDBError("scan channel section row", ctx, scanErr)
+		}
+		items = append(items, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return QueryChannelSectionsResult{}, mapDBError("iterate channel section rows", ctx, err)
+	}
+	return QueryChannelSectionsResult{Items: items, Total: total}, nil
 }

@@ -25,6 +25,24 @@ type ChannelSectionUpdate struct {
 	Collapsed Optional[bool]
 }
 
+// QueryChannelSectionsParams configures QuerySectionsPage.
+type QueryChannelSectionsParams struct {
+	Current  int
+	PageSize int
+}
+
+// QueryChannelSectionsResult is a paginated section list.
+type QueryChannelSectionsResult struct {
+	Items []*ChannelSectionRecord
+	Total int64
+}
+
+// QueryChannelMessageFilesResult is a paginated message-file list.
+type QueryChannelMessageFilesResult struct {
+	Items []*ChannelMessageFileRecord
+	Total int64
+}
+
 // ChannelSectionRecord mirrors one row of public.channel_sections.
 type ChannelSectionRecord struct {
 	ID          string

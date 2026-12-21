@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -363,4 +364,214 @@ func (h *AgentHandler) RestoreAgent(
 		return nil, internalError()
 	}
 	return connect.NewResponse(&agentv1.RestoreAgentResponse{Agent: agent}), nil
+}
+
+func targetWorkspaceIDFromProto(value string) *string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+func toProtoTransferredAgent(result store.TransferAgentResult) (*agentv1.TransferredAgent, error) {
+	agent, err := toProtoAgent(result.Agent)
+	if err != nil {
+		return nil, err
+	}
+	return &agentv1.TransferredAgent{
+		AgentId: result.AgentID,
+		Slug:    result.Slug,
+		Agent:   agent,
+	}, nil
+}
+
+// TransferAgent moves one visible live agent to another scope.
+func (h *AgentHandler) TransferAgent(
+	ctx context.Context,
+	req *connect.Request[agentv1.TransferAgentRequest],
+) (*connect.Response[agentv1.TransferAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	visibility, err := agentVisibilityFromProto(msg.GetTargetVisibility(), false)
+	if err != nil {
+		return nil, err
+	}
+	results, err := h.service.TransferAgents(
+		ctx,
+		appActor(actor),
+		[]string{msg.GetAgentId()},
+		targetWorkspaceIDFromProto(msg.GetTargetWorkspaceId()),
+		visibility,
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	moved, err := toProtoTransferredAgent(results[0])
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&agentv1.TransferAgentResponse{Agent: moved}), nil
+}
+
+// TransferAgents moves several visible live agents atomically.
+func (h *AgentHandler) TransferAgents(
+	ctx context.Context,
+	req *connect.Request[agentv1.TransferAgentsRequest],
+) (*connect.Response[agentv1.TransferAgentsResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	visibility, err := agentVisibilityFromProto(msg.GetTargetVisibility(), false)
+	if err != nil {
+		return nil, err
+	}
+	results, err := h.service.TransferAgents(
+		ctx,
+		appActor(actor),
+		msg.GetAgentIds(),
+		targetWorkspaceIDFromProto(msg.GetTargetWorkspaceId()),
+		visibility,
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	items := make([]*agentv1.TransferredAgent, 0, len(results))
+	for _, result := range results {
+		item, err := toProtoTransferredAgent(result)
+		if err != nil {
+			return nil, internalError()
+		}
+		items = append(items, item)
+	}
+	return connect.NewResponse(&agentv1.TransferAgentsResponse{Items: items}), nil
+}
+
+// DuplicateAgent copies one visible live agent into a caller-owned row.
+func (h *AgentHandler) DuplicateAgent(
+	ctx context.Context,
+	req *connect.Request[agentv1.DuplicateAgentRequest],
+) (*connect.Response[agentv1.DuplicateAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	rec, err := h.service.DuplicateAgent(
+		ctx, appActor(actor), req.Msg.GetAgentId(), req.Msg.NewTitle,
+	)
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	agent, err := toProtoAgent(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&agentv1.DuplicateAgentResponse{
+		AgentId: rec.ID,
+		Agent:   agent,
+	}), nil
+}
+
+// DeleteAgents moves several visible live agents to the recycle bin atomically.
+func (h *AgentHandler) DeleteAgents(
+	ctx context.Context,
+	req *connect.Request[agentv1.DeleteAgentsRequest],
+) (*connect.Response[agentv1.DeleteAgentsResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	records, err := h.service.DeleteAgents(ctx, appActor(actor), req.Msg.GetAgentIds())
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	items := make([]*agentv1.DeletedAgent, 0, len(records))
+	for _, rec := range records {
+		deletedAt, err := toProtoOptionalTimestamp(rec.DeletedAt)
+		if err != nil {
+			return nil, internalError()
+		}
+		items = append(items, &agentv1.DeletedAgent{
+			AgentId:   rec.ID,
+			DeletedAt: deletedAt,
+		})
+	}
+	return connect.NewResponse(&agentv1.DeleteAgentsResponse{Items: items}), nil
+}
+
+// PurgeAgent permanently deletes one trashed visible agent.
+func (h *AgentHandler) PurgeAgent(
+	ctx context.Context,
+	req *connect.Request[agentv1.PurgeAgentRequest],
+) (*connect.Response[agentv1.PurgeAgentResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	agentID, err := h.service.PurgeAgent(ctx, appActor(actor), req.Msg.GetAgentId())
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	return connect.NewResponse(&agentv1.PurgeAgentResponse{AgentId: agentID}), nil
+}
+
+// PurgeAgents permanently deletes several trashed visible agents atomically.
+func (h *AgentHandler) PurgeAgents(
+	ctx context.Context,
+	req *connect.Request[agentv1.PurgeAgentsRequest],
+) (*connect.Response[agentv1.PurgeAgentsResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	agentIDs, err := h.service.PurgeAgents(ctx, appActor(actor), req.Msg.GetAgentIds())
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	return connect.NewResponse(&agentv1.PurgeAgentsResponse{AgentIds: agentIDs}), nil
+}
+
+// EmptyAgentTrash permanently deletes every trashed agent in the caller's bin.
+func (h *AgentHandler) EmptyAgentTrash(
+	ctx context.Context,
+	req *connect.Request[agentv1.EmptyAgentTrashRequest],
+) (*connect.Response[agentv1.EmptyAgentTrashResponse], error) {
+	actor, err := resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	agentIDs, err := h.service.EmptyAgentTrash(ctx, appActor(actor))
+	if err != nil {
+		return nil, mapAppError(err)
+	}
+	return connect.NewResponse(&agentv1.EmptyAgentTrashResponse{
+		AgentIds: agentIDs,
+		Purged:   int32(len(agentIDs)),
+	}), nil
 }

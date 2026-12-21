@@ -29,6 +29,13 @@ const (
 	AgentService_SetAgentVisibility_FullMethodName        = "/lobehub.v1.agent.AgentService/SetAgentVisibility"
 	AgentService_DeleteAgent_FullMethodName               = "/lobehub.v1.agent.AgentService/DeleteAgent"
 	AgentService_RestoreAgent_FullMethodName              = "/lobehub.v1.agent.AgentService/RestoreAgent"
+	AgentService_TransferAgent_FullMethodName             = "/lobehub.v1.agent.AgentService/TransferAgent"
+	AgentService_TransferAgents_FullMethodName            = "/lobehub.v1.agent.AgentService/TransferAgents"
+	AgentService_DuplicateAgent_FullMethodName            = "/lobehub.v1.agent.AgentService/DuplicateAgent"
+	AgentService_DeleteAgents_FullMethodName              = "/lobehub.v1.agent.AgentService/DeleteAgents"
+	AgentService_PurgeAgent_FullMethodName                = "/lobehub.v1.agent.AgentService/PurgeAgent"
+	AgentService_PurgeAgents_FullMethodName               = "/lobehub.v1.agent.AgentService/PurgeAgents"
+	AgentService_EmptyAgentTrash_FullMethodName           = "/lobehub.v1.agent.AgentService/EmptyAgentTrash"
 	AgentService_CreateAgentAccount_FullMethodName        = "/lobehub.v1.agent.AgentService/CreateAgentAccount"
 	AgentService_GetAgentAccount_FullMethodName           = "/lobehub.v1.agent.AgentService/GetAgentAccount"
 	AgentService_ListAgentAccounts_FullMethodName         = "/lobehub.v1.agent.AgentService/ListAgentAccounts"
@@ -92,6 +99,32 @@ type AgentServiceClient interface {
 	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
 	// AgentModel.restore).
 	RestoreAgent(ctx context.Context, in *RestoreAgentRequest, opts ...grpc.CallOption) (*RestoreAgentResponse, error)
+	// Moves one visible live agent and its cascaded conversation data between
+	// scopes (baseline AgentTransferRepository.transferAgents). Workspace
+	// transfers require the creator or the workspace primary owner for a
+	// shared row; the target workspace requires active non-viewer membership;
+	// the same scope is rejected. Pending history jobs, agent shares and
+	// group-owned agents block the move.
+	TransferAgent(ctx context.Context, in *TransferAgentRequest, opts ...grpc.CallOption) (*TransferAgentResponse, error)
+	// Batch form of TransferAgent: all agents move atomically in one
+	// transaction.
+	TransferAgents(ctx context.Context, in *TransferAgentsRequest, opts ...grpc.CallOption) (*TransferAgentsResponse, error)
+	// Copies one visible live agent into a caller-owned row (baseline
+	// AgentModel.duplicate). The copy receives a fresh id and random slug; in
+	// workspace scope a copied team pin is cleared.
+	DuplicateAgent(ctx context.Context, in *DuplicateAgentRequest, opts ...grpc.CallOption) (*DuplicateAgentResponse, error)
+	// Moves several live agents to the recycle bin in one transaction,
+	// registering each agent root plus cascaded topics and topicless messages
+	// in trash_items (baseline TrashService.trashAgent).
+	DeleteAgents(ctx context.Context, in *DeleteAgentsRequest, opts ...grpc.CallOption) (*DeleteAgentsResponse, error)
+	// Permanently deletes one trashed agent and its cascade, removing its
+	// registry rows and source permission rows (baseline TrashService purge).
+	PurgeAgent(ctx context.Context, in *PurgeAgentRequest, opts ...grpc.CallOption) (*PurgeAgentResponse, error)
+	// Batch form of PurgeAgent: all agents purge atomically in one transaction.
+	PurgeAgents(ctx context.Context, in *PurgeAgentsRequest, opts ...grpc.CallOption) (*PurgeAgentsResponse, error)
+	// Permanently purges every trashed agent visible in the caller's recycle
+	// bin (baseline TrashService.emptyTrash filtered to resource_type=agent).
+	EmptyAgentTrash(ctx context.Context, in *EmptyAgentTrashRequest, opts ...grpc.CallOption) (*EmptyAgentTrashResponse, error)
 	// Mounts an existing agent account handle (mail / wallet / service) in the
 	// caller's scope (baseline AgentAccountService.create). The account starts
 	// active; credentials enter only through SetAgentAccountCredential.
@@ -227,6 +260,76 @@ func (c *agentServiceClient) RestoreAgent(ctx context.Context, in *RestoreAgentR
 	return out, nil
 }
 
+func (c *agentServiceClient) TransferAgent(ctx context.Context, in *TransferAgentRequest, opts ...grpc.CallOption) (*TransferAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_TransferAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) TransferAgents(ctx context.Context, in *TransferAgentsRequest, opts ...grpc.CallOption) (*TransferAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_TransferAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DuplicateAgent(ctx context.Context, in *DuplicateAgentRequest, opts ...grpc.CallOption) (*DuplicateAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DuplicateAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_DuplicateAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DeleteAgents(ctx context.Context, in *DeleteAgentsRequest, opts ...grpc.CallOption) (*DeleteAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_DeleteAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PurgeAgent(ctx context.Context, in *PurgeAgentRequest, opts ...grpc.CallOption) (*PurgeAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_PurgeAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PurgeAgents(ctx context.Context, in *PurgeAgentsRequest, opts ...grpc.CallOption) (*PurgeAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_PurgeAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) EmptyAgentTrash(ctx context.Context, in *EmptyAgentTrashRequest, opts ...grpc.CallOption) (*EmptyAgentTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EmptyAgentTrashResponse)
+	err := c.cc.Invoke(ctx, AgentService_EmptyAgentTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) CreateAgentAccount(ctx context.Context, in *CreateAgentAccountRequest, opts ...grpc.CallOption) (*CreateAgentAccountResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateAgentAccountResponse)
@@ -342,6 +445,32 @@ type AgentServiceServer interface {
 	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
 	// AgentModel.restore).
 	RestoreAgent(context.Context, *RestoreAgentRequest) (*RestoreAgentResponse, error)
+	// Moves one visible live agent and its cascaded conversation data between
+	// scopes (baseline AgentTransferRepository.transferAgents). Workspace
+	// transfers require the creator or the workspace primary owner for a
+	// shared row; the target workspace requires active non-viewer membership;
+	// the same scope is rejected. Pending history jobs, agent shares and
+	// group-owned agents block the move.
+	TransferAgent(context.Context, *TransferAgentRequest) (*TransferAgentResponse, error)
+	// Batch form of TransferAgent: all agents move atomically in one
+	// transaction.
+	TransferAgents(context.Context, *TransferAgentsRequest) (*TransferAgentsResponse, error)
+	// Copies one visible live agent into a caller-owned row (baseline
+	// AgentModel.duplicate). The copy receives a fresh id and random slug; in
+	// workspace scope a copied team pin is cleared.
+	DuplicateAgent(context.Context, *DuplicateAgentRequest) (*DuplicateAgentResponse, error)
+	// Moves several live agents to the recycle bin in one transaction,
+	// registering each agent root plus cascaded topics and topicless messages
+	// in trash_items (baseline TrashService.trashAgent).
+	DeleteAgents(context.Context, *DeleteAgentsRequest) (*DeleteAgentsResponse, error)
+	// Permanently deletes one trashed agent and its cascade, removing its
+	// registry rows and source permission rows (baseline TrashService purge).
+	PurgeAgent(context.Context, *PurgeAgentRequest) (*PurgeAgentResponse, error)
+	// Batch form of PurgeAgent: all agents purge atomically in one transaction.
+	PurgeAgents(context.Context, *PurgeAgentsRequest) (*PurgeAgentsResponse, error)
+	// Permanently purges every trashed agent visible in the caller's recycle
+	// bin (baseline TrashService.emptyTrash filtered to resource_type=agent).
+	EmptyAgentTrash(context.Context, *EmptyAgentTrashRequest) (*EmptyAgentTrashResponse, error)
 	// Mounts an existing agent account handle (mail / wallet / service) in the
 	// caller's scope (baseline AgentAccountService.create). The account starts
 	// active; credentials enter only through SetAgentAccountCredential.
@@ -406,6 +535,27 @@ func (UnimplementedAgentServiceServer) DeleteAgent(context.Context, *DeleteAgent
 }
 func (UnimplementedAgentServiceServer) RestoreAgent(context.Context, *RestoreAgentRequest) (*RestoreAgentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) TransferAgent(context.Context, *TransferAgentRequest) (*TransferAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) TransferAgents(context.Context, *TransferAgentsRequest) (*TransferAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) DuplicateAgent(context.Context, *DuplicateAgentRequest) (*DuplicateAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DuplicateAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) DeleteAgents(context.Context, *DeleteAgentsRequest) (*DeleteAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) PurgeAgent(context.Context, *PurgeAgentRequest) (*PurgeAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) PurgeAgents(context.Context, *PurgeAgentsRequest) (*PurgeAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) EmptyAgentTrash(context.Context, *EmptyAgentTrashRequest) (*EmptyAgentTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EmptyAgentTrash not implemented")
 }
 func (UnimplementedAgentServiceServer) CreateAgentAccount(context.Context, *CreateAgentAccountRequest) (*CreateAgentAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateAgentAccount not implemented")
@@ -626,6 +776,132 @@ func _AgentService_RestoreAgent_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_TransferAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TransferAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TransferAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TransferAgent(ctx, req.(*TransferAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_TransferAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TransferAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TransferAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TransferAgents(ctx, req.(*TransferAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DuplicateAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DuplicateAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DuplicateAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DuplicateAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DuplicateAgent(ctx, req.(*DuplicateAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DeleteAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DeleteAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DeleteAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DeleteAgents(ctx, req.(*DeleteAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PurgeAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PurgeAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PurgeAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PurgeAgent(ctx, req.(*PurgeAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PurgeAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PurgeAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PurgeAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PurgeAgents(ctx, req.(*PurgeAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_EmptyAgentTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EmptyAgentTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).EmptyAgentTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_EmptyAgentTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).EmptyAgentTrash(ctx, req.(*EmptyAgentTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_CreateAgentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateAgentAccountRequest)
 	if err := dec(in); err != nil {
@@ -780,6 +1056,34 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreAgent",
 			Handler:    _AgentService_RestoreAgent_Handler,
+		},
+		{
+			MethodName: "TransferAgent",
+			Handler:    _AgentService_TransferAgent_Handler,
+		},
+		{
+			MethodName: "TransferAgents",
+			Handler:    _AgentService_TransferAgents_Handler,
+		},
+		{
+			MethodName: "DuplicateAgent",
+			Handler:    _AgentService_DuplicateAgent_Handler,
+		},
+		{
+			MethodName: "DeleteAgents",
+			Handler:    _AgentService_DeleteAgents_Handler,
+		},
+		{
+			MethodName: "PurgeAgent",
+			Handler:    _AgentService_PurgeAgent_Handler,
+		},
+		{
+			MethodName: "PurgeAgents",
+			Handler:    _AgentService_PurgeAgents_Handler,
+		},
+		{
+			MethodName: "EmptyAgentTrash",
+			Handler:    _AgentService_EmptyAgentTrash_Handler,
 		},
 		{
 			MethodName: "CreateAgentAccount",

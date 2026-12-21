@@ -8,10 +8,18 @@
   `CanDeleteAgent`、`CanChangeAgentVisibility`（粗粒度：创建者或 workspace
   owner/admin；可见性仅创建者）。
 - 软删判定：`IsTrashed`（`is_deleted` 仅回收站行 stamp true，live 行为 NULL）。
+- 生命周期（`lifecycle.go`）：回收站资源类型与 30 天保留期（`TrashResourceType*`、
+  `TrashExpiresAt`）；复制标题规则（显式新标题优先，其次 `<title> (Copy)`，否则
+  `Copy`）与回收站展示标题（`name` 优先 `title`）；转移权限
+  `CanTransferAgent`（创建者，或 workspace primary owner 对非 private/owner 共享行）；
+  `CanManageTrash`（owner/admin）；群归属守卫 `IsOwnedGroupMembership`
+  （supervisor 或 virtual，排除内置 slug）；批量 id 校验
+  `ValidateTransferIDs`（1–100 个、trim、去重且保留请求顺序）。
 - AgentAccount：kind（mail/wallet/service + 只读遗留 phone）、status
   provisioning/active/suspended/revoked、live 状态（active + provisioning）、
   credential 记录非空且键非空、hint 仅允许 masked/username/expiresAt（rotatedAt
   由服务端 stamp）。
 - 错误：`ValidationError{Field, Reason}`，只含固定英文片段。
 
-验证：`go test -count=1 ./internal/domain/agent/core/...`。
+验证：`go test -count=1 ./internal/domain/agent/core/...`（含 `lifecycle_test.go`
+的复制标题、回收站标题/保留期、转移权限、群归属与批量校验）。

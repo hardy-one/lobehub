@@ -1,4 +1,4 @@
-# agent/store — Agent / AgentAccount 持久化
+# agent/store — Agent / AgentAccount / 生命周期持久化
 
 ## 实现范围
 
@@ -15,7 +15,38 @@
     空列表写空数组）；无字段返回 `ErrInvalidInput`。
   - `RenameSlug`：唯一索引冲突映射 `ErrAgentSlugConflict`。
   - `SetVisibility` / `SoftDelete` / `Restore`：作用域内更新，restore 前需匹配
-    `is_deleted = true`。
+    `is_deleted = true`；`SoftDelete`/`Restore` 委托生命周期批量实现，级联 topics /
+    topicless messages 与 `trash_items` 注册。
+- `agent_transfer_store.go`：`AgentStore.TransferAgents`
+  - 单事务 `FOR UPDATE` 装载可见 live agents；守卫 pending history job（junction /
+    copy payload / transfer remap payload）、share、owned group、可选 foreign-content
+    （session/topic/comment/message/thread/task 作者非调用者）。
+  - 目标 scope slug 冲突按 `-1..-99` 解析；目标 workspace 清洗 `agency_config`
+    设备绑定（仅允许 public 或目标 owner 自己的设备，非法 fixed device 降级
+    `member`）；写回 `user_id`/`workspace_id`/visibility，清 `pinned` 与
+    `session_group_id`。
+  - 迁移 sessions/agents_to_sessions（保留仍承载其他行的 shell 并解绑）、topics
+    （message/comment/mention、held session 解绑）、messages 及 message child
+    tables、threads（跳过留在存活 topic 的线程）、agents_files/knowledge_bases、
+    cron/bot providers、tasks + children + briefs、label/group links 清理、topic/task
+    document links 清理；保留 `updated_at` 语义；按目标身份清理/写入
+    `resource_permissions`。
+- `agent_trash_store.go`：`TrashAgents`/`RestoreAgents`/`PurgeAgents`/`EmptyTrash`/
+  `GetTrashedByIDs`/`ListTrashRoots`
+  - `TrashAgents` 单事务先做 pending job 守卫，stamp agents、live topics（排除
+    share visitor）与 topicless messages，写 `trash_items` 根（meta
+    avatar/backgroundColor/childCount[/private]、title name→title、30 天
+    expires_at）及 topic/message children。
+  - `RestoreAgents` 清 agents 与登记 children 的软删列并删除根（FK 级联 children）。
+  - `PurgeAgents` 锁定 trashed rows 后删除 agent、registry、源 permissions 与空
+    session shell；先解绑存活 topic 下他人 messages/threads 的 `agent_id`，避免 FK
+    级联误删。
+  - `EmptyTrash` 按 scope；`deletedByUserID` 非空时只清该成员删除的根（workspace
+    member），空值清全部可见根（owner/admin）。
+- `agent_agency_config.go`：workspace device-binding 清洗（镜像
+  `utils/agencyConfigDevices.ts`），供 transfer/duplicate 复用。
+- `agent_lifecycle_helpers.go`：事务、批量 id、scope 谓词、`rowExists`、
+  `queryStringColumn` 等内部辅助。
 - `agent_account_store.go`：`public.agent_accounts`
   - 作用域 = 账号自身 personal/workspace 作用域 + `EXISTS` 所属 agents 可见且未软删
     谓词（personal 按双方 user + workspace_id IS NULL；workspace 按账号
@@ -47,6 +78,9 @@
 | `AgentStore.SetVisibility` | `agent/update.ts:244-292`（`setVisibility` 的 SQL 写侧） |
 | `AgentStore.RenameSlug` | `agent/update.ts:582-616`（`updateSlug` 的 SQL 写侧） |
 | `AgentStore.SoftDelete` / `Restore` | `agent/trash.ts:19-61`（`softDelete`/`restore`） |
+| `AgentStore.TransferAgents` | `repositories/agentTransfer/index.ts`、`models/agent/transfer.ts`、`transferOwnership.ts`（跨 scope cascade 子集） |
+| `AgentStore.TrashAgents` / `RestoreAgents` / `PurgeAgents` / `EmptyTrash` | `apps/server/src/services/trash/{index.ts,handlers/agent.ts}`、`models/agent/trash.ts`、`models/trash.ts` |
+| `AgentStore.SanitizeAgencyConfig` | `utils/agencyConfigDevices.ts:46-130`、`models/agent/create.ts:134-145` |
 | `AgentAccountStore.CreateAccount` | `models/agentAccount.ts:183-209` + `services/agentIdentity/index.ts:167-215` |
 | `AgentAccountStore.UpdateAccount` | `models/agentAccount.ts:211-223`（`update`） |
 | `AgentAccountStore.SetCredential` | `models/agentAccount.ts:225-245`（`setCredential`） |
@@ -62,6 +96,9 @@
   - `agents_slug_user_id_unique` / `agents_slug_workspace_id_unique` → `ErrAgentSlugConflict`；
   - `agent_accounts_provider_identifier_unique` → `ErrAccountRoutingConflict`；
   - `agent_accounts_agent_kind_provider_identifier_unique` → `ErrAccountAgentConflict`。
+  - 生命周期 sentinel（非 SQL 冲突）：`ErrAgentTransferInProgress` /
+    `ErrAgentCopyInProgress` / `ErrAgentOwnedGroup`、`ErrAgentSharedTransfer`、
+    `ErrAgentForeignContent`。
 - `23503` → `ErrReferenceViolation`；`23502/23514/22001/22003/22P02/...` → `ErrInvalidInput`。
 - 作用域查询无行 → `ErrNotFound`；无活跃成员 → `ErrNotMember`；缺 workspace →
   `ErrScopeMismatch`；未提供可选 JSON 字段集合/空 patch → `ErrInvalidInput`。
@@ -77,3 +114,9 @@
   更新/清空、credential 密文读写与 hint、保留/清除撤销、唯一冲突与撤销后 routing key
   复用、workspace public/private agent 可见性与废弃 agent 隐藏、list 过滤与
   live_only（排除 revoked/suspended/phone）、分页、错误与 nil DB。
+- `agent_lifecycle_store_test.go`：真实 PG 覆盖 personal↔workspace transfer
+  cascade（slug 冲突、session/topic/message/thread/task/brief/cron/bot provider、
+  held session 解绑、device 清洗、目标 permission）、workspace→personal 清理
+  permission/topic comments、pending transfer/copy/remap、share、owned group、
+  foreign content 与批量回滚、trash 注册 meta/children/30 天过期、restore 清理、
+  purge 级联并解绑存活 topic、member vs owner empty-trash、private 可见性隔离。

@@ -425,6 +425,122 @@ pub struct RestoreAgentResponse {
     #[prost(message, optional, tag="1")]
     pub agent: ::core::option::Option<Agent>,
 }
+/// TransferAgentRequest moves one live agent to the caller's personal scope
+/// (empty target_workspace_id) or into a workspace the caller belongs to.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferAgentRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub target_workspace_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentVisibility", tag="3")]
+    pub target_visibility: i32,
+}
+/// TransferredAgent carries one moved agent row and its resolved target slug.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TransferredAgent {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub agent: ::core::option::Option<Agent>,
+}
+/// TransferAgentResponse returns the moved agent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TransferAgentResponse {
+    #[prost(message, optional, tag="1")]
+    pub agent: ::core::option::Option<TransferredAgent>,
+}
+/// TransferAgentsRequest moves several live agents in one atomic transaction.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferAgentsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub target_workspace_id: ::prost::alloc::string::String,
+    #[prost(enumeration="AgentVisibility", tag="3")]
+    pub target_visibility: i32,
+}
+/// TransferAgentsResponse carries one entry per moved agent in request order.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TransferAgentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TransferredAgent>,
+}
+/// DuplicateAgentRequest forks one visible live agent into a new caller-owned
+/// row. new_title overrides the baseline "<title> (Copy)" default title.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DuplicateAgentRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub new_title: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// DuplicateAgentResponse returns the freshly created copy.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DuplicateAgentResponse {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub agent: ::core::option::Option<Agent>,
+}
+/// DeleteAgentsRequest moves several live agents to the recycle bin.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// DeletedAgent reports one agent moved to the recycle bin.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeletedAgent {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// DeleteAgentsResponse carries one entry per soft-deleted agent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeleteAgentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<DeletedAgent>,
+}
+/// PurgeAgentRequest permanently deletes one trashed agent.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeAgentRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+/// PurgeAgentResponse reports the permanently deleted agent id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeAgentResponse {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+/// PurgeAgentsRequest permanently deletes several trashed agents.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeAgentsRequest {
+    #[prost(string, repeated, tag="1")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// PurgeAgentsResponse reports the permanently deleted agent ids.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PurgeAgentsResponse {
+    #[prost(string, repeated, tag="1")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// EmptyAgentTrashRequest purges every trashed agent in the caller's bin.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EmptyAgentTrashRequest {
+}
+/// EmptyAgentTrashResponse reports the purged agent ids and their count.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EmptyAgentTrashResponse {
+    #[prost(string, repeated, tag="1")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(int32, tag="2")]
+    pub purged: i32,
+}
 /// CreateAgentAccountRequest mounts an existing account handle for an agent.
 /// Capabilities are required because no provider registry is wired in this
 /// layer; the account starts active.

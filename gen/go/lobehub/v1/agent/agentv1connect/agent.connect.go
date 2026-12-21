@@ -61,6 +61,26 @@ const (
 	// AgentServiceRestoreAgentProcedure is the fully-qualified name of the AgentService's RestoreAgent
 	// RPC.
 	AgentServiceRestoreAgentProcedure = "/lobehub.v1.agent.AgentService/RestoreAgent"
+	// AgentServiceTransferAgentProcedure is the fully-qualified name of the AgentService's
+	// TransferAgent RPC.
+	AgentServiceTransferAgentProcedure = "/lobehub.v1.agent.AgentService/TransferAgent"
+	// AgentServiceTransferAgentsProcedure is the fully-qualified name of the AgentService's
+	// TransferAgents RPC.
+	AgentServiceTransferAgentsProcedure = "/lobehub.v1.agent.AgentService/TransferAgents"
+	// AgentServiceDuplicateAgentProcedure is the fully-qualified name of the AgentService's
+	// DuplicateAgent RPC.
+	AgentServiceDuplicateAgentProcedure = "/lobehub.v1.agent.AgentService/DuplicateAgent"
+	// AgentServiceDeleteAgentsProcedure is the fully-qualified name of the AgentService's DeleteAgents
+	// RPC.
+	AgentServiceDeleteAgentsProcedure = "/lobehub.v1.agent.AgentService/DeleteAgents"
+	// AgentServicePurgeAgentProcedure is the fully-qualified name of the AgentService's PurgeAgent RPC.
+	AgentServicePurgeAgentProcedure = "/lobehub.v1.agent.AgentService/PurgeAgent"
+	// AgentServicePurgeAgentsProcedure is the fully-qualified name of the AgentService's PurgeAgents
+	// RPC.
+	AgentServicePurgeAgentsProcedure = "/lobehub.v1.agent.AgentService/PurgeAgents"
+	// AgentServiceEmptyAgentTrashProcedure is the fully-qualified name of the AgentService's
+	// EmptyAgentTrash RPC.
+	AgentServiceEmptyAgentTrashProcedure = "/lobehub.v1.agent.AgentService/EmptyAgentTrash"
 	// AgentServiceCreateAgentAccountProcedure is the fully-qualified name of the AgentService's
 	// CreateAgentAccount RPC.
 	AgentServiceCreateAgentAccountProcedure = "/lobehub.v1.agent.AgentService/CreateAgentAccount"
@@ -121,6 +141,32 @@ type AgentServiceClient interface {
 	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
 	// AgentModel.restore).
 	RestoreAgent(context.Context, *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error)
+	// Moves one visible live agent and its cascaded conversation data between
+	// scopes (baseline AgentTransferRepository.transferAgents). Workspace
+	// transfers require the creator or the workspace primary owner for a
+	// shared row; the target workspace requires active non-viewer membership;
+	// the same scope is rejected. Pending history jobs, agent shares and
+	// group-owned agents block the move.
+	TransferAgent(context.Context, *connect.Request[agent.TransferAgentRequest]) (*connect.Response[agent.TransferAgentResponse], error)
+	// Batch form of TransferAgent: all agents move atomically in one
+	// transaction.
+	TransferAgents(context.Context, *connect.Request[agent.TransferAgentsRequest]) (*connect.Response[agent.TransferAgentsResponse], error)
+	// Copies one visible live agent into a caller-owned row (baseline
+	// AgentModel.duplicate). The copy receives a fresh id and random slug; in
+	// workspace scope a copied team pin is cleared.
+	DuplicateAgent(context.Context, *connect.Request[agent.DuplicateAgentRequest]) (*connect.Response[agent.DuplicateAgentResponse], error)
+	// Moves several live agents to the recycle bin in one transaction,
+	// registering each agent root plus cascaded topics and topicless messages
+	// in trash_items (baseline TrashService.trashAgent).
+	DeleteAgents(context.Context, *connect.Request[agent.DeleteAgentsRequest]) (*connect.Response[agent.DeleteAgentsResponse], error)
+	// Permanently deletes one trashed agent and its cascade, removing its
+	// registry rows and source permission rows (baseline TrashService purge).
+	PurgeAgent(context.Context, *connect.Request[agent.PurgeAgentRequest]) (*connect.Response[agent.PurgeAgentResponse], error)
+	// Batch form of PurgeAgent: all agents purge atomically in one transaction.
+	PurgeAgents(context.Context, *connect.Request[agent.PurgeAgentsRequest]) (*connect.Response[agent.PurgeAgentsResponse], error)
+	// Permanently purges every trashed agent visible in the caller's recycle
+	// bin (baseline TrashService.emptyTrash filtered to resource_type=agent).
+	EmptyAgentTrash(context.Context, *connect.Request[agent.EmptyAgentTrashRequest]) (*connect.Response[agent.EmptyAgentTrashResponse], error)
 	// Mounts an existing agent account handle (mail / wallet / service) in the
 	// caller's scope (baseline AgentAccountService.create). The account starts
 	// active; credentials enter only through SetAgentAccountCredential.
@@ -219,6 +265,48 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("RestoreAgent")),
 			connect.WithClientOptions(opts...),
 		),
+		transferAgent: connect.NewClient[agent.TransferAgentRequest, agent.TransferAgentResponse](
+			httpClient,
+			baseURL+AgentServiceTransferAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("TransferAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		transferAgents: connect.NewClient[agent.TransferAgentsRequest, agent.TransferAgentsResponse](
+			httpClient,
+			baseURL+AgentServiceTransferAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("TransferAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		duplicateAgent: connect.NewClient[agent.DuplicateAgentRequest, agent.DuplicateAgentResponse](
+			httpClient,
+			baseURL+AgentServiceDuplicateAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DuplicateAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAgents: connect.NewClient[agent.DeleteAgentsRequest, agent.DeleteAgentsResponse](
+			httpClient,
+			baseURL+AgentServiceDeleteAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("DeleteAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeAgent: connect.NewClient[agent.PurgeAgentRequest, agent.PurgeAgentResponse](
+			httpClient,
+			baseURL+AgentServicePurgeAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("PurgeAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeAgents: connect.NewClient[agent.PurgeAgentsRequest, agent.PurgeAgentsResponse](
+			httpClient,
+			baseURL+AgentServicePurgeAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("PurgeAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		emptyAgentTrash: connect.NewClient[agent.EmptyAgentTrashRequest, agent.EmptyAgentTrashResponse](
+			httpClient,
+			baseURL+AgentServiceEmptyAgentTrashProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("EmptyAgentTrash")),
+			connect.WithClientOptions(opts...),
+		),
 		createAgentAccount: connect.NewClient[agent.CreateAgentAccountRequest, agent.CreateAgentAccountResponse](
 			httpClient,
 			baseURL+AgentServiceCreateAgentAccountProcedure,
@@ -270,6 +358,13 @@ type agentServiceClient struct {
 	setAgentVisibility        *connect.Client[agent.SetAgentVisibilityRequest, agent.SetAgentVisibilityResponse]
 	deleteAgent               *connect.Client[agent.DeleteAgentRequest, agent.DeleteAgentResponse]
 	restoreAgent              *connect.Client[agent.RestoreAgentRequest, agent.RestoreAgentResponse]
+	transferAgent             *connect.Client[agent.TransferAgentRequest, agent.TransferAgentResponse]
+	transferAgents            *connect.Client[agent.TransferAgentsRequest, agent.TransferAgentsResponse]
+	duplicateAgent            *connect.Client[agent.DuplicateAgentRequest, agent.DuplicateAgentResponse]
+	deleteAgents              *connect.Client[agent.DeleteAgentsRequest, agent.DeleteAgentsResponse]
+	purgeAgent                *connect.Client[agent.PurgeAgentRequest, agent.PurgeAgentResponse]
+	purgeAgents               *connect.Client[agent.PurgeAgentsRequest, agent.PurgeAgentsResponse]
+	emptyAgentTrash           *connect.Client[agent.EmptyAgentTrashRequest, agent.EmptyAgentTrashResponse]
 	createAgentAccount        *connect.Client[agent.CreateAgentAccountRequest, agent.CreateAgentAccountResponse]
 	getAgentAccount           *connect.Client[agent.GetAgentAccountRequest, agent.GetAgentAccountResponse]
 	listAgentAccounts         *connect.Client[agent.ListAgentAccountsRequest, agent.ListAgentAccountsResponse]
@@ -326,6 +421,41 @@ func (c *agentServiceClient) DeleteAgent(ctx context.Context, req *connect.Reque
 // RestoreAgent calls lobehub.v1.agent.AgentService.RestoreAgent.
 func (c *agentServiceClient) RestoreAgent(ctx context.Context, req *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error) {
 	return c.restoreAgent.CallUnary(ctx, req)
+}
+
+// TransferAgent calls lobehub.v1.agent.AgentService.TransferAgent.
+func (c *agentServiceClient) TransferAgent(ctx context.Context, req *connect.Request[agent.TransferAgentRequest]) (*connect.Response[agent.TransferAgentResponse], error) {
+	return c.transferAgent.CallUnary(ctx, req)
+}
+
+// TransferAgents calls lobehub.v1.agent.AgentService.TransferAgents.
+func (c *agentServiceClient) TransferAgents(ctx context.Context, req *connect.Request[agent.TransferAgentsRequest]) (*connect.Response[agent.TransferAgentsResponse], error) {
+	return c.transferAgents.CallUnary(ctx, req)
+}
+
+// DuplicateAgent calls lobehub.v1.agent.AgentService.DuplicateAgent.
+func (c *agentServiceClient) DuplicateAgent(ctx context.Context, req *connect.Request[agent.DuplicateAgentRequest]) (*connect.Response[agent.DuplicateAgentResponse], error) {
+	return c.duplicateAgent.CallUnary(ctx, req)
+}
+
+// DeleteAgents calls lobehub.v1.agent.AgentService.DeleteAgents.
+func (c *agentServiceClient) DeleteAgents(ctx context.Context, req *connect.Request[agent.DeleteAgentsRequest]) (*connect.Response[agent.DeleteAgentsResponse], error) {
+	return c.deleteAgents.CallUnary(ctx, req)
+}
+
+// PurgeAgent calls lobehub.v1.agent.AgentService.PurgeAgent.
+func (c *agentServiceClient) PurgeAgent(ctx context.Context, req *connect.Request[agent.PurgeAgentRequest]) (*connect.Response[agent.PurgeAgentResponse], error) {
+	return c.purgeAgent.CallUnary(ctx, req)
+}
+
+// PurgeAgents calls lobehub.v1.agent.AgentService.PurgeAgents.
+func (c *agentServiceClient) PurgeAgents(ctx context.Context, req *connect.Request[agent.PurgeAgentsRequest]) (*connect.Response[agent.PurgeAgentsResponse], error) {
+	return c.purgeAgents.CallUnary(ctx, req)
+}
+
+// EmptyAgentTrash calls lobehub.v1.agent.AgentService.EmptyAgentTrash.
+func (c *agentServiceClient) EmptyAgentTrash(ctx context.Context, req *connect.Request[agent.EmptyAgentTrashRequest]) (*connect.Response[agent.EmptyAgentTrashResponse], error) {
+	return c.emptyAgentTrash.CallUnary(ctx, req)
 }
 
 // CreateAgentAccount calls lobehub.v1.agent.AgentService.CreateAgentAccount.
@@ -398,6 +528,32 @@ type AgentServiceHandler interface {
 	// Restores a trashed agent by clearing deleted_at and is_deleted (baseline
 	// AgentModel.restore).
 	RestoreAgent(context.Context, *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error)
+	// Moves one visible live agent and its cascaded conversation data between
+	// scopes (baseline AgentTransferRepository.transferAgents). Workspace
+	// transfers require the creator or the workspace primary owner for a
+	// shared row; the target workspace requires active non-viewer membership;
+	// the same scope is rejected. Pending history jobs, agent shares and
+	// group-owned agents block the move.
+	TransferAgent(context.Context, *connect.Request[agent.TransferAgentRequest]) (*connect.Response[agent.TransferAgentResponse], error)
+	// Batch form of TransferAgent: all agents move atomically in one
+	// transaction.
+	TransferAgents(context.Context, *connect.Request[agent.TransferAgentsRequest]) (*connect.Response[agent.TransferAgentsResponse], error)
+	// Copies one visible live agent into a caller-owned row (baseline
+	// AgentModel.duplicate). The copy receives a fresh id and random slug; in
+	// workspace scope a copied team pin is cleared.
+	DuplicateAgent(context.Context, *connect.Request[agent.DuplicateAgentRequest]) (*connect.Response[agent.DuplicateAgentResponse], error)
+	// Moves several live agents to the recycle bin in one transaction,
+	// registering each agent root plus cascaded topics and topicless messages
+	// in trash_items (baseline TrashService.trashAgent).
+	DeleteAgents(context.Context, *connect.Request[agent.DeleteAgentsRequest]) (*connect.Response[agent.DeleteAgentsResponse], error)
+	// Permanently deletes one trashed agent and its cascade, removing its
+	// registry rows and source permission rows (baseline TrashService purge).
+	PurgeAgent(context.Context, *connect.Request[agent.PurgeAgentRequest]) (*connect.Response[agent.PurgeAgentResponse], error)
+	// Batch form of PurgeAgent: all agents purge atomically in one transaction.
+	PurgeAgents(context.Context, *connect.Request[agent.PurgeAgentsRequest]) (*connect.Response[agent.PurgeAgentsResponse], error)
+	// Permanently purges every trashed agent visible in the caller's recycle
+	// bin (baseline TrashService.emptyTrash filtered to resource_type=agent).
+	EmptyAgentTrash(context.Context, *connect.Request[agent.EmptyAgentTrashRequest]) (*connect.Response[agent.EmptyAgentTrashResponse], error)
 	// Mounts an existing agent account handle (mail / wallet / service) in the
 	// caller's scope (baseline AgentAccountService.create). The account starts
 	// active; credentials enter only through SetAgentAccountCredential.
@@ -492,6 +648,48 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("RestoreAgent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceTransferAgentHandler := connect.NewUnaryHandler(
+		AgentServiceTransferAgentProcedure,
+		svc.TransferAgent,
+		connect.WithSchema(agentServiceMethods.ByName("TransferAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceTransferAgentsHandler := connect.NewUnaryHandler(
+		AgentServiceTransferAgentsProcedure,
+		svc.TransferAgents,
+		connect.WithSchema(agentServiceMethods.ByName("TransferAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDuplicateAgentHandler := connect.NewUnaryHandler(
+		AgentServiceDuplicateAgentProcedure,
+		svc.DuplicateAgent,
+		connect.WithSchema(agentServiceMethods.ByName("DuplicateAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceDeleteAgentsHandler := connect.NewUnaryHandler(
+		AgentServiceDeleteAgentsProcedure,
+		svc.DeleteAgents,
+		connect.WithSchema(agentServiceMethods.ByName("DeleteAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServicePurgeAgentHandler := connect.NewUnaryHandler(
+		AgentServicePurgeAgentProcedure,
+		svc.PurgeAgent,
+		connect.WithSchema(agentServiceMethods.ByName("PurgeAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServicePurgeAgentsHandler := connect.NewUnaryHandler(
+		AgentServicePurgeAgentsProcedure,
+		svc.PurgeAgents,
+		connect.WithSchema(agentServiceMethods.ByName("PurgeAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceEmptyAgentTrashHandler := connect.NewUnaryHandler(
+		AgentServiceEmptyAgentTrashProcedure,
+		svc.EmptyAgentTrash,
+		connect.WithSchema(agentServiceMethods.ByName("EmptyAgentTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentServiceCreateAgentAccountHandler := connect.NewUnaryHandler(
 		AgentServiceCreateAgentAccountProcedure,
 		svc.CreateAgentAccount,
@@ -550,6 +748,20 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceDeleteAgentHandler.ServeHTTP(w, r)
 		case AgentServiceRestoreAgentProcedure:
 			agentServiceRestoreAgentHandler.ServeHTTP(w, r)
+		case AgentServiceTransferAgentProcedure:
+			agentServiceTransferAgentHandler.ServeHTTP(w, r)
+		case AgentServiceTransferAgentsProcedure:
+			agentServiceTransferAgentsHandler.ServeHTTP(w, r)
+		case AgentServiceDuplicateAgentProcedure:
+			agentServiceDuplicateAgentHandler.ServeHTTP(w, r)
+		case AgentServiceDeleteAgentsProcedure:
+			agentServiceDeleteAgentsHandler.ServeHTTP(w, r)
+		case AgentServicePurgeAgentProcedure:
+			agentServicePurgeAgentHandler.ServeHTTP(w, r)
+		case AgentServicePurgeAgentsProcedure:
+			agentServicePurgeAgentsHandler.ServeHTTP(w, r)
+		case AgentServiceEmptyAgentTrashProcedure:
+			agentServiceEmptyAgentTrashHandler.ServeHTTP(w, r)
 		case AgentServiceCreateAgentAccountProcedure:
 			agentServiceCreateAgentAccountHandler.ServeHTTP(w, r)
 		case AgentServiceGetAgentAccountProcedure:
@@ -609,6 +821,34 @@ func (UnimplementedAgentServiceHandler) DeleteAgent(context.Context, *connect.Re
 
 func (UnimplementedAgentServiceHandler) RestoreAgent(context.Context, *connect.Request[agent.RestoreAgentRequest]) (*connect.Response[agent.RestoreAgentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.RestoreAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) TransferAgent(context.Context, *connect.Request[agent.TransferAgentRequest]) (*connect.Response[agent.TransferAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.TransferAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) TransferAgents(context.Context, *connect.Request[agent.TransferAgentsRequest]) (*connect.Response[agent.TransferAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.TransferAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DuplicateAgent(context.Context, *connect.Request[agent.DuplicateAgentRequest]) (*connect.Response[agent.DuplicateAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.DuplicateAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) DeleteAgents(context.Context, *connect.Request[agent.DeleteAgentsRequest]) (*connect.Response[agent.DeleteAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.DeleteAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) PurgeAgent(context.Context, *connect.Request[agent.PurgeAgentRequest]) (*connect.Response[agent.PurgeAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.PurgeAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) PurgeAgents(context.Context, *connect.Request[agent.PurgeAgentsRequest]) (*connect.Response[agent.PurgeAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.PurgeAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) EmptyAgentTrash(context.Context, *connect.Request[agent.EmptyAgentTrashRequest]) (*connect.Response[agent.EmptyAgentTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.EmptyAgentTrash is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) CreateAgentAccount(context.Context, *connect.Request[agent.CreateAgentAccountRequest]) (*connect.Response[agent.CreateAgentAccountResponse], error) {

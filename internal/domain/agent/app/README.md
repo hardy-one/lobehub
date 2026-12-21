@@ -12,6 +12,17 @@
   重命名结果（invalid/builtin/reserved/taken）、可见性切换（workspace only、
   创建者 only、builtin 拒绝、个人模式 InvalidArgument）、软删（builtin 拒绝、创建者或
   owner/admin）、恢复（trashed 权限校验）。
+- `agent_lifecycle_service.go`：Agent 生命周期粗粒度编排：
+  - `TransferAgent` / `TransferAgents`：批量 1–100、目标 scope 与源不同、目标
+    workspace 需 active 非 viewer 成员；workspace 源仅创建者或 primary owner
+    （非 private）可转移；传给 store `RejectForeignContent`（非 primary owner）
+    以拒绝携带他人会话的转移；结果保留请求顺序。
+  - `DuplicateAgent`：读取可见 live agent，生成新 `agt_` id/随机 slug，复制配置
+    子集；workspace 清洗 agency config 并清 pin；验证复制标题长度。
+  - `DeleteAgents`：批量校验 builtin 与 `CanDeleteAgent` 后原子进回收站；
+    `PurgeAgent` / `PurgeAgents`：仅 trashed 可见行且需 `CanEditAgent`；
+    `EmptyAgentTrash`：workspace 非 manager 仅清自己删除的根，owner/admin 清全部
+    可见根。
 - `account_service.go`：`AgentService` 的账号方法：创建（capabilities 必填、初始
   active、所属 agent 可见且可编辑）、读取/列表（分页、kind 校验、账户作用域）、
   更新（仅非密文字段、capabilities/metadata/settings 不可为空对象占位）、
@@ -25,4 +36,4 @@
   采样）。
 
 验证：`go test -count=1 ./internal/domain/agent/app/...`（纯规则 + cipher round-trip +
-error mapping）。
+error mapping，含新增 transfer/copy/trash/purge sentinel 映射）。

@@ -49,6 +49,11 @@ func TestMapStoreError(t *testing.T) {
 	}{
 		{store.ErrAgentSlugConflict, ErrorKindConflict, "agent slug already exists in this scope"},
 		{store.ErrAgentIDConflict, ErrorKindConflict, "agent already exists"},
+		{store.ErrAgentTransferInProgress, ErrorKindConflict, "a previous transfer of this agent is still migrating its history"},
+		{store.ErrAgentCopyInProgress, ErrorKindConflict, "a previous copy of this agent is still duplicating its history"},
+		{store.ErrAgentSharedTransfer, ErrorKindFailedPrecondition, "agent cannot be transferred while a share exists"},
+		{store.ErrAgentOwnedGroup, ErrorKindConflict, "agent belongs to a chat group and cannot be moved on its own"},
+		{store.ErrAgentForeignContent, ErrorKindForbidden, "only the workspace owner can transfer an agent carrying others' conversations"},
 		{store.ErrAccountRoutingConflict, ErrorKindConflict, "agent account routing key already exists"},
 		{store.ErrAccountAgentConflict, ErrorKindConflict, "agent already has a live account with this kind, provider and identifier"},
 		{store.ErrConflict, ErrorKindConflict, "resource already exists"},

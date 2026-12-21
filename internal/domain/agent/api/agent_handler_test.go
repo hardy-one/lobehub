@@ -88,6 +88,46 @@ func validAgentRPCCalls(
 			}))
 			return err
 		},
+		"TransferAgent": func() error {
+			_, err := client.TransferAgent(ctx, connect.NewRequest(&agentv1.TransferAgentRequest{
+				AgentId: ids.agentID,
+			}))
+			return err
+		},
+		"TransferAgents": func() error {
+			_, err := client.TransferAgents(ctx, connect.NewRequest(&agentv1.TransferAgentsRequest{
+				AgentIds: []string{ids.agentID},
+			}))
+			return err
+		},
+		"DuplicateAgent": func() error {
+			_, err := client.DuplicateAgent(ctx, connect.NewRequest(&agentv1.DuplicateAgentRequest{
+				AgentId: ids.agentID,
+			}))
+			return err
+		},
+		"DeleteAgents": func() error {
+			_, err := client.DeleteAgents(ctx, connect.NewRequest(&agentv1.DeleteAgentsRequest{
+				AgentIds: []string{ids.agentID},
+			}))
+			return err
+		},
+		"PurgeAgent": func() error {
+			_, err := client.PurgeAgent(ctx, connect.NewRequest(&agentv1.PurgeAgentRequest{
+				AgentId: ids.agentID,
+			}))
+			return err
+		},
+		"PurgeAgents": func() error {
+			_, err := client.PurgeAgents(ctx, connect.NewRequest(&agentv1.PurgeAgentsRequest{
+				AgentIds: []string{ids.agentID},
+			}))
+			return err
+		},
+		"EmptyAgentTrash": func() error {
+			_, err := client.EmptyAgentTrash(ctx, connect.NewRequest(&agentv1.EmptyAgentTrashRequest{}))
+			return err
+		},
 		"CreateAgentAccount": func() error {
 			_, err := client.CreateAgentAccount(ctx, connect.NewRequest(&agentv1.CreateAgentAccountRequest{
 				AgentId:      ids.agentID,
@@ -117,7 +157,7 @@ func validAgentRPCCalls(
 		},
 		"SetAgentAccountCredential": func() error {
 			_, err := client.SetAgentAccountCredential(ctx, connect.NewRequest(&agentv1.SetAgentAccountCredentialRequest{
-				Id:          ids.accountID,
+				Id: ids.accountID,
 				Credentials: &structpb.Struct{Fields: map[string]*structpb.Value{
 					"token": structpb.NewStringValue("probe-token"),
 				}},

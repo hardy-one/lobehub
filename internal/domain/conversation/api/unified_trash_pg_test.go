@@ -18,6 +18,7 @@ import (
 	agentwiring "github.com/hardy-one/lobehub-native/internal/domain/agent/wiring"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
+	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
 	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 	"github.com/hardy-one/lobehub-native/internal/platform/storage"
@@ -43,6 +44,7 @@ func unifiedTrashHandler(
 	t.Helper()
 	opts := []api.TrashHandlerOption{
 		api.WithTrashPortFactory(agentwiring.NewTrashPortFactory(testDB)),
+		api.WithTrashPortFactory(conversationwiring.NewChannelTrashPortFactory(testDB)),
 	}
 	if objectStorage != nil {
 		opts = append(opts, api.WithTrashPortFactory(

@@ -29,6 +29,7 @@ var (
 	ErrChannelPinConflict               = errors.New("conversation/store: message is already pinned in this channel")
 	ErrChannelFavoriteConflict          = errors.New("conversation/store: message is already favorited by this user")
 
+	ErrChannelParentTrashed           = errors.New("conversation/store: channel parent is in the recycle bin")
 	ErrChannelSectionNotFound         = errors.New("conversation/store: channel section not found")
 	ErrChannelSectionNameConflict     = errors.New("conversation/store: channel section name already exists in scope")
 	ErrChannelMessageFileConflict     = errors.New("conversation/store: file is already attached to this message")

@@ -12,6 +12,8 @@ func TestChannelStoreSectionsCRUDScopeReorderAndUnique(t *testing.T) {
 	insertUser(t, "alice")
 	insertUser(t, "bob")
 	insertWorkspace(t, "ws1", "alice")
+	insertChannelTestWorkspaceMember(t, "ws1", "alice", "owner")
+	insertChannelTestWorkspaceMember(t, "ws1", "bob", "member")
 	ctx := testContext(t)
 
 	alice := newChannelStoreFor("alice", nil)

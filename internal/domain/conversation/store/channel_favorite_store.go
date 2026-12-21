@@ -39,6 +39,9 @@ func (s *ChannelStore) FavoriteChannelMessage(ctx context.Context, channelID, me
 	if err := contextError("favorite channel message", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "favorite channel message"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	messageID = strings.TrimSpace(messageID)
 	if channelID == "" || messageID == "" {
@@ -87,6 +90,9 @@ func (s *ChannelStore) DeleteFavorite(ctx context.Context, favoriteID string) (i
 		return 0, ErrNilDB
 	}
 	if err := contextError("delete channel message favorite", ctx); err != nil {
+		return 0, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "delete channel message favorite"); err != nil {
 		return 0, err
 	}
 	favoriteID = strings.TrimSpace(favoriteID)

@@ -50,7 +50,20 @@ type ContactRepository interface {
 type EmojiPackRepository interface {
 	ListEmojiPacks(ctx context.Context, params store.ListEmojiPacksParams) (store.ListEmojiPacksResult, error)
 	GetEmojiPack(ctx context.Context, packID string) (*store.EmojiPackDetail, error)
+	GetEmojiPackPage(ctx context.Context, packID string, current, pageSize int) (*store.EmojiPackDetail, error)
 	AddUserEmojiPack(ctx context.Context, input store.AddUserEmojiPackInput) (*store.UserEmojiPackRecord, error)
 	UpdateUserEmojiPack(ctx context.Context, packID string, sortOrder int) (*store.UserEmojiPackRecord, error)
 	RemoveUserEmojiPack(ctx context.Context, packID string) (int64, error)
+
+	CreateEmojiPack(ctx context.Context, title string) (*store.EmojiPackRecord, error)
+	RenameEmojiPack(ctx context.Context, packID, title string) (*store.EmojiPackRecord, error)
+	DeleteEmojiPack(ctx context.Context, packID string) (int64, error)
+	UpdateEmojiPackVisibility(ctx context.Context, packID, visibility string) (*store.EmojiPackRecord, error)
+	ListAccessibleEmojiPacks(ctx context.Context, params store.ListAccessibleEmojiPacksParams) (store.ListAccessibleEmojiPacksResult, error)
+	CreateCustomEmoji(ctx context.Context, input store.CreateCustomEmojiInput) (*store.CreateCustomEmojiResult, error)
+	UpdateCustomEmoji(ctx context.Context, input store.UpdateCustomEmojiInput) (*store.CustomEmojiRecord, error)
+	DeleteCustomEmoji(ctx context.Context, emojiID string) (int64, error)
+	SaveCustomEmoji(ctx context.Context, emojiID string) (*store.CreateCustomEmojiResult, error)
+	ListFavoriteEmojis(ctx context.Context) ([]*store.CustomEmojiRecord, error)
+	ResolveCustomEmojis(ctx context.Context, ids []string) ([]*store.CustomEmojiRecord, error)
 }

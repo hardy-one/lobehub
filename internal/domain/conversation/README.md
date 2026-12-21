@@ -550,3 +550,39 @@ make gen-check
   RBAC、对象与 chunk/镜像文档/global_files/子表清理、部分失败重试、sweep tick、agent
   purge 清理 conversation 子项 registry）、`app/trash_unified_test.go`（部分失败/依赖重试/
   Empty/sweep 排序/预算/失败）。
+
+## EmojiPack CRUD / Channel RBAC+Trash / ChannelOps 分页（LOBE-830）
+
+- 基于主线 `8b89827fbdcf760490088e4784c95f523623efca`，按 LOBE-820 审计 C-5/C-7a 补齐：
+  - **EmojiPack**：`contact.proto` 的 `EmojiPackService` 由 5 RPC 扩展为 17 RPC
+    （`CreateEmojiPack`/`RenameEmojiPack`/`DeleteEmojiPack`/`UpdateEmojiPackVisibility`/
+    `ListAccessibleEmojiPacks`/`CreateCustomEmoji`/`CreateCustomEmojiBatch`/
+    `UpdateCustomEmoji`/`DeleteCustomEmoji`/`SaveCustomEmoji`/`ListFavoriteEmojis`/
+    `ResolveCustomEmojis`），新增 store 文件 `store/emoji_pack_crud_store.go` 与 core
+    规则 `core/emoji_pack.go`。`emoji_packs`/`custom_emojis`/`global_files` 写入仅处理
+    元数据行（`files` 引用或显式 hash/type/size/url 写入 `global_files`），不做真实
+    图片处理、缩略图或对象存储；favorites 隐式 pack 首次写入/读取时自动创建；pack
+    删除与 emoji 删除均为 `removed_at` 软删（favorites pack 受保护），历史 emoji token
+    仍可 `ResolveCustomEmojis`；`GetEmojiPack` 支持可选分页与 `url`/`file_type` 元数据。
+  - **Channel**：workspace scope 的读取路径统一叠加 active `workspace_members` 围栏
+    （`channelBoundarySQL` / sections / credential grants），写路径要求 workspace 角色
+    `member/admin/owner`（viewer 拒绝），`AddChannelMember` 的目标用户必须为 active
+    workspace 成员；personal scope 语义不变。
+  - **统一 Trash**：`TrashResourceType` 新增 `CHANNEL`/`CHANNEL_THREAD`；
+    `ChannelStore.SoftDelete`/`SoftDeleteThread` 事务内写 `trash_items`（channel 根 +
+    channelThread 子项，含 `meta.private` 快照），`Restore`/`Purge` 清理 registry；
+    `wiring/channel_trash_port.go` 实现 LOBE-824 `TrashDomainPort`
+    （`Supports(channel|channelThread)`），并在 `edge/assembly/runtime.go` 注入
+    `NewChannelTrashPortFactory(db)`；`TrashStore` 私有侧判定与 orphan prune 覆盖
+    channel/channelThread。
+  - **ChannelOps**：`ListChannelSections` 与 `ListChannelMessageFiles` 追加向后兼容
+    `current/page_size` 与 `total`，store 新增 `QuerySectionsPage` /
+    `QueryMessageFilesPage`（默认 50、显式 1..100）。`credential_grants.expires_at`
+    沿用冻结 schema 语义（once 禁止 expiry、未来时间校验、resolve 过期拒绝、列表默认
+    排除过期）；member/agent grant 冻结 schema 无 expiry 列，不新增迁移。
+- 真实 PG 测试：`store/emoji_pack_crud_store_test.go`、
+  `store/channel_rbac_trash_store_test.go`、`api/emoji_pack_crud_api_test.go`、
+  `api/channel_rbac_pagination_api_test.go`、`api/unified_trash_channel_pg_test.go`；
+  既有 channel/emoji/trash 测试补 workspace 成员夹具后全部回归通过。
+- 详细映射、语义、门禁原始输出与未实现项见
+  [`LOBE-830-delivery-report.md`](./LOBE-830-delivery-report.md)。

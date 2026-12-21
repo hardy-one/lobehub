@@ -152,15 +152,21 @@ func (h *ChannelOpsHandler) ListChannelSections(ctx context.Context, req *connec
 	if req == nil || req.Msg == nil {
 		return nil, invalidArgument("request is required")
 	}
-	records, err := h.service(actor).QuerySections(ctx)
+	current, pageSize, err := channelOpsPagination(req.Msg.Current, req.Msg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.service(actor).QuerySectionsPage(ctx, store.QueryChannelSectionsParams{
+		Current: current, PageSize: pageSize,
+	})
 	if err != nil {
 		return nil, mapChannelOpsStoreError(err)
 	}
-	items, err := channelSectionRecordsToProto(records)
+	items, err := channelSectionRecordsToProto(result.Items)
 	if err != nil {
 		return nil, internalError()
 	}
-	return connect.NewResponse(&conversationv1.ListChannelSectionsResponse{Items: items, Total: int64(len(items))}), nil
+	return connect.NewResponse(&conversationv1.ListChannelSectionsResponse{Items: items, Total: result.Total}), nil
 }
 
 func (h *ChannelOpsHandler) UpdateChannelSection(ctx context.Context, req *connect.Request[conversationv1.UpdateChannelSectionRequest]) (*connect.Response[conversationv1.UpdateChannelSectionResponse], error) {
@@ -331,15 +337,19 @@ func (h *ChannelOpsHandler) ListChannelMessageFiles(ctx context.Context, req *co
 	if err != nil {
 		return nil, err
 	}
-	records, err := h.service(actor).QueryMessageFiles(ctx, channelID, messageID)
+	current, pageSize, err := channelOpsPagination(req.Msg.Current, req.Msg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.service(actor).QueryMessageFilesPage(ctx, channelID, messageID, current, pageSize)
 	if err != nil {
 		return nil, mapChannelOpsStoreError(err)
 	}
-	items, err := channelMessageFileRecordsToProto(records)
+	items, err := channelMessageFileRecordsToProto(result.Items)
 	if err != nil {
 		return nil, internalError()
 	}
-	return connect.NewResponse(&conversationv1.ListChannelMessageFilesResponse{Items: items}), nil
+	return connect.NewResponse(&conversationv1.ListChannelMessageFilesResponse{Items: items, Total: result.Total}), nil
 }
 
 func (h *ChannelOpsHandler) CreateChannelMemberGrant(ctx context.Context, req *connect.Request[conversationv1.CreateChannelMemberGrantRequest]) (*connect.Response[conversationv1.CreateChannelMemberGrantResponse], error) {

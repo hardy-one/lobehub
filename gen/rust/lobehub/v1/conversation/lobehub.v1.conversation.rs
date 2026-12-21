@@ -3731,6 +3731,8 @@ pub enum TrashResourceType {
     Document = 7,
     File = 8,
     KnowledgeBase = 9,
+    Channel = 10,
+    ChannelThread = 11,
 }
 impl TrashResourceType {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -3749,6 +3751,8 @@ impl TrashResourceType {
             Self::Document => "TRASH_RESOURCE_TYPE_DOCUMENT",
             Self::File => "TRASH_RESOURCE_TYPE_FILE",
             Self::KnowledgeBase => "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE",
+            Self::Channel => "TRASH_RESOURCE_TYPE_CHANNEL",
+            Self::ChannelThread => "TRASH_RESOURCE_TYPE_CHANNEL_THREAD",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -3764,6 +3768,8 @@ impl TrashResourceType {
             "TRASH_RESOURCE_TYPE_DOCUMENT" => Some(Self::Document),
             "TRASH_RESOURCE_TYPE_FILE" => Some(Self::File),
             "TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE" => Some(Self::KnowledgeBase),
+            "TRASH_RESOURCE_TYPE_CHANNEL" => Some(Self::Channel),
+            "TRASH_RESOURCE_TYPE_CHANNEL_THREAD" => Some(Self::ChannelThread),
             _ => None,
         }
     }
@@ -4995,6 +5001,10 @@ pub struct GetChannelSectionResponse {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListChannelSectionsRequest {
+    #[prost(int32, optional, tag="1")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="2")]
+    pub page_size: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListChannelSectionsResponse {
@@ -5100,11 +5110,17 @@ pub struct ListChannelMessageFilesRequest {
     pub channel_id: ::prost::alloc::string::String,
     #[prost(string, tag="2")]
     pub message_id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="3")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="4")]
+    pub page_size: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListChannelMessageFilesResponse {
     #[prost(message, repeated, tag="1")]
     pub items: ::prost::alloc::vec::Vec<ChannelMessageFile>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
 }
 /// ChannelMemberGrant mirrors one public.channel_member_grants row.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -6605,6 +6621,10 @@ pub struct CustomEmoji {
     pub created_at: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(message, optional, tag="15")]
     pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="16")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="17")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// UserEmojiPack mirrors one public.user_emoji_packs row joined with its pack
 /// metadata.
@@ -6647,6 +6667,10 @@ pub struct ListEmojiPacksResponse {
 pub struct GetEmojiPackRequest {
     #[prost(string, tag="1")]
     pub pack_id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="2")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="3")]
+    pub page_size: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetEmojiPackResponse {
@@ -6694,6 +6718,220 @@ pub struct RemoveUserEmojiPackRequest {
 pub struct RemoveUserEmojiPackResponse {
     #[prost(int64, tag="1")]
     pub deleted: i64,
+}
+/// EmojiStringList is the replace-list patch wrapper for custom emoji fields.
+/// Present with no values clears the list; absent leaves it unchanged.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EmojiStringList {
+    #[prost(string, repeated, tag="1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// EmojiPackCollection is one accessible pack with its live emoji metadata.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EmojiPackCollection {
+    #[prost(message, optional, tag="1")]
+    pub pack: ::core::option::Option<EmojiPack>,
+    #[prost(message, repeated, tag="2")]
+    pub emojis: ::prost::alloc::vec::Vec<CustomEmoji>,
+    #[prost(int64, tag="3")]
+    pub total_emojis: i64,
+    #[prost(bool, tag="4")]
+    pub owned: bool,
+    #[prost(bool, tag="5")]
+    pub in_user_packs: bool,
+    #[prost(int32, optional, tag="6")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub title: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateEmojiPackResponse {
+    #[prost(message, optional, tag="1")]
+    pub pack: ::core::option::Option<EmojiPack>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RenameEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub title: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RenameEmojiPackResponse {
+    #[prost(message, optional, tag="1")]
+    pub pack: ::core::option::Option<EmojiPack>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteEmojiPackRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteEmojiPackResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateEmojiPackVisibilityRequest {
+    #[prost(string, tag="1")]
+    pub pack_id: ::prost::alloc::string::String,
+    #[prost(enumeration="EmojiPackVisibility", tag="2")]
+    pub visibility: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateEmojiPackVisibilityResponse {
+    #[prost(message, optional, tag="1")]
+    pub pack: ::core::option::Option<EmojiPack>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAccessibleEmojiPacksRequest {
+    #[prost(enumeration="EmojiPackScope", optional, tag="1")]
+    pub scope: ::core::option::Option<i32>,
+    #[prost(enumeration="EmojiPackKind", optional, tag="2")]
+    pub kind: ::core::option::Option<i32>,
+    #[prost(enumeration="EmojiPackVisibility", optional, tag="3")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="4")]
+    pub query: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="5")]
+    pub owned_only: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="6")]
+    pub in_user_packs_only: ::core::option::Option<bool>,
+    #[prost(int32, optional, tag="7")]
+    pub current: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="8")]
+    pub page_size: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAccessibleEmojiPacksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<EmojiPackCollection>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateCustomEmojiRequest {
+    #[prost(string, optional, tag="1")]
+    pub pack_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub file_hash: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub file_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag="5")]
+    pub size: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="6")]
+    pub url: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub file_metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="9")]
+    pub keywords: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="10")]
+    pub bound_emojis: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="11")]
+    pub animated: ::core::option::Option<bool>,
+    #[prost(int32, optional, tag="12")]
+    pub width: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="13")]
+    pub height: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="14")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateCustomEmojiResponse {
+    #[prost(bool, tag="1")]
+    pub created: bool,
+    #[prost(message, optional, tag="2")]
+    pub emoji: ::core::option::Option<CustomEmoji>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateCustomEmojiBatchRequest {
+    #[prost(string, optional, tag="1")]
+    pub pack_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag="2")]
+    pub items: ::prost::alloc::vec::Vec<CreateCustomEmojiRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateCustomEmojiBatchResult {
+    #[prost(bool, tag="1")]
+    pub created: bool,
+    #[prost(message, optional, tag="2")]
+    pub emoji: ::core::option::Option<CustomEmoji>,
+    #[prost(string, tag="3")]
+    pub error_code: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub error_message: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateCustomEmojiBatchResponse {
+    #[prost(message, repeated, tag="1")]
+    pub results: ::prost::alloc::vec::Vec<CreateCustomEmojiBatchResult>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateCustomEmojiRequest {
+    #[prost(string, tag="1")]
+    pub emoji_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub keywords: ::core::option::Option<EmojiStringList>,
+    #[prost(message, optional, tag="4")]
+    pub bound_emojis: ::core::option::Option<EmojiStringList>,
+    #[prost(int32, optional, tag="5")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateCustomEmojiResponse {
+    #[prost(message, optional, tag="1")]
+    pub emoji: ::core::option::Option<CustomEmoji>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteCustomEmojiRequest {
+    #[prost(string, tag="1")]
+    pub emoji_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteCustomEmojiResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SaveCustomEmojiRequest {
+    #[prost(string, tag="1")]
+    pub emoji_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SaveCustomEmojiResponse {
+    #[prost(bool, tag="1")]
+    pub created: bool,
+    #[prost(message, optional, tag="2")]
+    pub emoji: ::core::option::Option<CustomEmoji>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListFavoriteEmojisRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListFavoriteEmojisResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<CustomEmoji>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResolveCustomEmojisRequest {
+    #[prost(string, repeated, tag="1")]
+    pub ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResolveCustomEmojisResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<CustomEmoji>,
 }
 /// ContactType mirrors CONTACT_TYPES.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]

@@ -1457,11 +1457,23 @@ var ContactTagService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	EmojiPackService_ListEmojiPacks_FullMethodName      = "/lobehub.v1.conversation.EmojiPackService/ListEmojiPacks"
-	EmojiPackService_GetEmojiPack_FullMethodName        = "/lobehub.v1.conversation.EmojiPackService/GetEmojiPack"
-	EmojiPackService_AddUserEmojiPack_FullMethodName    = "/lobehub.v1.conversation.EmojiPackService/AddUserEmojiPack"
-	EmojiPackService_UpdateUserEmojiPack_FullMethodName = "/lobehub.v1.conversation.EmojiPackService/UpdateUserEmojiPack"
-	EmojiPackService_RemoveUserEmojiPack_FullMethodName = "/lobehub.v1.conversation.EmojiPackService/RemoveUserEmojiPack"
+	EmojiPackService_ListEmojiPacks_FullMethodName            = "/lobehub.v1.conversation.EmojiPackService/ListEmojiPacks"
+	EmojiPackService_GetEmojiPack_FullMethodName              = "/lobehub.v1.conversation.EmojiPackService/GetEmojiPack"
+	EmojiPackService_AddUserEmojiPack_FullMethodName          = "/lobehub.v1.conversation.EmojiPackService/AddUserEmojiPack"
+	EmojiPackService_UpdateUserEmojiPack_FullMethodName       = "/lobehub.v1.conversation.EmojiPackService/UpdateUserEmojiPack"
+	EmojiPackService_RemoveUserEmojiPack_FullMethodName       = "/lobehub.v1.conversation.EmojiPackService/RemoveUserEmojiPack"
+	EmojiPackService_CreateEmojiPack_FullMethodName           = "/lobehub.v1.conversation.EmojiPackService/CreateEmojiPack"
+	EmojiPackService_RenameEmojiPack_FullMethodName           = "/lobehub.v1.conversation.EmojiPackService/RenameEmojiPack"
+	EmojiPackService_DeleteEmojiPack_FullMethodName           = "/lobehub.v1.conversation.EmojiPackService/DeleteEmojiPack"
+	EmojiPackService_UpdateEmojiPackVisibility_FullMethodName = "/lobehub.v1.conversation.EmojiPackService/UpdateEmojiPackVisibility"
+	EmojiPackService_ListAccessibleEmojiPacks_FullMethodName  = "/lobehub.v1.conversation.EmojiPackService/ListAccessibleEmojiPacks"
+	EmojiPackService_CreateCustomEmoji_FullMethodName         = "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmoji"
+	EmojiPackService_CreateCustomEmojiBatch_FullMethodName    = "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmojiBatch"
+	EmojiPackService_UpdateCustomEmoji_FullMethodName         = "/lobehub.v1.conversation.EmojiPackService/UpdateCustomEmoji"
+	EmojiPackService_DeleteCustomEmoji_FullMethodName         = "/lobehub.v1.conversation.EmojiPackService/DeleteCustomEmoji"
+	EmojiPackService_SaveCustomEmoji_FullMethodName           = "/lobehub.v1.conversation.EmojiPackService/SaveCustomEmoji"
+	EmojiPackService_ListFavoriteEmojis_FullMethodName        = "/lobehub.v1.conversation.EmojiPackService/ListFavoriteEmojis"
+	EmojiPackService_ResolveCustomEmojis_FullMethodName       = "/lobehub.v1.conversation.EmojiPackService/ResolveCustomEmojis"
 )
 
 // EmojiPackServiceClient is the client API for EmojiPackService service.
@@ -1483,6 +1495,38 @@ type EmojiPackServiceClient interface {
 	UpdateUserEmojiPack(ctx context.Context, in *UpdateUserEmojiPackRequest, opts ...grpc.CallOption) (*UpdateUserEmojiPackResponse, error)
 	// Removes one pack from the caller's picker.
 	RemoveUserEmojiPack(ctx context.Context, in *RemoveUserEmojiPackRequest, opts ...grpc.CallOption) (*RemoveUserEmojiPackResponse, error)
+	// Creates one user-owned emoji pack (kind=pack, private) for the caller.
+	CreateEmojiPack(ctx context.Context, in *CreateEmojiPackRequest, opts ...grpc.CallOption) (*CreateEmojiPackResponse, error)
+	// Renames one live user-owned emoji pack.
+	RenameEmojiPack(ctx context.Context, in *RenameEmojiPackRequest, opts ...grpc.CallOption) (*RenameEmojiPackResponse, error)
+	// Hides one user-owned pack (removed_at); existing emoji tokens keep
+	// resolving. Favorites packs cannot be deleted.
+	DeleteEmojiPack(ctx context.Context, in *DeleteEmojiPackRequest, opts ...grpc.CallOption) (*DeleteEmojiPackResponse, error)
+	// Changes the share visibility of one live user-owned emoji pack.
+	UpdateEmojiPackVisibility(ctx context.Context, in *UpdateEmojiPackVisibilityRequest, opts ...grpc.CallOption) (*UpdateEmojiPackVisibilityResponse, error)
+	// Lists accessible live packs (own, current workspace, public) with their
+	// live emoji metadata, for picker/discovery/share surfaces.
+	ListAccessibleEmojiPacks(ctx context.Context, in *ListAccessibleEmojiPacksRequest, opts ...grpc.CallOption) (*ListAccessibleEmojiPacksResponse, error)
+	// Creates one custom emoji in a pack (or the caller's implicit favorites
+	// pack when pack_id is absent). Writes only global_files/custom_emojis
+	// metadata rows; image bytes and object storage are never handled.
+	CreateCustomEmoji(ctx context.Context, in *CreateCustomEmojiRequest, opts ...grpc.CallOption) (*CreateCustomEmojiResponse, error)
+	// Creates custom emojis in order, reporting per-item outcomes.
+	CreateCustomEmojiBatch(ctx context.Context, in *CreateCustomEmojiBatchRequest, opts ...grpc.CallOption) (*CreateCustomEmojiBatchResponse, error)
+	// Applies a partial update (name/keywords/bound emojis/sort order) to one
+	// manageable live custom emoji.
+	UpdateCustomEmoji(ctx context.Context, in *UpdateCustomEmojiRequest, opts ...grpc.CallOption) (*UpdateCustomEmojiResponse, error)
+	// Soft-removes one manageable custom emoji (removed_at); messages that used
+	// it keep resolving.
+	DeleteCustomEmoji(ctx context.Context, in *DeleteCustomEmojiRequest, opts ...grpc.CallOption) (*DeleteCustomEmojiResponse, error)
+	// Saves an accessible emoji into the caller's implicit favorites pack,
+	// deduplicating by content hash.
+	SaveCustomEmoji(ctx context.Context, in *SaveCustomEmojiRequest, opts ...grpc.CallOption) (*SaveCustomEmojiResponse, error)
+	// Lists the caller's live favorites-pack emojis, creating the implicit
+	// favorites pack on first use.
+	ListFavoriteEmojis(ctx context.Context, in *ListFavoriteEmojisRequest, opts ...grpc.CallOption) (*ListFavoriteEmojisResponse, error)
+	// Resolves custom emoji ids for rendering (removed emojis still resolve).
+	ResolveCustomEmojis(ctx context.Context, in *ResolveCustomEmojisRequest, opts ...grpc.CallOption) (*ResolveCustomEmojisResponse, error)
 }
 
 type emojiPackServiceClient struct {
@@ -1543,6 +1587,126 @@ func (c *emojiPackServiceClient) RemoveUserEmojiPack(ctx context.Context, in *Re
 	return out, nil
 }
 
+func (c *emojiPackServiceClient) CreateEmojiPack(ctx context.Context, in *CreateEmojiPackRequest, opts ...grpc.CallOption) (*CreateEmojiPackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateEmojiPackResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_CreateEmojiPack_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) RenameEmojiPack(ctx context.Context, in *RenameEmojiPackRequest, opts ...grpc.CallOption) (*RenameEmojiPackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenameEmojiPackResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_RenameEmojiPack_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) DeleteEmojiPack(ctx context.Context, in *DeleteEmojiPackRequest, opts ...grpc.CallOption) (*DeleteEmojiPackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteEmojiPackResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_DeleteEmojiPack_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) UpdateEmojiPackVisibility(ctx context.Context, in *UpdateEmojiPackVisibilityRequest, opts ...grpc.CallOption) (*UpdateEmojiPackVisibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateEmojiPackVisibilityResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_UpdateEmojiPackVisibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) ListAccessibleEmojiPacks(ctx context.Context, in *ListAccessibleEmojiPacksRequest, opts ...grpc.CallOption) (*ListAccessibleEmojiPacksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAccessibleEmojiPacksResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_ListAccessibleEmojiPacks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) CreateCustomEmoji(ctx context.Context, in *CreateCustomEmojiRequest, opts ...grpc.CallOption) (*CreateCustomEmojiResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateCustomEmojiResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_CreateCustomEmoji_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) CreateCustomEmojiBatch(ctx context.Context, in *CreateCustomEmojiBatchRequest, opts ...grpc.CallOption) (*CreateCustomEmojiBatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateCustomEmojiBatchResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_CreateCustomEmojiBatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) UpdateCustomEmoji(ctx context.Context, in *UpdateCustomEmojiRequest, opts ...grpc.CallOption) (*UpdateCustomEmojiResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateCustomEmojiResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_UpdateCustomEmoji_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) DeleteCustomEmoji(ctx context.Context, in *DeleteCustomEmojiRequest, opts ...grpc.CallOption) (*DeleteCustomEmojiResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteCustomEmojiResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_DeleteCustomEmoji_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) SaveCustomEmoji(ctx context.Context, in *SaveCustomEmojiRequest, opts ...grpc.CallOption) (*SaveCustomEmojiResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveCustomEmojiResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_SaveCustomEmoji_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) ListFavoriteEmojis(ctx context.Context, in *ListFavoriteEmojisRequest, opts ...grpc.CallOption) (*ListFavoriteEmojisResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListFavoriteEmojisResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_ListFavoriteEmojis_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *emojiPackServiceClient) ResolveCustomEmojis(ctx context.Context, in *ResolveCustomEmojisRequest, opts ...grpc.CallOption) (*ResolveCustomEmojisResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveCustomEmojisResponse)
+	err := c.cc.Invoke(ctx, EmojiPackService_ResolveCustomEmojis_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // EmojiPackServiceServer is the server API for EmojiPackService service.
 // All implementations must embed UnimplementedEmojiPackServiceServer
 // for forward compatibility.
@@ -1562,6 +1726,38 @@ type EmojiPackServiceServer interface {
 	UpdateUserEmojiPack(context.Context, *UpdateUserEmojiPackRequest) (*UpdateUserEmojiPackResponse, error)
 	// Removes one pack from the caller's picker.
 	RemoveUserEmojiPack(context.Context, *RemoveUserEmojiPackRequest) (*RemoveUserEmojiPackResponse, error)
+	// Creates one user-owned emoji pack (kind=pack, private) for the caller.
+	CreateEmojiPack(context.Context, *CreateEmojiPackRequest) (*CreateEmojiPackResponse, error)
+	// Renames one live user-owned emoji pack.
+	RenameEmojiPack(context.Context, *RenameEmojiPackRequest) (*RenameEmojiPackResponse, error)
+	// Hides one user-owned pack (removed_at); existing emoji tokens keep
+	// resolving. Favorites packs cannot be deleted.
+	DeleteEmojiPack(context.Context, *DeleteEmojiPackRequest) (*DeleteEmojiPackResponse, error)
+	// Changes the share visibility of one live user-owned emoji pack.
+	UpdateEmojiPackVisibility(context.Context, *UpdateEmojiPackVisibilityRequest) (*UpdateEmojiPackVisibilityResponse, error)
+	// Lists accessible live packs (own, current workspace, public) with their
+	// live emoji metadata, for picker/discovery/share surfaces.
+	ListAccessibleEmojiPacks(context.Context, *ListAccessibleEmojiPacksRequest) (*ListAccessibleEmojiPacksResponse, error)
+	// Creates one custom emoji in a pack (or the caller's implicit favorites
+	// pack when pack_id is absent). Writes only global_files/custom_emojis
+	// metadata rows; image bytes and object storage are never handled.
+	CreateCustomEmoji(context.Context, *CreateCustomEmojiRequest) (*CreateCustomEmojiResponse, error)
+	// Creates custom emojis in order, reporting per-item outcomes.
+	CreateCustomEmojiBatch(context.Context, *CreateCustomEmojiBatchRequest) (*CreateCustomEmojiBatchResponse, error)
+	// Applies a partial update (name/keywords/bound emojis/sort order) to one
+	// manageable live custom emoji.
+	UpdateCustomEmoji(context.Context, *UpdateCustomEmojiRequest) (*UpdateCustomEmojiResponse, error)
+	// Soft-removes one manageable custom emoji (removed_at); messages that used
+	// it keep resolving.
+	DeleteCustomEmoji(context.Context, *DeleteCustomEmojiRequest) (*DeleteCustomEmojiResponse, error)
+	// Saves an accessible emoji into the caller's implicit favorites pack,
+	// deduplicating by content hash.
+	SaveCustomEmoji(context.Context, *SaveCustomEmojiRequest) (*SaveCustomEmojiResponse, error)
+	// Lists the caller's live favorites-pack emojis, creating the implicit
+	// favorites pack on first use.
+	ListFavoriteEmojis(context.Context, *ListFavoriteEmojisRequest) (*ListFavoriteEmojisResponse, error)
+	// Resolves custom emoji ids for rendering (removed emojis still resolve).
+	ResolveCustomEmojis(context.Context, *ResolveCustomEmojisRequest) (*ResolveCustomEmojisResponse, error)
 	mustEmbedUnimplementedEmojiPackServiceServer()
 }
 
@@ -1586,6 +1782,42 @@ func (UnimplementedEmojiPackServiceServer) UpdateUserEmojiPack(context.Context, 
 }
 func (UnimplementedEmojiPackServiceServer) RemoveUserEmojiPack(context.Context, *RemoveUserEmojiPackRequest) (*RemoveUserEmojiPackResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveUserEmojiPack not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) CreateEmojiPack(context.Context, *CreateEmojiPackRequest) (*CreateEmojiPackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateEmojiPack not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) RenameEmojiPack(context.Context, *RenameEmojiPackRequest) (*RenameEmojiPackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RenameEmojiPack not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) DeleteEmojiPack(context.Context, *DeleteEmojiPackRequest) (*DeleteEmojiPackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteEmojiPack not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) UpdateEmojiPackVisibility(context.Context, *UpdateEmojiPackVisibilityRequest) (*UpdateEmojiPackVisibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateEmojiPackVisibility not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) ListAccessibleEmojiPacks(context.Context, *ListAccessibleEmojiPacksRequest) (*ListAccessibleEmojiPacksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAccessibleEmojiPacks not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) CreateCustomEmoji(context.Context, *CreateCustomEmojiRequest) (*CreateCustomEmojiResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateCustomEmoji not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) CreateCustomEmojiBatch(context.Context, *CreateCustomEmojiBatchRequest) (*CreateCustomEmojiBatchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateCustomEmojiBatch not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) UpdateCustomEmoji(context.Context, *UpdateCustomEmojiRequest) (*UpdateCustomEmojiResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateCustomEmoji not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) DeleteCustomEmoji(context.Context, *DeleteCustomEmojiRequest) (*DeleteCustomEmojiResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteCustomEmoji not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) SaveCustomEmoji(context.Context, *SaveCustomEmojiRequest) (*SaveCustomEmojiResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveCustomEmoji not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) ListFavoriteEmojis(context.Context, *ListFavoriteEmojisRequest) (*ListFavoriteEmojisResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListFavoriteEmojis not implemented")
+}
+func (UnimplementedEmojiPackServiceServer) ResolveCustomEmojis(context.Context, *ResolveCustomEmojisRequest) (*ResolveCustomEmojisResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveCustomEmojis not implemented")
 }
 func (UnimplementedEmojiPackServiceServer) mustEmbedUnimplementedEmojiPackServiceServer() {}
 func (UnimplementedEmojiPackServiceServer) testEmbeddedByValue()                          {}
@@ -1698,6 +1930,222 @@ func _EmojiPackService_RemoveUserEmojiPack_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EmojiPackService_CreateEmojiPack_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateEmojiPackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).CreateEmojiPack(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_CreateEmojiPack_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).CreateEmojiPack(ctx, req.(*CreateEmojiPackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_RenameEmojiPack_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenameEmojiPackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).RenameEmojiPack(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_RenameEmojiPack_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).RenameEmojiPack(ctx, req.(*RenameEmojiPackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_DeleteEmojiPack_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteEmojiPackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).DeleteEmojiPack(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_DeleteEmojiPack_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).DeleteEmojiPack(ctx, req.(*DeleteEmojiPackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_UpdateEmojiPackVisibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateEmojiPackVisibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).UpdateEmojiPackVisibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_UpdateEmojiPackVisibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).UpdateEmojiPackVisibility(ctx, req.(*UpdateEmojiPackVisibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_ListAccessibleEmojiPacks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAccessibleEmojiPacksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).ListAccessibleEmojiPacks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_ListAccessibleEmojiPacks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).ListAccessibleEmojiPacks(ctx, req.(*ListAccessibleEmojiPacksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_CreateCustomEmoji_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateCustomEmojiRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).CreateCustomEmoji(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_CreateCustomEmoji_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).CreateCustomEmoji(ctx, req.(*CreateCustomEmojiRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_CreateCustomEmojiBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateCustomEmojiBatchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).CreateCustomEmojiBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_CreateCustomEmojiBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).CreateCustomEmojiBatch(ctx, req.(*CreateCustomEmojiBatchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_UpdateCustomEmoji_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateCustomEmojiRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).UpdateCustomEmoji(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_UpdateCustomEmoji_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).UpdateCustomEmoji(ctx, req.(*UpdateCustomEmojiRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_DeleteCustomEmoji_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteCustomEmojiRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).DeleteCustomEmoji(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_DeleteCustomEmoji_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).DeleteCustomEmoji(ctx, req.(*DeleteCustomEmojiRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_SaveCustomEmoji_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveCustomEmojiRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).SaveCustomEmoji(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_SaveCustomEmoji_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).SaveCustomEmoji(ctx, req.(*SaveCustomEmojiRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_ListFavoriteEmojis_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListFavoriteEmojisRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).ListFavoriteEmojis(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_ListFavoriteEmojis_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).ListFavoriteEmojis(ctx, req.(*ListFavoriteEmojisRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EmojiPackService_ResolveCustomEmojis_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveCustomEmojisRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmojiPackServiceServer).ResolveCustomEmojis(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmojiPackService_ResolveCustomEmojis_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmojiPackServiceServer).ResolveCustomEmojis(ctx, req.(*ResolveCustomEmojisRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // EmojiPackService_ServiceDesc is the grpc.ServiceDesc for EmojiPackService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1724,6 +2172,54 @@ var EmojiPackService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveUserEmojiPack",
 			Handler:    _EmojiPackService_RemoveUserEmojiPack_Handler,
+		},
+		{
+			MethodName: "CreateEmojiPack",
+			Handler:    _EmojiPackService_CreateEmojiPack_Handler,
+		},
+		{
+			MethodName: "RenameEmojiPack",
+			Handler:    _EmojiPackService_RenameEmojiPack_Handler,
+		},
+		{
+			MethodName: "DeleteEmojiPack",
+			Handler:    _EmojiPackService_DeleteEmojiPack_Handler,
+		},
+		{
+			MethodName: "UpdateEmojiPackVisibility",
+			Handler:    _EmojiPackService_UpdateEmojiPackVisibility_Handler,
+		},
+		{
+			MethodName: "ListAccessibleEmojiPacks",
+			Handler:    _EmojiPackService_ListAccessibleEmojiPacks_Handler,
+		},
+		{
+			MethodName: "CreateCustomEmoji",
+			Handler:    _EmojiPackService_CreateCustomEmoji_Handler,
+		},
+		{
+			MethodName: "CreateCustomEmojiBatch",
+			Handler:    _EmojiPackService_CreateCustomEmojiBatch_Handler,
+		},
+		{
+			MethodName: "UpdateCustomEmoji",
+			Handler:    _EmojiPackService_UpdateCustomEmoji_Handler,
+		},
+		{
+			MethodName: "DeleteCustomEmoji",
+			Handler:    _EmojiPackService_DeleteCustomEmoji_Handler,
+		},
+		{
+			MethodName: "SaveCustomEmoji",
+			Handler:    _EmojiPackService_SaveCustomEmoji_Handler,
+		},
+		{
+			MethodName: "ListFavoriteEmojis",
+			Handler:    _EmojiPackService_ListFavoriteEmojis_Handler,
+		},
+		{
+			MethodName: "ResolveCustomEmojis",
+			Handler:    _EmojiPackService_ResolveCustomEmojis_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

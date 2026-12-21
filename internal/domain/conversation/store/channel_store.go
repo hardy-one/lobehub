@@ -22,6 +22,9 @@ func (s *ChannelStore) Create(ctx context.Context, input CreateChannelInput) (*C
 	if err := contextError("create channel", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel"); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(s.userID) == "" {
 		return nil, invalidInputError("create channel", "user id is required")
 	}
@@ -248,6 +251,9 @@ func (s *ChannelStore) Update(ctx context.Context, channelID string, patch Chann
 	if err := contextError("update channel", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "update channel"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	if channelID == "" {
 		return nil, invalidInputError("update channel", "channel id is required")
@@ -410,12 +416,15 @@ func (s *ChannelStore) SoftDelete(ctx context.Context, channelID string) (int64,
 	if err := contextError("delete channel", ctx); err != nil {
 		return 0, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "delete channel"); err != nil {
+		return 0, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, mapDBError("begin delete channel transaction", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, member, err := s.loadChannelAccess(ctx, tx, "delete channel", channelID, false)
+	rec, member, err := s.loadChannelAccess(ctx, tx, "delete channel", channelID, false)
 	if err != nil {
 		return 0, err
 	}
@@ -437,6 +446,11 @@ func (s *ChannelStore) SoftDelete(ctx context.Context, channelID string) (int64,
 	if err != nil {
 		return 0, mapDBError("delete channel rows affected", ctx, err)
 	}
+	if affected > 0 {
+		if err := s.registerChannelTrashRootTx(ctx, tx, "delete channel", rec, now); err != nil {
+			return 0, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit delete channel", ctx, err)
 	}
@@ -450,6 +464,9 @@ func (s *ChannelStore) Restore(ctx context.Context, channelID string) (*ChannelR
 		return nil, ErrNilDB
 	}
 	if err := contextError("restore channel", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "restore channel"); err != nil {
 		return nil, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -478,6 +495,25 @@ func (s *ChannelStore) Restore(ctx context.Context, channelID string) (*ChannelR
 	if err != nil {
 		return nil, mapDBError("restore channel", ctx, err)
 	}
+	childIDs, err := s.channelThreadRestoreChildIDsTx(ctx, tx, rec.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(childIDs) > 0 {
+		qb := &queryBuilder{}
+		channelExpr := qb.add(rec.ID)
+		idsExpr := qb.add(childIDs)
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
+			UPDATE channel_threads SET is_deleted = NULL, deleted_at = NULL, version = version + 1
+			WHERE channel_id = %s AND id = ANY(%s::text[])`, channelExpr, idsExpr), qb.args...); err != nil {
+			return nil, mapDBError("restore channel child threads", ctx, err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM trash_items WHERE resource_type = $1 AND resource_id = $2`,
+		core.TrashResourceTypeChannel, rec.ID); err != nil {
+		return nil, mapDBError("remove channel trash root", ctx, err)
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, mapDBError("commit restore channel", ctx, err)
 	}
@@ -494,6 +530,9 @@ func (s *ChannelStore) Purge(ctx context.Context, channelID string) (int64, erro
 	if err := contextError("purge channel", ctx); err != nil {
 		return 0, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "purge channel"); err != nil {
+		return 0, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, mapDBError("begin purge channel transaction", ctx, err)
@@ -508,6 +547,10 @@ func (s *ChannelStore) Purge(ctx context.Context, channelID string) (int64, erro
 	}
 	if member.Role == nil || !core.IsChannelOwner(*member.Role) {
 		return 0, channelForbiddenError("purge channel", "channel owner role required")
+	}
+	threadIDs, err := s.channelThreadIDsTx(ctx, tx, rec.ID)
+	if err != nil {
+		return 0, err
 	}
 	// Jobs and grants reference threads, messages and members without
 	// cascading deletes on those paths, so remove them first. Then thread
@@ -543,6 +586,21 @@ func (s *ChannelStore) Purge(ctx context.Context, channelID string) (int64, erro
 	if err != nil {
 		return 0, mapDBError("purge channel rows affected", ctx, err)
 	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM trash_items WHERE resource_type = $1 AND resource_id = $2`,
+		core.TrashResourceTypeChannel, rec.ID); err != nil {
+		return 0, mapDBError("remove channel trash root", ctx, err)
+	}
+	if len(threadIDs) > 0 {
+		qb := &queryBuilder{}
+		typeExpr := qb.add(core.TrashResourceTypeChannelThread)
+		idsExpr := qb.add(threadIDs)
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
+			DELETE FROM trash_items WHERE resource_type = %s AND resource_id = ANY(%s::text[])`,
+			typeExpr, idsExpr), qb.args...); err != nil {
+			return 0, mapDBError("remove channel thread trash roots", ctx, err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit purge channel", ctx, err)
 	}
@@ -566,6 +624,9 @@ func (s *ChannelStore) AddMember(ctx context.Context, input AddChannelMemberInpu
 		return nil, ErrNilDB
 	}
 	if err := contextError("add channel member", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "add channel member"); err != nil {
 		return nil, err
 	}
 	channelID := strings.TrimSpace(input.ChannelID)
@@ -629,6 +690,9 @@ func (s *ChannelStore) AddMember(ctx context.Context, input AddChannelMemberInpu
 	}
 	if actorType == string(core.ChannelMemberActorUser) {
 		if err := s.validateUserReference(ctx, tx, "add channel member", *userID); err != nil {
+			return nil, err
+		}
+		if err := s.validateWorkspaceMemberReference(ctx, tx, "add channel member", *userID); err != nil {
 			return nil, err
 		}
 	} else {
@@ -871,6 +935,9 @@ func (s *ChannelStore) UpdateMember(
 	if err := contextError("update channel member", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "update channel member"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	memberID = strings.TrimSpace(memberID)
 	if channelID == "" {
@@ -1091,6 +1158,9 @@ func (s *ChannelStore) RemoveMember(ctx context.Context, channelID, memberID str
 		return 0, ErrNilDB
 	}
 	if err := contextError("remove channel member", ctx); err != nil {
+		return 0, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "remove channel member"); err != nil {
 		return 0, err
 	}
 	channelID = strings.TrimSpace(channelID)

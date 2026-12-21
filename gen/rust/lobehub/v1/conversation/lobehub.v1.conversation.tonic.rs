@@ -21147,6 +21147,354 @@ pub mod emoji_pack_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn create_emoji_pack(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateEmojiPackRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateEmojiPackResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/CreateEmojiPack",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "CreateEmojiPack",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn rename_emoji_pack(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RenameEmojiPackRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RenameEmojiPackResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/RenameEmojiPack",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "RenameEmojiPack",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn delete_emoji_pack(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DeleteEmojiPackRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteEmojiPackResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/DeleteEmojiPack",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "DeleteEmojiPack",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_emoji_pack_visibility(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateEmojiPackVisibilityRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateEmojiPackVisibilityResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/UpdateEmojiPackVisibility",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "UpdateEmojiPackVisibility",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_accessible_emoji_packs(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListAccessibleEmojiPacksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListAccessibleEmojiPacksResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/ListAccessibleEmojiPacks",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "ListAccessibleEmojiPacks",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_custom_emoji(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateCustomEmojiResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmoji",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "CreateCustomEmoji",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_custom_emoji_batch(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateCustomEmojiBatchRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateCustomEmojiBatchResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmojiBatch",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "CreateCustomEmojiBatch",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_custom_emoji(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateCustomEmojiResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/UpdateCustomEmoji",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "UpdateCustomEmoji",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn delete_custom_emoji(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DeleteCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteCustomEmojiResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/DeleteCustomEmoji",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "DeleteCustomEmoji",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn save_custom_emoji(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SaveCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SaveCustomEmojiResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/SaveCustomEmoji",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "SaveCustomEmoji",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_favorite_emojis(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListFavoriteEmojisRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListFavoriteEmojisResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/ListFavoriteEmojis",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "ListFavoriteEmojis",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn resolve_custom_emojis(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ResolveCustomEmojisRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveCustomEmojisResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.EmojiPackService/ResolveCustomEmojis",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.EmojiPackService",
+                        "ResolveCustomEmojis",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -21195,6 +21543,90 @@ pub mod emoji_pack_service_server {
             request: tonic::Request<super::RemoveUserEmojiPackRequest>,
         ) -> std::result::Result<
             tonic::Response<super::RemoveUserEmojiPackResponse>,
+            tonic::Status,
+        >;
+        async fn create_emoji_pack(
+            &self,
+            request: tonic::Request<super::CreateEmojiPackRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateEmojiPackResponse>,
+            tonic::Status,
+        >;
+        async fn rename_emoji_pack(
+            &self,
+            request: tonic::Request<super::RenameEmojiPackRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RenameEmojiPackResponse>,
+            tonic::Status,
+        >;
+        async fn delete_emoji_pack(
+            &self,
+            request: tonic::Request<super::DeleteEmojiPackRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteEmojiPackResponse>,
+            tonic::Status,
+        >;
+        async fn update_emoji_pack_visibility(
+            &self,
+            request: tonic::Request<super::UpdateEmojiPackVisibilityRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateEmojiPackVisibilityResponse>,
+            tonic::Status,
+        >;
+        async fn list_accessible_emoji_packs(
+            &self,
+            request: tonic::Request<super::ListAccessibleEmojiPacksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListAccessibleEmojiPacksResponse>,
+            tonic::Status,
+        >;
+        async fn create_custom_emoji(
+            &self,
+            request: tonic::Request<super::CreateCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateCustomEmojiResponse>,
+            tonic::Status,
+        >;
+        async fn create_custom_emoji_batch(
+            &self,
+            request: tonic::Request<super::CreateCustomEmojiBatchRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateCustomEmojiBatchResponse>,
+            tonic::Status,
+        >;
+        async fn update_custom_emoji(
+            &self,
+            request: tonic::Request<super::UpdateCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateCustomEmojiResponse>,
+            tonic::Status,
+        >;
+        async fn delete_custom_emoji(
+            &self,
+            request: tonic::Request<super::DeleteCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteCustomEmojiResponse>,
+            tonic::Status,
+        >;
+        async fn save_custom_emoji(
+            &self,
+            request: tonic::Request<super::SaveCustomEmojiRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SaveCustomEmojiResponse>,
+            tonic::Status,
+        >;
+        async fn list_favorite_emojis(
+            &self,
+            request: tonic::Request<super::ListFavoriteEmojisRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListFavoriteEmojisResponse>,
+            tonic::Status,
+        >;
+        async fn resolve_custom_emojis(
+            &self,
+            request: tonic::Request<super::ResolveCustomEmojisRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveCustomEmojisResponse>,
             tonic::Status,
         >;
     }
@@ -21498,6 +21930,587 @@ pub mod emoji_pack_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = RemoveUserEmojiPackSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/CreateEmojiPack" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateEmojiPackSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::CreateEmojiPackRequest>
+                    for CreateEmojiPackSvc<T> {
+                        type Response = super::CreateEmojiPackResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CreateEmojiPackRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::create_emoji_pack(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateEmojiPackSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/RenameEmojiPack" => {
+                    #[allow(non_camel_case_types)]
+                    struct RenameEmojiPackSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::RenameEmojiPackRequest>
+                    for RenameEmojiPackSvc<T> {
+                        type Response = super::RenameEmojiPackResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::RenameEmojiPackRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::rename_emoji_pack(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RenameEmojiPackSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/DeleteEmojiPack" => {
+                    #[allow(non_camel_case_types)]
+                    struct DeleteEmojiPackSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::DeleteEmojiPackRequest>
+                    for DeleteEmojiPackSvc<T> {
+                        type Response = super::DeleteEmojiPackResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DeleteEmojiPackRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::delete_emoji_pack(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DeleteEmojiPackSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/UpdateEmojiPackVisibility" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateEmojiPackVisibilitySvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<
+                        super::UpdateEmojiPackVisibilityRequest,
+                    > for UpdateEmojiPackVisibilitySvc<T> {
+                        type Response = super::UpdateEmojiPackVisibilityResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::UpdateEmojiPackVisibilityRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::update_emoji_pack_visibility(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateEmojiPackVisibilitySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/ListAccessibleEmojiPacks" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListAccessibleEmojiPacksSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::ListAccessibleEmojiPacksRequest>
+                    for ListAccessibleEmojiPacksSvc<T> {
+                        type Response = super::ListAccessibleEmojiPacksResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListAccessibleEmojiPacksRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::list_accessible_emoji_packs(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListAccessibleEmojiPacksSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmoji" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateCustomEmojiSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::CreateCustomEmojiRequest>
+                    for CreateCustomEmojiSvc<T> {
+                        type Response = super::CreateCustomEmojiResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CreateCustomEmojiRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::create_custom_emoji(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateCustomEmojiSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/CreateCustomEmojiBatch" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateCustomEmojiBatchSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::CreateCustomEmojiBatchRequest>
+                    for CreateCustomEmojiBatchSvc<T> {
+                        type Response = super::CreateCustomEmojiBatchResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CreateCustomEmojiBatchRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::create_custom_emoji_batch(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateCustomEmojiBatchSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/UpdateCustomEmoji" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateCustomEmojiSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::UpdateCustomEmojiRequest>
+                    for UpdateCustomEmojiSvc<T> {
+                        type Response = super::UpdateCustomEmojiResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UpdateCustomEmojiRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::update_custom_emoji(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateCustomEmojiSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/DeleteCustomEmoji" => {
+                    #[allow(non_camel_case_types)]
+                    struct DeleteCustomEmojiSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::DeleteCustomEmojiRequest>
+                    for DeleteCustomEmojiSvc<T> {
+                        type Response = super::DeleteCustomEmojiResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DeleteCustomEmojiRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::delete_custom_emoji(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DeleteCustomEmojiSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/SaveCustomEmoji" => {
+                    #[allow(non_camel_case_types)]
+                    struct SaveCustomEmojiSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::SaveCustomEmojiRequest>
+                    for SaveCustomEmojiSvc<T> {
+                        type Response = super::SaveCustomEmojiResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SaveCustomEmojiRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::save_custom_emoji(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SaveCustomEmojiSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/ListFavoriteEmojis" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListFavoriteEmojisSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::ListFavoriteEmojisRequest>
+                    for ListFavoriteEmojisSvc<T> {
+                        type Response = super::ListFavoriteEmojisResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListFavoriteEmojisRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::list_favorite_emojis(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListFavoriteEmojisSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.EmojiPackService/ResolveCustomEmojis" => {
+                    #[allow(non_camel_case_types)]
+                    struct ResolveCustomEmojisSvc<T: EmojiPackService>(pub Arc<T>);
+                    impl<
+                        T: EmojiPackService,
+                    > tonic::server::UnaryService<super::ResolveCustomEmojisRequest>
+                    for ResolveCustomEmojisSvc<T> {
+                        type Response = super::ResolveCustomEmojisResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ResolveCustomEmojisRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as EmojiPackService>::resolve_custom_emojis(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ResolveCustomEmojisSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

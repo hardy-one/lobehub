@@ -547,11 +547,10 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   personal/workspace 隔离、direct 约束与缺失引用、消息 sequence/requestKey 冲突/编辑
   归属/删除、thread 创建/归档拦截/软删、reaction、pin 上限 5、favorite 快照/用户隔离、
   删除 root 级联与 purge 后 favorite 保留）。
-- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 `ChannelService`；无实时
-  WebSocket/SSE 推送、gateway 连接、`channel_jobs` 路由执行、`channel_sections`/
-  `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
-  AgentRuntime；未实现 Agent 身份发消息/回复、workspace 成员/RBAC 校验、统一跨域
-  TrashService 的 channel 注册。
+- 缺口（不在本轮范围）：无实时 WebSocket/SSE 推送、gateway 连接、`channel_jobs` 路由
+  执行、消息附件/mentions 通知、AgentRuntime、Agent 身份发消息/回复；workspace 成员/
+  RBAC 校验与统一跨域 TrashService 的 channel/channelThread 注册已由 LOBE-830 补齐
+  （见 §19）。
 
 ## 12. ChannelOpsService ConnectRPC（L3 conversation 域 G，LOBE-783）
 
@@ -605,10 +604,10 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
 - `channel_ops_jobs_audit_pg_test.go`：真实 PG 驱动 job 创建/引用校验/delivery 冲突/
   列表过滤分页/状态迁移与终态/权限/取消幂等；audit 追加权限/默认 details/过滤分页/
   非成员隔离。
-- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 `ChannelOpsService`；无 job 真实
-  执行/worker/claim 调度、实时推送、文件对象存储/解析、Webhook 回调、审计外部导出、
-  AgentRuntime；sections/message files 列表无分页；member/agent grant schema 无 expiry；
-  未接入统一跨域 TrashService。
+- 缺口（不在本轮范围）：无 job 真实执行/worker/claim 调度、实时推送、文件对象存储/解析、
+  Webhook 回调、审计外部导出、AgentRuntime；sections/message files 分页已由 LOBE-830
+  补齐（见 §19）；member/agent grant 冻结 schema 无 expiry 列，仅 credential grant
+  按 schema `expires_at` 过期（`once` 禁止 expiry）。
 
 ## 13. MeetingService ConnectRPC（L3 conversation 域 H，LOBE-788）
 
@@ -701,7 +700,7 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
 | ContactService | `CreateContact`/`GetContact`/`ListContacts`/`UpdateContact`/`DeleteContact` | caller 当前 scope 地址簿 CRUD；创建 user 联系人需存在且非自己、agent 联系人需 scope 可见 agent；`ListContacts` 支持 type/tagId/query/current/pageSize(1..100) 分页过滤；`UpdateContact` 支持 tri-state remark/description/phones/metadata（`ContactNullableString`/`ContactStringList`/`ContactNullableStruct`）；跨用户/跨 scope/不存在统一 NotFound；重复 user/agent 唯一冲突 AlreadyExists；删除影响 0 行→NotFound；tag assignments 级联 |
 | ContactRequestService | `SendContactRequest`/`GetContactRequest`/`ListContactRequests`/`AcceptContactRequest`/`DeclineContactRequest`/`CancelContactRequest` | `SendContactRequest` 同 scope 发送：己方 pending 幂等返回，对方 pending 自动接受；已是联系人→AlreadyExists；message trim 上限 200；`Accept` 仅 addressee 且 pending，事务内写双向联系人；`Decline` 仅 addressee、`Cancel` 仅 requester；非 pending→FailedPrecondition；非当事人/跨 scope→NotFound；列表支持 direction/status/分页 |
 | ContactTagService | `CreateContactTag`/`GetContactTag`/`ListContactTags`/`UpdateContactTag`/`DeleteContactTag`/`AssignContactTag`/`UnassignContactTag`/`ListContactTagsForContact`/`ListTagContacts` | tag 仅 caller 私有，名称 trim 非空上限 64 且 `(user, name)` 唯一→AlreadyExists；更新支持 nullable name/color/sortOrder；跨用户 tag→NotFound；分配需 tag 属 caller 且 contact 在 caller 当前 scope，重复→AlreadyExists，越权→NotFound；解除不存在 assignment 返回 deleted=0；按联系人/按标签查询双向 scope 过滤；删除 tag/contact 级联 |
-| EmojiPackService | `ListEmojiPacks`/`GetEmojiPack`/`AddUserEmojiPack`/`UpdateUserEmojiPack`/`RemoveUserEmojiPack` | 仅管理 caller 的 `user_emoji_packs` picker 条目并读取 pack/emoji 元数据；pack 需 `removed_at IS NULL` 且为 caller 私有/当前 workspace/公共可见，跨 scope 私有 pack→NotFound；重复添加→AlreadyExists；列表支持 scope/kind/includeRemoved/分页，按 sort_order+created_at 排序；`GetEmojiPack` 返回 pack 元数据、live custom emoji 元数据（含 file_hash/keywords/bound_emojis/animated/width/height/sort_order，不返回文件字节）、`in_user_packs/sort_order`；更新/删除缺失 picker entry→NotFound |
+| EmojiPackService | `ListEmojiPacks`/`GetEmojiPack`/`AddUserEmojiPack`/`UpdateUserEmojiPack`/`RemoveUserEmojiPack`（LOBE-830 扩展见 §19） | 仅管理 caller 的 `user_emoji_packs` picker 条目并读取 pack/emoji 元数据；pack 需 `removed_at IS NULL` 且为 caller 私有/当前 workspace/公共可见，跨 scope 私有 pack→NotFound；重复添加→AlreadyExists；列表支持 scope/kind/includeRemoved/分页，按 sort_order+created_at 排序；`GetEmojiPack` 返回 pack 元数据、live custom emoji 元数据（含 file_hash/keywords/bound_emojis/animated/width/height/sort_order，不返回文件字节）、`in_user_packs/sort_order`；更新/删除缺失 picker entry→NotFound |
 
 错误码：`ErrContactNotFound`/`ErrContactRequestNotFound`/`ErrContactTagNotFound`/
 `ErrEmojiPackNotFound`/`ErrEmojiPackEntryNotFound` → NotFound；`ErrContactAlreadyExists`/
@@ -732,11 +731,12 @@ InvalidArgument；nil DB/未知错误 → 固定 Internal `"internal error"`；�
     伪造 `X-User-Id`/`X-Workspace-Id` 头无效。
 - 真实 PG 临时库沿用 `lobe_native_conversation_api_*` harness，结束 DROP 并查残留，
   不触碰 `lobechat_test_hl`，`-p 1` 运行。
-- 缺口（不在本轮范围）：未挂载 edge/`cmd/lobe-core`；无通知/推送/实时好友状态/外部 IM
-  同步、无 `openContactConversation` 触发、无 workspace RBAC/external 角色聚合、无
-  ContactUserProfile/ContactAgentProfile 扩展视图、无 agent share link 解析、无 emoji pack/
-  custom emoji 创建编辑、图片上传/对象存储/头像处理、`listPeople`/`search`/`relationTo`/
-  card 分享 RPC。
+- 缺口（不在本轮范围）：无通知/推送/实时好友状态/外部 IM 同步、无
+  `openContactConversation` 触发、无 workspace RBAC/external 角色聚合、无
+  ContactUserProfile/ContactAgentProfile 扩展视图、无 agent share link 解析、无图片上传/
+  对象存储/头像处理、`listPeople`/`search`/`relationTo`/card 分享 RPC；emoji pack/custom
+  emoji CRUD、favorites 隐式 pack、`global_files` 元数据行、发现分享列表已由 LOBE-830
+  补齐（见 §19）。
 
 ## 15. Topic 剩余 RPC 与 Operation Transcript 读取（LOBE-798）
 
@@ -968,7 +968,82 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
 - `app/trash_unified_test.go`：无 port legacy 路径、SupportedTypes 过滤、跨域依赖重试、
   permission/parent/blocked failures、TrashResources 分流、Empty 与 sweep 排序/limit/
   budget/prune 错误。
-- 缺口/延后：未支持 `task`/`widget`/`dashboard`/`channel`/`channelThread` 等 roots（见
-  `docs/development/native-layer3-unified-trash-report.md` 支持矩阵）；不接 River/cron
-  周期调度、真实对象存储/前端、不改变既有 knowledge DeleteDocument/DeleteFile/
+- 缺口/延后：未支持 `task`/`widget`/`dashboard` 等 roots；`channel`/`channelThread`
+  已由 LOBE-830 通过独立 `TrashDomainPort` 接入（见 §19）；不接 River/cron 周期调度、
+  真实对象存储/前端、不改变既有 knowledge DeleteDocument/DeleteFile/
   DeleteKnowledgeBase RPC 的 live-only/硬删语义。
+
+## 19. EmojiPack CRUD、Channel RBAC+Trash 与 ChannelOps 分页（LOBE-830）
+
+### 19.1 Proto 与生成物
+
+- `contact.proto` 的 `EmojiPackService` 向后兼容扩展 12 个 unary RPC（总 17）：新增
+  `CreateEmojiPack`/`RenameEmojiPack`/`DeleteEmojiPack`/`UpdateEmojiPackVisibility`/
+  `ListAccessibleEmojiPacks`/`CreateCustomEmoji`/`CreateCustomEmojiBatch`/
+  `UpdateCustomEmoji`/`DeleteCustomEmoji`/`SaveCustomEmoji`/`ListFavoriteEmojis`/
+  `ResolveCustomEmojis`；`CustomEmoji` 追加 `url`/`file_type` 字段（标签 16/17），
+  `GetEmojiPackRequest` 追加可选 `current`/`page_size`，新增 `EmojiStringList`、
+  `EmojiPackCollection`、批量结果消息。
+- `channel_ops.proto`：`ListChannelSectionsRequest` 追加 `current`/`page_size`；
+  `ListChannelMessageFilesRequest` 追加 `current`/`page_size`，响应追加 `total`。
+- `conversation.proto`：`TrashResourceType` 追加 `CHANNEL=10`、`CHANNEL_THREAD=11`。
+- `make gen` 重新生成 Go/Rust/TS；既有 RPC/字段号不变。
+
+### 19.2 EmojiPack RPC 映射
+
+| RPC | store / app / 行为 | 错误语义 |
+| --- | --- | --- |
+| `CreateEmojiPack`/`RenameEmojiPack`/`UpdateEmojiPackVisibility` | `store/emoji_pack_crud_store.go`：caller user-owned `kind=pack`，id `epk_<12>`；title trim 1..64；rename/visibility 仅 live 且可写 pack | 空/超长/非法 visibility→InvalidArgument；缺失/非本人→NotFound |
+| `DeleteEmojiPack` | `removed_at` 软删；favorites pack 受保护；重复删除返回 deleted=0 | favorites→FailedPrecondition；缺失→NotFound |
+| `ListAccessibleEmojiPacks` | 可访问 live pack（own/current workspace/public）+ live emoji 元数据（含 url/file_type）、`owned`/`in_user_packs`/`sort_order`；filter scope/kind/visibility/query/ownedOnly/inUserPacksOnly + current/pageSize(1..100) | 非法枚举/分页→InvalidArgument |
+| `GetEmojiPack` | 兼容全量列表；可选 current/pageSize 分页并返回真实 `total_emojis`；emoji 元数据 LEFT JOIN `global_files` 返回 url/file_type | 非法分页→InvalidArgument；不可见→NotFound |
+| `CreateCustomEmoji`/`CreateCustomEmojiBatch` | 目标 pack 缺省为 caller 隐式 favorites（自动创建）；`file_id` 解析 caller scope live `files` 行并写入缺失 `global_files` 元数据行，或显式 hash/type/size/url 创建元数据行；name 缺省由文件名派生；同一 caller 相同 `file_hash` 去重返回 `created=false`；批量 1..120 按项返回 `created/emoji/error_code/error_message`，单项失败不影响其他项 | 缺失 files/不可见→NotFound；pack 不可写→NotFound；重名→AlreadyExists；空白/非法短码/缺 hash/坏参数→InvalidArgument |
+| `UpdateCustomEmoji`/`DeleteCustomEmoji` | 仅可写 pack 内 emoji；更新 name/keywords/bound_emojis（`EmojiStringList` 支持清空）/sort_order；删除为 `removed_at` 软删且幂等；更新/删除 removed emoji 语义见测试 | 缺失/越权→NotFound；重名→AlreadyExists；非法 name/list→InvalidArgument |
+| `SaveCustomEmoji`/`ListFavoriteEmojis`/`ResolveCustomEmojis` | Save 复制可访问 live emoji 到 favorites 并按 file_hash 去重；ListFavorite 自动确保隐式 favorites pack；Resolve 按输入顺序返回可访问 emoji（忽略 pack/emoji 的 `removed_at`，保留历史 token 渲染），未知 id 忽略 | 空 id/非法→InvalidArgument；不可访问→NotFound/忽略 |
+
+`global_files` 仅写元数据行（hash_id/file_type/size/url/metadata/creator），不做图片
+处理、缩略图或对象存储上传；`files` 行本身仍由上传/测试夹具写入。
+
+### 19.3 Channel RBAC、Trash 与 ChannelOps 分页
+
+- **workspace 围栏**：`ChannelStore` workspace 模式所有查询/加载叠加 active
+  `workspace_members`（`deleted_at IS NULL`）EXISTS；写操作（channel/member/message/
+  thread/reaction/pin/favorite/section/file/grant/job/audit/trash）要求 workspace 角色
+  `member|admin|owner`，`viewer` 与缺失成员返回 `ErrChannelForbidden`/对应 NotFound
+  隐藏语义；sections 与 `credential_grants` 的 scope SQL 同样叠加围栏；
+  `AddChannelMember` 目标 user 必须为 active workspace 成员（否则 NotFound）。
+- **Trash**：`SoftDelete` 事务内 stamp channel + live threads，写 `trash_items` channel
+  root（title/status/avatar/project 元数据 + `meta.private` 快照）与 channelThread
+  children；`SoftDeleteThread` 写 channelThread root；`Restore` 清 stamp、恢复 registry
+  children 并删 registry；`Purge` 清理 channel/thread registry；新增
+  `TrashChannel`/`TrashChannelThread`/`RestoreChannelFromTrash`/
+  `PurgeChannelFromTrash`/`RestoreChannelThreadFromTrash`/`PurgeChannelThreadFromTrash`
+  端口原语（creator 或 owner/admin；parent channel 在回收站时恢复 thread 返回
+  `parentTrashed`）。`internal/domain/conversation/wiring/channel_trash_port.go`
+  实现 `TrashDomainPort`，runtime 注入 `NewChannelTrashPortFactory`；`trash_items` 列表/
+  计数/恢复/purge/空批/私有侧/orphan prune 覆盖 `channel` 与 `channelThread`。
+- **分页**：`ListChannelSections` / `ListChannelMessageFiles` 默认 50，显式
+  current>=0、pageSize 1..100，响应带 `total`；空/越界返回 InvalidArgument；store
+  对应 `QuerySectionsPage` / `QueryMessageFilesPage`。
+- **Grant expiry（冻结 schema）**：`channel_credential_grants.expires_at` 继续按
+  schema 校验（未来时间、once 禁止 expiry、resolve 拒绝过期、列表默认过滤过期并支持
+  includeExpired/Get 计算 expired）；`channel_member_grants` / `channel_agent_grants`
+  冻结 schema 无 expiry 列，不新增迁移/伪列。
+
+### 19.4 真实 PG 测试
+
+- `store/emoji_pack_crud_store_test.go`：pack CRUD/重命名/可见性/软删、favorites 自动
+  创建与保护、`global_files` 元数据写入、files 派生/缺 hash/越权、hash 去重、名称冲突、
+  批量/显式元数据、emoji 更新/清空列表/软删/幂等、Save 去重、Resolve 顺序与 removed
+  token、`GetEmojiPackPage` 分页、可访问 pack 过滤/分页/跨用户隔离。
+- `store/channel_rbac_trash_store_test.go`：workspace 非成员/ viewer / member 读写矩阵、
+  AddChannelMember workspace 成员校验、软删成员立即失效；channel/thread trash 注册 root/
+  child、幂等重试、混合 workspace 私有快照、Restore/Purge registry 清理、standalone
+  thread 恢复/彻底删除、parentTrashed、owner/creator 权限。
+- `api/emoji_pack_crud_api_test.go`：ConnectRPC CRUD/批量结果/分页校验/错误码/发现过滤/
+  favorites 保护/历史 token resolve/未认证与 nil DB。
+- `api/channel_rbac_pagination_api_test.go`：Channel 与 ChannelOps workspace RBAC、
+  ChannelOps sections/files 分页与参数校验、credential grant workspace 围栏。
+- `api/unified_trash_channel_pg_test.go`：ChannelService 软删自动登记、TrashService
+  channel/channelThread 注册-幂等-列表-恢复-彻底删除、非 owner 权限拒绝、workspace
+  public/private 侧与 owner/member 恢复/purge 权限、重复 purge NotFound。

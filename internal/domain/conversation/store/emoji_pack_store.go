@@ -83,6 +83,8 @@ type CustomEmojiRecord struct {
 	AccessedAt  time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	URL         *string
+	FileType    *string
 }
 
 // UserEmojiPackRecord mirrors one public.user_emoji_packs row joined with its
@@ -372,11 +374,25 @@ func (s *EmojiPackStore) ListEmojiPacks(ctx context.Context, params ListEmojiPac
 // GetEmojiPack returns one accessible (or previously added) live pack and the
 // metadata of its live custom emojis. Image bytes are never read.
 func (s *EmojiPackStore) GetEmojiPack(ctx context.Context, packID string) (*EmojiPackDetail, error) {
+	return s.GetEmojiPackPage(ctx, packID, 0, 0)
+}
+
+// GetEmojiPackPage returns one accessible pack with paginated live emoji
+// metadata. A zero pageSize keeps the legacy behavior of returning every live
+// emoji.
+func (s *EmojiPackStore) GetEmojiPackPage(
+	ctx context.Context,
+	packID string,
+	current, pageSize int,
+) (*EmojiPackDetail, error) {
 	if err := s.requireUser(); err != nil {
 		return nil, err
 	}
 	if err := contextError("get emoji pack", ctx); err != nil {
 		return nil, err
+	}
+	if current < 0 || pageSize < 0 {
+		return nil, invalidInputError("get emoji pack", "negative pagination values")
 	}
 	packID = strings.TrimSpace(packID)
 	if packID == "" {
@@ -393,20 +409,41 @@ func (s *EmojiPackStore) GetEmojiPack(ctx context.Context, packID string) (*Emoj
 	if err != nil {
 		return nil, err
 	}
-	b := &queryBuilder{}
-	packExpr := b.add(pack.ID)
-	query := fmt.Sprintf(
-		`SELECT %s FROM custom_emojis WHERE pack_id = %s AND removed_at IS NULL
-		 ORDER BY sort_order ASC, created_at ASC, id ASC`, customEmojiColumns, packExpr,
-	)
-	rows, err := s.db.QueryContext(ctx, query, b.args...)
+	var total int64
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT count(*) FROM custom_emojis WHERE pack_id = $1 AND removed_at IS NULL`,
+		pack.ID,
+	).Scan(&total); err != nil {
+		return nil, mapDBError("count custom emojis", ctx, err)
+	}
+	args := []any{pack.ID}
+	limitClause := ""
+	if pageSize > 0 {
+		offset := current * pageSize
+		if offset < 0 {
+			return nil, invalidInputError("get emoji pack", "pagination offset overflow")
+		}
+		limitExpr := fmt.Sprintf("$%d", len(args)+1)
+		args = append(args, pageSize)
+		offsetExpr := fmt.Sprintf("$%d", len(args)+1)
+		args = append(args, offset)
+		limitClause = fmt.Sprintf(" LIMIT %s OFFSET %s", limitExpr, offsetExpr)
+	}
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM custom_emojis ce
+		LEFT JOIN global_files gf ON gf.hash_id = ce.file_hash
+		WHERE ce.pack_id = $1 AND ce.removed_at IS NULL
+		ORDER BY ce.sort_order ASC, ce.created_at ASC, ce.id ASC%s`,
+		emojiCatalogColumns, limitClause)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, mapDBError("get emoji pack emojis", ctx, err)
 	}
 	defer func() { _ = rows.Close() }()
 	emojis := make([]*CustomEmojiRecord, 0)
 	for rows.Next() {
-		rec, scanErr := scanCustomEmoji(rows)
+		rec, scanErr := scanEmojiCatalogRow(rows)
 		if scanErr != nil {
 			return nil, mapDBError("scan custom emoji row", ctx, scanErr)
 		}
@@ -418,7 +455,7 @@ func (s *EmojiPackStore) GetEmojiPack(ctx context.Context, packID string) (*Emoj
 	detail := &EmojiPackDetail{
 		Pack:        pack,
 		Emojis:      emojis,
-		TotalEmojis: int64(len(emojis)),
+		TotalEmojis: total,
 	}
 	if entry != nil {
 		detail.InUserPacks = true

@@ -17,6 +17,7 @@ import (
 	agentapi "github.com/hardy-one/lobehub-native/internal/domain/agent/api"
 	agentwiring "github.com/hardy-one/lobehub-native/internal/domain/agent/wiring"
 	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
+	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
 	identityapi "github.com/hardy-one/lobehub-native/internal/domain/identity/api"
 	identityapp "github.com/hardy-one/lobehub-native/internal/domain/identity/app"
 	identitystore "github.com/hardy-one/lobehub-native/internal/domain/identity/store"
@@ -526,6 +527,7 @@ func buildEdgeServer(
 		db,
 		conversationapi.WithTrashPortFactory(agentwiring.NewTrashPortFactory(db)),
 		conversationapi.WithTrashPortFactory(knowledgewiring.NewTrashPortFactory(db, knowledgeTrashOptions...)),
+		conversationapi.WithTrashPortFactory(conversationwiring.NewChannelTrashPortFactory(db)),
 	)
 
 	services := []edgeserver.ServiceFactory{

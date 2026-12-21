@@ -116,6 +116,17 @@ func emojiPackKindRecordToProto(value string) (conversationv1.EmojiPackKind, err
 	}
 }
 
+func emojiPackVisibilityFromProto(value conversationv1.EmojiPackVisibility) (string, error) {
+	switch value {
+	case conversationv1.EmojiPackVisibility_EMOJI_PACK_VISIBILITY_PRIVATE:
+		return "private", nil
+	case conversationv1.EmojiPackVisibility_EMOJI_PACK_VISIBILITY_PUBLIC:
+		return "public", nil
+	default:
+		return "", invalidArgument("visibility must be private or public")
+	}
+}
+
 func emojiPackVisibilityRecordToProto(value string) (conversationv1.EmojiPackVisibility, error) {
 	switch value {
 	case "private":
@@ -406,6 +417,8 @@ func customEmojiRecordToProto(rec *store.CustomEmojiRecord) (*conversationv1.Cus
 		AccessedAt:  accessedAt,
 		CreatedAt:   createdAt,
 		UpdatedAt:   updatedAt,
+		Url:         copyString(rec.URL),
+		FileType:    copyString(rec.FileType),
 	}, nil
 }
 
@@ -659,4 +672,47 @@ func contactStructMap(value *structpb.Struct) map[string]any {
 		return nil
 	}
 	return value.AsMap()
+}
+
+func emojiPackCollectionToProto(
+	rec *store.EmojiPackCollectionRecord,
+) (*conversationv1.EmojiPackCollection, error) {
+	if rec == nil {
+		return nil, nil
+	}
+	pack, err := emojiPackRecordToProto(rec.Pack)
+	if err != nil {
+		return nil, err
+	}
+	emojis, err := customEmojiRecordsToProto(rec.Emojis)
+	if err != nil {
+		return nil, err
+	}
+	var sortOrder *int32
+	if rec.SortOrder != nil {
+		v := int32(*rec.SortOrder)
+		sortOrder = &v
+	}
+	return &conversationv1.EmojiPackCollection{
+		Pack:        pack,
+		Emojis:      emojis,
+		TotalEmojis: rec.TotalEmojis,
+		Owned:       rec.Owned,
+		InUserPacks: rec.InUserPacks,
+		SortOrder:   sortOrder,
+	}, nil
+}
+
+func emojiPackCollectionsToProto(
+	records []*store.EmojiPackCollectionRecord,
+) ([]*conversationv1.EmojiPackCollection, error) {
+	items := make([]*conversationv1.EmojiPackCollection, len(records))
+	for i, rec := range records {
+		item, err := emojiPackCollectionToProto(rec)
+		if err != nil {
+			return nil, err
+		}
+		items[i] = item
+	}
+	return items, nil
 }

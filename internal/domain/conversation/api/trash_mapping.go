@@ -32,6 +32,10 @@ func trashResourceTypeFromProto(
 		return core.TrashResourceTypeFile, nil
 	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE:
 		return core.TrashResourceTypeKnowledgeBase, nil
+	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_CHANNEL:
+		return core.TrashResourceTypeChannel, nil
+	case conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_CHANNEL_THREAD:
+		return core.TrashResourceTypeChannelThread, nil
 	default:
 		return "", invalidArgument("resourceType must be a supported trash type")
 	}
@@ -57,6 +61,10 @@ func trashResourceTypeToProto(value string) (conversationv1.TrashResourceType, e
 		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_FILE, nil
 	case core.TrashResourceTypeKnowledgeBase:
 		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_KNOWLEDGE_BASE, nil
+	case core.TrashResourceTypeChannel:
+		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_CHANNEL, nil
+	case core.TrashResourceTypeChannelThread:
+		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_CHANNEL_THREAD, nil
 	default:
 		return conversationv1.TrashResourceType_TRASH_RESOURCE_TYPE_UNSPECIFIED,
 			fmt.Errorf("unknown trash resource type %q", value)

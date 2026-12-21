@@ -83,6 +83,9 @@ func (s *ChannelStore) CreateMessage(
 	if err := contextError("create channel message", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel message"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	if channelID == "" {
 		return nil, invalidInputError("create channel message", "channel id is required")
@@ -344,6 +347,9 @@ func (s *ChannelStore) UpdateMessage(
 	if err := contextError("update channel message", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "update channel message"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	messageID = strings.TrimSpace(messageID)
 	if channelID == "" || messageID == "" {
@@ -464,6 +470,9 @@ func (s *ChannelStore) DeleteMessage(ctx context.Context, channelID, messageID s
 		return 0, ErrNilDB
 	}
 	if err := contextError("delete channel message", ctx); err != nil {
+		return 0, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "delete channel message"); err != nil {
 		return 0, err
 	}
 	channelID = strings.TrimSpace(channelID)

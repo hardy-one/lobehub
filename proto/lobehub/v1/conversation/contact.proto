@@ -142,6 +142,50 @@ service EmojiPackService {
 
   // Removes one pack from the caller's picker.
   rpc RemoveUserEmojiPack(RemoveUserEmojiPackRequest) returns (RemoveUserEmojiPackResponse);
+
+  // Creates one user-owned emoji pack (kind=pack, private) for the caller.
+  rpc CreateEmojiPack(CreateEmojiPackRequest) returns (CreateEmojiPackResponse);
+
+  // Renames one live user-owned emoji pack.
+  rpc RenameEmojiPack(RenameEmojiPackRequest) returns (RenameEmojiPackResponse);
+
+  // Hides one user-owned pack (removed_at); existing emoji tokens keep
+  // resolving. Favorites packs cannot be deleted.
+  rpc DeleteEmojiPack(DeleteEmojiPackRequest) returns (DeleteEmojiPackResponse);
+
+  // Changes the share visibility of one live user-owned emoji pack.
+  rpc UpdateEmojiPackVisibility(UpdateEmojiPackVisibilityRequest) returns (UpdateEmojiPackVisibilityResponse);
+
+  // Lists accessible live packs (own, current workspace, public) with their
+  // live emoji metadata, for picker/discovery/share surfaces.
+  rpc ListAccessibleEmojiPacks(ListAccessibleEmojiPacksRequest) returns (ListAccessibleEmojiPacksResponse);
+
+  // Creates one custom emoji in a pack (or the caller's implicit favorites
+  // pack when pack_id is absent). Writes only global_files/custom_emojis
+  // metadata rows; image bytes and object storage are never handled.
+  rpc CreateCustomEmoji(CreateCustomEmojiRequest) returns (CreateCustomEmojiResponse);
+
+  // Creates custom emojis in order, reporting per-item outcomes.
+  rpc CreateCustomEmojiBatch(CreateCustomEmojiBatchRequest) returns (CreateCustomEmojiBatchResponse);
+
+  // Applies a partial update (name/keywords/bound emojis/sort order) to one
+  // manageable live custom emoji.
+  rpc UpdateCustomEmoji(UpdateCustomEmojiRequest) returns (UpdateCustomEmojiResponse);
+
+  // Soft-removes one manageable custom emoji (removed_at); messages that used
+  // it keep resolving.
+  rpc DeleteCustomEmoji(DeleteCustomEmojiRequest) returns (DeleteCustomEmojiResponse);
+
+  // Saves an accessible emoji into the caller's implicit favorites pack,
+  // deduplicating by content hash.
+  rpc SaveCustomEmoji(SaveCustomEmojiRequest) returns (SaveCustomEmojiResponse);
+
+  // Lists the caller's live favorites-pack emojis, creating the implicit
+  // favorites pack on first use.
+  rpc ListFavoriteEmojis(ListFavoriteEmojisRequest) returns (ListFavoriteEmojisResponse);
+
+  // Resolves custom emoji ids for rendering (removed emojis still resolve).
+  rpc ResolveCustomEmojis(ResolveCustomEmojisRequest) returns (ResolveCustomEmojisResponse);
 }
 
 // ContactType mirrors CONTACT_TYPES.
@@ -646,6 +690,8 @@ message CustomEmoji {
   google.protobuf.Timestamp accessed_at = 13;
   google.protobuf.Timestamp created_at = 14;
   google.protobuf.Timestamp updated_at = 15;
+  optional string url = 16;
+  optional string file_type = 17;
 }
 
 // UserEmojiPack mirrors one public.user_emoji_packs row joined with its pack
@@ -674,6 +720,8 @@ message ListEmojiPacksResponse {
 
 message GetEmojiPackRequest {
   string pack_id = 1;
+  optional int32 current = 2;
+  optional int32 page_size = 3;
 }
 
 message GetEmojiPackResponse {
@@ -708,4 +756,152 @@ message RemoveUserEmojiPackRequest {
 
 message RemoveUserEmojiPackResponse {
   int64 deleted = 1;
+}
+
+// EmojiStringList is the replace-list patch wrapper for custom emoji fields.
+// Present with no values clears the list; absent leaves it unchanged.
+message EmojiStringList {
+  repeated string values = 1;
+}
+
+// EmojiPackCollection is one accessible pack with its live emoji metadata.
+message EmojiPackCollection {
+  EmojiPack pack = 1;
+  repeated CustomEmoji emojis = 2;
+  int64 total_emojis = 3;
+  bool owned = 4;
+  bool in_user_packs = 5;
+  optional int32 sort_order = 6;
+}
+
+message CreateEmojiPackRequest {
+  string title = 1;
+}
+
+message CreateEmojiPackResponse {
+  EmojiPack pack = 1;
+}
+
+message RenameEmojiPackRequest {
+  string pack_id = 1;
+  string title = 2;
+}
+
+message RenameEmojiPackResponse {
+  EmojiPack pack = 1;
+}
+
+message DeleteEmojiPackRequest {
+  string pack_id = 1;
+}
+
+message DeleteEmojiPackResponse {
+  int64 deleted = 1;
+}
+
+message UpdateEmojiPackVisibilityRequest {
+  string pack_id = 1;
+  EmojiPackVisibility visibility = 2;
+}
+
+message UpdateEmojiPackVisibilityResponse {
+  EmojiPack pack = 1;
+}
+
+message ListAccessibleEmojiPacksRequest {
+  optional EmojiPackScope scope = 1;
+  optional EmojiPackKind kind = 2;
+  optional EmojiPackVisibility visibility = 3;
+  optional string query = 4;
+  optional bool owned_only = 5;
+  optional bool in_user_packs_only = 6;
+  optional int32 current = 7;
+  optional int32 page_size = 8;
+}
+
+message ListAccessibleEmojiPacksResponse {
+  repeated EmojiPackCollection items = 1;
+  int64 total = 2;
+}
+
+message CreateCustomEmojiRequest {
+  optional string pack_id = 1;
+  optional string file_id = 2;
+  optional string file_hash = 3;
+  optional string file_type = 4;
+  optional int32 size = 5;
+  optional string url = 6;
+  google.protobuf.Struct file_metadata = 7;
+  optional string name = 8;
+  repeated string keywords = 9;
+  repeated string bound_emojis = 10;
+  optional bool animated = 11;
+  optional int32 width = 12;
+  optional int32 height = 13;
+  optional int32 sort_order = 14;
+}
+
+message CreateCustomEmojiResponse {
+  bool created = 1;
+  CustomEmoji emoji = 2;
+}
+
+message CreateCustomEmojiBatchRequest {
+  optional string pack_id = 1;
+  repeated CreateCustomEmojiRequest items = 2;
+}
+
+message CreateCustomEmojiBatchResult {
+  bool created = 1;
+  CustomEmoji emoji = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+message CreateCustomEmojiBatchResponse {
+  repeated CreateCustomEmojiBatchResult results = 1;
+}
+
+message UpdateCustomEmojiRequest {
+  string emoji_id = 1;
+  optional string name = 2;
+  optional EmojiStringList keywords = 3;
+  optional EmojiStringList bound_emojis = 4;
+  optional int32 sort_order = 5;
+}
+
+message UpdateCustomEmojiResponse {
+  CustomEmoji emoji = 1;
+}
+
+message DeleteCustomEmojiRequest {
+  string emoji_id = 1;
+}
+
+message DeleteCustomEmojiResponse {
+  int64 deleted = 1;
+}
+
+message SaveCustomEmojiRequest {
+  string emoji_id = 1;
+}
+
+message SaveCustomEmojiResponse {
+  bool created = 1;
+  CustomEmoji emoji = 2;
+}
+
+message ListFavoriteEmojisRequest {}
+
+message ListFavoriteEmojisResponse {
+  repeated CustomEmoji items = 1;
+  int64 total = 2;
+}
+
+message ResolveCustomEmojisRequest {
+  repeated string ids = 1;
+}
+
+message ResolveCustomEmojisResponse {
+  repeated CustomEmoji items = 1;
 }

@@ -20,6 +20,8 @@ const (
 	TrashResourceTypeDocument      = "document"
 	TrashResourceTypeFile          = "file"
 	TrashResourceTypeKnowledgeBase = "knowledgeBase"
+	TrashResourceTypeChannel       = "channel"
+	TrashResourceTypeChannelThread = "channelThread"
 
 	// TrashVisibilityPublic and TrashVisibilityPrivate select one side of a
 	// workspace recycle bin. Personal bins have no sides.
@@ -55,6 +57,8 @@ var unifiedTrashResourceTypes = []string{
 	TrashResourceTypeDocument,
 	TrashResourceTypeFile,
 	TrashResourceTypeKnowledgeBase,
+	TrashResourceTypeChannel,
+	TrashResourceTypeChannelThread,
 }
 
 // ConversationTrashResourceTypes returns the supported conversation-domain
@@ -108,7 +112,9 @@ func IsUnifiedTrashResourceType(value string) bool {
 	case TrashResourceTypeAgent,
 		TrashResourceTypeDocument,
 		TrashResourceTypeFile,
-		TrashResourceTypeKnowledgeBase:
+		TrashResourceTypeKnowledgeBase,
+		TrashResourceTypeChannel,
+		TrashResourceTypeChannelThread:
 		return true
 	default:
 		return false

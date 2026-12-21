@@ -411,6 +411,9 @@ func TestChannelStoreArchivedChannelAndCrossWorkspaceScope(t *testing.T) {
 	insertUser(t, "bob")
 	insertWorkspace(t, "ws1", "alice")
 	insertWorkspace(t, "ws2", "alice")
+	insertChannelTestWorkspaceMember(t, "ws1", "alice", "owner")
+	insertChannelTestWorkspaceMember(t, "ws1", "bob", "member")
+	insertChannelTestWorkspaceMember(t, "ws2", "alice", "owner")
 	ctx := testContext(t)
 
 	alice := newChannelStoreFor("alice", strRef("ws1"))

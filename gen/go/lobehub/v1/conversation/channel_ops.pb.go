@@ -746,6 +746,8 @@ func (x *GetChannelSectionResponse) GetSection() *ChannelSection {
 
 type ListChannelSectionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Current       *int32                 `protobuf:"varint,1,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	PageSize      *int32                 `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -778,6 +780,20 @@ func (x *ListChannelSectionsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListChannelSectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelSectionsRequest) Descriptor() ([]byte, []int) {
 	return file_lobehub_v1_conversation_channel_ops_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListChannelSectionsRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *ListChannelSectionsRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
 }
 
 type ListChannelSectionsResponse struct {
@@ -1458,6 +1474,8 @@ type ListChannelMessageFilesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChannelId     string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Current       *int32                 `protobuf:"varint,3,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	PageSize      *int32                 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1506,9 +1524,24 @@ func (x *ListChannelMessageFilesRequest) GetMessageId() string {
 	return ""
 }
 
+func (x *ListChannelMessageFilesRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *ListChannelMessageFilesRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
+}
+
 type ListChannelMessageFilesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*ChannelMessageFile  `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1548,6 +1581,13 @@ func (x *ListChannelMessageFilesResponse) GetItems() []*ChannelMessageFile {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *ListChannelMessageFilesResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 // ChannelMemberGrant mirrors one public.channel_member_grants row.
@@ -5013,8 +5053,14 @@ const file_lobehub_v1_conversation_channel_ops_proto_rawDesc = "" +
 	"\x18GetChannelSectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"^\n" +
 	"\x19GetChannelSectionResponse\x12A\n" +
-	"\asection\x18\x01 \x01(\v2'.lobehub.v1.conversation.ChannelSectionR\asection\"\x1c\n" +
-	"\x1aListChannelSectionsRequest\"r\n" +
+	"\asection\x18\x01 \x01(\v2'.lobehub.v1.conversation.ChannelSectionR\asection\"w\n" +
+	"\x1aListChannelSectionsRequest\x12\x1d\n" +
+	"\acurrent\x18\x01 \x01(\x05H\x00R\acurrent\x88\x01\x01\x12 \n" +
+	"\tpage_size\x18\x02 \x01(\x05H\x01R\bpageSize\x88\x01\x01B\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_size\"r\n" +
 	"\x1bListChannelSectionsResponse\x12=\n" +
 	"\x05items\x18\x01 \x03(\v2'.lobehub.v1.conversation.ChannelSectionR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\"\xa2\x01\n" +
@@ -5068,14 +5114,21 @@ const file_lobehub_v1_conversation_channel_ops_proto_rawDesc = "" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x17\n" +
 	"\afile_id\x18\x03 \x01(\tR\x06fileId\"<\n" +
 	" DetachChannelMessageFileResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\x03R\adeleted\"^\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\xb9\x01\n" +
 	"\x1eListChannelMessageFilesRequest\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x02 \x01(\tR\tmessageId\"d\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x1d\n" +
+	"\acurrent\x18\x03 \x01(\x05H\x00R\acurrent\x88\x01\x01\x12 \n" +
+	"\tpage_size\x18\x04 \x01(\x05H\x01R\bpageSize\x88\x01\x01B\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_size\"z\n" +
 	"\x1fListChannelMessageFilesResponse\x12A\n" +
-	"\x05items\x18\x01 \x03(\v2+.lobehub.v1.conversation.ChannelMessageFileR\x05items\"\xe2\x05\n" +
+	"\x05items\x18\x01 \x03(\v2+.lobehub.v1.conversation.ChannelMessageFileR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xe2\x05\n" +
 	"\x12ChannelMemberGrant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -5821,8 +5874,10 @@ func file_lobehub_v1_conversation_channel_ops_proto_init() {
 	}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[0].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[1].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[5].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[7].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[14].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[18].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[20].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[25].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_channel_ops_proto_msgTypes[29].OneofWrappers = []any{}

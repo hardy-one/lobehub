@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AcceptContactRequestRequest, AcceptContactRequestResponse, AddUserEmojiPackRequest, AddUserEmojiPackResponse, AssignContactTagRequest, AssignContactTagResponse, CancelContactRequestRequest, CancelContactRequestResponse, CreateContactRequest, CreateContactResponse, CreateContactTagRequest, CreateContactTagResponse, DeclineContactRequestRequest, DeclineContactRequestResponse, DeleteContactRequest, DeleteContactResponse, DeleteContactTagRequest, DeleteContactTagResponse, GetContactProfileRequest, GetContactProfileResponse, GetContactRelationRequest, GetContactRelationResponse, GetContactRequest, GetContactRequestRequest, GetContactRequestResponse, GetContactResponse, GetContactScopeRoleRequest, GetContactScopeRoleResponse, GetContactTagRequest, GetContactTagResponse, GetEmojiPackRequest, GetEmojiPackResponse, ListAddressBookRequest, ListAddressBookResponse, ListContactRequestsRequest, ListContactRequestsResponse, ListContactsRequest, ListContactsResponse, ListContactTagsForContactRequest, ListContactTagsForContactResponse, ListContactTagsRequest, ListContactTagsResponse, ListEmojiPacksRequest, ListEmojiPacksResponse, ListExternalWorkspacesRequest, ListExternalWorkspacesResponse, ListPeopleRequest, ListPeopleResponse, ListTagContactsRequest, ListTagContactsResponse, OpenToExternalRequest, OpenToExternalResponse, RemoveExternalRequest, RemoveExternalResponse, RemoveUserEmojiPackRequest, RemoveUserEmojiPackResponse, ResolveAgentShareRequest, ResolveAgentShareResponse, SearchContactsRequest, SearchContactsResponse, SendContactRequestRequest, SendContactRequestResponse, UnassignContactTagRequest, UnassignContactTagResponse, UpdateContactRequest, UpdateContactResponse, UpdateContactTagRequest, UpdateContactTagResponse, UpdateUserEmojiPackRequest, UpdateUserEmojiPackResponse } from "./contact_pb.js";
+import { AcceptContactRequestRequest, AcceptContactRequestResponse, AddUserEmojiPackRequest, AddUserEmojiPackResponse, AssignContactTagRequest, AssignContactTagResponse, CancelContactRequestRequest, CancelContactRequestResponse, CreateContactRequest, CreateContactResponse, CreateContactTagRequest, CreateContactTagResponse, CreateCustomEmojiBatchRequest, CreateCustomEmojiBatchResponse, CreateCustomEmojiRequest, CreateCustomEmojiResponse, CreateEmojiPackRequest, CreateEmojiPackResponse, DeclineContactRequestRequest, DeclineContactRequestResponse, DeleteContactRequest, DeleteContactResponse, DeleteContactTagRequest, DeleteContactTagResponse, DeleteCustomEmojiRequest, DeleteCustomEmojiResponse, DeleteEmojiPackRequest, DeleteEmojiPackResponse, GetContactProfileRequest, GetContactProfileResponse, GetContactRelationRequest, GetContactRelationResponse, GetContactRequest, GetContactRequestRequest, GetContactRequestResponse, GetContactResponse, GetContactScopeRoleRequest, GetContactScopeRoleResponse, GetContactTagRequest, GetContactTagResponse, GetEmojiPackRequest, GetEmojiPackResponse, ListAccessibleEmojiPacksRequest, ListAccessibleEmojiPacksResponse, ListAddressBookRequest, ListAddressBookResponse, ListContactRequestsRequest, ListContactRequestsResponse, ListContactsRequest, ListContactsResponse, ListContactTagsForContactRequest, ListContactTagsForContactResponse, ListContactTagsRequest, ListContactTagsResponse, ListEmojiPacksRequest, ListEmojiPacksResponse, ListExternalWorkspacesRequest, ListExternalWorkspacesResponse, ListFavoriteEmojisRequest, ListFavoriteEmojisResponse, ListPeopleRequest, ListPeopleResponse, ListTagContactsRequest, ListTagContactsResponse, OpenToExternalRequest, OpenToExternalResponse, RemoveExternalRequest, RemoveExternalResponse, RemoveUserEmojiPackRequest, RemoveUserEmojiPackResponse, RenameEmojiPackRequest, RenameEmojiPackResponse, ResolveAgentShareRequest, ResolveAgentShareResponse, ResolveCustomEmojisRequest, ResolveCustomEmojisResponse, SaveCustomEmojiRequest, SaveCustomEmojiResponse, SearchContactsRequest, SearchContactsResponse, SendContactRequestRequest, SendContactRequestResponse, UnassignContactTagRequest, UnassignContactTagResponse, UpdateContactRequest, UpdateContactResponse, UpdateContactTagRequest, UpdateContactTagResponse, UpdateCustomEmojiRequest, UpdateCustomEmojiResponse, UpdateEmojiPackVisibilityRequest, UpdateEmojiPackVisibilityResponse, UpdateUserEmojiPackRequest, UpdateUserEmojiPackResponse } from "./contact_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -450,6 +450,146 @@ export const EmojiPackService = {
       name: "RemoveUserEmojiPack",
       I: RemoveUserEmojiPackRequest,
       O: RemoveUserEmojiPackResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one user-owned emoji pack (kind=pack, private) for the caller.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.CreateEmojiPack
+     */
+    createEmojiPack: {
+      name: "CreateEmojiPack",
+      I: CreateEmojiPackRequest,
+      O: CreateEmojiPackResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Renames one live user-owned emoji pack.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.RenameEmojiPack
+     */
+    renameEmojiPack: {
+      name: "RenameEmojiPack",
+      I: RenameEmojiPackRequest,
+      O: RenameEmojiPackResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Hides one user-owned pack (removed_at); existing emoji tokens keep
+     * resolving. Favorites packs cannot be deleted.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.DeleteEmojiPack
+     */
+    deleteEmojiPack: {
+      name: "DeleteEmojiPack",
+      I: DeleteEmojiPackRequest,
+      O: DeleteEmojiPackResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Changes the share visibility of one live user-owned emoji pack.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.UpdateEmojiPackVisibility
+     */
+    updateEmojiPackVisibility: {
+      name: "UpdateEmojiPackVisibility",
+      I: UpdateEmojiPackVisibilityRequest,
+      O: UpdateEmojiPackVisibilityResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists accessible live packs (own, current workspace, public) with their
+     * live emoji metadata, for picker/discovery/share surfaces.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.ListAccessibleEmojiPacks
+     */
+    listAccessibleEmojiPacks: {
+      name: "ListAccessibleEmojiPacks",
+      I: ListAccessibleEmojiPacksRequest,
+      O: ListAccessibleEmojiPacksResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one custom emoji in a pack (or the caller's implicit favorites
+     * pack when pack_id is absent). Writes only global_files/custom_emojis
+     * metadata rows; image bytes and object storage are never handled.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.CreateCustomEmoji
+     */
+    createCustomEmoji: {
+      name: "CreateCustomEmoji",
+      I: CreateCustomEmojiRequest,
+      O: CreateCustomEmojiResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates custom emojis in order, reporting per-item outcomes.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.CreateCustomEmojiBatch
+     */
+    createCustomEmojiBatch: {
+      name: "CreateCustomEmojiBatch",
+      I: CreateCustomEmojiBatchRequest,
+      O: CreateCustomEmojiBatchResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Applies a partial update (name/keywords/bound emojis/sort order) to one
+     * manageable live custom emoji.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.UpdateCustomEmoji
+     */
+    updateCustomEmoji: {
+      name: "UpdateCustomEmoji",
+      I: UpdateCustomEmojiRequest,
+      O: UpdateCustomEmojiResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Soft-removes one manageable custom emoji (removed_at); messages that used
+     * it keep resolving.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.DeleteCustomEmoji
+     */
+    deleteCustomEmoji: {
+      name: "DeleteCustomEmoji",
+      I: DeleteCustomEmojiRequest,
+      O: DeleteCustomEmojiResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Saves an accessible emoji into the caller's implicit favorites pack,
+     * deduplicating by content hash.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.SaveCustomEmoji
+     */
+    saveCustomEmoji: {
+      name: "SaveCustomEmoji",
+      I: SaveCustomEmojiRequest,
+      O: SaveCustomEmojiResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists the caller's live favorites-pack emojis, creating the implicit
+     * favorites pack on first use.
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.ListFavoriteEmojis
+     */
+    listFavoriteEmojis: {
+      name: "ListFavoriteEmojis",
+      I: ListFavoriteEmojisRequest,
+      O: ListFavoriteEmojisResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Resolves custom emoji ids for rendering (removed emojis still resolve).
+     *
+     * @generated from rpc lobehub.v1.conversation.EmojiPackService.ResolveCustomEmojis
+     */
+    resolveCustomEmojis: {
+      name: "ResolveCustomEmojis",
+      I: ResolveCustomEmojisRequest,
+      O: ResolveCustomEmojisResponse,
       kind: MethodKind.Unary,
     },
   }

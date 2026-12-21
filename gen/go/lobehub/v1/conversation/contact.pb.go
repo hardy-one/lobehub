@@ -4624,6 +4624,8 @@ type CustomEmoji struct {
 	AccessedAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=accessed_at,json=accessedAt,proto3" json:"accessed_at,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Url           *string                `protobuf:"bytes,16,opt,name=url,proto3,oneof" json:"url,omitempty"`
+	FileType      *string                `protobuf:"bytes,17,opt,name=file_type,json=fileType,proto3,oneof" json:"file_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4761,6 +4763,20 @@ func (x *CustomEmoji) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *CustomEmoji) GetUrl() string {
+	if x != nil && x.Url != nil {
+		return *x.Url
+	}
+	return ""
+}
+
+func (x *CustomEmoji) GetFileType() string {
+	if x != nil && x.FileType != nil {
+		return *x.FileType
+	}
+	return ""
 }
 
 // UserEmojiPack mirrors one public.user_emoji_packs row joined with its pack
@@ -4980,6 +4996,8 @@ func (x *ListEmojiPacksResponse) GetTotal() int64 {
 type GetEmojiPackRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PackId        string                 `protobuf:"bytes,1,opt,name=pack_id,json=packId,proto3" json:"pack_id,omitempty"`
+	Current       *int32                 `protobuf:"varint,2,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	PageSize      *int32                 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5019,6 +5037,20 @@ func (x *GetEmojiPackRequest) GetPackId() string {
 		return x.PackId
 	}
 	return ""
+}
+
+func (x *GetEmojiPackRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *GetEmojiPackRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
 }
 
 type GetEmojiPackResponse struct {
@@ -5375,6 +5407,1501 @@ func (x *RemoveUserEmojiPackResponse) GetDeleted() int64 {
 		return x.Deleted
 	}
 	return 0
+}
+
+// EmojiStringList is the replace-list patch wrapper for custom emoji fields.
+// Present with no values clears the list; absent leaves it unchanged.
+type EmojiStringList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmojiStringList) Reset() {
+	*x = EmojiStringList{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmojiStringList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmojiStringList) ProtoMessage() {}
+
+func (x *EmojiStringList) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmojiStringList.ProtoReflect.Descriptor instead.
+func (*EmojiStringList) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *EmojiStringList) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+// EmojiPackCollection is one accessible pack with its live emoji metadata.
+type EmojiPackCollection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pack          *EmojiPack             `protobuf:"bytes,1,opt,name=pack,proto3" json:"pack,omitempty"`
+	Emojis        []*CustomEmoji         `protobuf:"bytes,2,rep,name=emojis,proto3" json:"emojis,omitempty"`
+	TotalEmojis   int64                  `protobuf:"varint,3,opt,name=total_emojis,json=totalEmojis,proto3" json:"total_emojis,omitempty"`
+	Owned         bool                   `protobuf:"varint,4,opt,name=owned,proto3" json:"owned,omitempty"`
+	InUserPacks   bool                   `protobuf:"varint,5,opt,name=in_user_packs,json=inUserPacks,proto3" json:"in_user_packs,omitempty"`
+	SortOrder     *int32                 `protobuf:"varint,6,opt,name=sort_order,json=sortOrder,proto3,oneof" json:"sort_order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmojiPackCollection) Reset() {
+	*x = EmojiPackCollection{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmojiPackCollection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmojiPackCollection) ProtoMessage() {}
+
+func (x *EmojiPackCollection) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmojiPackCollection.ProtoReflect.Descriptor instead.
+func (*EmojiPackCollection) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *EmojiPackCollection) GetPack() *EmojiPack {
+	if x != nil {
+		return x.Pack
+	}
+	return nil
+}
+
+func (x *EmojiPackCollection) GetEmojis() []*CustomEmoji {
+	if x != nil {
+		return x.Emojis
+	}
+	return nil
+}
+
+func (x *EmojiPackCollection) GetTotalEmojis() int64 {
+	if x != nil {
+		return x.TotalEmojis
+	}
+	return 0
+}
+
+func (x *EmojiPackCollection) GetOwned() bool {
+	if x != nil {
+		return x.Owned
+	}
+	return false
+}
+
+func (x *EmojiPackCollection) GetInUserPacks() bool {
+	if x != nil {
+		return x.InUserPacks
+	}
+	return false
+}
+
+func (x *EmojiPackCollection) GetSortOrder() int32 {
+	if x != nil && x.SortOrder != nil {
+		return *x.SortOrder
+	}
+	return 0
+}
+
+type CreateEmojiPackRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEmojiPackRequest) Reset() {
+	*x = CreateEmojiPackRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEmojiPackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEmojiPackRequest) ProtoMessage() {}
+
+func (x *CreateEmojiPackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEmojiPackRequest.ProtoReflect.Descriptor instead.
+func (*CreateEmojiPackRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{88}
+}
+
+func (x *CreateEmojiPackRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type CreateEmojiPackResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pack          *EmojiPack             `protobuf:"bytes,1,opt,name=pack,proto3" json:"pack,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEmojiPackResponse) Reset() {
+	*x = CreateEmojiPackResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[89]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEmojiPackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEmojiPackResponse) ProtoMessage() {}
+
+func (x *CreateEmojiPackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[89]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEmojiPackResponse.ProtoReflect.Descriptor instead.
+func (*CreateEmojiPackResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{89}
+}
+
+func (x *CreateEmojiPackResponse) GetPack() *EmojiPack {
+	if x != nil {
+		return x.Pack
+	}
+	return nil
+}
+
+type RenameEmojiPackRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PackId        string                 `protobuf:"bytes,1,opt,name=pack_id,json=packId,proto3" json:"pack_id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenameEmojiPackRequest) Reset() {
+	*x = RenameEmojiPackRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[90]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenameEmojiPackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenameEmojiPackRequest) ProtoMessage() {}
+
+func (x *RenameEmojiPackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[90]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenameEmojiPackRequest.ProtoReflect.Descriptor instead.
+func (*RenameEmojiPackRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{90}
+}
+
+func (x *RenameEmojiPackRequest) GetPackId() string {
+	if x != nil {
+		return x.PackId
+	}
+	return ""
+}
+
+func (x *RenameEmojiPackRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type RenameEmojiPackResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pack          *EmojiPack             `protobuf:"bytes,1,opt,name=pack,proto3" json:"pack,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenameEmojiPackResponse) Reset() {
+	*x = RenameEmojiPackResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[91]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenameEmojiPackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenameEmojiPackResponse) ProtoMessage() {}
+
+func (x *RenameEmojiPackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[91]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenameEmojiPackResponse.ProtoReflect.Descriptor instead.
+func (*RenameEmojiPackResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{91}
+}
+
+func (x *RenameEmojiPackResponse) GetPack() *EmojiPack {
+	if x != nil {
+		return x.Pack
+	}
+	return nil
+}
+
+type DeleteEmojiPackRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PackId        string                 `protobuf:"bytes,1,opt,name=pack_id,json=packId,proto3" json:"pack_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEmojiPackRequest) Reset() {
+	*x = DeleteEmojiPackRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[92]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEmojiPackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEmojiPackRequest) ProtoMessage() {}
+
+func (x *DeleteEmojiPackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[92]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEmojiPackRequest.ProtoReflect.Descriptor instead.
+func (*DeleteEmojiPackRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{92}
+}
+
+func (x *DeleteEmojiPackRequest) GetPackId() string {
+	if x != nil {
+		return x.PackId
+	}
+	return ""
+}
+
+type DeleteEmojiPackResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteEmojiPackResponse) Reset() {
+	*x = DeleteEmojiPackResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[93]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteEmojiPackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteEmojiPackResponse) ProtoMessage() {}
+
+func (x *DeleteEmojiPackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[93]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteEmojiPackResponse.ProtoReflect.Descriptor instead.
+func (*DeleteEmojiPackResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{93}
+}
+
+func (x *DeleteEmojiPackResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type UpdateEmojiPackVisibilityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PackId        string                 `protobuf:"bytes,1,opt,name=pack_id,json=packId,proto3" json:"pack_id,omitempty"`
+	Visibility    EmojiPackVisibility    `protobuf:"varint,2,opt,name=visibility,proto3,enum=lobehub.v1.conversation.EmojiPackVisibility" json:"visibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateEmojiPackVisibilityRequest) Reset() {
+	*x = UpdateEmojiPackVisibilityRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateEmojiPackVisibilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateEmojiPackVisibilityRequest) ProtoMessage() {}
+
+func (x *UpdateEmojiPackVisibilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateEmojiPackVisibilityRequest.ProtoReflect.Descriptor instead.
+func (*UpdateEmojiPackVisibilityRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *UpdateEmojiPackVisibilityRequest) GetPackId() string {
+	if x != nil {
+		return x.PackId
+	}
+	return ""
+}
+
+func (x *UpdateEmojiPackVisibilityRequest) GetVisibility() EmojiPackVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return EmojiPackVisibility_EMOJI_PACK_VISIBILITY_UNSPECIFIED
+}
+
+type UpdateEmojiPackVisibilityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pack          *EmojiPack             `protobuf:"bytes,1,opt,name=pack,proto3" json:"pack,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateEmojiPackVisibilityResponse) Reset() {
+	*x = UpdateEmojiPackVisibilityResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateEmojiPackVisibilityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateEmojiPackVisibilityResponse) ProtoMessage() {}
+
+func (x *UpdateEmojiPackVisibilityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateEmojiPackVisibilityResponse.ProtoReflect.Descriptor instead.
+func (*UpdateEmojiPackVisibilityResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{95}
+}
+
+func (x *UpdateEmojiPackVisibilityResponse) GetPack() *EmojiPack {
+	if x != nil {
+		return x.Pack
+	}
+	return nil
+}
+
+type ListAccessibleEmojiPacksRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Scope           *EmojiPackScope        `protobuf:"varint,1,opt,name=scope,proto3,enum=lobehub.v1.conversation.EmojiPackScope,oneof" json:"scope,omitempty"`
+	Kind            *EmojiPackKind         `protobuf:"varint,2,opt,name=kind,proto3,enum=lobehub.v1.conversation.EmojiPackKind,oneof" json:"kind,omitempty"`
+	Visibility      *EmojiPackVisibility   `protobuf:"varint,3,opt,name=visibility,proto3,enum=lobehub.v1.conversation.EmojiPackVisibility,oneof" json:"visibility,omitempty"`
+	Query           *string                `protobuf:"bytes,4,opt,name=query,proto3,oneof" json:"query,omitempty"`
+	OwnedOnly       *bool                  `protobuf:"varint,5,opt,name=owned_only,json=ownedOnly,proto3,oneof" json:"owned_only,omitempty"`
+	InUserPacksOnly *bool                  `protobuf:"varint,6,opt,name=in_user_packs_only,json=inUserPacksOnly,proto3,oneof" json:"in_user_packs_only,omitempty"`
+	Current         *int32                 `protobuf:"varint,7,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	PageSize        *int32                 `protobuf:"varint,8,opt,name=page_size,json=pageSize,proto3,oneof" json:"page_size,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListAccessibleEmojiPacksRequest) Reset() {
+	*x = ListAccessibleEmojiPacksRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccessibleEmojiPacksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccessibleEmojiPacksRequest) ProtoMessage() {}
+
+func (x *ListAccessibleEmojiPacksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccessibleEmojiPacksRequest.ProtoReflect.Descriptor instead.
+func (*ListAccessibleEmojiPacksRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{96}
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetScope() EmojiPackScope {
+	if x != nil && x.Scope != nil {
+		return *x.Scope
+	}
+	return EmojiPackScope_EMOJI_PACK_SCOPE_UNSPECIFIED
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetKind() EmojiPackKind {
+	if x != nil && x.Kind != nil {
+		return *x.Kind
+	}
+	return EmojiPackKind_EMOJI_PACK_KIND_UNSPECIFIED
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetVisibility() EmojiPackVisibility {
+	if x != nil && x.Visibility != nil {
+		return *x.Visibility
+	}
+	return EmojiPackVisibility_EMOJI_PACK_VISIBILITY_UNSPECIFIED
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetQuery() string {
+	if x != nil && x.Query != nil {
+		return *x.Query
+	}
+	return ""
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetOwnedOnly() bool {
+	if x != nil && x.OwnedOnly != nil {
+		return *x.OwnedOnly
+	}
+	return false
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetInUserPacksOnly() bool {
+	if x != nil && x.InUserPacksOnly != nil {
+		return *x.InUserPacksOnly
+	}
+	return false
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetCurrent() int32 {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return 0
+}
+
+func (x *ListAccessibleEmojiPacksRequest) GetPageSize() int32 {
+	if x != nil && x.PageSize != nil {
+		return *x.PageSize
+	}
+	return 0
+}
+
+type ListAccessibleEmojiPacksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*EmojiPackCollection `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccessibleEmojiPacksResponse) Reset() {
+	*x = ListAccessibleEmojiPacksResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[97]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccessibleEmojiPacksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccessibleEmojiPacksResponse) ProtoMessage() {}
+
+func (x *ListAccessibleEmojiPacksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[97]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccessibleEmojiPacksResponse.ProtoReflect.Descriptor instead.
+func (*ListAccessibleEmojiPacksResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{97}
+}
+
+func (x *ListAccessibleEmojiPacksResponse) GetItems() []*EmojiPackCollection {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListAccessibleEmojiPacksResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+type CreateCustomEmojiRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PackId        *string                `protobuf:"bytes,1,opt,name=pack_id,json=packId,proto3,oneof" json:"pack_id,omitempty"`
+	FileId        *string                `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3,oneof" json:"file_id,omitempty"`
+	FileHash      *string                `protobuf:"bytes,3,opt,name=file_hash,json=fileHash,proto3,oneof" json:"file_hash,omitempty"`
+	FileType      *string                `protobuf:"bytes,4,opt,name=file_type,json=fileType,proto3,oneof" json:"file_type,omitempty"`
+	Size          *int32                 `protobuf:"varint,5,opt,name=size,proto3,oneof" json:"size,omitempty"`
+	Url           *string                `protobuf:"bytes,6,opt,name=url,proto3,oneof" json:"url,omitempty"`
+	FileMetadata  *structpb.Struct       `protobuf:"bytes,7,opt,name=file_metadata,json=fileMetadata,proto3" json:"file_metadata,omitempty"`
+	Name          *string                `protobuf:"bytes,8,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Keywords      []string               `protobuf:"bytes,9,rep,name=keywords,proto3" json:"keywords,omitempty"`
+	BoundEmojis   []string               `protobuf:"bytes,10,rep,name=bound_emojis,json=boundEmojis,proto3" json:"bound_emojis,omitempty"`
+	Animated      *bool                  `protobuf:"varint,11,opt,name=animated,proto3,oneof" json:"animated,omitempty"`
+	Width         *int32                 `protobuf:"varint,12,opt,name=width,proto3,oneof" json:"width,omitempty"`
+	Height        *int32                 `protobuf:"varint,13,opt,name=height,proto3,oneof" json:"height,omitempty"`
+	SortOrder     *int32                 `protobuf:"varint,14,opt,name=sort_order,json=sortOrder,proto3,oneof" json:"sort_order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCustomEmojiRequest) Reset() {
+	*x = CreateCustomEmojiRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCustomEmojiRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCustomEmojiRequest) ProtoMessage() {}
+
+func (x *CreateCustomEmojiRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCustomEmojiRequest.ProtoReflect.Descriptor instead.
+func (*CreateCustomEmojiRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *CreateCustomEmojiRequest) GetPackId() string {
+	if x != nil && x.PackId != nil {
+		return *x.PackId
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiRequest) GetFileId() string {
+	if x != nil && x.FileId != nil {
+		return *x.FileId
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiRequest) GetFileHash() string {
+	if x != nil && x.FileHash != nil {
+		return *x.FileHash
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiRequest) GetFileType() string {
+	if x != nil && x.FileType != nil {
+		return *x.FileType
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiRequest) GetSize() int32 {
+	if x != nil && x.Size != nil {
+		return *x.Size
+	}
+	return 0
+}
+
+func (x *CreateCustomEmojiRequest) GetUrl() string {
+	if x != nil && x.Url != nil {
+		return *x.Url
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiRequest) GetFileMetadata() *structpb.Struct {
+	if x != nil {
+		return x.FileMetadata
+	}
+	return nil
+}
+
+func (x *CreateCustomEmojiRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiRequest) GetKeywords() []string {
+	if x != nil {
+		return x.Keywords
+	}
+	return nil
+}
+
+func (x *CreateCustomEmojiRequest) GetBoundEmojis() []string {
+	if x != nil {
+		return x.BoundEmojis
+	}
+	return nil
+}
+
+func (x *CreateCustomEmojiRequest) GetAnimated() bool {
+	if x != nil && x.Animated != nil {
+		return *x.Animated
+	}
+	return false
+}
+
+func (x *CreateCustomEmojiRequest) GetWidth() int32 {
+	if x != nil && x.Width != nil {
+		return *x.Width
+	}
+	return 0
+}
+
+func (x *CreateCustomEmojiRequest) GetHeight() int32 {
+	if x != nil && x.Height != nil {
+		return *x.Height
+	}
+	return 0
+}
+
+func (x *CreateCustomEmojiRequest) GetSortOrder() int32 {
+	if x != nil && x.SortOrder != nil {
+		return *x.SortOrder
+	}
+	return 0
+}
+
+type CreateCustomEmojiResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Created       bool                   `protobuf:"varint,1,opt,name=created,proto3" json:"created,omitempty"`
+	Emoji         *CustomEmoji           `protobuf:"bytes,2,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCustomEmojiResponse) Reset() {
+	*x = CreateCustomEmojiResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCustomEmojiResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCustomEmojiResponse) ProtoMessage() {}
+
+func (x *CreateCustomEmojiResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCustomEmojiResponse.ProtoReflect.Descriptor instead.
+func (*CreateCustomEmojiResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{99}
+}
+
+func (x *CreateCustomEmojiResponse) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+func (x *CreateCustomEmojiResponse) GetEmoji() *CustomEmoji {
+	if x != nil {
+		return x.Emoji
+	}
+	return nil
+}
+
+type CreateCustomEmojiBatchRequest struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	PackId        *string                     `protobuf:"bytes,1,opt,name=pack_id,json=packId,proto3,oneof" json:"pack_id,omitempty"`
+	Items         []*CreateCustomEmojiRequest `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCustomEmojiBatchRequest) Reset() {
+	*x = CreateCustomEmojiBatchRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[100]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCustomEmojiBatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCustomEmojiBatchRequest) ProtoMessage() {}
+
+func (x *CreateCustomEmojiBatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[100]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCustomEmojiBatchRequest.ProtoReflect.Descriptor instead.
+func (*CreateCustomEmojiBatchRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *CreateCustomEmojiBatchRequest) GetPackId() string {
+	if x != nil && x.PackId != nil {
+		return *x.PackId
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiBatchRequest) GetItems() []*CreateCustomEmojiRequest {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type CreateCustomEmojiBatchResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Created       bool                   `protobuf:"varint,1,opt,name=created,proto3" json:"created,omitempty"`
+	Emoji         *CustomEmoji           `protobuf:"bytes,2,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	ErrorCode     string                 `protobuf:"bytes,3,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorMessage  string                 `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCustomEmojiBatchResult) Reset() {
+	*x = CreateCustomEmojiBatchResult{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCustomEmojiBatchResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCustomEmojiBatchResult) ProtoMessage() {}
+
+func (x *CreateCustomEmojiBatchResult) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCustomEmojiBatchResult.ProtoReflect.Descriptor instead.
+func (*CreateCustomEmojiBatchResult) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{101}
+}
+
+func (x *CreateCustomEmojiBatchResult) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+func (x *CreateCustomEmojiBatchResult) GetEmoji() *CustomEmoji {
+	if x != nil {
+		return x.Emoji
+	}
+	return nil
+}
+
+func (x *CreateCustomEmojiBatchResult) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *CreateCustomEmojiBatchResult) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
+type CreateCustomEmojiBatchResponse struct {
+	state         protoimpl.MessageState          `protogen:"open.v1"`
+	Results       []*CreateCustomEmojiBatchResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateCustomEmojiBatchResponse) Reset() {
+	*x = CreateCustomEmojiBatchResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateCustomEmojiBatchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateCustomEmojiBatchResponse) ProtoMessage() {}
+
+func (x *CreateCustomEmojiBatchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateCustomEmojiBatchResponse.ProtoReflect.Descriptor instead.
+func (*CreateCustomEmojiBatchResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *CreateCustomEmojiBatchResponse) GetResults() []*CreateCustomEmojiBatchResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+type UpdateCustomEmojiRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EmojiId       string                 `protobuf:"bytes,1,opt,name=emoji_id,json=emojiId,proto3" json:"emoji_id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Keywords      *EmojiStringList       `protobuf:"bytes,3,opt,name=keywords,proto3,oneof" json:"keywords,omitempty"`
+	BoundEmojis   *EmojiStringList       `protobuf:"bytes,4,opt,name=bound_emojis,json=boundEmojis,proto3,oneof" json:"bound_emojis,omitempty"`
+	SortOrder     *int32                 `protobuf:"varint,5,opt,name=sort_order,json=sortOrder,proto3,oneof" json:"sort_order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateCustomEmojiRequest) Reset() {
+	*x = UpdateCustomEmojiRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateCustomEmojiRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateCustomEmojiRequest) ProtoMessage() {}
+
+func (x *UpdateCustomEmojiRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateCustomEmojiRequest.ProtoReflect.Descriptor instead.
+func (*UpdateCustomEmojiRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{103}
+}
+
+func (x *UpdateCustomEmojiRequest) GetEmojiId() string {
+	if x != nil {
+		return x.EmojiId
+	}
+	return ""
+}
+
+func (x *UpdateCustomEmojiRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateCustomEmojiRequest) GetKeywords() *EmojiStringList {
+	if x != nil {
+		return x.Keywords
+	}
+	return nil
+}
+
+func (x *UpdateCustomEmojiRequest) GetBoundEmojis() *EmojiStringList {
+	if x != nil {
+		return x.BoundEmojis
+	}
+	return nil
+}
+
+func (x *UpdateCustomEmojiRequest) GetSortOrder() int32 {
+	if x != nil && x.SortOrder != nil {
+		return *x.SortOrder
+	}
+	return 0
+}
+
+type UpdateCustomEmojiResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Emoji         *CustomEmoji           `protobuf:"bytes,1,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateCustomEmojiResponse) Reset() {
+	*x = UpdateCustomEmojiResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[104]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateCustomEmojiResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateCustomEmojiResponse) ProtoMessage() {}
+
+func (x *UpdateCustomEmojiResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[104]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateCustomEmojiResponse.ProtoReflect.Descriptor instead.
+func (*UpdateCustomEmojiResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{104}
+}
+
+func (x *UpdateCustomEmojiResponse) GetEmoji() *CustomEmoji {
+	if x != nil {
+		return x.Emoji
+	}
+	return nil
+}
+
+type DeleteCustomEmojiRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EmojiId       string                 `protobuf:"bytes,1,opt,name=emoji_id,json=emojiId,proto3" json:"emoji_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCustomEmojiRequest) Reset() {
+	*x = DeleteCustomEmojiRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCustomEmojiRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCustomEmojiRequest) ProtoMessage() {}
+
+func (x *DeleteCustomEmojiRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCustomEmojiRequest.ProtoReflect.Descriptor instead.
+func (*DeleteCustomEmojiRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *DeleteCustomEmojiRequest) GetEmojiId() string {
+	if x != nil {
+		return x.EmojiId
+	}
+	return ""
+}
+
+type DeleteCustomEmojiResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCustomEmojiResponse) Reset() {
+	*x = DeleteCustomEmojiResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCustomEmojiResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCustomEmojiResponse) ProtoMessage() {}
+
+func (x *DeleteCustomEmojiResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCustomEmojiResponse.ProtoReflect.Descriptor instead.
+func (*DeleteCustomEmojiResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{106}
+}
+
+func (x *DeleteCustomEmojiResponse) GetDeleted() int64 {
+	if x != nil {
+		return x.Deleted
+	}
+	return 0
+}
+
+type SaveCustomEmojiRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EmojiId       string                 `protobuf:"bytes,1,opt,name=emoji_id,json=emojiId,proto3" json:"emoji_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveCustomEmojiRequest) Reset() {
+	*x = SaveCustomEmojiRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[107]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCustomEmojiRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCustomEmojiRequest) ProtoMessage() {}
+
+func (x *SaveCustomEmojiRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[107]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCustomEmojiRequest.ProtoReflect.Descriptor instead.
+func (*SaveCustomEmojiRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{107}
+}
+
+func (x *SaveCustomEmojiRequest) GetEmojiId() string {
+	if x != nil {
+		return x.EmojiId
+	}
+	return ""
+}
+
+type SaveCustomEmojiResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Created       bool                   `protobuf:"varint,1,opt,name=created,proto3" json:"created,omitempty"`
+	Emoji         *CustomEmoji           `protobuf:"bytes,2,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveCustomEmojiResponse) Reset() {
+	*x = SaveCustomEmojiResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCustomEmojiResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCustomEmojiResponse) ProtoMessage() {}
+
+func (x *SaveCustomEmojiResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCustomEmojiResponse.ProtoReflect.Descriptor instead.
+func (*SaveCustomEmojiResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *SaveCustomEmojiResponse) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+func (x *SaveCustomEmojiResponse) GetEmoji() *CustomEmoji {
+	if x != nil {
+		return x.Emoji
+	}
+	return nil
+}
+
+type ListFavoriteEmojisRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFavoriteEmojisRequest) Reset() {
+	*x = ListFavoriteEmojisRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFavoriteEmojisRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFavoriteEmojisRequest) ProtoMessage() {}
+
+func (x *ListFavoriteEmojisRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFavoriteEmojisRequest.ProtoReflect.Descriptor instead.
+func (*ListFavoriteEmojisRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{109}
+}
+
+type ListFavoriteEmojisResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*CustomEmoji         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFavoriteEmojisResponse) Reset() {
+	*x = ListFavoriteEmojisResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFavoriteEmojisResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFavoriteEmojisResponse) ProtoMessage() {}
+
+func (x *ListFavoriteEmojisResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFavoriteEmojisResponse.ProtoReflect.Descriptor instead.
+func (*ListFavoriteEmojisResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *ListFavoriteEmojisResponse) GetItems() []*CustomEmoji {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListFavoriteEmojisResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+type ResolveCustomEmojisRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveCustomEmojisRequest) Reset() {
+	*x = ResolveCustomEmojisRequest{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveCustomEmojisRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveCustomEmojisRequest) ProtoMessage() {}
+
+func (x *ResolveCustomEmojisRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveCustomEmojisRequest.ProtoReflect.Descriptor instead.
+func (*ResolveCustomEmojisRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{111}
+}
+
+func (x *ResolveCustomEmojisRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type ResolveCustomEmojisResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*CustomEmoji         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveCustomEmojisResponse) Reset() {
+	*x = ResolveCustomEmojisResponse{}
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[112]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveCustomEmojisResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveCustomEmojisResponse) ProtoMessage() {}
+
+func (x *ResolveCustomEmojisResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_conversation_contact_proto_msgTypes[112]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveCustomEmojisResponse.ProtoReflect.Descriptor instead.
+func (*ResolveCustomEmojisResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_conversation_contact_proto_rawDescGZIP(), []int{112}
+}
+
+func (x *ResolveCustomEmojisResponse) GetItems() []*CustomEmoji {
+	if x != nil {
+		return x.Items
+	}
+	return nil
 }
 
 var File_lobehub_v1_conversation_contact_proto protoreflect.FileDescriptor
@@ -5739,7 +7266,7 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\n" +
 	"\n" +
 	"\b_user_idB\x0f\n" +
-	"\r_workspace_id\"\xc6\x04\n" +
+	"\r_workspace_id\"\x95\x05\n" +
 	"\vCustomEmoji\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\apack_id\x18\x02 \x01(\tR\x06packId\x12\x1c\n" +
@@ -5761,11 +7288,16 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x15\n" +
+	"\x03url\x18\x10 \x01(\tH\x03R\x03url\x88\x01\x01\x12 \n" +
+	"\tfile_type\x18\x11 \x01(\tH\x04R\bfileType\x88\x01\x01B\n" +
 	"\n" +
 	"\b_user_idB\b\n" +
 	"\x06_widthB\t\n" +
-	"\a_height\"\xe3\x01\n" +
+	"\a_heightB\x06\n" +
+	"\x04_urlB\f\n" +
+	"\n" +
+	"_file_type\"\xe3\x01\n" +
 	"\rUserEmojiPack\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x17\n" +
@@ -5790,9 +7322,15 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"_page_size\"l\n" +
 	"\x16ListEmojiPacksResponse\x12<\n" +
 	"\x05items\x18\x01 \x03(\v2&.lobehub.v1.conversation.UserEmojiPackR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\".\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\x89\x01\n" +
 	"\x13GetEmojiPackRequest\x12\x17\n" +
-	"\apack_id\x18\x01 \x01(\tR\x06packId\"\x86\x02\n" +
+	"\apack_id\x18\x01 \x01(\tR\x06packId\x12\x1d\n" +
+	"\acurrent\x18\x02 \x01(\x05H\x00R\acurrent\x88\x01\x01\x12 \n" +
+	"\tpage_size\x18\x03 \x01(\x05H\x01R\bpageSize\x88\x01\x01B\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_size\"\x86\x02\n" +
 	"\x14GetEmojiPackResponse\x126\n" +
 	"\x04pack\x18\x01 \x01(\v2\".lobehub.v1.conversation.EmojiPackR\x04pack\x12<\n" +
 	"\x06emojis\x18\x02 \x03(\v2$.lobehub.v1.conversation.CustomEmojiR\x06emojis\x12!\n" +
@@ -5817,7 +7355,142 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x1aRemoveUserEmojiPackRequest\x12\x17\n" +
 	"\apack_id\x18\x01 \x01(\tR\x06packId\"7\n" +
 	"\x1bRemoveUserEmojiPackResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\x03R\adeleted*Z\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\")\n" +
+	"\x0fEmojiStringList\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"\x9b\x02\n" +
+	"\x13EmojiPackCollection\x126\n" +
+	"\x04pack\x18\x01 \x01(\v2\".lobehub.v1.conversation.EmojiPackR\x04pack\x12<\n" +
+	"\x06emojis\x18\x02 \x03(\v2$.lobehub.v1.conversation.CustomEmojiR\x06emojis\x12!\n" +
+	"\ftotal_emojis\x18\x03 \x01(\x03R\vtotalEmojis\x12\x14\n" +
+	"\x05owned\x18\x04 \x01(\bR\x05owned\x12\"\n" +
+	"\rin_user_packs\x18\x05 \x01(\bR\vinUserPacks\x12\"\n" +
+	"\n" +
+	"sort_order\x18\x06 \x01(\x05H\x00R\tsortOrder\x88\x01\x01B\r\n" +
+	"\v_sort_order\".\n" +
+	"\x16CreateEmojiPackRequest\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\"Q\n" +
+	"\x17CreateEmojiPackResponse\x126\n" +
+	"\x04pack\x18\x01 \x01(\v2\".lobehub.v1.conversation.EmojiPackR\x04pack\"G\n" +
+	"\x16RenameEmojiPackRequest\x12\x17\n" +
+	"\apack_id\x18\x01 \x01(\tR\x06packId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\"Q\n" +
+	"\x17RenameEmojiPackResponse\x126\n" +
+	"\x04pack\x18\x01 \x01(\v2\".lobehub.v1.conversation.EmojiPackR\x04pack\"1\n" +
+	"\x16DeleteEmojiPackRequest\x12\x17\n" +
+	"\apack_id\x18\x01 \x01(\tR\x06packId\"3\n" +
+	"\x17DeleteEmojiPackResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"\x89\x01\n" +
+	" UpdateEmojiPackVisibilityRequest\x12\x17\n" +
+	"\apack_id\x18\x01 \x01(\tR\x06packId\x12L\n" +
+	"\n" +
+	"visibility\x18\x02 \x01(\x0e2,.lobehub.v1.conversation.EmojiPackVisibilityR\n" +
+	"visibility\"[\n" +
+	"!UpdateEmojiPackVisibilityResponse\x126\n" +
+	"\x04pack\x18\x01 \x01(\v2\".lobehub.v1.conversation.EmojiPackR\x04pack\"\x97\x04\n" +
+	"\x1fListAccessibleEmojiPacksRequest\x12B\n" +
+	"\x05scope\x18\x01 \x01(\x0e2'.lobehub.v1.conversation.EmojiPackScopeH\x00R\x05scope\x88\x01\x01\x12?\n" +
+	"\x04kind\x18\x02 \x01(\x0e2&.lobehub.v1.conversation.EmojiPackKindH\x01R\x04kind\x88\x01\x01\x12Q\n" +
+	"\n" +
+	"visibility\x18\x03 \x01(\x0e2,.lobehub.v1.conversation.EmojiPackVisibilityH\x02R\n" +
+	"visibility\x88\x01\x01\x12\x19\n" +
+	"\x05query\x18\x04 \x01(\tH\x03R\x05query\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"owned_only\x18\x05 \x01(\bH\x04R\townedOnly\x88\x01\x01\x120\n" +
+	"\x12in_user_packs_only\x18\x06 \x01(\bH\x05R\x0finUserPacksOnly\x88\x01\x01\x12\x1d\n" +
+	"\acurrent\x18\a \x01(\x05H\x06R\acurrent\x88\x01\x01\x12 \n" +
+	"\tpage_size\x18\b \x01(\x05H\aR\bpageSize\x88\x01\x01B\b\n" +
+	"\x06_scopeB\a\n" +
+	"\x05_kindB\r\n" +
+	"\v_visibilityB\b\n" +
+	"\x06_queryB\r\n" +
+	"\v_owned_onlyB\x15\n" +
+	"\x13_in_user_packs_onlyB\n" +
+	"\n" +
+	"\b_currentB\f\n" +
+	"\n" +
+	"_page_size\"|\n" +
+	" ListAccessibleEmojiPacksResponse\x12B\n" +
+	"\x05items\x18\x01 \x03(\v2,.lobehub.v1.conversation.EmojiPackCollectionR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xdc\x04\n" +
+	"\x18CreateCustomEmojiRequest\x12\x1c\n" +
+	"\apack_id\x18\x01 \x01(\tH\x00R\x06packId\x88\x01\x01\x12\x1c\n" +
+	"\afile_id\x18\x02 \x01(\tH\x01R\x06fileId\x88\x01\x01\x12 \n" +
+	"\tfile_hash\x18\x03 \x01(\tH\x02R\bfileHash\x88\x01\x01\x12 \n" +
+	"\tfile_type\x18\x04 \x01(\tH\x03R\bfileType\x88\x01\x01\x12\x17\n" +
+	"\x04size\x18\x05 \x01(\x05H\x04R\x04size\x88\x01\x01\x12\x15\n" +
+	"\x03url\x18\x06 \x01(\tH\x05R\x03url\x88\x01\x01\x12<\n" +
+	"\rfile_metadata\x18\a \x01(\v2\x17.google.protobuf.StructR\ffileMetadata\x12\x17\n" +
+	"\x04name\x18\b \x01(\tH\x06R\x04name\x88\x01\x01\x12\x1a\n" +
+	"\bkeywords\x18\t \x03(\tR\bkeywords\x12!\n" +
+	"\fbound_emojis\x18\n" +
+	" \x03(\tR\vboundEmojis\x12\x1f\n" +
+	"\banimated\x18\v \x01(\bH\aR\banimated\x88\x01\x01\x12\x19\n" +
+	"\x05width\x18\f \x01(\x05H\bR\x05width\x88\x01\x01\x12\x1b\n" +
+	"\x06height\x18\r \x01(\x05H\tR\x06height\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"sort_order\x18\x0e \x01(\x05H\n" +
+	"R\tsortOrder\x88\x01\x01B\n" +
+	"\n" +
+	"\b_pack_idB\n" +
+	"\n" +
+	"\b_file_idB\f\n" +
+	"\n" +
+	"_file_hashB\f\n" +
+	"\n" +
+	"_file_typeB\a\n" +
+	"\x05_sizeB\x06\n" +
+	"\x04_urlB\a\n" +
+	"\x05_nameB\v\n" +
+	"\t_animatedB\b\n" +
+	"\x06_widthB\t\n" +
+	"\a_heightB\r\n" +
+	"\v_sort_order\"q\n" +
+	"\x19CreateCustomEmojiResponse\x12\x18\n" +
+	"\acreated\x18\x01 \x01(\bR\acreated\x12:\n" +
+	"\x05emoji\x18\x02 \x01(\v2$.lobehub.v1.conversation.CustomEmojiR\x05emoji\"\x92\x01\n" +
+	"\x1dCreateCustomEmojiBatchRequest\x12\x1c\n" +
+	"\apack_id\x18\x01 \x01(\tH\x00R\x06packId\x88\x01\x01\x12G\n" +
+	"\x05items\x18\x02 \x03(\v21.lobehub.v1.conversation.CreateCustomEmojiRequestR\x05itemsB\n" +
+	"\n" +
+	"\b_pack_id\"\xb8\x01\n" +
+	"\x1cCreateCustomEmojiBatchResult\x12\x18\n" +
+	"\acreated\x18\x01 \x01(\bR\acreated\x12:\n" +
+	"\x05emoji\x18\x02 \x01(\v2$.lobehub.v1.conversation.CustomEmojiR\x05emoji\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x03 \x01(\tR\terrorCode\x12#\n" +
+	"\rerror_message\x18\x04 \x01(\tR\ferrorMessage\"q\n" +
+	"\x1eCreateCustomEmojiBatchResponse\x12O\n" +
+	"\aresults\x18\x01 \x03(\v25.lobehub.v1.conversation.CreateCustomEmojiBatchResultR\aresults\"\xc5\x02\n" +
+	"\x18UpdateCustomEmojiRequest\x12\x19\n" +
+	"\bemoji_id\x18\x01 \x01(\tR\aemojiId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12I\n" +
+	"\bkeywords\x18\x03 \x01(\v2(.lobehub.v1.conversation.EmojiStringListH\x01R\bkeywords\x88\x01\x01\x12P\n" +
+	"\fbound_emojis\x18\x04 \x01(\v2(.lobehub.v1.conversation.EmojiStringListH\x02R\vboundEmojis\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"sort_order\x18\x05 \x01(\x05H\x03R\tsortOrder\x88\x01\x01B\a\n" +
+	"\x05_nameB\v\n" +
+	"\t_keywordsB\x0f\n" +
+	"\r_bound_emojisB\r\n" +
+	"\v_sort_order\"W\n" +
+	"\x19UpdateCustomEmojiResponse\x12:\n" +
+	"\x05emoji\x18\x01 \x01(\v2$.lobehub.v1.conversation.CustomEmojiR\x05emoji\"5\n" +
+	"\x18DeleteCustomEmojiRequest\x12\x19\n" +
+	"\bemoji_id\x18\x01 \x01(\tR\aemojiId\"5\n" +
+	"\x19DeleteCustomEmojiResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\x03R\adeleted\"3\n" +
+	"\x16SaveCustomEmojiRequest\x12\x19\n" +
+	"\bemoji_id\x18\x01 \x01(\tR\aemojiId\"o\n" +
+	"\x17SaveCustomEmojiResponse\x12\x18\n" +
+	"\acreated\x18\x01 \x01(\bR\acreated\x12:\n" +
+	"\x05emoji\x18\x02 \x01(\v2$.lobehub.v1.conversation.CustomEmojiR\x05emoji\"\x1b\n" +
+	"\x19ListFavoriteEmojisRequest\"n\n" +
+	"\x1aListFavoriteEmojisResponse\x12:\n" +
+	"\x05items\x18\x01 \x03(\v2$.lobehub.v1.conversation.CustomEmojiR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\".\n" +
+	"\x1aResolveCustomEmojisRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"Y\n" +
+	"\x1bResolveCustomEmojisResponse\x12:\n" +
+	"\x05items\x18\x01 \x03(\v2$.lobehub.v1.conversation.CustomEmojiR\x05items*Z\n" +
 	"\vContactType\x12\x1c\n" +
 	"\x18CONTACT_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CONTACT_TYPE_USER\x10\x01\x12\x16\n" +
@@ -5891,13 +7564,25 @@ const file_lobehub_v1_conversation_contact_proto_rawDesc = "" +
 	"\x10AssignContactTag\x120.lobehub.v1.conversation.AssignContactTagRequest\x1a1.lobehub.v1.conversation.AssignContactTagResponse\x12}\n" +
 	"\x12UnassignContactTag\x122.lobehub.v1.conversation.UnassignContactTagRequest\x1a3.lobehub.v1.conversation.UnassignContactTagResponse\x12\x92\x01\n" +
 	"\x19ListContactTagsForContact\x129.lobehub.v1.conversation.ListContactTagsForContactRequest\x1a:.lobehub.v1.conversation.ListContactTagsForContactResponse\x12t\n" +
-	"\x0fListTagContacts\x12/.lobehub.v1.conversation.ListTagContactsRequest\x1a0.lobehub.v1.conversation.ListTagContactsResponse2\xf1\x04\n" +
+	"\x0fListTagContacts\x12/.lobehub.v1.conversation.ListTagContactsRequest\x1a0.lobehub.v1.conversation.ListTagContactsResponse2\xf2\x10\n" +
 	"\x10EmojiPackService\x12q\n" +
 	"\x0eListEmojiPacks\x12..lobehub.v1.conversation.ListEmojiPacksRequest\x1a/.lobehub.v1.conversation.ListEmojiPacksResponse\x12k\n" +
 	"\fGetEmojiPack\x12,.lobehub.v1.conversation.GetEmojiPackRequest\x1a-.lobehub.v1.conversation.GetEmojiPackResponse\x12w\n" +
 	"\x10AddUserEmojiPack\x120.lobehub.v1.conversation.AddUserEmojiPackRequest\x1a1.lobehub.v1.conversation.AddUserEmojiPackResponse\x12\x80\x01\n" +
 	"\x13UpdateUserEmojiPack\x123.lobehub.v1.conversation.UpdateUserEmojiPackRequest\x1a4.lobehub.v1.conversation.UpdateUserEmojiPackResponse\x12\x80\x01\n" +
-	"\x13RemoveUserEmojiPack\x123.lobehub.v1.conversation.RemoveUserEmojiPackRequest\x1a4.lobehub.v1.conversation.RemoveUserEmojiPackResponseBSZQgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1b\x06proto3"
+	"\x13RemoveUserEmojiPack\x123.lobehub.v1.conversation.RemoveUserEmojiPackRequest\x1a4.lobehub.v1.conversation.RemoveUserEmojiPackResponse\x12t\n" +
+	"\x0fCreateEmojiPack\x12/.lobehub.v1.conversation.CreateEmojiPackRequest\x1a0.lobehub.v1.conversation.CreateEmojiPackResponse\x12t\n" +
+	"\x0fRenameEmojiPack\x12/.lobehub.v1.conversation.RenameEmojiPackRequest\x1a0.lobehub.v1.conversation.RenameEmojiPackResponse\x12t\n" +
+	"\x0fDeleteEmojiPack\x12/.lobehub.v1.conversation.DeleteEmojiPackRequest\x1a0.lobehub.v1.conversation.DeleteEmojiPackResponse\x12\x92\x01\n" +
+	"\x19UpdateEmojiPackVisibility\x129.lobehub.v1.conversation.UpdateEmojiPackVisibilityRequest\x1a:.lobehub.v1.conversation.UpdateEmojiPackVisibilityResponse\x12\x8f\x01\n" +
+	"\x18ListAccessibleEmojiPacks\x128.lobehub.v1.conversation.ListAccessibleEmojiPacksRequest\x1a9.lobehub.v1.conversation.ListAccessibleEmojiPacksResponse\x12z\n" +
+	"\x11CreateCustomEmoji\x121.lobehub.v1.conversation.CreateCustomEmojiRequest\x1a2.lobehub.v1.conversation.CreateCustomEmojiResponse\x12\x89\x01\n" +
+	"\x16CreateCustomEmojiBatch\x126.lobehub.v1.conversation.CreateCustomEmojiBatchRequest\x1a7.lobehub.v1.conversation.CreateCustomEmojiBatchResponse\x12z\n" +
+	"\x11UpdateCustomEmoji\x121.lobehub.v1.conversation.UpdateCustomEmojiRequest\x1a2.lobehub.v1.conversation.UpdateCustomEmojiResponse\x12z\n" +
+	"\x11DeleteCustomEmoji\x121.lobehub.v1.conversation.DeleteCustomEmojiRequest\x1a2.lobehub.v1.conversation.DeleteCustomEmojiResponse\x12t\n" +
+	"\x0fSaveCustomEmoji\x12/.lobehub.v1.conversation.SaveCustomEmojiRequest\x1a0.lobehub.v1.conversation.SaveCustomEmojiResponse\x12}\n" +
+	"\x12ListFavoriteEmojis\x122.lobehub.v1.conversation.ListFavoriteEmojisRequest\x1a3.lobehub.v1.conversation.ListFavoriteEmojisResponse\x12\x80\x01\n" +
+	"\x13ResolveCustomEmojis\x123.lobehub.v1.conversation.ResolveCustomEmojisRequest\x1a4.lobehub.v1.conversation.ResolveCustomEmojisResponseBSZQgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1b\x06proto3"
 
 var (
 	file_lobehub_v1_conversation_contact_proto_rawDescOnce sync.Once
@@ -5912,7 +7597,7 @@ func file_lobehub_v1_conversation_contact_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_conversation_contact_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_lobehub_v1_conversation_contact_proto_msgTypes = make([]protoimpl.MessageInfo, 86)
+var file_lobehub_v1_conversation_contact_proto_msgTypes = make([]protoimpl.MessageInfo, 113)
 var file_lobehub_v1_conversation_contact_proto_goTypes = []any{
 	(ContactType)(0),                          // 0: lobehub.v1.conversation.ContactType
 	(ContactRequestStatus)(0),                 // 1: lobehub.v1.conversation.ContactRequestStatus
@@ -6008,29 +7693,56 @@ var file_lobehub_v1_conversation_contact_proto_goTypes = []any{
 	(*UpdateUserEmojiPackResponse)(nil),       // 91: lobehub.v1.conversation.UpdateUserEmojiPackResponse
 	(*RemoveUserEmojiPackRequest)(nil),        // 92: lobehub.v1.conversation.RemoveUserEmojiPackRequest
 	(*RemoveUserEmojiPackResponse)(nil),       // 93: lobehub.v1.conversation.RemoveUserEmojiPackResponse
-	(*structpb.Struct)(nil),                   // 94: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),             // 95: google.protobuf.Timestamp
+	(*EmojiStringList)(nil),                   // 94: lobehub.v1.conversation.EmojiStringList
+	(*EmojiPackCollection)(nil),               // 95: lobehub.v1.conversation.EmojiPackCollection
+	(*CreateEmojiPackRequest)(nil),            // 96: lobehub.v1.conversation.CreateEmojiPackRequest
+	(*CreateEmojiPackResponse)(nil),           // 97: lobehub.v1.conversation.CreateEmojiPackResponse
+	(*RenameEmojiPackRequest)(nil),            // 98: lobehub.v1.conversation.RenameEmojiPackRequest
+	(*RenameEmojiPackResponse)(nil),           // 99: lobehub.v1.conversation.RenameEmojiPackResponse
+	(*DeleteEmojiPackRequest)(nil),            // 100: lobehub.v1.conversation.DeleteEmojiPackRequest
+	(*DeleteEmojiPackResponse)(nil),           // 101: lobehub.v1.conversation.DeleteEmojiPackResponse
+	(*UpdateEmojiPackVisibilityRequest)(nil),  // 102: lobehub.v1.conversation.UpdateEmojiPackVisibilityRequest
+	(*UpdateEmojiPackVisibilityResponse)(nil), // 103: lobehub.v1.conversation.UpdateEmojiPackVisibilityResponse
+	(*ListAccessibleEmojiPacksRequest)(nil),   // 104: lobehub.v1.conversation.ListAccessibleEmojiPacksRequest
+	(*ListAccessibleEmojiPacksResponse)(nil),  // 105: lobehub.v1.conversation.ListAccessibleEmojiPacksResponse
+	(*CreateCustomEmojiRequest)(nil),          // 106: lobehub.v1.conversation.CreateCustomEmojiRequest
+	(*CreateCustomEmojiResponse)(nil),         // 107: lobehub.v1.conversation.CreateCustomEmojiResponse
+	(*CreateCustomEmojiBatchRequest)(nil),     // 108: lobehub.v1.conversation.CreateCustomEmojiBatchRequest
+	(*CreateCustomEmojiBatchResult)(nil),      // 109: lobehub.v1.conversation.CreateCustomEmojiBatchResult
+	(*CreateCustomEmojiBatchResponse)(nil),    // 110: lobehub.v1.conversation.CreateCustomEmojiBatchResponse
+	(*UpdateCustomEmojiRequest)(nil),          // 111: lobehub.v1.conversation.UpdateCustomEmojiRequest
+	(*UpdateCustomEmojiResponse)(nil),         // 112: lobehub.v1.conversation.UpdateCustomEmojiResponse
+	(*DeleteCustomEmojiRequest)(nil),          // 113: lobehub.v1.conversation.DeleteCustomEmojiRequest
+	(*DeleteCustomEmojiResponse)(nil),         // 114: lobehub.v1.conversation.DeleteCustomEmojiResponse
+	(*SaveCustomEmojiRequest)(nil),            // 115: lobehub.v1.conversation.SaveCustomEmojiRequest
+	(*SaveCustomEmojiResponse)(nil),           // 116: lobehub.v1.conversation.SaveCustomEmojiResponse
+	(*ListFavoriteEmojisRequest)(nil),         // 117: lobehub.v1.conversation.ListFavoriteEmojisRequest
+	(*ListFavoriteEmojisResponse)(nil),        // 118: lobehub.v1.conversation.ListFavoriteEmojisResponse
+	(*ResolveCustomEmojisRequest)(nil),        // 119: lobehub.v1.conversation.ResolveCustomEmojisRequest
+	(*ResolveCustomEmojisResponse)(nil),       // 120: lobehub.v1.conversation.ResolveCustomEmojisResponse
+	(*structpb.Struct)(nil),                   // 121: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),             // 122: google.protobuf.Timestamp
 }
 var file_lobehub_v1_conversation_contact_proto_depIdxs = []int32{
-	94,  // 0: lobehub.v1.conversation.ContactNullableStruct.value:type_name -> google.protobuf.Struct
+	121, // 0: lobehub.v1.conversation.ContactNullableStruct.value:type_name -> google.protobuf.Struct
 	12,  // 1: lobehub.v1.conversation.ContactAgentProfile.owner:type_name -> lobehub.v1.conversation.ContactUserProfile
 	0,   // 2: lobehub.v1.conversation.AddressBookItem.type:type_name -> lobehub.v1.conversation.ContactType
 	12,  // 3: lobehub.v1.conversation.AddressBookItem.user:type_name -> lobehub.v1.conversation.ContactUserProfile
 	13,  // 4: lobehub.v1.conversation.AddressBookItem.agent:type_name -> lobehub.v1.conversation.ContactAgentProfile
-	95,  // 5: lobehub.v1.conversation.AddressBookItem.created_at:type_name -> google.protobuf.Timestamp
+	122, // 5: lobehub.v1.conversation.AddressBookItem.created_at:type_name -> google.protobuf.Timestamp
 	0,   // 6: lobehub.v1.conversation.ContactSearchResult.type:type_name -> lobehub.v1.conversation.ContactType
 	4,   // 7: lobehub.v1.conversation.ContactSearchResult.relation:type_name -> lobehub.v1.conversation.ContactRelation
 	12,  // 8: lobehub.v1.conversation.ContactSearchResult.user:type_name -> lobehub.v1.conversation.ContactUserProfile
 	13,  // 9: lobehub.v1.conversation.ContactSearchResult.agent:type_name -> lobehub.v1.conversation.ContactAgentProfile
 	0,   // 10: lobehub.v1.conversation.Contact.type:type_name -> lobehub.v1.conversation.ContactType
-	94,  // 11: lobehub.v1.conversation.Contact.metadata:type_name -> google.protobuf.Struct
-	95,  // 12: lobehub.v1.conversation.Contact.accessed_at:type_name -> google.protobuf.Timestamp
-	95,  // 13: lobehub.v1.conversation.Contact.created_at:type_name -> google.protobuf.Timestamp
-	95,  // 14: lobehub.v1.conversation.Contact.updated_at:type_name -> google.protobuf.Timestamp
+	121, // 11: lobehub.v1.conversation.Contact.metadata:type_name -> google.protobuf.Struct
+	122, // 12: lobehub.v1.conversation.Contact.accessed_at:type_name -> google.protobuf.Timestamp
+	122, // 13: lobehub.v1.conversation.Contact.created_at:type_name -> google.protobuf.Timestamp
+	122, // 14: lobehub.v1.conversation.Contact.updated_at:type_name -> google.protobuf.Timestamp
 	12,  // 15: lobehub.v1.conversation.Contact.user_profile:type_name -> lobehub.v1.conversation.ContactUserProfile
 	13,  // 16: lobehub.v1.conversation.Contact.agent_profile:type_name -> lobehub.v1.conversation.ContactAgentProfile
 	0,   // 17: lobehub.v1.conversation.CreateContactRequest.type:type_name -> lobehub.v1.conversation.ContactType
-	94,  // 18: lobehub.v1.conversation.CreateContactRequest.metadata:type_name -> google.protobuf.Struct
+	121, // 18: lobehub.v1.conversation.CreateContactRequest.metadata:type_name -> google.protobuf.Struct
 	17,  // 19: lobehub.v1.conversation.CreateContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
 	17,  // 20: lobehub.v1.conversation.GetContactResponse.contact:type_name -> lobehub.v1.conversation.Contact
 	0,   // 21: lobehub.v1.conversation.ListContactsRequest.type:type_name -> lobehub.v1.conversation.ContactType
@@ -6051,13 +7763,13 @@ var file_lobehub_v1_conversation_contact_proto_depIdxs = []int32{
 	13,  // 36: lobehub.v1.conversation.ResolveAgentShareResponse.agent:type_name -> lobehub.v1.conversation.ContactAgentProfile
 	4,   // 37: lobehub.v1.conversation.ResolveAgentShareResponse.relation:type_name -> lobehub.v1.conversation.ContactRelation
 	14,  // 38: lobehub.v1.conversation.ListExternalWorkspacesResponse.workspaces:type_name -> lobehub.v1.conversation.ContactWorkspace
-	94,  // 39: lobehub.v1.conversation.ContactRequest.source:type_name -> google.protobuf.Struct
+	121, // 39: lobehub.v1.conversation.ContactRequest.source:type_name -> google.protobuf.Struct
 	1,   // 40: lobehub.v1.conversation.ContactRequest.status:type_name -> lobehub.v1.conversation.ContactRequestStatus
-	95,  // 41: lobehub.v1.conversation.ContactRequest.responded_at:type_name -> google.protobuf.Timestamp
-	95,  // 42: lobehub.v1.conversation.ContactRequest.accessed_at:type_name -> google.protobuf.Timestamp
-	95,  // 43: lobehub.v1.conversation.ContactRequest.created_at:type_name -> google.protobuf.Timestamp
-	95,  // 44: lobehub.v1.conversation.ContactRequest.updated_at:type_name -> google.protobuf.Timestamp
-	94,  // 45: lobehub.v1.conversation.SendContactRequestRequest.source:type_name -> google.protobuf.Struct
+	122, // 41: lobehub.v1.conversation.ContactRequest.responded_at:type_name -> google.protobuf.Timestamp
+	122, // 42: lobehub.v1.conversation.ContactRequest.accessed_at:type_name -> google.protobuf.Timestamp
+	122, // 43: lobehub.v1.conversation.ContactRequest.created_at:type_name -> google.protobuf.Timestamp
+	122, // 44: lobehub.v1.conversation.ContactRequest.updated_at:type_name -> google.protobuf.Timestamp
+	121, // 45: lobehub.v1.conversation.SendContactRequestRequest.source:type_name -> google.protobuf.Struct
 	48,  // 46: lobehub.v1.conversation.SendContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
 	48,  // 47: lobehub.v1.conversation.GetContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
 	2,   // 48: lobehub.v1.conversation.ListContactRequestsRequest.direction:type_name -> lobehub.v1.conversation.ContactRequestDirection
@@ -6066,9 +7778,9 @@ var file_lobehub_v1_conversation_contact_proto_depIdxs = []int32{
 	48,  // 51: lobehub.v1.conversation.AcceptContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
 	48,  // 52: lobehub.v1.conversation.DeclineContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
 	48,  // 53: lobehub.v1.conversation.CancelContactRequestResponse.request:type_name -> lobehub.v1.conversation.ContactRequest
-	95,  // 54: lobehub.v1.conversation.ContactTag.accessed_at:type_name -> google.protobuf.Timestamp
-	95,  // 55: lobehub.v1.conversation.ContactTag.created_at:type_name -> google.protobuf.Timestamp
-	95,  // 56: lobehub.v1.conversation.ContactTag.updated_at:type_name -> google.protobuf.Timestamp
+	122, // 54: lobehub.v1.conversation.ContactTag.accessed_at:type_name -> google.protobuf.Timestamp
+	122, // 55: lobehub.v1.conversation.ContactTag.created_at:type_name -> google.protobuf.Timestamp
+	122, // 56: lobehub.v1.conversation.ContactTag.updated_at:type_name -> google.protobuf.Timestamp
 	61,  // 57: lobehub.v1.conversation.CreateContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
 	61,  // 58: lobehub.v1.conversation.GetContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
 	61,  // 59: lobehub.v1.conversation.ListContactTagsResponse.items:type_name -> lobehub.v1.conversation.ContactTag
@@ -6076,24 +7788,24 @@ var file_lobehub_v1_conversation_contact_proto_depIdxs = []int32{
 	8,   // 61: lobehub.v1.conversation.UpdateContactTagRequest.color:type_name -> lobehub.v1.conversation.ContactNullableString
 	9,   // 62: lobehub.v1.conversation.UpdateContactTagRequest.sort_order:type_name -> lobehub.v1.conversation.ContactNullableInt32
 	61,  // 63: lobehub.v1.conversation.UpdateContactTagResponse.tag:type_name -> lobehub.v1.conversation.ContactTag
-	95,  // 64: lobehub.v1.conversation.ContactTagAssignment.accessed_at:type_name -> google.protobuf.Timestamp
-	95,  // 65: lobehub.v1.conversation.ContactTagAssignment.created_at:type_name -> google.protobuf.Timestamp
-	95,  // 66: lobehub.v1.conversation.ContactTagAssignment.updated_at:type_name -> google.protobuf.Timestamp
+	122, // 64: lobehub.v1.conversation.ContactTagAssignment.accessed_at:type_name -> google.protobuf.Timestamp
+	122, // 65: lobehub.v1.conversation.ContactTagAssignment.created_at:type_name -> google.protobuf.Timestamp
+	122, // 66: lobehub.v1.conversation.ContactTagAssignment.updated_at:type_name -> google.protobuf.Timestamp
 	72,  // 67: lobehub.v1.conversation.AssignContactTagResponse.assignment:type_name -> lobehub.v1.conversation.ContactTagAssignment
 	61,  // 68: lobehub.v1.conversation.ListContactTagsForContactResponse.items:type_name -> lobehub.v1.conversation.ContactTag
 	17,  // 69: lobehub.v1.conversation.ListTagContactsResponse.items:type_name -> lobehub.v1.conversation.Contact
 	5,   // 70: lobehub.v1.conversation.EmojiPack.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
 	6,   // 71: lobehub.v1.conversation.EmojiPack.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
-	95,  // 72: lobehub.v1.conversation.EmojiPack.removed_at:type_name -> google.protobuf.Timestamp
+	122, // 72: lobehub.v1.conversation.EmojiPack.removed_at:type_name -> google.protobuf.Timestamp
 	7,   // 73: lobehub.v1.conversation.EmojiPack.visibility:type_name -> lobehub.v1.conversation.EmojiPackVisibility
-	95,  // 74: lobehub.v1.conversation.EmojiPack.accessed_at:type_name -> google.protobuf.Timestamp
-	95,  // 75: lobehub.v1.conversation.EmojiPack.created_at:type_name -> google.protobuf.Timestamp
-	95,  // 76: lobehub.v1.conversation.EmojiPack.updated_at:type_name -> google.protobuf.Timestamp
-	95,  // 77: lobehub.v1.conversation.CustomEmoji.removed_at:type_name -> google.protobuf.Timestamp
-	95,  // 78: lobehub.v1.conversation.CustomEmoji.accessed_at:type_name -> google.protobuf.Timestamp
-	95,  // 79: lobehub.v1.conversation.CustomEmoji.created_at:type_name -> google.protobuf.Timestamp
-	95,  // 80: lobehub.v1.conversation.CustomEmoji.updated_at:type_name -> google.protobuf.Timestamp
-	95,  // 81: lobehub.v1.conversation.UserEmojiPack.created_at:type_name -> google.protobuf.Timestamp
+	122, // 74: lobehub.v1.conversation.EmojiPack.accessed_at:type_name -> google.protobuf.Timestamp
+	122, // 75: lobehub.v1.conversation.EmojiPack.created_at:type_name -> google.protobuf.Timestamp
+	122, // 76: lobehub.v1.conversation.EmojiPack.updated_at:type_name -> google.protobuf.Timestamp
+	122, // 77: lobehub.v1.conversation.CustomEmoji.removed_at:type_name -> google.protobuf.Timestamp
+	122, // 78: lobehub.v1.conversation.CustomEmoji.accessed_at:type_name -> google.protobuf.Timestamp
+	122, // 79: lobehub.v1.conversation.CustomEmoji.created_at:type_name -> google.protobuf.Timestamp
+	122, // 80: lobehub.v1.conversation.CustomEmoji.updated_at:type_name -> google.protobuf.Timestamp
+	122, // 81: lobehub.v1.conversation.UserEmojiPack.created_at:type_name -> google.protobuf.Timestamp
 	81,  // 82: lobehub.v1.conversation.UserEmojiPack.pack:type_name -> lobehub.v1.conversation.EmojiPack
 	5,   // 83: lobehub.v1.conversation.ListEmojiPacksRequest.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
 	6,   // 84: lobehub.v1.conversation.ListEmojiPacksRequest.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
@@ -6102,81 +7814,126 @@ var file_lobehub_v1_conversation_contact_proto_depIdxs = []int32{
 	82,  // 87: lobehub.v1.conversation.GetEmojiPackResponse.emojis:type_name -> lobehub.v1.conversation.CustomEmoji
 	83,  // 88: lobehub.v1.conversation.AddUserEmojiPackResponse.item:type_name -> lobehub.v1.conversation.UserEmojiPack
 	83,  // 89: lobehub.v1.conversation.UpdateUserEmojiPackResponse.item:type_name -> lobehub.v1.conversation.UserEmojiPack
-	18,  // 90: lobehub.v1.conversation.ContactService.CreateContact:input_type -> lobehub.v1.conversation.CreateContactRequest
-	20,  // 91: lobehub.v1.conversation.ContactService.GetContact:input_type -> lobehub.v1.conversation.GetContactRequest
-	22,  // 92: lobehub.v1.conversation.ContactService.ListContacts:input_type -> lobehub.v1.conversation.ListContactsRequest
-	24,  // 93: lobehub.v1.conversation.ContactService.UpdateContact:input_type -> lobehub.v1.conversation.UpdateContactRequest
-	26,  // 94: lobehub.v1.conversation.ContactService.DeleteContact:input_type -> lobehub.v1.conversation.DeleteContactRequest
-	28,  // 95: lobehub.v1.conversation.ContactService.GetContactScopeRole:input_type -> lobehub.v1.conversation.GetContactScopeRoleRequest
-	30,  // 96: lobehub.v1.conversation.ContactService.ListAddressBook:input_type -> lobehub.v1.conversation.ListAddressBookRequest
-	32,  // 97: lobehub.v1.conversation.ContactService.SearchContacts:input_type -> lobehub.v1.conversation.SearchContactsRequest
-	34,  // 98: lobehub.v1.conversation.ContactService.GetContactRelation:input_type -> lobehub.v1.conversation.GetContactRelationRequest
-	36,  // 99: lobehub.v1.conversation.ContactService.ListPeople:input_type -> lobehub.v1.conversation.ListPeopleRequest
-	38,  // 100: lobehub.v1.conversation.ContactService.GetContactProfile:input_type -> lobehub.v1.conversation.GetContactProfileRequest
-	40,  // 101: lobehub.v1.conversation.ContactService.ResolveAgentShare:input_type -> lobehub.v1.conversation.ResolveAgentShareRequest
-	42,  // 102: lobehub.v1.conversation.ContactService.ListExternalWorkspaces:input_type -> lobehub.v1.conversation.ListExternalWorkspacesRequest
-	44,  // 103: lobehub.v1.conversation.ContactService.OpenToExternal:input_type -> lobehub.v1.conversation.OpenToExternalRequest
-	46,  // 104: lobehub.v1.conversation.ContactService.RemoveExternal:input_type -> lobehub.v1.conversation.RemoveExternalRequest
-	49,  // 105: lobehub.v1.conversation.ContactRequestService.SendContactRequest:input_type -> lobehub.v1.conversation.SendContactRequestRequest
-	51,  // 106: lobehub.v1.conversation.ContactRequestService.GetContactRequest:input_type -> lobehub.v1.conversation.GetContactRequestRequest
-	53,  // 107: lobehub.v1.conversation.ContactRequestService.ListContactRequests:input_type -> lobehub.v1.conversation.ListContactRequestsRequest
-	55,  // 108: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:input_type -> lobehub.v1.conversation.AcceptContactRequestRequest
-	57,  // 109: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:input_type -> lobehub.v1.conversation.DeclineContactRequestRequest
-	59,  // 110: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:input_type -> lobehub.v1.conversation.CancelContactRequestRequest
-	62,  // 111: lobehub.v1.conversation.ContactTagService.CreateContactTag:input_type -> lobehub.v1.conversation.CreateContactTagRequest
-	64,  // 112: lobehub.v1.conversation.ContactTagService.GetContactTag:input_type -> lobehub.v1.conversation.GetContactTagRequest
-	66,  // 113: lobehub.v1.conversation.ContactTagService.ListContactTags:input_type -> lobehub.v1.conversation.ListContactTagsRequest
-	68,  // 114: lobehub.v1.conversation.ContactTagService.UpdateContactTag:input_type -> lobehub.v1.conversation.UpdateContactTagRequest
-	70,  // 115: lobehub.v1.conversation.ContactTagService.DeleteContactTag:input_type -> lobehub.v1.conversation.DeleteContactTagRequest
-	73,  // 116: lobehub.v1.conversation.ContactTagService.AssignContactTag:input_type -> lobehub.v1.conversation.AssignContactTagRequest
-	75,  // 117: lobehub.v1.conversation.ContactTagService.UnassignContactTag:input_type -> lobehub.v1.conversation.UnassignContactTagRequest
-	77,  // 118: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:input_type -> lobehub.v1.conversation.ListContactTagsForContactRequest
-	79,  // 119: lobehub.v1.conversation.ContactTagService.ListTagContacts:input_type -> lobehub.v1.conversation.ListTagContactsRequest
-	84,  // 120: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:input_type -> lobehub.v1.conversation.ListEmojiPacksRequest
-	86,  // 121: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:input_type -> lobehub.v1.conversation.GetEmojiPackRequest
-	88,  // 122: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:input_type -> lobehub.v1.conversation.AddUserEmojiPackRequest
-	90,  // 123: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:input_type -> lobehub.v1.conversation.UpdateUserEmojiPackRequest
-	92,  // 124: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:input_type -> lobehub.v1.conversation.RemoveUserEmojiPackRequest
-	19,  // 125: lobehub.v1.conversation.ContactService.CreateContact:output_type -> lobehub.v1.conversation.CreateContactResponse
-	21,  // 126: lobehub.v1.conversation.ContactService.GetContact:output_type -> lobehub.v1.conversation.GetContactResponse
-	23,  // 127: lobehub.v1.conversation.ContactService.ListContacts:output_type -> lobehub.v1.conversation.ListContactsResponse
-	25,  // 128: lobehub.v1.conversation.ContactService.UpdateContact:output_type -> lobehub.v1.conversation.UpdateContactResponse
-	27,  // 129: lobehub.v1.conversation.ContactService.DeleteContact:output_type -> lobehub.v1.conversation.DeleteContactResponse
-	29,  // 130: lobehub.v1.conversation.ContactService.GetContactScopeRole:output_type -> lobehub.v1.conversation.GetContactScopeRoleResponse
-	31,  // 131: lobehub.v1.conversation.ContactService.ListAddressBook:output_type -> lobehub.v1.conversation.ListAddressBookResponse
-	33,  // 132: lobehub.v1.conversation.ContactService.SearchContacts:output_type -> lobehub.v1.conversation.SearchContactsResponse
-	35,  // 133: lobehub.v1.conversation.ContactService.GetContactRelation:output_type -> lobehub.v1.conversation.GetContactRelationResponse
-	37,  // 134: lobehub.v1.conversation.ContactService.ListPeople:output_type -> lobehub.v1.conversation.ListPeopleResponse
-	39,  // 135: lobehub.v1.conversation.ContactService.GetContactProfile:output_type -> lobehub.v1.conversation.GetContactProfileResponse
-	41,  // 136: lobehub.v1.conversation.ContactService.ResolveAgentShare:output_type -> lobehub.v1.conversation.ResolveAgentShareResponse
-	43,  // 137: lobehub.v1.conversation.ContactService.ListExternalWorkspaces:output_type -> lobehub.v1.conversation.ListExternalWorkspacesResponse
-	45,  // 138: lobehub.v1.conversation.ContactService.OpenToExternal:output_type -> lobehub.v1.conversation.OpenToExternalResponse
-	47,  // 139: lobehub.v1.conversation.ContactService.RemoveExternal:output_type -> lobehub.v1.conversation.RemoveExternalResponse
-	50,  // 140: lobehub.v1.conversation.ContactRequestService.SendContactRequest:output_type -> lobehub.v1.conversation.SendContactRequestResponse
-	52,  // 141: lobehub.v1.conversation.ContactRequestService.GetContactRequest:output_type -> lobehub.v1.conversation.GetContactRequestResponse
-	54,  // 142: lobehub.v1.conversation.ContactRequestService.ListContactRequests:output_type -> lobehub.v1.conversation.ListContactRequestsResponse
-	56,  // 143: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:output_type -> lobehub.v1.conversation.AcceptContactRequestResponse
-	58,  // 144: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:output_type -> lobehub.v1.conversation.DeclineContactRequestResponse
-	60,  // 145: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:output_type -> lobehub.v1.conversation.CancelContactRequestResponse
-	63,  // 146: lobehub.v1.conversation.ContactTagService.CreateContactTag:output_type -> lobehub.v1.conversation.CreateContactTagResponse
-	65,  // 147: lobehub.v1.conversation.ContactTagService.GetContactTag:output_type -> lobehub.v1.conversation.GetContactTagResponse
-	67,  // 148: lobehub.v1.conversation.ContactTagService.ListContactTags:output_type -> lobehub.v1.conversation.ListContactTagsResponse
-	69,  // 149: lobehub.v1.conversation.ContactTagService.UpdateContactTag:output_type -> lobehub.v1.conversation.UpdateContactTagResponse
-	71,  // 150: lobehub.v1.conversation.ContactTagService.DeleteContactTag:output_type -> lobehub.v1.conversation.DeleteContactTagResponse
-	74,  // 151: lobehub.v1.conversation.ContactTagService.AssignContactTag:output_type -> lobehub.v1.conversation.AssignContactTagResponse
-	76,  // 152: lobehub.v1.conversation.ContactTagService.UnassignContactTag:output_type -> lobehub.v1.conversation.UnassignContactTagResponse
-	78,  // 153: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:output_type -> lobehub.v1.conversation.ListContactTagsForContactResponse
-	80,  // 154: lobehub.v1.conversation.ContactTagService.ListTagContacts:output_type -> lobehub.v1.conversation.ListTagContactsResponse
-	85,  // 155: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:output_type -> lobehub.v1.conversation.ListEmojiPacksResponse
-	87,  // 156: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:output_type -> lobehub.v1.conversation.GetEmojiPackResponse
-	89,  // 157: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:output_type -> lobehub.v1.conversation.AddUserEmojiPackResponse
-	91,  // 158: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:output_type -> lobehub.v1.conversation.UpdateUserEmojiPackResponse
-	93,  // 159: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:output_type -> lobehub.v1.conversation.RemoveUserEmojiPackResponse
-	125, // [125:160] is the sub-list for method output_type
-	90,  // [90:125] is the sub-list for method input_type
-	90,  // [90:90] is the sub-list for extension type_name
-	90,  // [90:90] is the sub-list for extension extendee
-	0,   // [0:90] is the sub-list for field type_name
+	81,  // 90: lobehub.v1.conversation.EmojiPackCollection.pack:type_name -> lobehub.v1.conversation.EmojiPack
+	82,  // 91: lobehub.v1.conversation.EmojiPackCollection.emojis:type_name -> lobehub.v1.conversation.CustomEmoji
+	81,  // 92: lobehub.v1.conversation.CreateEmojiPackResponse.pack:type_name -> lobehub.v1.conversation.EmojiPack
+	81,  // 93: lobehub.v1.conversation.RenameEmojiPackResponse.pack:type_name -> lobehub.v1.conversation.EmojiPack
+	7,   // 94: lobehub.v1.conversation.UpdateEmojiPackVisibilityRequest.visibility:type_name -> lobehub.v1.conversation.EmojiPackVisibility
+	81,  // 95: lobehub.v1.conversation.UpdateEmojiPackVisibilityResponse.pack:type_name -> lobehub.v1.conversation.EmojiPack
+	5,   // 96: lobehub.v1.conversation.ListAccessibleEmojiPacksRequest.scope:type_name -> lobehub.v1.conversation.EmojiPackScope
+	6,   // 97: lobehub.v1.conversation.ListAccessibleEmojiPacksRequest.kind:type_name -> lobehub.v1.conversation.EmojiPackKind
+	7,   // 98: lobehub.v1.conversation.ListAccessibleEmojiPacksRequest.visibility:type_name -> lobehub.v1.conversation.EmojiPackVisibility
+	95,  // 99: lobehub.v1.conversation.ListAccessibleEmojiPacksResponse.items:type_name -> lobehub.v1.conversation.EmojiPackCollection
+	121, // 100: lobehub.v1.conversation.CreateCustomEmojiRequest.file_metadata:type_name -> google.protobuf.Struct
+	82,  // 101: lobehub.v1.conversation.CreateCustomEmojiResponse.emoji:type_name -> lobehub.v1.conversation.CustomEmoji
+	106, // 102: lobehub.v1.conversation.CreateCustomEmojiBatchRequest.items:type_name -> lobehub.v1.conversation.CreateCustomEmojiRequest
+	82,  // 103: lobehub.v1.conversation.CreateCustomEmojiBatchResult.emoji:type_name -> lobehub.v1.conversation.CustomEmoji
+	109, // 104: lobehub.v1.conversation.CreateCustomEmojiBatchResponse.results:type_name -> lobehub.v1.conversation.CreateCustomEmojiBatchResult
+	94,  // 105: lobehub.v1.conversation.UpdateCustomEmojiRequest.keywords:type_name -> lobehub.v1.conversation.EmojiStringList
+	94,  // 106: lobehub.v1.conversation.UpdateCustomEmojiRequest.bound_emojis:type_name -> lobehub.v1.conversation.EmojiStringList
+	82,  // 107: lobehub.v1.conversation.UpdateCustomEmojiResponse.emoji:type_name -> lobehub.v1.conversation.CustomEmoji
+	82,  // 108: lobehub.v1.conversation.SaveCustomEmojiResponse.emoji:type_name -> lobehub.v1.conversation.CustomEmoji
+	82,  // 109: lobehub.v1.conversation.ListFavoriteEmojisResponse.items:type_name -> lobehub.v1.conversation.CustomEmoji
+	82,  // 110: lobehub.v1.conversation.ResolveCustomEmojisResponse.items:type_name -> lobehub.v1.conversation.CustomEmoji
+	18,  // 111: lobehub.v1.conversation.ContactService.CreateContact:input_type -> lobehub.v1.conversation.CreateContactRequest
+	20,  // 112: lobehub.v1.conversation.ContactService.GetContact:input_type -> lobehub.v1.conversation.GetContactRequest
+	22,  // 113: lobehub.v1.conversation.ContactService.ListContacts:input_type -> lobehub.v1.conversation.ListContactsRequest
+	24,  // 114: lobehub.v1.conversation.ContactService.UpdateContact:input_type -> lobehub.v1.conversation.UpdateContactRequest
+	26,  // 115: lobehub.v1.conversation.ContactService.DeleteContact:input_type -> lobehub.v1.conversation.DeleteContactRequest
+	28,  // 116: lobehub.v1.conversation.ContactService.GetContactScopeRole:input_type -> lobehub.v1.conversation.GetContactScopeRoleRequest
+	30,  // 117: lobehub.v1.conversation.ContactService.ListAddressBook:input_type -> lobehub.v1.conversation.ListAddressBookRequest
+	32,  // 118: lobehub.v1.conversation.ContactService.SearchContacts:input_type -> lobehub.v1.conversation.SearchContactsRequest
+	34,  // 119: lobehub.v1.conversation.ContactService.GetContactRelation:input_type -> lobehub.v1.conversation.GetContactRelationRequest
+	36,  // 120: lobehub.v1.conversation.ContactService.ListPeople:input_type -> lobehub.v1.conversation.ListPeopleRequest
+	38,  // 121: lobehub.v1.conversation.ContactService.GetContactProfile:input_type -> lobehub.v1.conversation.GetContactProfileRequest
+	40,  // 122: lobehub.v1.conversation.ContactService.ResolveAgentShare:input_type -> lobehub.v1.conversation.ResolveAgentShareRequest
+	42,  // 123: lobehub.v1.conversation.ContactService.ListExternalWorkspaces:input_type -> lobehub.v1.conversation.ListExternalWorkspacesRequest
+	44,  // 124: lobehub.v1.conversation.ContactService.OpenToExternal:input_type -> lobehub.v1.conversation.OpenToExternalRequest
+	46,  // 125: lobehub.v1.conversation.ContactService.RemoveExternal:input_type -> lobehub.v1.conversation.RemoveExternalRequest
+	49,  // 126: lobehub.v1.conversation.ContactRequestService.SendContactRequest:input_type -> lobehub.v1.conversation.SendContactRequestRequest
+	51,  // 127: lobehub.v1.conversation.ContactRequestService.GetContactRequest:input_type -> lobehub.v1.conversation.GetContactRequestRequest
+	53,  // 128: lobehub.v1.conversation.ContactRequestService.ListContactRequests:input_type -> lobehub.v1.conversation.ListContactRequestsRequest
+	55,  // 129: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:input_type -> lobehub.v1.conversation.AcceptContactRequestRequest
+	57,  // 130: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:input_type -> lobehub.v1.conversation.DeclineContactRequestRequest
+	59,  // 131: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:input_type -> lobehub.v1.conversation.CancelContactRequestRequest
+	62,  // 132: lobehub.v1.conversation.ContactTagService.CreateContactTag:input_type -> lobehub.v1.conversation.CreateContactTagRequest
+	64,  // 133: lobehub.v1.conversation.ContactTagService.GetContactTag:input_type -> lobehub.v1.conversation.GetContactTagRequest
+	66,  // 134: lobehub.v1.conversation.ContactTagService.ListContactTags:input_type -> lobehub.v1.conversation.ListContactTagsRequest
+	68,  // 135: lobehub.v1.conversation.ContactTagService.UpdateContactTag:input_type -> lobehub.v1.conversation.UpdateContactTagRequest
+	70,  // 136: lobehub.v1.conversation.ContactTagService.DeleteContactTag:input_type -> lobehub.v1.conversation.DeleteContactTagRequest
+	73,  // 137: lobehub.v1.conversation.ContactTagService.AssignContactTag:input_type -> lobehub.v1.conversation.AssignContactTagRequest
+	75,  // 138: lobehub.v1.conversation.ContactTagService.UnassignContactTag:input_type -> lobehub.v1.conversation.UnassignContactTagRequest
+	77,  // 139: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:input_type -> lobehub.v1.conversation.ListContactTagsForContactRequest
+	79,  // 140: lobehub.v1.conversation.ContactTagService.ListTagContacts:input_type -> lobehub.v1.conversation.ListTagContactsRequest
+	84,  // 141: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:input_type -> lobehub.v1.conversation.ListEmojiPacksRequest
+	86,  // 142: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:input_type -> lobehub.v1.conversation.GetEmojiPackRequest
+	88,  // 143: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:input_type -> lobehub.v1.conversation.AddUserEmojiPackRequest
+	90,  // 144: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:input_type -> lobehub.v1.conversation.UpdateUserEmojiPackRequest
+	92,  // 145: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:input_type -> lobehub.v1.conversation.RemoveUserEmojiPackRequest
+	96,  // 146: lobehub.v1.conversation.EmojiPackService.CreateEmojiPack:input_type -> lobehub.v1.conversation.CreateEmojiPackRequest
+	98,  // 147: lobehub.v1.conversation.EmojiPackService.RenameEmojiPack:input_type -> lobehub.v1.conversation.RenameEmojiPackRequest
+	100, // 148: lobehub.v1.conversation.EmojiPackService.DeleteEmojiPack:input_type -> lobehub.v1.conversation.DeleteEmojiPackRequest
+	102, // 149: lobehub.v1.conversation.EmojiPackService.UpdateEmojiPackVisibility:input_type -> lobehub.v1.conversation.UpdateEmojiPackVisibilityRequest
+	104, // 150: lobehub.v1.conversation.EmojiPackService.ListAccessibleEmojiPacks:input_type -> lobehub.v1.conversation.ListAccessibleEmojiPacksRequest
+	106, // 151: lobehub.v1.conversation.EmojiPackService.CreateCustomEmoji:input_type -> lobehub.v1.conversation.CreateCustomEmojiRequest
+	108, // 152: lobehub.v1.conversation.EmojiPackService.CreateCustomEmojiBatch:input_type -> lobehub.v1.conversation.CreateCustomEmojiBatchRequest
+	111, // 153: lobehub.v1.conversation.EmojiPackService.UpdateCustomEmoji:input_type -> lobehub.v1.conversation.UpdateCustomEmojiRequest
+	113, // 154: lobehub.v1.conversation.EmojiPackService.DeleteCustomEmoji:input_type -> lobehub.v1.conversation.DeleteCustomEmojiRequest
+	115, // 155: lobehub.v1.conversation.EmojiPackService.SaveCustomEmoji:input_type -> lobehub.v1.conversation.SaveCustomEmojiRequest
+	117, // 156: lobehub.v1.conversation.EmojiPackService.ListFavoriteEmojis:input_type -> lobehub.v1.conversation.ListFavoriteEmojisRequest
+	119, // 157: lobehub.v1.conversation.EmojiPackService.ResolveCustomEmojis:input_type -> lobehub.v1.conversation.ResolveCustomEmojisRequest
+	19,  // 158: lobehub.v1.conversation.ContactService.CreateContact:output_type -> lobehub.v1.conversation.CreateContactResponse
+	21,  // 159: lobehub.v1.conversation.ContactService.GetContact:output_type -> lobehub.v1.conversation.GetContactResponse
+	23,  // 160: lobehub.v1.conversation.ContactService.ListContacts:output_type -> lobehub.v1.conversation.ListContactsResponse
+	25,  // 161: lobehub.v1.conversation.ContactService.UpdateContact:output_type -> lobehub.v1.conversation.UpdateContactResponse
+	27,  // 162: lobehub.v1.conversation.ContactService.DeleteContact:output_type -> lobehub.v1.conversation.DeleteContactResponse
+	29,  // 163: lobehub.v1.conversation.ContactService.GetContactScopeRole:output_type -> lobehub.v1.conversation.GetContactScopeRoleResponse
+	31,  // 164: lobehub.v1.conversation.ContactService.ListAddressBook:output_type -> lobehub.v1.conversation.ListAddressBookResponse
+	33,  // 165: lobehub.v1.conversation.ContactService.SearchContacts:output_type -> lobehub.v1.conversation.SearchContactsResponse
+	35,  // 166: lobehub.v1.conversation.ContactService.GetContactRelation:output_type -> lobehub.v1.conversation.GetContactRelationResponse
+	37,  // 167: lobehub.v1.conversation.ContactService.ListPeople:output_type -> lobehub.v1.conversation.ListPeopleResponse
+	39,  // 168: lobehub.v1.conversation.ContactService.GetContactProfile:output_type -> lobehub.v1.conversation.GetContactProfileResponse
+	41,  // 169: lobehub.v1.conversation.ContactService.ResolveAgentShare:output_type -> lobehub.v1.conversation.ResolveAgentShareResponse
+	43,  // 170: lobehub.v1.conversation.ContactService.ListExternalWorkspaces:output_type -> lobehub.v1.conversation.ListExternalWorkspacesResponse
+	45,  // 171: lobehub.v1.conversation.ContactService.OpenToExternal:output_type -> lobehub.v1.conversation.OpenToExternalResponse
+	47,  // 172: lobehub.v1.conversation.ContactService.RemoveExternal:output_type -> lobehub.v1.conversation.RemoveExternalResponse
+	50,  // 173: lobehub.v1.conversation.ContactRequestService.SendContactRequest:output_type -> lobehub.v1.conversation.SendContactRequestResponse
+	52,  // 174: lobehub.v1.conversation.ContactRequestService.GetContactRequest:output_type -> lobehub.v1.conversation.GetContactRequestResponse
+	54,  // 175: lobehub.v1.conversation.ContactRequestService.ListContactRequests:output_type -> lobehub.v1.conversation.ListContactRequestsResponse
+	56,  // 176: lobehub.v1.conversation.ContactRequestService.AcceptContactRequest:output_type -> lobehub.v1.conversation.AcceptContactRequestResponse
+	58,  // 177: lobehub.v1.conversation.ContactRequestService.DeclineContactRequest:output_type -> lobehub.v1.conversation.DeclineContactRequestResponse
+	60,  // 178: lobehub.v1.conversation.ContactRequestService.CancelContactRequest:output_type -> lobehub.v1.conversation.CancelContactRequestResponse
+	63,  // 179: lobehub.v1.conversation.ContactTagService.CreateContactTag:output_type -> lobehub.v1.conversation.CreateContactTagResponse
+	65,  // 180: lobehub.v1.conversation.ContactTagService.GetContactTag:output_type -> lobehub.v1.conversation.GetContactTagResponse
+	67,  // 181: lobehub.v1.conversation.ContactTagService.ListContactTags:output_type -> lobehub.v1.conversation.ListContactTagsResponse
+	69,  // 182: lobehub.v1.conversation.ContactTagService.UpdateContactTag:output_type -> lobehub.v1.conversation.UpdateContactTagResponse
+	71,  // 183: lobehub.v1.conversation.ContactTagService.DeleteContactTag:output_type -> lobehub.v1.conversation.DeleteContactTagResponse
+	74,  // 184: lobehub.v1.conversation.ContactTagService.AssignContactTag:output_type -> lobehub.v1.conversation.AssignContactTagResponse
+	76,  // 185: lobehub.v1.conversation.ContactTagService.UnassignContactTag:output_type -> lobehub.v1.conversation.UnassignContactTagResponse
+	78,  // 186: lobehub.v1.conversation.ContactTagService.ListContactTagsForContact:output_type -> lobehub.v1.conversation.ListContactTagsForContactResponse
+	80,  // 187: lobehub.v1.conversation.ContactTagService.ListTagContacts:output_type -> lobehub.v1.conversation.ListTagContactsResponse
+	85,  // 188: lobehub.v1.conversation.EmojiPackService.ListEmojiPacks:output_type -> lobehub.v1.conversation.ListEmojiPacksResponse
+	87,  // 189: lobehub.v1.conversation.EmojiPackService.GetEmojiPack:output_type -> lobehub.v1.conversation.GetEmojiPackResponse
+	89,  // 190: lobehub.v1.conversation.EmojiPackService.AddUserEmojiPack:output_type -> lobehub.v1.conversation.AddUserEmojiPackResponse
+	91,  // 191: lobehub.v1.conversation.EmojiPackService.UpdateUserEmojiPack:output_type -> lobehub.v1.conversation.UpdateUserEmojiPackResponse
+	93,  // 192: lobehub.v1.conversation.EmojiPackService.RemoveUserEmojiPack:output_type -> lobehub.v1.conversation.RemoveUserEmojiPackResponse
+	97,  // 193: lobehub.v1.conversation.EmojiPackService.CreateEmojiPack:output_type -> lobehub.v1.conversation.CreateEmojiPackResponse
+	99,  // 194: lobehub.v1.conversation.EmojiPackService.RenameEmojiPack:output_type -> lobehub.v1.conversation.RenameEmojiPackResponse
+	101, // 195: lobehub.v1.conversation.EmojiPackService.DeleteEmojiPack:output_type -> lobehub.v1.conversation.DeleteEmojiPackResponse
+	103, // 196: lobehub.v1.conversation.EmojiPackService.UpdateEmojiPackVisibility:output_type -> lobehub.v1.conversation.UpdateEmojiPackVisibilityResponse
+	105, // 197: lobehub.v1.conversation.EmojiPackService.ListAccessibleEmojiPacks:output_type -> lobehub.v1.conversation.ListAccessibleEmojiPacksResponse
+	107, // 198: lobehub.v1.conversation.EmojiPackService.CreateCustomEmoji:output_type -> lobehub.v1.conversation.CreateCustomEmojiResponse
+	110, // 199: lobehub.v1.conversation.EmojiPackService.CreateCustomEmojiBatch:output_type -> lobehub.v1.conversation.CreateCustomEmojiBatchResponse
+	112, // 200: lobehub.v1.conversation.EmojiPackService.UpdateCustomEmoji:output_type -> lobehub.v1.conversation.UpdateCustomEmojiResponse
+	114, // 201: lobehub.v1.conversation.EmojiPackService.DeleteCustomEmoji:output_type -> lobehub.v1.conversation.DeleteCustomEmojiResponse
+	116, // 202: lobehub.v1.conversation.EmojiPackService.SaveCustomEmoji:output_type -> lobehub.v1.conversation.SaveCustomEmojiResponse
+	118, // 203: lobehub.v1.conversation.EmojiPackService.ListFavoriteEmojis:output_type -> lobehub.v1.conversation.ListFavoriteEmojisResponse
+	120, // 204: lobehub.v1.conversation.EmojiPackService.ResolveCustomEmojis:output_type -> lobehub.v1.conversation.ResolveCustomEmojisResponse
+	158, // [158:205] is the sub-list for method output_type
+	111, // [111:158] is the sub-list for method input_type
+	111, // [111:111] is the sub-list for extension type_name
+	111, // [111:111] is the sub-list for extension extendee
+	0,   // [0:111] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_conversation_contact_proto_init() }
@@ -6204,15 +7961,21 @@ func file_lobehub_v1_conversation_contact_proto_init() {
 	file_lobehub_v1_conversation_contact_proto_msgTypes[73].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[74].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[76].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[78].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[79].OneofWrappers = []any{}
 	file_lobehub_v1_conversation_contact_proto_msgTypes[80].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[87].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[96].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[98].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[100].OneofWrappers = []any{}
+	file_lobehub_v1_conversation_contact_proto_msgTypes[103].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_conversation_contact_proto_rawDesc), len(file_lobehub_v1_conversation_contact_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   86,
+			NumMessages:   113,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

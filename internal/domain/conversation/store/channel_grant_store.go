@@ -91,6 +91,9 @@ func (s *ChannelStore) CreateMemberGrant(
 	if err := contextError("create channel member grant", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel member grant"); err != nil {
+		return nil, err
+	}
 	channelID := strings.TrimSpace(input.ChannelID)
 	memberID := strings.TrimSpace(input.MemberID)
 	deviceOwnerID := strings.TrimSpace(input.DeviceOwnerID)
@@ -266,6 +269,9 @@ func (s *ChannelStore) DecideMemberGrant(
 	if err := contextError("decide channel member grant", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "decide channel member grant"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	grantID = strings.TrimSpace(grantID)
 	if channelID == "" || grantID == "" {
@@ -324,6 +330,9 @@ func (s *ChannelStore) RevokeMemberGrant(
 		return nil, ErrNilDB
 	}
 	if err := contextError("revoke channel member grant", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "revoke channel member grant"); err != nil {
 		return nil, err
 	}
 	channelID = strings.TrimSpace(channelID)
@@ -416,6 +425,9 @@ func (s *ChannelStore) CreateAgentGrant(
 		return nil, ErrNilDB
 	}
 	if err := contextError("create channel agent grant", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "create channel agent grant"); err != nil {
 		return nil, err
 	}
 	channelID := strings.TrimSpace(input.ChannelID)
@@ -601,6 +613,9 @@ func (s *ChannelStore) DecideAgentGrant(
 	if err := contextError("decide channel agent grant", ctx); err != nil {
 		return nil, err
 	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "decide channel agent grant"); err != nil {
+		return nil, err
+	}
 	channelID = strings.TrimSpace(channelID)
 	grantID = strings.TrimSpace(grantID)
 	if channelID == "" || grantID == "" {
@@ -659,6 +674,9 @@ func (s *ChannelStore) RevokeAgentGrant(
 		return nil, ErrNilDB
 	}
 	if err := contextError("revoke channel agent grant", ctx); err != nil {
+		return nil, err
+	}
+	if err := s.requireWorkspaceWriteAccess(ctx, s.db, "revoke channel agent grant"); err != nil {
 		return nil, err
 	}
 	channelID = strings.TrimSpace(channelID)

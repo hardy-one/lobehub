@@ -57,6 +57,14 @@ func mapContactStoreError(err error) error {
 		return newConnectError(connect.CodeAlreadyExists, "emoji pack already added")
 	case errors.Is(err, store.ErrEmojiPackEntryNotFound):
 		return notFoundError("user emoji pack entry not found")
+	case errors.Is(err, store.ErrEmojiPackFavoritesProtected):
+		return newConnectError(connect.CodeFailedPrecondition, "favorites emoji pack cannot be deleted")
+	case errors.Is(err, store.ErrEmojiNotFound):
+		return notFoundError("custom emoji not found")
+	case errors.Is(err, store.ErrEmojiNameConflict):
+		return newConnectError(connect.CodeAlreadyExists, "custom emoji name already exists in pack")
+	case errors.Is(err, store.ErrEmojiFileNotFound):
+		return notFoundError("emoji source file not found")
 	case errors.Is(err, store.ErrConflict):
 		return newConnectError(connect.CodeAlreadyExists, "contact resource already exists")
 	case errors.Is(err, store.ErrReferenceViolation):

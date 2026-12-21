@@ -129,8 +129,8 @@ type trashEntry struct {
 }
 
 func validateTrashEntry(entry trashEntry) error {
-	if _, ok := core.NormalizeTrashResourceType(entry.ResourceType); !ok {
-		return invalidInputError("register trash item", "resource type is not a known conversation trash type")
+	if _, ok := core.NormalizeUnifiedTrashResourceType(entry.ResourceType); !ok {
+		return invalidInputError("register trash item", "resource type is not a known trash type")
 	}
 	if strings.TrimSpace(entry.ResourceID) == "" {
 		return invalidInputError("register trash item", "resource id is required")

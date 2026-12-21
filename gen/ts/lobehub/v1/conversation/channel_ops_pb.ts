@@ -603,6 +603,16 @@ export class GetChannelSectionResponse extends Message<GetChannelSectionResponse
  * @generated from message lobehub.v1.conversation.ListChannelSectionsRequest
  */
 export class ListChannelSectionsRequest extends Message<ListChannelSectionsRequest> {
+  /**
+   * @generated from field: optional int32 current = 1;
+   */
+  current?: number;
+
+  /**
+   * @generated from field: optional int32 page_size = 2;
+   */
+  pageSize?: number;
+
   constructor(data?: PartialMessage<ListChannelSectionsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -611,6 +621,8 @@ export class ListChannelSectionsRequest extends Message<ListChannelSectionsReque
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "lobehub.v1.conversation.ListChannelSectionsRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "current", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 2, name: "page_size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListChannelSectionsRequest {
@@ -1199,6 +1211,16 @@ export class ListChannelMessageFilesRequest extends Message<ListChannelMessageFi
    */
   messageId = "";
 
+  /**
+   * @generated from field: optional int32 current = 3;
+   */
+  current?: number;
+
+  /**
+   * @generated from field: optional int32 page_size = 4;
+   */
+  pageSize?: number;
+
   constructor(data?: PartialMessage<ListChannelMessageFilesRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1209,6 +1231,8 @@ export class ListChannelMessageFilesRequest extends Message<ListChannelMessageFi
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "channel_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "current", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 4, name: "page_size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListChannelMessageFilesRequest {
@@ -1237,6 +1261,11 @@ export class ListChannelMessageFilesResponse extends Message<ListChannelMessageF
    */
   items: ChannelMessageFile[] = [];
 
+  /**
+   * @generated from field: int64 total = 2;
+   */
+  total = protoInt64.zero;
+
   constructor(data?: PartialMessage<ListChannelMessageFilesResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1246,6 +1275,7 @@ export class ListChannelMessageFilesResponse extends Message<ListChannelMessageF
   static readonly typeName = "lobehub.v1.conversation.ListChannelMessageFilesResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "items", kind: "message", T: ChannelMessageFile, repeated: true },
+    { no: 2, name: "total", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListChannelMessageFilesResponse {

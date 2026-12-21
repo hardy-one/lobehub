@@ -13,6 +13,7 @@ type ChannelOpsRepository interface {
 	CreateSection(ctx context.Context, input store.CreateChannelSectionInput) (*store.ChannelSectionRecord, error)
 	FindSection(ctx context.Context, sectionID string) (*store.ChannelSectionRecord, error)
 	QuerySections(ctx context.Context) ([]*store.ChannelSectionRecord, error)
+	QuerySectionsPage(ctx context.Context, params store.QueryChannelSectionsParams) (store.QueryChannelSectionsResult, error)
 	UpdateSection(ctx context.Context, sectionID string, patch store.ChannelSectionUpdate) (*store.ChannelSectionRecord, error)
 	DeleteSection(ctx context.Context, sectionID string) (int64, error)
 	ReorderSections(ctx context.Context, ids []string) ([]*store.ChannelSectionRecord, error)
@@ -20,6 +21,7 @@ type ChannelOpsRepository interface {
 	AttachMessageFile(ctx context.Context, channelID string, input store.AttachChannelMessageFileInput) (*store.ChannelMessageFileRecord, error)
 	DetachMessageFile(ctx context.Context, channelID, messageID, fileID string) (int64, error)
 	QueryMessageFiles(ctx context.Context, channelID, messageID string) ([]*store.ChannelMessageFileRecord, error)
+	QueryMessageFilesPage(ctx context.Context, channelID, messageID string, current, pageSize int) (store.QueryChannelMessageFilesResult, error)
 
 	CreateMemberGrant(ctx context.Context, input store.CreateChannelMemberGrantInput) (*store.ChannelMemberGrantRecord, error)
 	FindMemberGrant(ctx context.Context, channelID, grantID string) (*store.ChannelMemberGrantRecord, error)

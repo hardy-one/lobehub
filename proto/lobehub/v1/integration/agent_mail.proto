@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+package lobehub.v1.integration;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/integration;integrationv1";
+
+// AgentMailService exposes public.agent_mails, the mail an agent's mail
+// account received or sent. Reads are scoped by the caller's personal/workspace
+// scope plus the owning agent's visibility; writes require a non-viewer
+// workspace member, while read receipts are treated as a read-side action.
+//
+// The frozen schema stores one row per provider message with an idempotent
+// (account_id, provider_message_id) key. It has no starred, archived or read
+// flag columns: read state is represented by `accessed_at` (touched by
+// MarkAgentMailRead) and removal is a hard delete. Star/archive are therefore
+// not exposed rather than inventing columns outside the schema.
+service AgentMailService {
+  // Records one provider message idempotently by (account_id, provider_message_id).
+  rpc RecordAgentMail(RecordAgentMailRequest) returns (RecordAgentMailResponse);
+
+  // Returns one visible mail row by id.
+  rpc GetAgentMail(GetAgentMailRequest) returns (GetAgentMailResponse);
+
+  // Lists visible mail rows newest-first with keyset pagination and filters.
+  rpc ListAgentMails(ListAgentMailsRequest) returns (ListAgentMailsResponse);
+
+  // Lists one account's thread oldest-first (baseline AgentMailModel.listThread).
+  rpc ListAgentMailThread(ListAgentMailThreadRequest) returns (ListAgentMailThreadResponse);
+
+  // Lists visible mail-capable agent_accounts with derived mail counts.
+  rpc ListAgentMailboxes(ListAgentMailboxesRequest) returns (ListAgentMailboxesResponse);
+
+  // Touches accessed_at for one visible mail row as its read receipt.
+  rpc MarkAgentMailRead(MarkAgentMailReadRequest) returns (MarkAgentMailReadResponse);
+
+  // Hard-deletes one visible mail row.
+  rpc DeleteAgentMail(DeleteAgentMailRequest) returns (DeleteAgentMailResponse);
+}
+
+// AgentMailAddress is one mail header address as stored in jsonb arrays.
+message AgentMailAddress {
+  string address = 1;
+  optional string name = 2;
+}
+
+// AgentMailAttachment is a provider-held attachment descriptor. The bytes stay
+// with the mail provider and are fetched by provider_message_id + index.
+message AgentMailAttachment {
+  optional string content_type = 1;
+  optional string filename = 2;
+  int32 index = 3;
+  optional int64 size = 4;
+}
+
+// AgentMail is the projection of one agent_mails row.
+message AgentMail {
+  string id = 1;
+  string agent_id = 2;
+  string user_id = 3;
+  optional string workspace_id = 4;
+  string account_id = 5;
+  optional string signal_id = 6;
+  // inbound or outbound.
+  string direction = 7;
+  string provider = 8;
+  string provider_message_id = 9;
+  optional string message_id = 10;
+  optional string in_reply_to = 11;
+  repeated string references = 12;
+  optional string thread_key = 13;
+  string from_address = 14;
+  optional string from_name = 15;
+  repeated AgentMailAddress to = 16;
+  repeated AgentMailAddress cc = 17;
+  repeated AgentMailAddress reply_to = 18;
+  optional string subject = 19;
+  string text = 20;
+  repeated AgentMailAttachment attachments = 21;
+  repeated string codes = 22;
+  google.protobuf.Timestamp delivered_at = 23;
+  google.protobuf.Timestamp accessed_at = 24;
+  google.protobuf.Timestamp created_at = 25;
+  google.protobuf.Timestamp updated_at = 26;
+}
+
+// AgentMailCursor is the keyset cursor for newest-first paging: only rows
+// strictly older than this (delivered_at, id) pair are returned.
+message AgentMailCursor {
+  string id = 1;
+  google.protobuf.Timestamp delivered_at = 2;
+}
+
+// AgentMailbox projects a visible mail-capable agent_accounts row with counts
+// derived from its agent_mails rows.
+message AgentMailbox {
+  string id = 1;
+  string agent_id = 2;
+  string provider = 3;
+  string identifier = 4;
+  optional string display_name = 5;
+  string status = 6;
+  int64 message_count = 7;
+  int64 thread_count = 8;
+  google.protobuf.Timestamp last_delivered_at = 9;
+}
+
+message RecordAgentMailRequest {
+  string agent_id = 1;
+  string account_id = 2;
+  optional string signal_id = 3;
+  string direction = 4;
+  string provider = 5;
+  string provider_message_id = 6;
+  optional string message_id = 7;
+  optional string in_reply_to = 8;
+  repeated string references = 9;
+  optional string thread_key = 10;
+  string from_address = 11;
+  optional string from_name = 12;
+  repeated AgentMailAddress to = 13;
+  repeated AgentMailAddress cc = 14;
+  repeated AgentMailAddress reply_to = 15;
+  optional string subject = 16;
+  string text = 17;
+  repeated AgentMailAttachment attachments = 18;
+  repeated string codes = 19;
+  google.protobuf.Timestamp delivered_at = 20;
+}
+
+message RecordAgentMailResponse {
+  AgentMail mail = 1;
+  // False when this provider message was already recorded.
+  bool created = 2;
+}
+
+message GetAgentMailRequest {
+  string id = 1;
+}
+
+message GetAgentMailResponse {
+  AgentMail mail = 1;
+}
+
+message ListAgentMailsRequest {
+  optional string agent_id = 1;
+  optional string account_id = 2;
+  optional string direction = 3;
+  optional string provider = 4;
+  optional string thread_key = 5;
+  AgentMailCursor before = 6;
+  // Defaults to 20; must be between 1 and 100.
+  optional int32 limit = 7;
+  google.protobuf.Timestamp delivered_after = 8;
+  google.protobuf.Timestamp delivered_before = 9;
+  optional string from_contains = 10;
+  optional string subject_contains = 11;
+  optional string query_contains = 12;
+}
+
+message ListAgentMailsResponse {
+  repeated AgentMail items = 1;
+  AgentMailCursor next_cursor = 2;
+}
+
+message ListAgentMailThreadRequest {
+  string account_id = 1;
+  string thread_key = 2;
+}
+
+message ListAgentMailThreadResponse {
+  repeated AgentMail messages = 1;
+}
+
+message ListAgentMailboxesRequest {
+  optional string agent_id = 1;
+}
+
+message ListAgentMailboxesResponse {
+  repeated AgentMailbox mailboxes = 1;
+}
+
+message MarkAgentMailReadRequest {
+  string id = 1;
+}
+
+message MarkAgentMailReadResponse {
+  AgentMail mail = 1;
+}
+
+message DeleteAgentMailRequest {
+  string id = 1;
+}
+
+message DeleteAgentMailResponse {
+  bool deleted = 1;
+}

@@ -22,6 +22,8 @@ func resetDatabase(t *testing.T) {
 		agent_skill_versions,
 		agent_skills,
 		user_installed_plugins,
+		agent_mails,
+		signals,
 		agent_inbox_messages,
 		messenger_account_links,
 		messenger_installations,
@@ -75,7 +77,15 @@ func insertAgent(t *testing.T, id, userID string, workspaceID *string, visibilit
 	execSQL(t, `INSERT INTO agents (id, user_id, workspace_id, visibility) VALUES ($1, $2, $3, $4)`,
 		id, userID, workspaceID, visibility)
 }
-
+func insertSignal(
+	t *testing.T, id, userID string, workspaceID, agentID, accountID *string,
+) {
+	t.Helper()
+	execSQL(t, `INSERT INTO signals (
+			id, user_id, workspace_id, source, type, external_id, agent_id, account_id
+		) VALUES ($1::uuid, $2, $3, 'agent-mail', 'mail', $4, $5, $6::uuid)`,
+		id, userID, workspaceID, id+"-ext", agentID, accountID)
+}
 func insertAgentAccount(t *testing.T, id, agentID, userID string, workspaceID *string) {
 	t.Helper()
 	execSQL(t, `INSERT INTO agent_accounts (

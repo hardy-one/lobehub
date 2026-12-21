@@ -223,6 +223,254 @@ pub struct CountUnreadInboxMessagesResponse {
     #[prost(int32, tag="1")]
     pub unread_count: i32,
 }
+/// AgentMailAddress is one mail header address as stored in jsonb arrays.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentMailAddress {
+    #[prost(string, tag="1")]
+    pub address: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// AgentMailAttachment is a provider-held attachment descriptor. The bytes stay
+/// with the mail provider and are fetched by provider_message_id + index.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentMailAttachment {
+    #[prost(string, optional, tag="1")]
+    pub content_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub filename: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="3")]
+    pub index: i32,
+    #[prost(int64, optional, tag="4")]
+    pub size: ::core::option::Option<i64>,
+}
+/// AgentMail is the projection of one agent_mails row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AgentMail {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="6")]
+    pub signal_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// inbound or outbound.
+    #[prost(string, tag="7")]
+    pub direction: ::prost::alloc::string::String,
+    #[prost(string, tag="8")]
+    pub provider: ::prost::alloc::string::String,
+    #[prost(string, tag="9")]
+    pub provider_message_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="10")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub in_reply_to: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="12")]
+    pub references: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub thread_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="14")]
+    pub from_address: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="15")]
+    pub from_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag="16")]
+    pub to: ::prost::alloc::vec::Vec<AgentMailAddress>,
+    #[prost(message, repeated, tag="17")]
+    pub cc: ::prost::alloc::vec::Vec<AgentMailAddress>,
+    #[prost(message, repeated, tag="18")]
+    pub reply_to: ::prost::alloc::vec::Vec<AgentMailAddress>,
+    #[prost(string, optional, tag="19")]
+    pub subject: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="20")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="21")]
+    pub attachments: ::prost::alloc::vec::Vec<AgentMailAttachment>,
+    #[prost(string, repeated, tag="22")]
+    pub codes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="23")]
+    pub delivered_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="24")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="25")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="26")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// AgentMailCursor is the keyset cursor for newest-first paging: only rows
+/// strictly older than this (delivered_at, id) pair are returned.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentMailCursor {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub delivered_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// AgentMailbox projects a visible mail-capable agent_accounts row with counts
+/// derived from its agent_mails rows.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentMailbox {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub provider: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub identifier: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub display_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(int64, tag="7")]
+    pub message_count: i64,
+    #[prost(int64, tag="8")]
+    pub thread_count: i64,
+    #[prost(message, optional, tag="9")]
+    pub last_delivered_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RecordAgentMailRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub signal_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub direction: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub provider: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub provider_message_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="7")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub in_reply_to: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="9")]
+    pub references: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="10")]
+    pub thread_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="11")]
+    pub from_address: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="12")]
+    pub from_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag="13")]
+    pub to: ::prost::alloc::vec::Vec<AgentMailAddress>,
+    #[prost(message, repeated, tag="14")]
+    pub cc: ::prost::alloc::vec::Vec<AgentMailAddress>,
+    #[prost(message, repeated, tag="15")]
+    pub reply_to: ::prost::alloc::vec::Vec<AgentMailAddress>,
+    #[prost(string, optional, tag="16")]
+    pub subject: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="17")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="18")]
+    pub attachments: ::prost::alloc::vec::Vec<AgentMailAttachment>,
+    #[prost(string, repeated, tag="19")]
+    pub codes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="20")]
+    pub delivered_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RecordAgentMailResponse {
+    #[prost(message, optional, tag="1")]
+    pub mail: ::core::option::Option<AgentMail>,
+    /// False when this provider message was already recorded.
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentMailRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAgentMailResponse {
+    #[prost(message, optional, tag="1")]
+    pub mail: ::core::option::Option<AgentMail>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentMailsRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub account_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub direction: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub provider: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub thread_key: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub before: ::core::option::Option<AgentMailCursor>,
+    /// Defaults to 20; must be between 1 and 100.
+    #[prost(int32, optional, tag="7")]
+    pub limit: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="8")]
+    pub delivered_after: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub delivered_before: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(string, optional, tag="10")]
+    pub from_contains: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="11")]
+    pub subject_contains: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="12")]
+    pub query_contains: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentMailsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<AgentMail>,
+    #[prost(message, optional, tag="2")]
+    pub next_cursor: ::core::option::Option<AgentMailCursor>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentMailThreadRequest {
+    #[prost(string, tag="1")]
+    pub account_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub thread_key: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentMailThreadResponse {
+    #[prost(message, repeated, tag="1")]
+    pub messages: ::prost::alloc::vec::Vec<AgentMail>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAgentMailboxesRequest {
+    #[prost(string, optional, tag="1")]
+    pub agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAgentMailboxesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub mailboxes: ::prost::alloc::vec::Vec<AgentMailbox>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkAgentMailReadRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MarkAgentMailReadResponse {
+    #[prost(message, optional, tag="1")]
+    pub mail: ::core::option::Option<AgentMail>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentMailRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteAgentMailResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+}
 /// AgentBotProvider is the safe projection of one agent_bot_providers row.
 /// Stored credentials are reported only through has_credentials.
 #[derive(Clone, PartialEq, ::prost::Message)]

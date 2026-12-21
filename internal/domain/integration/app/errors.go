@@ -175,6 +175,8 @@ func mapStoreError(operation string, err error) error {
 		return conflict("messenger application id is already claimed")
 	case errors.Is(err, store.ErrInboxSourceConflict):
 		return conflict("inbox source already delivered")
+	case errors.Is(err, store.ErrAgentMailConflict):
+		return conflict("agent mail provider message already recorded")
 	case errors.Is(err, store.ErrPluginConflict):
 		return conflict("installed plugin already exists")
 	case errors.Is(err, store.ErrSkillIDConflict):

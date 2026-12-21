@@ -77,6 +77,9 @@ var (
 	ErrLinkApplicationConflict = errors.New("integration/store: messenger application id already claimed")
 	// ErrInboxSourceConflict matches agent_inbox_messages_source_unique.
 	ErrInboxSourceConflict = errors.New("integration/store: inbox source already delivered")
+	// ErrAgentMailConflict matches agent_mails_account_provider_message_unique
+	// or an existing provider message that falls outside the caller scope.
+	ErrAgentMailConflict = errors.New("integration/store: agent mail provider message already recorded")
 	// ErrPluginConflict matches user_installed_plugins_user_id_identifier_pk.
 	ErrPluginConflict = errors.New("integration/store: installed plugin already exists")
 	// ErrSkillIDConflict matches agent_skills_pkey.
@@ -235,6 +238,8 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrLinkApplicationConflict)
 	case "agent_inbox_messages_source_unique":
 		sentinels = append(sentinels, ErrInboxSourceConflict)
+	case "agent_mails_account_provider_message_unique":
+		sentinels = append(sentinels, ErrAgentMailConflict)
 	case "user_installed_plugins_user_id_identifier_pk":
 		sentinels = append(sentinels, ErrPluginConflict)
 	case "agent_skills_pkey":

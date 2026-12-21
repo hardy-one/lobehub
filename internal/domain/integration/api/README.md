@@ -15,6 +15,7 @@
 | `MessengerInstallationHandler` | `NewMessengerInstallationHandler(db, opts...)` | `integrationv1connect.MessengerInstallationServiceHandler`（5 unary RPC） |
 | `MessengerAccountLinkHandler` | `NewMessengerAccountLinkHandler(db, opts...)` | `integrationv1connect.MessengerAccountLinkServiceHandler`（5 unary RPC） |
 | `AgentInboxHandler` | `NewAgentInboxHandler(db, opts...)` | `integrationv1connect.AgentInboxServiceHandler`（8 unary RPC） |
+| `AgentMailHandler` | `NewAgentMailHandler(db, opts...)` | `integrationv1connect.AgentMailServiceHandler`（7 unary RPC） |
 | `PluginHandler` | `NewPluginHandler(db, opts...)` | `integrationv1connect.PluginServiceHandler`（6 unary RPC） |
 | `SkillHandler` | `NewSkillHandler(db, opts...)` | `integrationv1connect.SkillServiceHandler`（11 unary RPC） |
 
@@ -92,6 +93,12 @@ Handler option：
   keyset 游标；`ListInboxMessages` 默认 limit 20、最大 100，超出返回
   `InvalidArgument`；`UpdateInboxMessage` 使用三态 patch，清空 `topic_id` /
   `read_at` 传空 wrapper。
+- AgentMail：`AgentMailCursor{id, delivered_at}` 是 `(delivered_at, id)` 降序游标；
+  `ListAgentMails` 默认 limit 20、最大 100，超出或 cursor 缺字段返回 `InvalidArgument`；
+  `AgentMailAddress`/`AgentMailAttachment` 双向映射保持 jsonb 的 camelCase 存储键；
+  `AgentMailbox` 只输出 agent_accounts 元数据与派生计数，不含加密账号字段；
+  `MarkAgentMailRead` 只推进 `accessed_at`/`updated_at`，`DeleteAgentMail` 返回幂等
+  `deleted=false`；starred/archived 无 schema 字段，不暴露 RPC。
 - 三态 patch：`NullableString` / `NullableBool` / `NullableStruct` /
   `NullableValue` 缺省表示不修改，存在但无值表示清空（对 NOT NULL 列如
   connector name/visibility/status、webhook status 返回 `InvalidArgument`）。
@@ -157,6 +164,12 @@ Handler option：
     隔离、唯一键冲突、已撤销不可轮换、凭证密文；
   - account link upsert/get/list/set active agent/unlink，三种唯一冲突、
     workspace/agent 权限、viewer 写拒绝、清空 active agent 与凭据不泄露。
+- `agent_mail_handler_test.go`
+  - 7 个 RPC 的 missing actor / anonymous / nil DB 统一错误码；
+    personal record 幂等（created↔重复返回已有行）、全字段 proto 映射、get/list
+    keyset 分页与全部过滤、thread/mailbox、非法 limit/cursor/direction/缺失
+    deliveredAt、MarkRead 推进 accessed_at、删除幂等；跨用户隔离；workspace
+    public/private 可见性、viewer 可读/可 MarkRead 但写拒绝。
 - `agent_inbox_handler_test.go`
   - 幂等投递、跨用户与跨作用域 source 冲突、keyset 分页、全部过滤条件、
     update/topic 校验、mark read/count unread、删除幂等；workspace 公共/私有
@@ -198,3 +211,7 @@ Handler option：
   插件安装执行/Composio OAuth/connector 迁移镜像清理。
 - `SkillService` 不含用户技能库（`documents`/`files`）、ZIP/资源文件读写、GitHub/Market
   导入、脚本执行、同一 operation 原地修订版本与 agent `edit` 细粒度权限矩阵。
+
+- `AgentMailHandler` 未提供 starred/archived/read 标志 RPC（冻结 schema 无字段），
+  未实现真实 SMTP/IMAP/Gmail/Outlook 收发、OAuth、附件字节存储、病毒扫描、同步
+  worker 与 edge/cmd 装配。

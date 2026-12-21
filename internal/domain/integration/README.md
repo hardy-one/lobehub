@@ -1,6 +1,6 @@
-# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope（L3 integration 域 A/B/C/D）
+# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail（L3 integration 域 A/B/C/D/F）
 
-本目录交付 native integration 限界上下文的四批基础能力：
+本目录交付 native integration 限界上下文的五批基础能力：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -12,9 +12,19 @@
   令牌更新/撤销/过期与账户重命名）、`ConnectorToolService`（`user_connector_tools` 工具元数据
   同步/查询/权限）、`ConnectorScopeService`（私有绑定计数、base identifier claim、运行期
   connector/tool-set 解析、configurable connectors 与 metadata guard）。
+- 第五批（域 F）：`AgentMailService`（`agent_mails` 的幂等记录、查询/分页过滤、thread、
+  mailbox 计数、accessed_at 已读回执与硬删；依赖 `agent_accounts` / `signals` 作用域校验）。
 
 ## 基线与范围
 
+- 域 F worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-agentmail-f`，
+  分支 `refactor/native-layer3-integration-agentmail-f`，从主线 `refactor/native-backend`
+  基线 SHA `3ee1fea7016cea7c231fcff6da820e811d728eed` 创建；未 push。交付报告见
+  `AGENT_MAIL_F_DELIVERY.md`。
+- 域 F 对照：`packages/database/src/models/agentMail.ts`、
+  `packages/database/src/schemas/agentMail.ts`、`packages/types/src/agentMail.ts`、
+  `apps/server/src/services/agentIdentity/**` 与 `db/schema.sql` 的 `public.agent_mails`
+  （及其唯一索引 `agent_mails_account_provider_message_unique`）。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -64,15 +74,17 @@
     `public.user_connector_tools`（工具元数据/权限）、`public.users`（授权者展示）、
     `public.agents` / `public.topics` / `public.topic_shares` / `public.chat_groups`
     （agent/topic 运行期作用域）。
+  - 域 F 表：`public.agent_mails`，并校验/关联 `public.agent_accounts`、`public.signals`、
+    `public.agents`、`public.workspace_members`、`public.users`、`public.workspaces`。
 
 ## 目录结构
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避。 |
-| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`MembershipStore`；作用域谓词与错误分类。 |
-| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
-| `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避；域 F 的 agent mail 必填字段、方向枚举、分页上限与 thread 选择器校验。 |
+| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`AgentMailStore`、`MembershipStore`；作用域谓词与错误分类。 |
+| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
+| `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
@@ -128,6 +140,11 @@
     `ListConnectorBaseHolders`、`MoveConnectorToBase`、`ChangeConnectorVisibility`、
     `ResolveConnectors`、`ResolveConnectorToolSets`、`ListConfigurableConnectors`、
     `UpdateConnectorMetadataIfContains`、`DeleteConnectorIfMetadataContains`）。
+- 域 F（新增独立 proto，不改既有 Agent/Inbox/Messenger RPC）：
+  - `agent_mail.proto`：`AgentMailService` 7 个 RPC（`RecordAgentMail`、
+    `GetAgentMail`、`ListAgentMails`、`ListAgentMailThread`、`ListAgentMailboxes`、
+    `MarkAgentMailRead`、`DeleteAgentMail`）。proto 注释明确冻结 schema 无 starred/
+    archived/read 列：已读以 `accessed_at` 回执表示，星标/归档不暴露以免发明字段。
 - 生成物：`gen/go`、`gen/ts`、`gen/rust` 一并提交；`make gen-check` 验证不漂移。
 
 ## 作用域与访问规则
@@ -256,6 +273,21 @@
     `pinned` 必须提供正数版本且该版本存在（否则 `InvalidArgument` / `NotFound`）；
     `latest` 忽略 pinned version。跨作用域已有绑定冲突映射 `AlreadyExists` 且不泄露
     持有者；`List/Unbind` 要求 agent 在调用者作用域可用。
+- **AgentMail**：作用域为 personal `(user_id, workspace_id IS NULL)` 或 workspace +
+  agent 可用性（workspace 不按单 user_id 隐藏公开 agent 的邮件）。`RecordAgentMail`
+  按 `(account_id, provider_message_id)` 幂等，重复返回已有行与 `created=false`；跨作用域
+  键冲突返回 `AlreadyExists` 且不泄露行。写入要求非 viewer，viewer 可读/列表/thread/
+  mailbox/`MarkAgentMailRead`；`DeleteAgentMail` 与 `RecordAgentMail` 拒绝 viewer。
+  `RecordAgentMail` 校验 `agent_accounts` 属于同一 agent 与个人/workspace 作用域，
+  可选 `signal_id` 必须同作用域且（若填了 agent/account）与邮件一致，`from_address`
+  按基线 trim + lowercase；`to`/`cc`/`reply_to`/`attachments` jsonb 保持基线
+  `camelCase` 键。`ListAgentMails` 支持 `(delivered_at, id)` keyset 游标（默认 20、
+  1..100）、agent/account/direction/provider/thread、时间窗、from/subject/query 过滤；
+  `ListAgentMailThread` 旧到新；`ListAgentMailboxes` 由 `agent_accounts(kind='mail')`
+  LEFT JOIN 派生 message/thread 计数，不读取加密账号字段；`MarkAgentMailRead` 使用
+  服务时钟 touch `accessed_at`/`updated_at`。删除硬删并依赖 schema 级联：删
+  `agent_accounts`/`agents`/`users`/`workspaces` 级联邮件，删 `signals` 把
+  `signal_id` 置 NULL。
 - **AgentInbox**：作用域为 personal `(user_id, workspace_id IS NULL)` 或
   workspace + agent 可用性；workspace 行不按单个 user_id 隐藏公开 agent 的
   inbox。`DeliverInboxMessage` 按 `(source_type, source_id)` 幂等，重复投递返回
@@ -343,4 +375,12 @@ make gen-check
   delivery 目标校验与 MCP Events 握手。
 - 不检查 device 的 fixed-agent binding（`agents.agency_config`）阻断删除/降级
   private；webhook 未实现 create limit / wake 配额 / state merge 等运行期规则。
+- `AgentMail` 不提供 starred / archived / read 标志：冻结 schema 的 `agent_mails`
+  没有这些列，只有 `accessed_at`；因此 `MarkAgentMailRead` 只作为读回执 touch
+  `accessed_at`，不新增字段或旁路表。也不实现真实 SMTP/IMAP/Gmail/Outlook 收发、
+  OAuth、邮件正文/附件对象存储（仅保留 provider 附件描述符）、病毒扫描、定时同步
+  worker、通知推送、wake/secret relay 查询（`findTextFromOtherSender`/
+  `findSecretRepeatedFromOtherSender`/`codes` 提取）、`hasSentInThreadTo` 与
+  `AgentInbox` mail join；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
+  `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。

@@ -11,10 +11,15 @@ type BuiltinDependencies struct {
 	Message       MessagePort
 	Task          TaskPort
 	Goal          GoalPort
+	// UI enables the fourth Tier 1 batch (UI/artifact protocol tools). It is
+	// optional so the first-batch contract stays intact; when non-nil every
+	// port inside it is required.
+	UI *BuiltinUIDependencies
 }
 
-// NewBuiltinTools builds the six first-batch Tier 1 tools. It fails loudly
-// when a required port is missing instead of registering an unusable shell.
+// NewBuiltinTools builds the six first-batch Tier 1 tools, plus the six
+// UI/artifact protocol tools when deps.UI is set. It fails loudly when a
+// required port is missing instead of registering an unusable shell.
 func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if deps.KnowledgeBase == nil {
 		return nil, fmt.Errorf("builtin tools: KnowledgeBasePort is required")
@@ -51,18 +56,26 @@ func NewBuiltinTools(deps BuiltinDependencies) ([]Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []Tool{
+	tools := []Tool{
 		NewCalculatorTool(),
 		knowledgeBaseTool,
 		memoryTool,
 		messageTool,
 		taskTool,
 		goalTool,
-	}, nil
+	}
+	if deps.UI != nil {
+		uiTools, err := NewUIBuiltinTools(*deps.UI)
+		if err != nil {
+			return nil, err
+		}
+		tools = append(tools, uiTools...)
+	}
+	return tools, nil
 }
 
-// NewBuiltinRegistry creates a registry containing the six first-batch Tier 1
-// tools wired to deps.
+// NewBuiltinRegistry creates a registry containing the first-batch Tier 1
+// tools wired to deps, plus the UI/artifact tools when deps.UI is set.
 func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	tools, err := NewBuiltinTools(deps)
 	if err != nil {
@@ -71,8 +84,8 @@ func NewBuiltinRegistry(deps BuiltinDependencies) (*Registry, error) {
 	return NewRegistry(tools...)
 }
 
-// BuiltinIdentifiers lists the canonical identifiers of the six tools in this
-// batch, in sorted order.
+// BuiltinIdentifiers lists the canonical identifiers of the six tools in the
+// first batch. UI/artifact tools are listed by UIBuiltinIdentifiers.
 func BuiltinIdentifiers() []string {
 	return []string{
 		GoalIdentifier,

@@ -27,6 +27,12 @@
   `builtin-goal`（alias `lobe-goal`）六个进程内 Go 工具；执行器只依赖本包定义并注入的
   领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。详见 `tools/README.md` 与
   `BUILTIN_TOOLS_L_DELIVERY.md`。
+- 第七批（UI / 产物协议 Tier 1 工具，LOBE-803）：在既有 `tools` 包新增
+  `lobe-a2ui`、`builtin-artboard`、`lobe-canvas`、`builtin-dashboard`（alias
+  `lobe-dashboard`）、`lobe-attachments`、`lobe-computer-use` 六个 manifest + 执行器 +
+  端口契约 + 测试，通过 `BuiltinUIDependencies` 可选注入并注册到
+  `NewBuiltinTools` / `NewBuiltinRegistry`；不注册空壳、不伪造执行结果，React
+  Inspector/Render 留在 SPA。详见 `tools/README.md` 与 `BUILTIN_TOOLS_UI_DELIVERY.md`。
 
 ## 基线与范围
 
@@ -43,6 +49,12 @@
   基线 SHA `b1258adbb883ad7c4c02cef0f00a926326dab012` 创建；未 push。交付报告见
   `BUILTIN_TOOLS_L_DELIVERY.md`。对照
   `packages/builtin-tool-{calculator,knowledge-base,memory,message,task,goal}`。
+- UI 工具交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-tools-ui-p`，
+  分支 `refactor/native-layer3-integration-tools-ui-p`，从主线 `refactor/native-backend`
+  基线 SHA `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
+  `BUILTIN_TOOLS_UI_DELIVERY.md`。对照
+  `packages/builtin-tool-{a2ui,artboard,canvas,dashboard,attachments,auv}` 及
+  `packages/prompts/src/textWindow`。
 - 本次交付 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-messenger-b`，
   分支 `refactor/native-layer3-integration-messenger-b`，从主线
   `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
@@ -105,7 +117,7 @@
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
-| `tools/` | spec §6.5 `ToolRegistry` 与首批 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports、6 个工具的 manifest 与执行器（calculator / knowledge-base / memory / message / task / goal）。 |
+| `tools/` | spec §6.5 `ToolRegistry` 与 Tier 1 工具：manifest/schema/权限/intervention/错误分类、领域 ports；首批 6 个（calculator / knowledge-base / memory / message / task / goal）+ 第四批 6 个 UI/产物协议工具（a2ui / artboard / canvas / dashboard / attachments / auv）。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_integration_*`，退出时删除并检查残留。 |
 
 ## Proto / RPC
@@ -411,7 +423,10 @@ MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与
   `AgentInbox` mail join；未暴露原始邮件 header/凭据，仅输出 schema 列中的 RFC
   `message_id`/`in_reply_to`/`references`。未接 edge/cmd 装配。
 - 不修改既有 Node 源码、`packages/**` 或数据库迁移；未接 edge/cmd 装配。
-- `tools/` 只交付 registry 与六个 Tier 1 工具的 port-based 执行器/manifest；不提供真实
-  领域服务/PG 端口适配器，未接 `cmd/lobe-core` 装配，也未新增 proto/ConnectRPC 服务。
-  其余 builtin-tool 包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）
-  留待后续批次；详见 `tools/README.md`。
+- `tools/` 只交付 registry 与 12 个 Tier 1 工具的 port-based 执行器/manifest（首批 6 个 +
+  UI/产物协议 6 个）；不提供真实领域服务/PG 端口适配器，未接 `cmd/lobe-core` 装配，也未
+  新增 proto/ConnectRPC 服务。UI 工具的前端渲染/Inspector、A2UI processor、Canvas
+  guide/校验、Artboard 工作流与 Dashboard sandbox runner / 动态 dry-run 审批、AUV
+  device gateway 均延后到装配批次，本批以端口契约 + fake 测试交付；其余 builtin-tool
+  包（含 message 的 bot/messenger 管理、task 的 run/schedule/verify 等）留待后续批次；
+  详见 `tools/README.md`。

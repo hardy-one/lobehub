@@ -579,3 +579,62 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   执行/worker/claim 调度、实时推送、文件对象存储/解析、Webhook 回调、审计外部导出、
   AgentRuntime；sections/message files 列表无分页；member/agent grant schema 无 expiry；
   未接入统一跨域 TrashService。
+
+
+## 13. MeetingService ConnectRPC（L3 conversation 域 H，LOBE-788）
+
+### 13.1 文件与挂载
+
+- `proto/lobehub/v1/conversation/meeting.proto` 定义独立 `MeetingService` 33 个 unary RPC 及
+  Meeting/MeetingCreateInput/MeetingSpeaker/MeetingSegment/MeetingMinutes/MeetingDetail/
+  MeetingError/MeetingMinutesPatch/MeetingSegmentDraft 消息与枚举；Go/Rust/TS 生成物随提交，
+  `make gen-check` 零差异。既有 ConversationService/TrashService/ChannelService/
+  ChannelOpsService 契约不变。
+- `meeting_handler.go`：`MeetingHandler` 实现生成的 `MeetingServiceHandler`，
+  `NewMeetingHandler(db)`、`Handler`/`Mount` 挂载 `/lobehub.v1.conversation.MeetingService/*`；
+  每请求从 `kernel.ActorContext` 构造 scoped `store.MeetingStore` 并经
+  `app.MeetingService` 调用。
+- `meeting_mapping.go`：全部枚举双向转换、proto↔store 全字段映射（nullable timestamp/
+  string/Struct JSONB error）、minutes patch 三态（nullable 字段 + list wrapper 保留
+  absent/present-empty 区别）、分页/limit 校验与 timestamp 校验。
+- `meeting_errors.go`：store sentinel 与错误分类 → 固定安全 Connect 码（NotFound /
+  AlreadyExists / PermissionDenied / FailedPrecondition / Aborted / InvalidArgument /
+  Canceled / DeadlineExceeded / Internal），不转发 SQL/cause/绑定值。
+
+| RPC 组 | RPC | 行为 / 说明 |
+| --- | --- | --- |
+| meetings | `CreateMeeting`/`GetMeeting`/`GetMeetingDetail`/`ListMeetings`/`UpdateMeeting`/`DeleteMeeting` | CRUD + detail（speakers/segments/minutes/source 默认 refine 或 realtime）+ 最新优先分页过滤（status/platform/visibility，limit 1..100 offset>=0）；creator-only 更新/删除；跨域 NotFound；非创建者 local_audio_path 脱敏；删除级联子表 |
+| lifecycle | `PauseMeeting`/`ResumeMeeting`/`FinishMeeting`/`AttachMeetingAudio`/`CompleteMeetingRefinement`/`StartMeetingRefine`/`CompleteMeetingRefine`/`FailMeetingRefine`/`StartMeetingMinutes`/`CompleteMeetingMinutes`/`FailMeetingMinutes` | 状态机同 store；非法迁移 FailedPrecondition；attach 恰一位置且音频文件可见/类型校验；completeRefine 带 draft 列表与 next_status；completeMinutes 保存 minutes 并 ready |
+| speakers | `CreateMeetingSpeaker`/`GetMeetingSpeaker`/`ListMeetingSpeakers`/`UpdateMeetingSpeaker`/`DeleteMeetingSpeaker` | creator-only 写；readable meeting 读；`(meeting,label)` 冲突 AlreadyExists；display_name 可 set/clear；删除 FK 置空 segment.speaker_id；分页 1..500 |
+| segments | `CreateMeetingSegment`/`AppendMeetingSegments`/`GetMeetingSegment`/`ListMeetingSegments`/`UpdateMeetingSegment`/`DeleteMeetingSegment` | 时间轴/seq/text/source 校验；speaker_id 或 label 二选一且归属同 meeting；append 按 (source,seq) upsert、批内后写覆盖、返回输入顺序；列表 source/speaker 过滤分页 1..1000；更新可清 speaker；跨域 NotFound |
+| minutes | `GetMeetingMinutes`/`ListMeetingMinutes`/`SaveMeetingMinutes`/`UpdateMeetingMinutes`/`DeleteMeetingMinutes` | Save upsert/局部 patch；Update 支持 expected_updated_at 版本 CAS，陈旧 Aborted；文档与 cited segment 越域 NotFound；列表 meeting/document 过滤分页 1..100；删除行保留 meeting |
+
+### 13.2 Actor、作用域与错误码
+
+- 33 个 RPC 先 `resolveActor`：缺失 actor、anonymous、无 UserID 或非法 principal →
+  Unauthenticated `"authentication required"`；nil DB → 通用 Internal `"internal error"`；
+  请求体无 caller user/workspace 字段，伪造 `X-User-Id`/`X-Workspace-Id` 头无效。
+- personal/workspace 边界与 owner/role 守卫同 store：viewer/non-member 写
+  PermissionDenied；非创建者写或跨域读 NotFound；唯一冲突 AlreadyExists；状态/非法迁移
+  FailedPrecondition；minutes 版本陈旧 Aborted；参数/枚举/分页越界/空必填/时间轴
+  InvalidArgument。
+- 分页显式 limit 必须 1..上限（meetings 100、speakers 500、segments 1000、minutes 100），
+  offset>=0；缺省分别 20/100/200/20。
+
+### 13.3 真实 PG 测试与缺口
+
+- `meeting_handler_auth_test.go`：33 RPC 缺失 actor/匿名 → Unauthenticated；nil DB →
+  通用 Internal（全部 RPC 使用合法请求体到达 store）。
+- `meeting_handler_pg_test.go`：真实 PG 驱动个人/workspace 创建/读取/列表过滤分页/更新/
+  删除、scope 隔离与伪造头、viewer/non-member 权限、伪造跨用户更新/删除 NotFound、
+  local_audio_path 脱敏、音频附件校验、完整生命周期（pause/resume/finish/attach/refine
+  替换与失败重试/summarizing/minutes 完成/保存/版本更新/删除）、detail source 切换、
+  minutes 与 meeting 删除级联。
+- `meeting_entities_handler_pg_test.go`：speakers CRUD/冲突/清空/分页/权限；segments 创建
+  校验/自动 speaker/append 幂等与批内覆盖/列表过滤分页/更新清 speaker/越域 speaker/删除
+  speaker FK SET NULL/删除 segment；minutes 校验/文档与 cited segment 越域/Save 局部 patch/
+  清空字段/Update CAS 与 Aborted/列表过滤分页/Delete 幂等。
+- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 MeetingService；无真实音视频采集/
+  转写/AI 纪要生成、外部会议平台集成、实时推送、日历邀请、音频对象存储/URL 与文件清理、
+  restricted knowledge base 守卫；minutes 引用 segment 归属与 document 可见性为原生加固；
+  未接入统一跨域 TrashService。

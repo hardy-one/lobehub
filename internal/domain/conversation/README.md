@@ -235,3 +235,50 @@ make gen-check
   member/agent grant schema 本身不带过期列（过期语义只在 credential grants），
   `once` grant 依 schema check 不允许 `expires_at`；未接入 `cmd/lobe-core`/edge 装配与统一
   跨域 TrashService；详情见 `store/README.md` §11 与 `api/README.md` §12。
+
+## MeetingService 交付（L3 conversation 域 H，LOBE-788）
+
+- 基线 `3ee1fea7016cea7c231fcff6da820e811d728eed`（`refactor/native-backend`）；新增独立
+  `proto/lobehub/v1/conversation/meeting.proto`（不改既有 `conversation.proto` /
+  `channel.proto` / `channel_ops.proto`），定义 `MeetingService` 33 个 unary RPC 及 Meeting /
+  MeetingSpeaker / MeetingSegment / MeetingMinutes / MeetingDetail / MeetingError 消息与枚举；
+  Go/Rust/TS 生成物随提交，`make gen-check` 零差异。既有 ConversationService（65 RPC）、
+  TrashService（6 RPC）、ChannelService（31 RPC）、ChannelOpsService（31 RPC）行为不变。
+- 新增 `core/meeting.go`（Meeting 状态/平台/实时与精炼 provider/语言/可见性/转写源/错误码
+  与阶段/action item 状态枚举，状态迁移规则、preferred segment source、标题/时间轴/转写
+  片段/speaker label/错误 payload/minutes chapters/decisions/action items 校验）；
+  `store/meeting_{records,scope,errors,store,speaker_store,segment_store,minutes_store}.go`
+  实现 `public.meetings`、`public.meeting_speakers`、`public.meeting_segments`、
+  `public.meeting_minutes` 的真实 PG 持久化与 FK 级联；
+  `app/meeting_{ports,service}.go` 提供 `MeetingRepository` 端口与 `MeetingService`；
+  `api/meeting_{handler,mapping,errors}.go` 实现全部 ConnectRPC 适配、请求校验、actor→scoped
+  store 构造与 Connect 错误映射；`api/doc` 测试辅助与真实 PG/鉴权测试随提交。
+- 作用域与权限：actor 仅来自已验证 `kernel.ActorContext`。personal 模式
+  `user_id=caller AND workspace_id IS NULL`；workspace 模式沿用 `buildWorkspaceWhere` 可见性
+  （public 可读、private/owner 仅创建者），并叠加 `workspace_members.deleted_at IS NULL` 的
+  活跃成员围栏；非成员读返回空/NotFound，非成员或 viewer 写返回 PermissionDenied。所有
+  meeting 写入仅创建者可执行（readable + user_id=caller），speaker/segment/minutes 子资源
+  必须经可见/可管理的 meeting 到达；`local_audio_path` 仅创建者可见（其他可读成员读到时
+  脱敏为 nil）。创建/生命周期/语音附件/转写与纪要沿用基线状态机：`recording ⇄ paused →
+  uploading → transcribing → summarizing → ready`，失败态/精炼重跑/纪要重跑按基线守卫；
+  附件音频文件必须位于 caller scope 且为音频类型（audio/* 或 video/webm）。
+- 数据语义：speaker `(meeting_id,label)` 唯一；segment `(meeting_id,source,seq)` 唯一，append
+  按 key upsert（批内后写覆盖、重试不重复）并首次使用 label 自动建 speaker，时间轴
+  `0 <= start_ms <= end_ms <= 24h`，`end_ms >= start_ms`；删除 speaker 由 FK 置空
+  `meeting_segments.speaker_id`；minutes `meeting_id` 唯一，Save/patch 省略字段保留、
+  显式 null 清 NULL、列表 wrapper 替换整表；Save 在 meeting=summarizing 时推进 ready；
+  Update 支持以 `expected_updated_at` 做乐观并发（冲突 Aborted）；chapters/decisions/
+  action_items 引用的 segment id 必须属于同一 meeting；document_id 必须为 caller scope 内
+  可见未软删且非 agentShare 的 documents 行。删除 meeting 由 FK CASCADE 清理 speakers/
+  segments/minutes。
+- 真实 PG 测试（`lobe_native_conversation_store_*` / `..._api_*`，结束 DROP 并查残留，
+  不触碰 `lobechat_test_hl`，`-p 1`）位于
+  `store/meeting_store_test.go`、`store/meeting_speakers_segments_minutes_store_test.go`、
+  `api/meeting_handler_auth_test.go`、`api/meeting_handler_pg_test.go`、
+  `api/meeting_entities_handler_pg_test.go`，以及 `core/meeting_test.go`、
+  `app/meeting_service_test.go`。
+- 差异与缺口：未接真实音视频采集/转写/AI 纪要生成、外部会议平台集成、实时推送、日历邀请、
+  文件对象存储、edge/`cmd/lobe-core` 装配与统一跨域 TrashService；未实现基线 detail 的
+  audio URL/文件元数据拼装与 restricted knowledge base 守卫（仅做 file 可见性与类型校验）；
+  minutes 引用 segment 归属与文档可见性为原生加固（基线未校验）；完整 RPC/错误/测试矩阵见
+  `store/README.md` §12 与 `api/README.md` §13。

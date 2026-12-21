@@ -4231,5 +4231,1144 @@ impl ChannelJobBlockCode {
         }
     }
 }
+/// MeetingError mirrors the meetings.error jsonb object.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingError {
+    #[prost(enumeration="MeetingErrorCode", tag="1")]
+    pub code: i32,
+    #[prost(string, optional, tag="2")]
+    pub message: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="MeetingErrorStage", tag="3")]
+    pub stage: i32,
+}
+/// Meeting mirrors one public.meetings row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Meeting {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(enumeration="MeetingStatus", tag="5")]
+    pub status: i32,
+    #[prost(enumeration="MeetingPlatform", tag="6")]
+    pub platform: i32,
+    #[prost(enumeration="MeetingRealtimeProvider", tag="7")]
+    pub realtime_provider: i32,
+    #[prost(enumeration="MeetingRefineProvider", tag="8")]
+    pub refine_provider: i32,
+    #[prost(enumeration="MeetingLanguage", tag="9")]
+    pub language: i32,
+    #[prost(message, optional, tag="10")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub ended_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(int32, optional, tag="12")]
+    pub duration_ms: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="13")]
+    pub audio_file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="14")]
+    pub local_audio_path: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="MeetingVisibility", tag="15")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="16")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="17")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub error: ::core::option::Option<MeetingError>,
+}
+/// MeetingCreateInput is the writable payload for CreateMeeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingCreateInput {
+    #[prost(string, tag="1")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(enumeration="MeetingPlatform", tag="2")]
+    pub platform: i32,
+    #[prost(enumeration="MeetingRealtimeProvider", tag="3")]
+    pub realtime_provider: i32,
+    #[prost(enumeration="MeetingRefineProvider", tag="4")]
+    pub refine_provider: i32,
+    #[prost(enumeration="MeetingLanguage", optional, tag="5")]
+    pub language: ::core::option::Option<i32>,
+    #[prost(enumeration="MeetingVisibility", optional, tag="6")]
+    pub visibility: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="7")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// MeetingSpeaker mirrors one public.meeting_speakers row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingSpeaker {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub label: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub display_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="7")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// MeetingSegment mirrors one public.meeting_segments row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingSegment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub speaker_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="MeetingSegmentSource", tag="4")]
+    pub source: i32,
+    #[prost(int32, tag="5")]
+    pub seq: i32,
+    #[prost(int32, tag="6")]
+    pub start_ms: i32,
+    #[prost(int32, tag="7")]
+    pub end_ms: i32,
+    #[prost(string, tag="8")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="9")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// MeetingChapter mirrors MeetingChapter in packages/types/src/meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingChapter {
+    #[prost(int32, tag="1")]
+    pub start_ms: i32,
+    #[prost(int32, tag="2")]
+    pub end_ms: i32,
+    #[prost(string, tag="3")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="4")]
+    pub segment_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// MeetingDecision mirrors MeetingDecision in packages/types/src/meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingDecision {
+    #[prost(string, tag="1")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub segment_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// MeetingActionItem mirrors MeetingActionItem in packages/types/src/meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingActionItem {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(enumeration="MeetingActionItemStatus", tag="3")]
+    pub status: i32,
+    #[prost(string, repeated, tag="4")]
+    pub segment_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub assignee_hint: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub due_date: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="7")]
+    pub speaker_label: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub task_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// MeetingMinutes mirrors one public.meeting_minutes row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MeetingMinutes {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub summary: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag="4")]
+    pub chapters: ::prost::alloc::vec::Vec<MeetingChapter>,
+    #[prost(message, repeated, tag="5")]
+    pub decisions: ::prost::alloc::vec::Vec<MeetingDecision>,
+    #[prost(message, repeated, tag="6")]
+    pub action_items: ::prost::alloc::vec::Vec<MeetingActionItem>,
+    #[prost(string, repeated, tag="7")]
+    pub keywords: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub document_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="9")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// MeetingDetail bundles a meeting with its transcript dependencies.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MeetingDetail {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+    #[prost(message, repeated, tag="2")]
+    pub speakers: ::prost::alloc::vec::Vec<MeetingSpeaker>,
+    #[prost(message, repeated, tag="3")]
+    pub segments: ::prost::alloc::vec::Vec<MeetingSegment>,
+    #[prost(message, optional, tag="4")]
+    pub minutes: ::core::option::Option<MeetingMinutes>,
+    #[prost(enumeration="MeetingSegmentSource", tag="5")]
+    pub segment_source: i32,
+}
+/// MeetingChapterList preserves the difference between an absent list field
+/// and a present empty list in a minutes patch.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MeetingChapterList {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingChapter>,
+}
+/// MeetingDecisionList is the list wrapper for MeetingDecision patch fields.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MeetingDecisionList {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingDecision>,
+}
+/// MeetingActionItemList is the list wrapper for MeetingActionItem patch fields.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MeetingActionItemList {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingActionItem>,
+}
+/// MeetingKeywords is the list wrapper for keywords patch fields.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingKeywords {
+    #[prost(string, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// MeetingMinutesPatch is the tri-state patch shared by SaveMeetingMinutes,
+/// CompleteMeetingMinutes and UpdateMeetingMinutes. Absent fields keep their
+/// stored value; present nullable fields carrying no value clear SQL NULL;
+/// present list wrappers replace the whole list.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MeetingMinutesPatch {
+    #[prost(message, optional, tag="1")]
+    pub summary: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="2")]
+    pub chapters: ::core::option::Option<MeetingChapterList>,
+    #[prost(message, optional, tag="3")]
+    pub decisions: ::core::option::Option<MeetingDecisionList>,
+    #[prost(message, optional, tag="4")]
+    pub action_items: ::core::option::Option<MeetingActionItemList>,
+    #[prost(message, optional, tag="5")]
+    pub keywords: ::core::option::Option<MeetingKeywords>,
+    #[prost(message, optional, tag="6")]
+    pub document_id: ::core::option::Option<NullableString>,
+    #[prost(message, optional, tag="7")]
+    pub model: ::core::option::Option<NullableString>,
+}
+/// MeetingSegmentDraft is one segment payload when the source is implied
+/// (CompleteMeetingRefine writes the refine source).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MeetingSegmentDraft {
+    #[prost(int32, tag="1")]
+    pub seq: i32,
+    #[prost(string, optional, tag="2")]
+    pub speaker_label: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub speaker_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="4")]
+    pub start_ms: i32,
+    #[prost(int32, tag="5")]
+    pub end_ms: i32,
+    #[prost(string, tag="6")]
+    pub text: ::prost::alloc::string::String,
+}
+/// CreateMeetingRequest creates one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateMeetingRequest {
+    #[prost(message, optional, tag="1")]
+    pub input: ::core::option::Option<MeetingCreateInput>,
+}
+/// CreateMeetingResponse returns the created meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateMeetingResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// GetMeetingRequest fetches one meeting by id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// GetMeetingResponse returns the readable meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// GetMeetingDetailRequest fetches one meeting with its transcript children.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingDetailRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(enumeration="MeetingSegmentSource", optional, tag="2")]
+    pub source: ::core::option::Option<i32>,
+}
+/// GetMeetingDetailResponse returns the meeting detail bundle.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMeetingDetailResponse {
+    #[prost(message, optional, tag="1")]
+    pub detail: ::core::option::Option<MeetingDetail>,
+}
+/// ListMeetingsRequest lists readable meetings.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMeetingsRequest {
+    #[prost(enumeration="MeetingStatus", optional, tag="1")]
+    pub status: ::core::option::Option<i32>,
+    #[prost(enumeration="MeetingPlatform", optional, tag="2")]
+    pub platform: ::core::option::Option<i32>,
+    #[prost(enumeration="MeetingVisibility", optional, tag="3")]
+    pub visibility: ::core::option::Option<i32>,
+    /// Page size (default 20; present must be 1..100).
+    #[prost(int32, optional, tag="4")]
+    pub limit: ::core::option::Option<i32>,
+    /// Offset (default 0; must be non-negative).
+    #[prost(int32, optional, tag="5")]
+    pub offset: ::core::option::Option<i32>,
+}
+/// ListMeetingsResponse is a paginated meeting list.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMeetingsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Meeting>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// UpdateMeetingRequest patches one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMeetingRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="MeetingVisibility", optional, tag="3")]
+    pub visibility: ::core::option::Option<i32>,
+}
+/// UpdateMeetingResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMeetingResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// DeleteMeetingRequest deletes one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// DeleteMeetingResponse returns the deleted meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+    #[prost(message, optional, tag="2")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// PauseMeetingRequest pauses a recording meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PauseMeetingRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// PauseMeetingResponse returns the paused meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PauseMeetingResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// ResumeMeetingRequest resumes a paused meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResumeMeetingRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// ResumeMeetingResponse returns the resumed meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ResumeMeetingResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// FinishMeetingRequest stops a live meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FinishMeetingRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="2")]
+    pub duration_ms: ::core::option::Option<i32>,
+    #[prost(message, optional, tag="3")]
+    pub ended_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// FinishMeetingResponse returns the finished meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FinishMeetingResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// AttachMeetingAudioRequest records one audio location. Exactly one of
+/// audio_file_id and local_audio_path must be present and non-empty.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AttachMeetingAudioRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub audio_file_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub local_audio_path: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// AttachMeetingAudioResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AttachMeetingAudioResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// CompleteMeetingRefinementRequest advances transcribing to summarizing.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompleteMeetingRefinementRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// CompleteMeetingRefinementResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompleteMeetingRefinementResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// StartMeetingRefineRequest starts a refine pass.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartMeetingRefineRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// StartMeetingRefineResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartMeetingRefineResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// CompleteMeetingRefineRequest replaces the refined transcript.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompleteMeetingRefineRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="2")]
+    pub segments: ::prost::alloc::vec::Vec<MeetingSegmentDraft>,
+    /// Only READY or SUMMARIZING are accepted; absent defaults to READY.
+    #[prost(enumeration="MeetingStatus", optional, tag="3")]
+    pub next_status: ::core::option::Option<i32>,
+}
+/// CompleteMeetingRefineResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompleteMeetingRefineResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// FailMeetingRefineRequest records a refine failure.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FailMeetingRefineRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub error: ::core::option::Option<MeetingError>,
+}
+/// FailMeetingRefineResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FailMeetingRefineResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// StartMeetingMinutesRequest starts a minutes pass.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// StartMeetingMinutesResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartMeetingMinutesResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// CompleteMeetingMinutesRequest saves generated minutes and marks ready.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompleteMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub patch: ::core::option::Option<MeetingMinutesPatch>,
+}
+/// CompleteMeetingMinutesResponse returns the updated meeting and minutes.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompleteMeetingMinutesResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+    #[prost(message, optional, tag="2")]
+    pub minutes: ::core::option::Option<MeetingMinutes>,
+}
+/// FailMeetingMinutesRequest records a minutes failure.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FailMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub error: ::core::option::Option<MeetingError>,
+}
+/// FailMeetingMinutesResponse returns the updated meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FailMeetingMinutesResponse {
+    #[prost(message, optional, tag="1")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// CreateMeetingSpeakerRequest creates one speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateMeetingSpeakerRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub label: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub display_name: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// CreateMeetingSpeakerResponse returns the created speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateMeetingSpeakerResponse {
+    #[prost(message, optional, tag="1")]
+    pub speaker: ::core::option::Option<MeetingSpeaker>,
+}
+/// GetMeetingSpeakerRequest fetches one speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingSpeakerRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub speaker_id: ::prost::alloc::string::String,
+}
+/// GetMeetingSpeakerResponse returns the speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingSpeakerResponse {
+    #[prost(message, optional, tag="1")]
+    pub speaker: ::core::option::Option<MeetingSpeaker>,
+}
+/// ListMeetingSpeakersRequest lists speakers of one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMeetingSpeakersRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    /// Page size (default 100; present must be 1..500).
+    #[prost(int32, optional, tag="2")]
+    pub limit: ::core::option::Option<i32>,
+    /// Offset (default 0; must be non-negative).
+    #[prost(int32, optional, tag="3")]
+    pub offset: ::core::option::Option<i32>,
+}
+/// ListMeetingSpeakersResponse is a paginated speaker list.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMeetingSpeakersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingSpeaker>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// UpdateMeetingSpeakerRequest patches one speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMeetingSpeakerRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub speaker_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub label: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="4")]
+    pub display_name: ::core::option::Option<NullableString>,
+}
+/// UpdateMeetingSpeakerResponse returns the updated speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMeetingSpeakerResponse {
+    #[prost(message, optional, tag="1")]
+    pub speaker: ::core::option::Option<MeetingSpeaker>,
+}
+/// DeleteMeetingSpeakerRequest deletes one speaker.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingSpeakerRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub speaker_id: ::prost::alloc::string::String,
+}
+/// DeleteMeetingSpeakerResponse reports the affected row count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingSpeakerResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// CreateMeetingSegmentRequest creates one transcript segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateMeetingSegmentRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(enumeration="MeetingSegmentSource", tag="2")]
+    pub source: i32,
+    #[prost(int32, tag="3")]
+    pub seq: i32,
+    #[prost(string, optional, tag="4")]
+    pub speaker_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub speaker_label: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="6")]
+    pub start_ms: i32,
+    #[prost(int32, tag="7")]
+    pub end_ms: i32,
+    #[prost(string, tag="8")]
+    pub text: ::prost::alloc::string::String,
+}
+/// CreateMeetingSegmentResponse returns the created segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateMeetingSegmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub segment: ::core::option::Option<MeetingSegment>,
+}
+/// AppendMeetingSegmentInput is one segment in an append batch.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AppendMeetingSegmentInput {
+    #[prost(enumeration="MeetingSegmentSource", tag="1")]
+    pub source: i32,
+    #[prost(int32, tag="2")]
+    pub seq: i32,
+    #[prost(string, optional, tag="3")]
+    pub speaker_label: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub speaker_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="5")]
+    pub start_ms: i32,
+    #[prost(int32, tag="6")]
+    pub end_ms: i32,
+    #[prost(string, tag="7")]
+    pub text: ::prost::alloc::string::String,
+}
+/// AppendMeetingSegmentsRequest appends a batch of transcript segments.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AppendMeetingSegmentsRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="2")]
+    pub segments: ::prost::alloc::vec::Vec<AppendMeetingSegmentInput>,
+}
+/// AppendMeetingSegmentsResponse returns stored segments in input order.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AppendMeetingSegmentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingSegment>,
+}
+/// GetMeetingSegmentRequest fetches one segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingSegmentRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub segment_id: ::prost::alloc::string::String,
+}
+/// GetMeetingSegmentResponse returns the segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingSegmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub segment: ::core::option::Option<MeetingSegment>,
+}
+/// ListMeetingSegmentsRequest lists segments of one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMeetingSegmentsRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(enumeration="MeetingSegmentSource", optional, tag="2")]
+    pub source: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="3")]
+    pub speaker_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Page size (default 200; present must be 1..1000).
+    #[prost(int32, optional, tag="4")]
+    pub limit: ::core::option::Option<i32>,
+    /// Offset (default 0; must be non-negative).
+    #[prost(int32, optional, tag="5")]
+    pub offset: ::core::option::Option<i32>,
+}
+/// ListMeetingSegmentsResponse is a paginated segment list.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMeetingSegmentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingSegment>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// UpdateMeetingSegmentRequest patches one segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMeetingSegmentRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub segment_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub speaker_id: ::core::option::Option<NullableString>,
+    #[prost(int32, optional, tag="4")]
+    pub start_ms: ::core::option::Option<i32>,
+    #[prost(int32, optional, tag="5")]
+    pub end_ms: ::core::option::Option<i32>,
+    #[prost(string, optional, tag="6")]
+    pub text: ::core::option::Option<::prost::alloc::string::String>,
+}
+/// UpdateMeetingSegmentResponse returns the updated segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateMeetingSegmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub segment: ::core::option::Option<MeetingSegment>,
+}
+/// DeleteMeetingSegmentRequest deletes one segment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingSegmentRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub segment_id: ::prost::alloc::string::String,
+}
+/// DeleteMeetingSegmentResponse reports the affected row count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingSegmentResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// GetMeetingMinutesRequest fetches minutes of one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+}
+/// GetMeetingMinutesResponse returns the minutes.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetMeetingMinutesResponse {
+    #[prost(message, optional, tag="1")]
+    pub minutes: ::core::option::Option<MeetingMinutes>,
+}
+/// ListMeetingMinutesRequest lists minutes of readable meetings.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListMeetingMinutesRequest {
+    #[prost(string, optional, tag="1")]
+    pub meeting_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub document_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Page size (default 20; present must be 1..100).
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+    /// Offset (default 0; must be non-negative).
+    #[prost(int32, optional, tag="4")]
+    pub offset: ::core::option::Option<i32>,
+}
+/// ListMeetingMinutesResponse is a paginated minutes list.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListMeetingMinutesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<MeetingMinutes>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+/// SaveMeetingMinutesRequest creates or patches minutes.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SaveMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub patch: ::core::option::Option<MeetingMinutesPatch>,
+}
+/// SaveMeetingMinutesResponse returns stored minutes and the updated meeting.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SaveMeetingMinutesResponse {
+    #[prost(message, optional, tag="1")]
+    pub minutes: ::core::option::Option<MeetingMinutes>,
+    #[prost(message, optional, tag="2")]
+    pub meeting: ::core::option::Option<Meeting>,
+}
+/// UpdateMeetingMinutesRequest updates existing minutes with optional CAS.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub patch: ::core::option::Option<MeetingMinutesPatch>,
+    #[prost(message, optional, tag="3")]
+    pub expected_updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// UpdateMeetingMinutesResponse returns the updated minutes.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateMeetingMinutesResponse {
+    #[prost(message, optional, tag="1")]
+    pub minutes: ::core::option::Option<MeetingMinutes>,
+}
+/// DeleteMeetingMinutesRequest deletes the minutes row of one meeting.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingMinutesRequest {
+    #[prost(string, tag="1")]
+    pub meeting_id: ::prost::alloc::string::String,
+}
+/// DeleteMeetingMinutesResponse reports the affected row count.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteMeetingMinutesResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+/// MeetingStatus mirrors MEETING_STATUSES in packages/types/src/meeting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingStatus {
+    Unspecified = 0,
+    Recording = 1,
+    Paused = 2,
+    Uploading = 3,
+    Transcribing = 4,
+    Summarizing = 5,
+    Ready = 6,
+    Failed = 7,
+}
+impl MeetingStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_STATUS_UNSPECIFIED",
+            Self::Recording => "MEETING_STATUS_RECORDING",
+            Self::Paused => "MEETING_STATUS_PAUSED",
+            Self::Uploading => "MEETING_STATUS_UPLOADING",
+            Self::Transcribing => "MEETING_STATUS_TRANSCRIBING",
+            Self::Summarizing => "MEETING_STATUS_SUMMARIZING",
+            Self::Ready => "MEETING_STATUS_READY",
+            Self::Failed => "MEETING_STATUS_FAILED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_STATUS_RECORDING" => Some(Self::Recording),
+            "MEETING_STATUS_PAUSED" => Some(Self::Paused),
+            "MEETING_STATUS_UPLOADING" => Some(Self::Uploading),
+            "MEETING_STATUS_TRANSCRIBING" => Some(Self::Transcribing),
+            "MEETING_STATUS_SUMMARIZING" => Some(Self::Summarizing),
+            "MEETING_STATUS_READY" => Some(Self::Ready),
+            "MEETING_STATUS_FAILED" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+/// MeetingPlatform mirrors MEETING_PLATFORMS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingPlatform {
+    Unspecified = 0,
+    Web = 1,
+    Desktop = 2,
+}
+impl MeetingPlatform {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_PLATFORM_UNSPECIFIED",
+            Self::Web => "MEETING_PLATFORM_WEB",
+            Self::Desktop => "MEETING_PLATFORM_DESKTOP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_PLATFORM_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_PLATFORM_WEB" => Some(Self::Web),
+            "MEETING_PLATFORM_DESKTOP" => Some(Self::Desktop),
+            _ => None,
+        }
+    }
+}
+/// MeetingRealtimeProvider mirrors MEETING_REALTIME_PROVIDERS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingRealtimeProvider {
+    Unspecified = 0,
+    Cloud = 1,
+    Local = 2,
+    None = 3,
+}
+impl MeetingRealtimeProvider {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_REALTIME_PROVIDER_UNSPECIFIED",
+            Self::Cloud => "MEETING_REALTIME_PROVIDER_CLOUD",
+            Self::Local => "MEETING_REALTIME_PROVIDER_LOCAL",
+            Self::None => "MEETING_REALTIME_PROVIDER_NONE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_REALTIME_PROVIDER_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_REALTIME_PROVIDER_CLOUD" => Some(Self::Cloud),
+            "MEETING_REALTIME_PROVIDER_LOCAL" => Some(Self::Local),
+            "MEETING_REALTIME_PROVIDER_NONE" => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+/// MeetingRefineProvider mirrors MEETING_REFINE_PROVIDERS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingRefineProvider {
+    Unspecified = 0,
+    Cloud = 1,
+    Local = 2,
+}
+impl MeetingRefineProvider {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_REFINE_PROVIDER_UNSPECIFIED",
+            Self::Cloud => "MEETING_REFINE_PROVIDER_CLOUD",
+            Self::Local => "MEETING_REFINE_PROVIDER_LOCAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_REFINE_PROVIDER_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_REFINE_PROVIDER_CLOUD" => Some(Self::Cloud),
+            "MEETING_REFINE_PROVIDER_LOCAL" => Some(Self::Local),
+            _ => None,
+        }
+    }
+}
+/// MeetingLanguage mirrors MEETING_LANGUAGES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingLanguage {
+    Unspecified = 0,
+    Auto = 1,
+    En = 2,
+    Zh = 3,
+}
+impl MeetingLanguage {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_LANGUAGE_UNSPECIFIED",
+            Self::Auto => "MEETING_LANGUAGE_AUTO",
+            Self::En => "MEETING_LANGUAGE_EN",
+            Self::Zh => "MEETING_LANGUAGE_ZH",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_LANGUAGE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_LANGUAGE_AUTO" => Some(Self::Auto),
+            "MEETING_LANGUAGE_EN" => Some(Self::En),
+            "MEETING_LANGUAGE_ZH" => Some(Self::Zh),
+            _ => None,
+        }
+    }
+}
+/// MeetingVisibility mirrors MEETING_VISIBILITIES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl MeetingVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_VISIBILITY_UNSPECIFIED",
+            Self::Private => "MEETING_VISIBILITY_PRIVATE",
+            Self::Public => "MEETING_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "MEETING_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// MeetingSegmentSource mirrors MEETING_SEGMENT_SOURCES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingSegmentSource {
+    Unspecified = 0,
+    Realtime = 1,
+    Refine = 2,
+}
+impl MeetingSegmentSource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_SEGMENT_SOURCE_UNSPECIFIED",
+            Self::Realtime => "MEETING_SEGMENT_SOURCE_REALTIME",
+            Self::Refine => "MEETING_SEGMENT_SOURCE_REFINE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_SEGMENT_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_SEGMENT_SOURCE_REALTIME" => Some(Self::Realtime),
+            "MEETING_SEGMENT_SOURCE_REFINE" => Some(Self::Refine),
+            _ => None,
+        }
+    }
+}
+/// MeetingErrorStage mirrors MEETING_ERROR_STAGES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingErrorStage {
+    Unspecified = 0,
+    Refine = 1,
+    Minutes = 2,
+}
+impl MeetingErrorStage {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_ERROR_STAGE_UNSPECIFIED",
+            Self::Refine => "MEETING_ERROR_STAGE_REFINE",
+            Self::Minutes => "MEETING_ERROR_STAGE_MINUTES",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_ERROR_STAGE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_ERROR_STAGE_REFINE" => Some(Self::Refine),
+            "MEETING_ERROR_STAGE_MINUTES" => Some(Self::Minutes),
+            _ => None,
+        }
+    }
+}
+/// MeetingErrorCode mirrors MEETING_ERROR_CODES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingErrorCode {
+    Unspecified = 0,
+    AudioMissing = 1,
+    AudioUnsupported = 2,
+    ProviderNotConfigured = 3,
+    ProviderUnavailable = 4,
+    QuotaExceeded = 5,
+    SummarizationFailed = 6,
+    TranscriptEmpty = 7,
+    TranscriptionFailed = 8,
+}
+impl MeetingErrorCode {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_ERROR_CODE_UNSPECIFIED",
+            Self::AudioMissing => "MEETING_ERROR_CODE_AUDIO_MISSING",
+            Self::AudioUnsupported => "MEETING_ERROR_CODE_AUDIO_UNSUPPORTED",
+            Self::ProviderNotConfigured => "MEETING_ERROR_CODE_PROVIDER_NOT_CONFIGURED",
+            Self::ProviderUnavailable => "MEETING_ERROR_CODE_PROVIDER_UNAVAILABLE",
+            Self::QuotaExceeded => "MEETING_ERROR_CODE_QUOTA_EXCEEDED",
+            Self::SummarizationFailed => "MEETING_ERROR_CODE_SUMMARIZATION_FAILED",
+            Self::TranscriptEmpty => "MEETING_ERROR_CODE_TRANSCRIPT_EMPTY",
+            Self::TranscriptionFailed => "MEETING_ERROR_CODE_TRANSCRIPTION_FAILED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_ERROR_CODE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_ERROR_CODE_AUDIO_MISSING" => Some(Self::AudioMissing),
+            "MEETING_ERROR_CODE_AUDIO_UNSUPPORTED" => Some(Self::AudioUnsupported),
+            "MEETING_ERROR_CODE_PROVIDER_NOT_CONFIGURED" => Some(Self::ProviderNotConfigured),
+            "MEETING_ERROR_CODE_PROVIDER_UNAVAILABLE" => Some(Self::ProviderUnavailable),
+            "MEETING_ERROR_CODE_QUOTA_EXCEEDED" => Some(Self::QuotaExceeded),
+            "MEETING_ERROR_CODE_SUMMARIZATION_FAILED" => Some(Self::SummarizationFailed),
+            "MEETING_ERROR_CODE_TRANSCRIPT_EMPTY" => Some(Self::TranscriptEmpty),
+            "MEETING_ERROR_CODE_TRANSCRIPTION_FAILED" => Some(Self::TranscriptionFailed),
+            _ => None,
+        }
+    }
+}
+/// MeetingActionItemStatus mirrors MEETING_ACTION_ITEM_STATUSES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum MeetingActionItemStatus {
+    Unspecified = 0,
+    Suggested = 1,
+    Created = 2,
+    Dismissed = 3,
+}
+impl MeetingActionItemStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MEETING_ACTION_ITEM_STATUS_UNSPECIFIED",
+            Self::Suggested => "MEETING_ACTION_ITEM_STATUS_SUGGESTED",
+            Self::Created => "MEETING_ACTION_ITEM_STATUS_CREATED",
+            Self::Dismissed => "MEETING_ACTION_ITEM_STATUS_DISMISSED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MEETING_ACTION_ITEM_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "MEETING_ACTION_ITEM_STATUS_SUGGESTED" => Some(Self::Suggested),
+            "MEETING_ACTION_ITEM_STATUS_CREATED" => Some(Self::Created),
+            "MEETING_ACTION_ITEM_STATUS_DISMISSED" => Some(Self::Dismissed),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.conversation.tonic.rs");
 // @@protoc_insertion_point(module)

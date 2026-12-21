@@ -1,0 +1,795 @@
+syntax = "proto3";
+
+package lobehub.v1.conversation;
+
+import "google/protobuf/timestamp.proto";
+import "lobehub/v1/conversation/conversation.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1";
+
+// MeetingService is the ConnectRPC contract for the conversation bounded
+// context's Meeting surface. It persists public.meetings,
+// public.meeting_speakers, public.meeting_segments and public.meeting_minutes.
+//
+// Actor and workspace scope are derived exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer; request messages never
+// carry a caller user id or workspace id. Reads follow buildWorkspaceWhere plus
+// meeting visibility: personal meetings belong to their creator; workspace
+// meetings are readable by public visibility and by the creator when private.
+// Every write is limited to the meeting creator and, in a workspace, to an
+// active member with at least the member role. Child rows (speakers, segments,
+// minutes) are only reachable through their meeting.
+service MeetingService {
+  // Creates one meeting in caller scope. The meeting starts in `recording`
+  // with status owned by the store.
+  rpc CreateMeeting(CreateMeetingRequest) returns (CreateMeetingResponse);
+
+  // Returns one readable meeting by id. Missing or out-of-scope ids return
+  // NotFound. local_audio_path is redacted for readers other than the creator.
+  rpc GetMeeting(GetMeetingRequest) returns (GetMeetingResponse);
+
+  // Returns one readable meeting with its speakers, one transcript source and
+  // minutes. Without an explicit source the refined transcript is served once
+  // the meeting is summarizing or ready, otherwise the realtime draft.
+  rpc GetMeetingDetail(GetMeetingDetailRequest) returns (GetMeetingDetailResponse);
+
+  // Lists readable meetings newest first with pagination and optional
+  // status/platform/visibility filters.
+  rpc ListMeetings(ListMeetingsRequest) returns (ListMeetingsResponse);
+
+  // Applies a partial update (title/visibility) to one creator-owned meeting.
+  rpc UpdateMeeting(UpdateMeetingRequest) returns (UpdateMeetingResponse);
+
+  // Hard-deletes one creator-owned meeting; speakers, segments and minutes
+  // cascade through foreign keys.
+  rpc DeleteMeeting(DeleteMeetingRequest) returns (DeleteMeetingResponse);
+
+  // `recording` -> `paused`.
+  rpc PauseMeeting(PauseMeetingRequest) returns (PauseMeetingResponse);
+
+  // `paused` -> `recording`.
+  rpc ResumeMeeting(ResumeMeetingRequest) returns (ResumeMeetingResponse);
+
+  // Stops the recorder: `transcribing` when audio is already stored, otherwise
+  // `uploading`.
+  rpc FinishMeeting(FinishMeetingRequest) returns (FinishMeetingResponse);
+
+  // Records where the audio lives. Setting one location clears the other and
+  // an `uploading` meeting moves on to `transcribing`.
+  rpc AttachMeetingAudio(AttachMeetingAudioRequest) returns (AttachMeetingAudioResponse);
+
+  // `transcribing` -> `summarizing` after the refine pass finished.
+  rpc CompleteMeetingRefinement(CompleteMeetingRefinementRequest) returns (CompleteMeetingRefinementResponse);
+
+  // Enters `transcribing` for a refine pass from failed/ready/transcribing and
+  // clears the previous failure.
+  rpc StartMeetingRefine(StartMeetingRefineRequest) returns (StartMeetingRefineResponse);
+
+  // Replaces the whole refined transcript and advances `transcribing` to
+  // `ready` (default) or `summarizing`.
+  rpc CompleteMeetingRefine(CompleteMeetingRefineRequest) returns (CompleteMeetingRefineResponse);
+
+  // Records a refine failure and moves `transcribing` to `failed`.
+  rpc FailMeetingRefine(FailMeetingRefineRequest) returns (FailMeetingRefineResponse);
+
+  // Enters `summarizing` for a minutes pass from ready/summarizing and clears
+  // the previous failure.
+  rpc StartMeetingMinutes(StartMeetingMinutesRequest) returns (StartMeetingMinutesResponse);
+
+  // Saves generated minutes and marks the meeting `ready` in one transaction.
+  rpc CompleteMeetingMinutes(CompleteMeetingMinutesRequest) returns (CompleteMeetingMinutesResponse);
+
+  // Records a minutes failure while keeping the meeting `ready`.
+  rpc FailMeetingMinutes(FailMeetingMinutesRequest) returns (FailMeetingMinutesResponse);
+
+  // Creates one speaker for a creator-owned meeting.
+  rpc CreateMeetingSpeaker(CreateMeetingSpeakerRequest) returns (CreateMeetingSpeakerResponse);
+
+  // Returns one speaker reached through a readable meeting.
+  rpc GetMeetingSpeaker(GetMeetingSpeakerRequest) returns (GetMeetingSpeakerResponse);
+
+  // Lists speakers of a readable meeting ordered by created_at then label.
+  rpc ListMeetingSpeakers(ListMeetingSpeakersRequest) returns (ListMeetingSpeakersResponse);
+
+  // Applies a partial update (label/display_name) to one speaker.
+  rpc UpdateMeetingSpeaker(UpdateMeetingSpeakerRequest) returns (UpdateMeetingSpeakerResponse);
+
+  // Deletes one speaker; segments referencing it have speaker_id cleared.
+  rpc DeleteMeetingSpeaker(DeleteMeetingSpeakerRequest) returns (DeleteMeetingSpeakerResponse);
+
+  // Creates one transcript segment, resolving an optional speaker id or
+  // speaker label inside the same meeting.
+  rpc CreateMeetingSegment(CreateMeetingSegmentRequest) returns (CreateMeetingSegmentResponse);
+
+  // Inserts or replaces transcript segments keyed by (source, seq). Speakers
+  // are created on first use of a label. Returns stored segments in input
+  // order.
+  rpc AppendMeetingSegments(AppendMeetingSegmentsRequest) returns (AppendMeetingSegmentsResponse);
+
+  // Returns one segment reached through a readable meeting.
+  rpc GetMeetingSegment(GetMeetingSegmentRequest) returns (GetMeetingSegmentResponse);
+
+  // Lists segments of a readable meeting ordered by start_ms then seq with
+  // optional source/speaker filters and pagination.
+  rpc ListMeetingSegments(ListMeetingSegmentsRequest) returns (ListMeetingSegmentsResponse);
+
+  // Applies a partial update (speaker/start/end/text) to one segment.
+  rpc UpdateMeetingSegment(UpdateMeetingSegmentRequest) returns (UpdateMeetingSegmentResponse);
+
+  // Deletes one segment.
+  rpc DeleteMeetingSegment(DeleteMeetingSegmentRequest) returns (DeleteMeetingSegmentResponse);
+
+  // Returns the minutes of a readable meeting.
+  rpc GetMeetingMinutes(GetMeetingMinutesRequest) returns (GetMeetingMinutesResponse);
+
+  // Lists minutes of readable meetings newest-updated first with optional
+  // meeting/document filters and pagination.
+  rpc ListMeetingMinutes(ListMeetingMinutesRequest) returns (ListMeetingMinutesResponse);
+
+  // Creates or patches the meeting's minutes; omitted patch fields keep their
+  // stored value. Saving minutes finishes a meeting waiting in summarizing.
+  rpc SaveMeetingMinutes(SaveMeetingMinutesRequest) returns (SaveMeetingMinutesResponse);
+
+  // Updates existing minutes under an optional expected_updated_at version
+  // check; a stale version fails with Aborted.
+  rpc UpdateMeetingMinutes(UpdateMeetingMinutesRequest) returns (UpdateMeetingMinutesResponse);
+
+  // Deletes the meeting's minutes row. The meeting itself is kept.
+  rpc DeleteMeetingMinutes(DeleteMeetingMinutesRequest) returns (DeleteMeetingMinutesResponse);
+}
+
+// MeetingStatus mirrors MEETING_STATUSES in packages/types/src/meeting.
+enum MeetingStatus {
+  MEETING_STATUS_UNSPECIFIED = 0;
+  MEETING_STATUS_RECORDING = 1;
+  MEETING_STATUS_PAUSED = 2;
+  MEETING_STATUS_UPLOADING = 3;
+  MEETING_STATUS_TRANSCRIBING = 4;
+  MEETING_STATUS_SUMMARIZING = 5;
+  MEETING_STATUS_READY = 6;
+  MEETING_STATUS_FAILED = 7;
+}
+
+// MeetingPlatform mirrors MEETING_PLATFORMS.
+enum MeetingPlatform {
+  MEETING_PLATFORM_UNSPECIFIED = 0;
+  MEETING_PLATFORM_WEB = 1;
+  MEETING_PLATFORM_DESKTOP = 2;
+}
+
+// MeetingRealtimeProvider mirrors MEETING_REALTIME_PROVIDERS.
+enum MeetingRealtimeProvider {
+  MEETING_REALTIME_PROVIDER_UNSPECIFIED = 0;
+  MEETING_REALTIME_PROVIDER_CLOUD = 1;
+  MEETING_REALTIME_PROVIDER_LOCAL = 2;
+  MEETING_REALTIME_PROVIDER_NONE = 3;
+}
+
+// MeetingRefineProvider mirrors MEETING_REFINE_PROVIDERS.
+enum MeetingRefineProvider {
+  MEETING_REFINE_PROVIDER_UNSPECIFIED = 0;
+  MEETING_REFINE_PROVIDER_CLOUD = 1;
+  MEETING_REFINE_PROVIDER_LOCAL = 2;
+}
+
+// MeetingLanguage mirrors MEETING_LANGUAGES.
+enum MeetingLanguage {
+  MEETING_LANGUAGE_UNSPECIFIED = 0;
+  MEETING_LANGUAGE_AUTO = 1;
+  MEETING_LANGUAGE_EN = 2;
+  MEETING_LANGUAGE_ZH = 3;
+}
+
+// MeetingVisibility mirrors MEETING_VISIBILITIES.
+enum MeetingVisibility {
+  MEETING_VISIBILITY_UNSPECIFIED = 0;
+  MEETING_VISIBILITY_PRIVATE = 1;
+  MEETING_VISIBILITY_PUBLIC = 2;
+}
+
+// MeetingSegmentSource mirrors MEETING_SEGMENT_SOURCES.
+enum MeetingSegmentSource {
+  MEETING_SEGMENT_SOURCE_UNSPECIFIED = 0;
+  MEETING_SEGMENT_SOURCE_REALTIME = 1;
+  MEETING_SEGMENT_SOURCE_REFINE = 2;
+}
+
+// MeetingErrorStage mirrors MEETING_ERROR_STAGES.
+enum MeetingErrorStage {
+  MEETING_ERROR_STAGE_UNSPECIFIED = 0;
+  MEETING_ERROR_STAGE_REFINE = 1;
+  MEETING_ERROR_STAGE_MINUTES = 2;
+}
+
+// MeetingErrorCode mirrors MEETING_ERROR_CODES.
+enum MeetingErrorCode {
+  MEETING_ERROR_CODE_UNSPECIFIED = 0;
+  MEETING_ERROR_CODE_AUDIO_MISSING = 1;
+  MEETING_ERROR_CODE_AUDIO_UNSUPPORTED = 2;
+  MEETING_ERROR_CODE_PROVIDER_NOT_CONFIGURED = 3;
+  MEETING_ERROR_CODE_PROVIDER_UNAVAILABLE = 4;
+  MEETING_ERROR_CODE_QUOTA_EXCEEDED = 5;
+  MEETING_ERROR_CODE_SUMMARIZATION_FAILED = 6;
+  MEETING_ERROR_CODE_TRANSCRIPT_EMPTY = 7;
+  MEETING_ERROR_CODE_TRANSCRIPTION_FAILED = 8;
+}
+
+// MeetingActionItemStatus mirrors MEETING_ACTION_ITEM_STATUSES.
+enum MeetingActionItemStatus {
+  MEETING_ACTION_ITEM_STATUS_UNSPECIFIED = 0;
+  MEETING_ACTION_ITEM_STATUS_SUGGESTED = 1;
+  MEETING_ACTION_ITEM_STATUS_CREATED = 2;
+  MEETING_ACTION_ITEM_STATUS_DISMISSED = 3;
+}
+
+// MeetingError mirrors the meetings.error jsonb object.
+message MeetingError {
+  MeetingErrorCode code = 1;
+  optional string message = 2;
+  MeetingErrorStage stage = 3;
+}
+
+// Meeting mirrors one public.meetings row.
+message Meeting {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string title = 4;
+  MeetingStatus status = 5;
+  MeetingPlatform platform = 6;
+  MeetingRealtimeProvider realtime_provider = 7;
+  MeetingRefineProvider refine_provider = 8;
+  MeetingLanguage language = 9;
+  google.protobuf.Timestamp started_at = 10;
+  optional google.protobuf.Timestamp ended_at = 11;
+  optional int32 duration_ms = 12;
+  optional string audio_file_id = 13;
+  optional string local_audio_path = 14;
+  MeetingVisibility visibility = 15;
+  google.protobuf.Timestamp accessed_at = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  MeetingError error = 19;
+}
+
+// MeetingCreateInput is the writable payload for CreateMeeting.
+message MeetingCreateInput {
+  string title = 1;
+  MeetingPlatform platform = 2;
+  MeetingRealtimeProvider realtime_provider = 3;
+  MeetingRefineProvider refine_provider = 4;
+  optional MeetingLanguage language = 5;
+  optional MeetingVisibility visibility = 6;
+  optional google.protobuf.Timestamp started_at = 7;
+}
+
+// MeetingSpeaker mirrors one public.meeting_speakers row.
+message MeetingSpeaker {
+  string id = 1;
+  string meeting_id = 2;
+  string label = 3;
+  optional string display_name = 4;
+  google.protobuf.Timestamp accessed_at = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// MeetingSegment mirrors one public.meeting_segments row.
+message MeetingSegment {
+  string id = 1;
+  string meeting_id = 2;
+  optional string speaker_id = 3;
+  MeetingSegmentSource source = 4;
+  int32 seq = 5;
+  int32 start_ms = 6;
+  int32 end_ms = 7;
+  string text = 8;
+  google.protobuf.Timestamp accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+// MeetingChapter mirrors MeetingChapter in packages/types/src/meeting.
+message MeetingChapter {
+  int32 start_ms = 1;
+  int32 end_ms = 2;
+  string title = 3;
+  repeated string segment_ids = 4;
+}
+
+// MeetingDecision mirrors MeetingDecision in packages/types/src/meeting.
+message MeetingDecision {
+  string text = 1;
+  repeated string segment_ids = 2;
+}
+
+// MeetingActionItem mirrors MeetingActionItem in packages/types/src/meeting.
+message MeetingActionItem {
+  string id = 1;
+  string text = 2;
+  MeetingActionItemStatus status = 3;
+  repeated string segment_ids = 4;
+  optional string assignee_hint = 5;
+  optional string due_date = 6;
+  optional string speaker_label = 7;
+  optional string task_id = 8;
+}
+
+// MeetingMinutes mirrors one public.meeting_minutes row.
+message MeetingMinutes {
+  string id = 1;
+  string meeting_id = 2;
+  optional string summary = 3;
+  repeated MeetingChapter chapters = 4;
+  repeated MeetingDecision decisions = 5;
+  repeated MeetingActionItem action_items = 6;
+  repeated string keywords = 7;
+  optional string document_id = 8;
+  optional string model = 9;
+  google.protobuf.Timestamp accessed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// MeetingDetail bundles a meeting with its transcript dependencies.
+message MeetingDetail {
+  Meeting meeting = 1;
+  repeated MeetingSpeaker speakers = 2;
+  repeated MeetingSegment segments = 3;
+  MeetingMinutes minutes = 4;
+  MeetingSegmentSource segment_source = 5;
+}
+
+// MeetingChapterList preserves the difference between an absent list field
+// and a present empty list in a minutes patch.
+message MeetingChapterList {
+  repeated MeetingChapter items = 1;
+}
+
+// MeetingDecisionList is the list wrapper for MeetingDecision patch fields.
+message MeetingDecisionList {
+  repeated MeetingDecision items = 1;
+}
+
+// MeetingActionItemList is the list wrapper for MeetingActionItem patch fields.
+message MeetingActionItemList {
+  repeated MeetingActionItem items = 1;
+}
+
+// MeetingKeywords is the list wrapper for keywords patch fields.
+message MeetingKeywords {
+  repeated string items = 1;
+}
+
+// MeetingMinutesPatch is the tri-state patch shared by SaveMeetingMinutes,
+// CompleteMeetingMinutes and UpdateMeetingMinutes. Absent fields keep their
+// stored value; present nullable fields carrying no value clear SQL NULL;
+// present list wrappers replace the whole list.
+message MeetingMinutesPatch {
+  NullableString summary = 1;
+  MeetingChapterList chapters = 2;
+  MeetingDecisionList decisions = 3;
+  MeetingActionItemList action_items = 4;
+  MeetingKeywords keywords = 5;
+  NullableString document_id = 6;
+  NullableString model = 7;
+}
+
+// MeetingSegmentDraft is one segment payload when the source is implied
+// (CompleteMeetingRefine writes the refine source).
+message MeetingSegmentDraft {
+  int32 seq = 1;
+  optional string speaker_label = 2;
+  optional string speaker_id = 3;
+  int32 start_ms = 4;
+  int32 end_ms = 5;
+  string text = 6;
+}
+
+// CreateMeetingRequest creates one meeting.
+message CreateMeetingRequest {
+  MeetingCreateInput input = 1;
+}
+
+// CreateMeetingResponse returns the created meeting.
+message CreateMeetingResponse {
+  Meeting meeting = 1;
+}
+
+// GetMeetingRequest fetches one meeting by id.
+message GetMeetingRequest {
+  string id = 1;
+}
+
+// GetMeetingResponse returns the readable meeting.
+message GetMeetingResponse {
+  Meeting meeting = 1;
+}
+
+// GetMeetingDetailRequest fetches one meeting with its transcript children.
+message GetMeetingDetailRequest {
+  string id = 1;
+  optional MeetingSegmentSource source = 2;
+}
+
+// GetMeetingDetailResponse returns the meeting detail bundle.
+message GetMeetingDetailResponse {
+  MeetingDetail detail = 1;
+}
+
+// ListMeetingsRequest lists readable meetings.
+message ListMeetingsRequest {
+  optional MeetingStatus status = 1;
+  optional MeetingPlatform platform = 2;
+  optional MeetingVisibility visibility = 3;
+  // Page size (default 20; present must be 1..100).
+  optional int32 limit = 4;
+  // Offset (default 0; must be non-negative).
+  optional int32 offset = 5;
+}
+
+// ListMeetingsResponse is a paginated meeting list.
+message ListMeetingsResponse {
+  repeated Meeting items = 1;
+  int64 total = 2;
+}
+
+// UpdateMeetingRequest patches one meeting.
+message UpdateMeetingRequest {
+  string id = 1;
+  optional string title = 2;
+  optional MeetingVisibility visibility = 3;
+}
+
+// UpdateMeetingResponse returns the updated meeting.
+message UpdateMeetingResponse {
+  Meeting meeting = 1;
+}
+
+// DeleteMeetingRequest deletes one meeting.
+message DeleteMeetingRequest {
+  string id = 1;
+}
+
+// DeleteMeetingResponse returns the deleted meeting.
+message DeleteMeetingResponse {
+  int64 deleted = 1;
+  Meeting meeting = 2;
+}
+
+// PauseMeetingRequest pauses a recording meeting.
+message PauseMeetingRequest {
+  string id = 1;
+}
+
+// PauseMeetingResponse returns the paused meeting.
+message PauseMeetingResponse {
+  Meeting meeting = 1;
+}
+
+// ResumeMeetingRequest resumes a paused meeting.
+message ResumeMeetingRequest {
+  string id = 1;
+}
+
+// ResumeMeetingResponse returns the resumed meeting.
+message ResumeMeetingResponse {
+  Meeting meeting = 1;
+}
+
+// FinishMeetingRequest stops a live meeting.
+message FinishMeetingRequest {
+  string id = 1;
+  optional int32 duration_ms = 2;
+  optional google.protobuf.Timestamp ended_at = 3;
+}
+
+// FinishMeetingResponse returns the finished meeting.
+message FinishMeetingResponse {
+  Meeting meeting = 1;
+}
+
+// AttachMeetingAudioRequest records one audio location. Exactly one of
+// audio_file_id and local_audio_path must be present and non-empty.
+message AttachMeetingAudioRequest {
+  string id = 1;
+  optional string audio_file_id = 2;
+  optional string local_audio_path = 3;
+}
+
+// AttachMeetingAudioResponse returns the updated meeting.
+message AttachMeetingAudioResponse {
+  Meeting meeting = 1;
+}
+
+// CompleteMeetingRefinementRequest advances transcribing to summarizing.
+message CompleteMeetingRefinementRequest {
+  string id = 1;
+}
+
+// CompleteMeetingRefinementResponse returns the updated meeting.
+message CompleteMeetingRefinementResponse {
+  Meeting meeting = 1;
+}
+
+// StartMeetingRefineRequest starts a refine pass.
+message StartMeetingRefineRequest {
+  string id = 1;
+}
+
+// StartMeetingRefineResponse returns the updated meeting.
+message StartMeetingRefineResponse {
+  Meeting meeting = 1;
+}
+
+// CompleteMeetingRefineRequest replaces the refined transcript.
+message CompleteMeetingRefineRequest {
+  string id = 1;
+  repeated MeetingSegmentDraft segments = 2;
+  // Only READY or SUMMARIZING are accepted; absent defaults to READY.
+  optional MeetingStatus next_status = 3;
+}
+
+// CompleteMeetingRefineResponse returns the updated meeting.
+message CompleteMeetingRefineResponse {
+  Meeting meeting = 1;
+}
+
+// FailMeetingRefineRequest records a refine failure.
+message FailMeetingRefineRequest {
+  string id = 1;
+  MeetingError error = 2;
+}
+
+// FailMeetingRefineResponse returns the updated meeting.
+message FailMeetingRefineResponse {
+  Meeting meeting = 1;
+}
+
+// StartMeetingMinutesRequest starts a minutes pass.
+message StartMeetingMinutesRequest {
+  string id = 1;
+}
+
+// StartMeetingMinutesResponse returns the updated meeting.
+message StartMeetingMinutesResponse {
+  Meeting meeting = 1;
+}
+
+// CompleteMeetingMinutesRequest saves generated minutes and marks ready.
+message CompleteMeetingMinutesRequest {
+  string id = 1;
+  MeetingMinutesPatch patch = 2;
+}
+
+// CompleteMeetingMinutesResponse returns the updated meeting and minutes.
+message CompleteMeetingMinutesResponse {
+  Meeting meeting = 1;
+  MeetingMinutes minutes = 2;
+}
+
+// FailMeetingMinutesRequest records a minutes failure.
+message FailMeetingMinutesRequest {
+  string id = 1;
+  MeetingError error = 2;
+}
+
+// FailMeetingMinutesResponse returns the updated meeting.
+message FailMeetingMinutesResponse {
+  Meeting meeting = 1;
+}
+
+// CreateMeetingSpeakerRequest creates one speaker.
+message CreateMeetingSpeakerRequest {
+  string meeting_id = 1;
+  string label = 2;
+  optional string display_name = 3;
+}
+
+// CreateMeetingSpeakerResponse returns the created speaker.
+message CreateMeetingSpeakerResponse {
+  MeetingSpeaker speaker = 1;
+}
+
+// GetMeetingSpeakerRequest fetches one speaker.
+message GetMeetingSpeakerRequest {
+  string meeting_id = 1;
+  string speaker_id = 2;
+}
+
+// GetMeetingSpeakerResponse returns the speaker.
+message GetMeetingSpeakerResponse {
+  MeetingSpeaker speaker = 1;
+}
+
+// ListMeetingSpeakersRequest lists speakers of one meeting.
+message ListMeetingSpeakersRequest {
+  string meeting_id = 1;
+  // Page size (default 100; present must be 1..500).
+  optional int32 limit = 2;
+  // Offset (default 0; must be non-negative).
+  optional int32 offset = 3;
+}
+
+// ListMeetingSpeakersResponse is a paginated speaker list.
+message ListMeetingSpeakersResponse {
+  repeated MeetingSpeaker items = 1;
+  int64 total = 2;
+}
+
+// UpdateMeetingSpeakerRequest patches one speaker.
+message UpdateMeetingSpeakerRequest {
+  string meeting_id = 1;
+  string speaker_id = 2;
+  optional string label = 3;
+  NullableString display_name = 4;
+}
+
+// UpdateMeetingSpeakerResponse returns the updated speaker.
+message UpdateMeetingSpeakerResponse {
+  MeetingSpeaker speaker = 1;
+}
+
+// DeleteMeetingSpeakerRequest deletes one speaker.
+message DeleteMeetingSpeakerRequest {
+  string meeting_id = 1;
+  string speaker_id = 2;
+}
+
+// DeleteMeetingSpeakerResponse reports the affected row count.
+message DeleteMeetingSpeakerResponse {
+  int64 deleted = 1;
+}
+
+// CreateMeetingSegmentRequest creates one transcript segment.
+message CreateMeetingSegmentRequest {
+  string meeting_id = 1;
+  MeetingSegmentSource source = 2;
+  int32 seq = 3;
+  optional string speaker_id = 4;
+  optional string speaker_label = 5;
+  int32 start_ms = 6;
+  int32 end_ms = 7;
+  string text = 8;
+}
+
+// CreateMeetingSegmentResponse returns the created segment.
+message CreateMeetingSegmentResponse {
+  MeetingSegment segment = 1;
+}
+
+// AppendMeetingSegmentInput is one segment in an append batch.
+message AppendMeetingSegmentInput {
+  MeetingSegmentSource source = 1;
+  int32 seq = 2;
+  optional string speaker_label = 3;
+  optional string speaker_id = 4;
+  int32 start_ms = 5;
+  int32 end_ms = 6;
+  string text = 7;
+}
+
+// AppendMeetingSegmentsRequest appends a batch of transcript segments.
+message AppendMeetingSegmentsRequest {
+  string meeting_id = 1;
+  repeated AppendMeetingSegmentInput segments = 2;
+}
+
+// AppendMeetingSegmentsResponse returns stored segments in input order.
+message AppendMeetingSegmentsResponse {
+  repeated MeetingSegment items = 1;
+}
+
+// GetMeetingSegmentRequest fetches one segment.
+message GetMeetingSegmentRequest {
+  string meeting_id = 1;
+  string segment_id = 2;
+}
+
+// GetMeetingSegmentResponse returns the segment.
+message GetMeetingSegmentResponse {
+  MeetingSegment segment = 1;
+}
+
+// ListMeetingSegmentsRequest lists segments of one meeting.
+message ListMeetingSegmentsRequest {
+  string meeting_id = 1;
+  optional MeetingSegmentSource source = 2;
+  optional string speaker_id = 3;
+  // Page size (default 200; present must be 1..1000).
+  optional int32 limit = 4;
+  // Offset (default 0; must be non-negative).
+  optional int32 offset = 5;
+}
+
+// ListMeetingSegmentsResponse is a paginated segment list.
+message ListMeetingSegmentsResponse {
+  repeated MeetingSegment items = 1;
+  int64 total = 2;
+}
+
+// UpdateMeetingSegmentRequest patches one segment.
+message UpdateMeetingSegmentRequest {
+  string meeting_id = 1;
+  string segment_id = 2;
+  NullableString speaker_id = 3;
+  optional int32 start_ms = 4;
+  optional int32 end_ms = 5;
+  optional string text = 6;
+}
+
+// UpdateMeetingSegmentResponse returns the updated segment.
+message UpdateMeetingSegmentResponse {
+  MeetingSegment segment = 1;
+}
+
+// DeleteMeetingSegmentRequest deletes one segment.
+message DeleteMeetingSegmentRequest {
+  string meeting_id = 1;
+  string segment_id = 2;
+}
+
+// DeleteMeetingSegmentResponse reports the affected row count.
+message DeleteMeetingSegmentResponse {
+  int64 deleted = 1;
+}
+
+// GetMeetingMinutesRequest fetches minutes of one meeting.
+message GetMeetingMinutesRequest {
+  string meeting_id = 1;
+}
+
+// GetMeetingMinutesResponse returns the minutes.
+message GetMeetingMinutesResponse {
+  MeetingMinutes minutes = 1;
+}
+
+// ListMeetingMinutesRequest lists minutes of readable meetings.
+message ListMeetingMinutesRequest {
+  optional string meeting_id = 1;
+  optional string document_id = 2;
+  // Page size (default 20; present must be 1..100).
+  optional int32 limit = 3;
+  // Offset (default 0; must be non-negative).
+  optional int32 offset = 4;
+}
+
+// ListMeetingMinutesResponse is a paginated minutes list.
+message ListMeetingMinutesResponse {
+  repeated MeetingMinutes items = 1;
+  int64 total = 2;
+}
+
+// SaveMeetingMinutesRequest creates or patches minutes.
+message SaveMeetingMinutesRequest {
+  string meeting_id = 1;
+  MeetingMinutesPatch patch = 2;
+}
+
+// SaveMeetingMinutesResponse returns stored minutes and the updated meeting.
+message SaveMeetingMinutesResponse {
+  MeetingMinutes minutes = 1;
+  Meeting meeting = 2;
+}
+
+// UpdateMeetingMinutesRequest updates existing minutes with optional CAS.
+message UpdateMeetingMinutesRequest {
+  string meeting_id = 1;
+  MeetingMinutesPatch patch = 2;
+  optional google.protobuf.Timestamp expected_updated_at = 3;
+}
+
+// UpdateMeetingMinutesResponse returns the updated minutes.
+message UpdateMeetingMinutesResponse {
+  MeetingMinutes minutes = 1;
+}
+
+// DeleteMeetingMinutesRequest deletes the minutes row of one meeting.
+message DeleteMeetingMinutesRequest {
+  string meeting_id = 1;
+}
+
+// DeleteMeetingMinutesResponse reports the affected row count.
+message DeleteMeetingMinutesResponse {
+  int64 deleted = 1;
+}

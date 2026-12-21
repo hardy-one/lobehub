@@ -184,6 +184,7 @@ func mapDBError(op string, ctx context.Context, err error) error {
 func conflictSentinels(constraint string) []error {
 	sentinels := []error{ErrConflict}
 	sentinels = append(sentinels, channelConflictSentinels(constraint)...)
+	sentinels = append(sentinels, meetingConflictSentinels(constraint)...)
 	switch constraint {
 	case "topics_client_id_user_id_unique":
 		sentinels = append(sentinels, ErrClientIDConflict)

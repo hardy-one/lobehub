@@ -1021,3 +1021,76 @@ make gen-check
 缺口：sections/message files 列表未分页；jobs 仅持久化状态不执行/不 claim/不调度 worker；
 audit 无外部分发/导出；credential 值本身不入库（仅 grant 元数据）；member/agent grant
 schema 无 expiry 列；统一跨域 TrashService 未注册 channel 子表；edge/cmd 未挂载新服务。
+
+
+## 12. Meeting 持久化（L3 conversation 域 H，LOBE-788）
+
+### 12.1 文件与表映射
+
+| 文件 | 职责 |
+| --- | --- |
+| `meeting_records.go` | 四张表记录结构、Create/Update/Patch/Query 参数、列投影与扫描、JSONB minutes 字段编解码、分页默认/上限常量 |
+| `meeting_scope.go` | personal/workspace 可读与可管理 scope（含活跃 workspace 成员围栏）、requireWriteAccess（role >= member）、meeting 可见/可管理锁、分页/枚举过滤校验、音频文件与文档可见性校验、speaker 引用解析、minutes 引用 segment 归属校验 |
+| `meeting_store.go` | `meetings` 创建/读取/detail/分页过滤/更新/删除、全部生命周期迁移（pause/resume/finish/attachAudio/completeRefinement/start+complete+failRefine/start+failMinutes/completeMinutes）、`local_audio_path` 脱敏、FK 级联 |
+| `meeting_speaker_store.go` | `meeting_speakers` 创建/读取/分页列表/更新 label+display_name/删除（FK SET NULL 清 segment.speaker_id） |
+| `meeting_segment_store.go` | `meeting_segments` 单条创建/批量 append upsert/读取/分页过滤（source/speaker）/更新（speaker/时间轴/text）/删除，speaker label 首次使用自动建行；删除/更新触及 meeting.updated_at |
+| `meeting_minutes_store.go` | `meeting_minutes` 读取/分页过滤（meeting/document）/Save upsert patch/Update 乐观并发版本（expected_updated_at）/Delete，patch 三态与文档/引用校验，Save 在 summarizing 时推进 ready |
+| `meeting_errors.go` | 新增 Meeting sentinel（NotFound/SpeakerNotFound/SegmentNotFound/MinutesNotFound/Forbidden/State/MinutesVersionConflict/AudioNotFound 与约束冲突）并接入 `errors.go` conflictSentinels |
+
+表：`public.meetings`（`db/schema.sql:3319-3339`，FK user/workspace/audio_file、索引
+user+workspace+created_at / workspace+created_at / audio_file_id）、`public.meeting_speakers`
+（`:3304-3312`，唯一 `(meeting_id,label)`）、`public.meeting_segments`（`:3285-3297`，
+唯一 `(meeting_id,source,seq)`、speaker_id FK SET NULL）、`public.meeting_minutes`
+（`:3265-3278`，唯一 `meeting_id`、document_id FK SET NULL、chapters/decisions/action_items/
+keywords JSONB 默认 `[]`）；无新迁移。
+
+### 12.2 作用域/权限/错误语义
+
+- Scope：personal `user_id=caller AND workspace_id IS NULL`；workspace 沿用
+  `buildWorkspaceWhere` 可见性（`visibility IS NULL OR public OR (private/owner AND
+  user_id=caller)`）并叠加 `workspace_members` 活跃成员（`deleted_at IS NULL`）围栏；
+  non-member 读为空/NotFound。写操作在 workspace 模式要求活跃成员角色
+  `member/admin/owner`（viewer 与 non-member 返回 `ErrMeetingForbidden`），personal 模式放行。
+- 归属：所有 meeting 写入（update/delete/生命周期/音频/speaker/segment/minutes）先
+  `SELECT ... FOR UPDATE` 锁定 `manageable` meeting（readable AND user_id=caller）；不存在、
+  不可见或非创建者返回 `(nil,nil)`（API NotFound）；子资源更新/删除同样先锁 meeting 再按
+  `(meeting_id,id)` 操作。
+- 子资源围栏：Find/Query speaker/segment 要求 meeting 可见，否则 `ErrMeetingNotFound`；
+  minutes Get/List 走 readable meeting join，不可见不返回；`local_audio_path` 在读取时对
+  非创建者脱敏为 nil。
+- 状态机：pause `recording→paused`；resume `paused→recording`；finish 仅 live
+  （`recording/paused`），有 audio（file 或 local）→transcribing 否则 uploading；
+  attach audio 清空另一位置且 `uploading→transcribing`；completeRefinement
+  `transcribing→summarizing`；startRefine 允许 failed/ready/transcribing 且清 error；
+  completeRefine 仅 transcribing、替换全部 refine 片段并推进 ready/summarizing；failRefine
+  仅 transcribing→failed 写 error；startMinutes 允许 ready/summarizing 且清 error；
+  completeMinutes 要求 ready/summarizing 并保存 minutes→ready+清 error；failMinutes 要求
+  ready/summarizing 并写 error 保持 ready；非法迁移 `ErrMeetingState`。
+- 校验：title trim 1..255；platform web/desktop；realtime cloud/local/none；refine cloud/local；
+  language auto/en/zh；visibility private/public；segment source realtime/refine，
+  `0 <= start_ms <= end_ms <= 86400000`，seq>=0，text<=10000，append 批<=500；speaker label
+  trim 1..64、display_name<=255（空白清空）；minutes chapters/decisions/action_items 各<=200，
+  chapter title 1..255 + segmentIds<=200，decision text<=2000，action item id<=64/text<=2000/
+  status suggested/created/dismissed/可选字段长度约束，keywords<=50 且每项 1..64，
+  summary<=20000、model<=255；audio local path<=4096；`error` code/stage 枚举校验。
+- 冲突/引用：`meetings_pkey`→ErrMeetingIDConflict；speaker pkey/label unique→
+  ErrMeetingSpeakerIDConflict/ErrMeetingSpeakerLabelConflict；segment pkey/seq unique→
+  ErrMeetingSegmentIDConflict/ErrMeetingSegmentSeqConflict；minutes pkey/meeting unique→
+  ErrMeetingMinutesIDConflict/ErrMeetingMinutesMeetingConflict；均包装 ErrConflict。缺失/越域
+  引用返回 ErrReferenceViolation（音频文件缺失 ErrMeetingAudioNotFound，document 缺失
+  ErrDocumentNotFound）；minutes 乐观并发失败 ErrMeetingMinutesVersionConflict（包装
+  ErrConflict）。
+- 级联：删除 meeting 由 FK 删除 speakers/segments/minutes；删除 speaker 由 FK 置空
+  `meeting_segments.speaker_id`；删除 minutes 仅删分钟行保留 meeting。
+
+### 12.3 真实 PG 测试与缺口
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestMeetingStoreMeetingsCRUDScopePaginationLifecycle` | meetings CRUD/默认值与显式字段/创建校验/ID 冲突、personal/workspace 可见性与活跃成员围栏、private/public 过滤、分页/limit/offset/非法过滤、viewer/non-member 写权限、creator-only 更新/删除、local_audio_path 脱敏、detail 默认 realtime→refine 切换、pause/resume/finish/attachAudio 校验（缺/双/非音频/越域文件）、refine 替换/失败重试、minutes 完成/失败/保存状态推进、删除级联子表与重复删除 |
+| `TestMeetingStoreSpeakersAndSegments` | speaker 创建/重复 label/id 生成/越权/分页/更新 label+display_name+清空/冲突/删除；segment 创建校验/来源/时间轴/text/speaker 归属与双引用、append 批内后写覆盖与重试幂等/空批/超限/自动建 speaker、列表过滤 source/speaker/排序/分页、更新 speaker/时间轴/text/越域 speaker/清空 speaker、删除 speaker FK SET NULL、删除 segment |
+| `TestMeetingStoreMinutesSaveUpdateVersionListDelete` | minutes 校验（chapters/decisions/action items/keywords/summary/model/doc/cited segment 越域）、Save 新建/局部 patch 保留/清空字段与列表、document 可见性（越域/软删/agentShare）、Update 乐观并发（成功/陈旧冲突/空 patch/缺失/越域）、Get/List 过滤分页隔离、Delete 幂等与 meeting 保留 |
+
+缺口：音频文件对象存储/URL/删除回收、restricted knowledge base 守卫、真实转写/纪要生成、
+外部会议平台、实时推送、日历邀请、edge/cmd 装配与统一跨域 TrashService 未实现；minutes
+引用 segment 归属与 document 可见性为原生加固；speaker/segment/minutes 列表分页为原生扩展。

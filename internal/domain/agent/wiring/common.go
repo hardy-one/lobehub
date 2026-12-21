@@ -145,6 +145,14 @@ func mapAgentToolError(err error) error {
 		return fmt.Errorf("%w: agent operation is not permitted", tools.ErrPermissionDenied)
 	case errors.Is(err, store.ErrAgentOwnedGroup), errors.Is(err, store.ErrAgentSharedTransfer):
 		return fmt.Errorf("%w: agent operation is not available in the current state", tools.ErrFailedPrecondition)
+	case errors.Is(err, store.ErrTransferRequestPending):
+		return fmt.Errorf("%w: agent resource conflict", tools.ErrConflict)
+	case errors.Is(err, store.ErrTransferRequestNotFound):
+		return fmt.Errorf("%w: agent resource not found", tools.ErrNotFound)
+	case errors.Is(err, store.ErrTransferRequestNotPending),
+		errors.Is(err, store.ErrTransferRequestExpired),
+		errors.Is(err, store.ErrTransferRequestStale):
+		return fmt.Errorf("%w: agent operation is not available in the current state", tools.ErrFailedPrecondition)
 	case errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrAgentIDConflict),
 		errors.Is(err, store.ErrAgentSlugConflict),

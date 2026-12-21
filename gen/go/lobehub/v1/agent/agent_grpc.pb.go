@@ -42,6 +42,16 @@ const (
 	AgentService_UpdateAgentAccount_FullMethodName        = "/lobehub.v1.agent.AgentService/UpdateAgentAccount"
 	AgentService_SetAgentAccountCredential_FullMethodName = "/lobehub.v1.agent.AgentService/SetAgentAccountCredential"
 	AgentService_RevokeAgentAccount_FullMethodName        = "/lobehub.v1.agent.AgentService/RevokeAgentAccount"
+	AgentService_GetBuiltinAgent_FullMethodName           = "/lobehub.v1.agent.AgentService/GetBuiltinAgent"
+	AgentService_CreateAgentOnly_FullMethodName           = "/lobehub.v1.agent.AgentService/CreateAgentOnly"
+	AgentService_AddPlatformAgent_FullMethodName          = "/lobehub.v1.agent.AgentService/AddPlatformAgent"
+	AgentService_ListPlatformAgents_FullMethodName        = "/lobehub.v1.agent.AgentService/ListPlatformAgents"
+	AgentService_UpdateAgentPinned_FullMethodName         = "/lobehub.v1.agent.AgentService/UpdateAgentPinned"
+	AgentService_RankAgents_FullMethodName                = "/lobehub.v1.agent.AgentService/RankAgents"
+	AgentService_GetAgentDeleteImpact_FullMethodName      = "/lobehub.v1.agent.AgentService/GetAgentDeleteImpact"
+	AgentService_GetGroupMembershipImpact_FullMethodName  = "/lobehub.v1.agent.AgentService/GetGroupMembershipImpact"
+	AgentService_QueryAgentsBoundToDevice_FullMethodName  = "/lobehub.v1.agent.AgentService/QueryAgentsBoundToDevice"
+	AgentService_TransferAgentOwnership_FullMethodName    = "/lobehub.v1.agent.AgentService/TransferAgentOwnership"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -150,6 +160,43 @@ type AgentServiceClient interface {
 	// and credentials are purged by default (baseline AgentAccountModel.revoke).
 	// Revoked rows release their partial unique routing key for reuse.
 	RevokeAgentAccount(ctx context.Context, in *RevokeAgentAccountRequest, opts ...grpc.CallOption) (*RevokeAgentAccountResponse, error)
+	// Returns a builtin agent by slug, lazily creating its virtual row when it
+	// does not exist yet (baseline AgentModel.getBuiltinAgent). Unknown slugs
+	// that have no stored row resolve to found=false.
+	GetBuiltinAgent(ctx context.Context, in *GetBuiltinAgentRequest, opts ...grpc.CallOption) (*GetBuiltinAgentResponse, error)
+	// Creates a standalone agent without a session and links it into a chat
+	// group (baseline lifecycle.createAgentOnly). Workspace calls require edit
+	// access to the group and stamp the default agent resource permission.
+	CreateAgentOnly(ctx context.Context, in *CreateAgentOnlyRequest, opts ...grpc.CallOption) (*CreateAgentOnlyResponse, error)
+	// Adds a deployment-published platform agent to the caller's scope,
+	// idempotently (baseline AgentService.addPlatformAgent). The open-source
+	// catalog is empty, so unknown ids return NotFound.
+	AddPlatformAgent(ctx context.Context, in *AddPlatformAgentRequest, opts ...grpc.CallOption) (*AddPlatformAgentResponse, error)
+	// Lists the platform agents this deployment offers (empty in the
+	// open-source build).
+	ListPlatformAgents(ctx context.Context, in *ListPlatformAgentsRequest, opts ...grpc.CallOption) (*ListPlatformAgentsResponse, error)
+	// Pins or unpins one visible agent (baseline lifecycle.updateAgentPinned).
+	// A public workspace agent's pin is a team pin: only roles holding
+	// agent:update:all may write it.
+	UpdateAgentPinned(ctx context.Context, in *UpdateAgentPinnedRequest, opts ...grpc.CallOption) (*UpdateAgentPinnedResponse, error)
+	// Ranks the caller's visible agents by non-visitor live topic count
+	// (baseline AgentModel.rank).
+	RankAgents(ctx context.Context, in *RankAgentsRequest, opts ...grpc.CallOption) (*RankAgentsResponse, error)
+	// Reports what deleting an agent would take down besides the caller's own
+	// content, gated like the delete itself (baseline lifecycle.getAgentDeleteImpact).
+	GetAgentDeleteImpact(ctx context.Context, in *GetAgentDeleteImpactRequest, opts ...grpc.CallOption) (*GetAgentDeleteImpactResponse, error)
+	// Reports the chat-group memberships that block or will be dropped by a
+	// transfer, limited to agents visible to the caller (baseline
+	// transfer.getGroupMembershipImpact).
+	GetGroupMembershipImpact(ctx context.Context, in *GetGroupMembershipImpactRequest, opts ...grpc.CallOption) (*GetGroupMembershipImpactResponse, error)
+	// Returns visible agents whose stored agency config (or an explicit
+	// extra_agent_ids entry) is bound to a device (baseline
+	// AgentModel.queryBoundToDevice).
+	QueryAgentsBoundToDevice(ctx context.Context, in *QueryAgentsBoundToDeviceRequest, opts ...grpc.CallOption) (*QueryAgentsBoundToDeviceResponse, error)
+	// Accepts a pending same-workspace ownership handover request and rewrites
+	// the agent's owner in the same transaction (baseline
+	// AgentModel.transferAgentOwnership). The recipient is always the caller.
+	TransferAgentOwnership(ctx context.Context, in *TransferAgentOwnershipRequest, opts ...grpc.CallOption) (*TransferAgentOwnershipResponse, error)
 }
 
 type agentServiceClient struct {
@@ -390,6 +437,106 @@ func (c *agentServiceClient) RevokeAgentAccount(ctx context.Context, in *RevokeA
 	return out, nil
 }
 
+func (c *agentServiceClient) GetBuiltinAgent(ctx context.Context, in *GetBuiltinAgentRequest, opts ...grpc.CallOption) (*GetBuiltinAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBuiltinAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetBuiltinAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CreateAgentOnly(ctx context.Context, in *CreateAgentOnlyRequest, opts ...grpc.CallOption) (*CreateAgentOnlyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateAgentOnlyResponse)
+	err := c.cc.Invoke(ctx, AgentService_CreateAgentOnly_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AddPlatformAgent(ctx context.Context, in *AddPlatformAgentRequest, opts ...grpc.CallOption) (*AddPlatformAgentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddPlatformAgentResponse)
+	err := c.cc.Invoke(ctx, AgentService_AddPlatformAgent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListPlatformAgents(ctx context.Context, in *ListPlatformAgentsRequest, opts ...grpc.CallOption) (*ListPlatformAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPlatformAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListPlatformAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UpdateAgentPinned(ctx context.Context, in *UpdateAgentPinnedRequest, opts ...grpc.CallOption) (*UpdateAgentPinnedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateAgentPinnedResponse)
+	err := c.cc.Invoke(ctx, AgentService_UpdateAgentPinned_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RankAgents(ctx context.Context, in *RankAgentsRequest, opts ...grpc.CallOption) (*RankAgentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RankAgentsResponse)
+	err := c.cc.Invoke(ctx, AgentService_RankAgents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GetAgentDeleteImpact(ctx context.Context, in *GetAgentDeleteImpactRequest, opts ...grpc.CallOption) (*GetAgentDeleteImpactResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAgentDeleteImpactResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetAgentDeleteImpact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GetGroupMembershipImpact(ctx context.Context, in *GetGroupMembershipImpactRequest, opts ...grpc.CallOption) (*GetGroupMembershipImpactResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetGroupMembershipImpactResponse)
+	err := c.cc.Invoke(ctx, AgentService_GetGroupMembershipImpact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) QueryAgentsBoundToDevice(ctx context.Context, in *QueryAgentsBoundToDeviceRequest, opts ...grpc.CallOption) (*QueryAgentsBoundToDeviceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryAgentsBoundToDeviceResponse)
+	err := c.cc.Invoke(ctx, AgentService_QueryAgentsBoundToDevice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) TransferAgentOwnership(ctx context.Context, in *TransferAgentOwnershipRequest, opts ...grpc.CallOption) (*TransferAgentOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferAgentOwnershipResponse)
+	err := c.cc.Invoke(ctx, AgentService_TransferAgentOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -496,6 +643,43 @@ type AgentServiceServer interface {
 	// and credentials are purged by default (baseline AgentAccountModel.revoke).
 	// Revoked rows release their partial unique routing key for reuse.
 	RevokeAgentAccount(context.Context, *RevokeAgentAccountRequest) (*RevokeAgentAccountResponse, error)
+	// Returns a builtin agent by slug, lazily creating its virtual row when it
+	// does not exist yet (baseline AgentModel.getBuiltinAgent). Unknown slugs
+	// that have no stored row resolve to found=false.
+	GetBuiltinAgent(context.Context, *GetBuiltinAgentRequest) (*GetBuiltinAgentResponse, error)
+	// Creates a standalone agent without a session and links it into a chat
+	// group (baseline lifecycle.createAgentOnly). Workspace calls require edit
+	// access to the group and stamp the default agent resource permission.
+	CreateAgentOnly(context.Context, *CreateAgentOnlyRequest) (*CreateAgentOnlyResponse, error)
+	// Adds a deployment-published platform agent to the caller's scope,
+	// idempotently (baseline AgentService.addPlatformAgent). The open-source
+	// catalog is empty, so unknown ids return NotFound.
+	AddPlatformAgent(context.Context, *AddPlatformAgentRequest) (*AddPlatformAgentResponse, error)
+	// Lists the platform agents this deployment offers (empty in the
+	// open-source build).
+	ListPlatformAgents(context.Context, *ListPlatformAgentsRequest) (*ListPlatformAgentsResponse, error)
+	// Pins or unpins one visible agent (baseline lifecycle.updateAgentPinned).
+	// A public workspace agent's pin is a team pin: only roles holding
+	// agent:update:all may write it.
+	UpdateAgentPinned(context.Context, *UpdateAgentPinnedRequest) (*UpdateAgentPinnedResponse, error)
+	// Ranks the caller's visible agents by non-visitor live topic count
+	// (baseline AgentModel.rank).
+	RankAgents(context.Context, *RankAgentsRequest) (*RankAgentsResponse, error)
+	// Reports what deleting an agent would take down besides the caller's own
+	// content, gated like the delete itself (baseline lifecycle.getAgentDeleteImpact).
+	GetAgentDeleteImpact(context.Context, *GetAgentDeleteImpactRequest) (*GetAgentDeleteImpactResponse, error)
+	// Reports the chat-group memberships that block or will be dropped by a
+	// transfer, limited to agents visible to the caller (baseline
+	// transfer.getGroupMembershipImpact).
+	GetGroupMembershipImpact(context.Context, *GetGroupMembershipImpactRequest) (*GetGroupMembershipImpactResponse, error)
+	// Returns visible agents whose stored agency config (or an explicit
+	// extra_agent_ids entry) is bound to a device (baseline
+	// AgentModel.queryBoundToDevice).
+	QueryAgentsBoundToDevice(context.Context, *QueryAgentsBoundToDeviceRequest) (*QueryAgentsBoundToDeviceResponse, error)
+	// Accepts a pending same-workspace ownership handover request and rewrites
+	// the agent's owner in the same transaction (baseline
+	// AgentModel.transferAgentOwnership). The recipient is always the caller.
+	TransferAgentOwnership(context.Context, *TransferAgentOwnershipRequest) (*TransferAgentOwnershipResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -574,6 +758,36 @@ func (UnimplementedAgentServiceServer) SetAgentAccountCredential(context.Context
 }
 func (UnimplementedAgentServiceServer) RevokeAgentAccount(context.Context, *RevokeAgentAccountRequest) (*RevokeAgentAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeAgentAccount not implemented")
+}
+func (UnimplementedAgentServiceServer) GetBuiltinAgent(context.Context, *GetBuiltinAgentRequest) (*GetBuiltinAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBuiltinAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) CreateAgentOnly(context.Context, *CreateAgentOnlyRequest) (*CreateAgentOnlyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateAgentOnly not implemented")
+}
+func (UnimplementedAgentServiceServer) AddPlatformAgent(context.Context, *AddPlatformAgentRequest) (*AddPlatformAgentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddPlatformAgent not implemented")
+}
+func (UnimplementedAgentServiceServer) ListPlatformAgents(context.Context, *ListPlatformAgentsRequest) (*ListPlatformAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPlatformAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) UpdateAgentPinned(context.Context, *UpdateAgentPinnedRequest) (*UpdateAgentPinnedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateAgentPinned not implemented")
+}
+func (UnimplementedAgentServiceServer) RankAgents(context.Context, *RankAgentsRequest) (*RankAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RankAgents not implemented")
+}
+func (UnimplementedAgentServiceServer) GetAgentDeleteImpact(context.Context, *GetAgentDeleteImpactRequest) (*GetAgentDeleteImpactResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAgentDeleteImpact not implemented")
+}
+func (UnimplementedAgentServiceServer) GetGroupMembershipImpact(context.Context, *GetGroupMembershipImpactRequest) (*GetGroupMembershipImpactResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGroupMembershipImpact not implemented")
+}
+func (UnimplementedAgentServiceServer) QueryAgentsBoundToDevice(context.Context, *QueryAgentsBoundToDeviceRequest) (*QueryAgentsBoundToDeviceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryAgentsBoundToDevice not implemented")
+}
+func (UnimplementedAgentServiceServer) TransferAgentOwnership(context.Context, *TransferAgentOwnershipRequest) (*TransferAgentOwnershipResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferAgentOwnership not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -1010,6 +1224,186 @@ func _AgentService_RevokeAgentAccount_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_GetBuiltinAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBuiltinAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetBuiltinAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetBuiltinAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetBuiltinAgent(ctx, req.(*GetBuiltinAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CreateAgentOnly_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateAgentOnlyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CreateAgentOnly(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CreateAgentOnly_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CreateAgentOnly(ctx, req.(*CreateAgentOnlyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AddPlatformAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddPlatformAgentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AddPlatformAgent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AddPlatformAgent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AddPlatformAgent(ctx, req.(*AddPlatformAgentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListPlatformAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPlatformAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListPlatformAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListPlatformAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListPlatformAgents(ctx, req.(*ListPlatformAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UpdateAgentPinned_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAgentPinnedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UpdateAgentPinned(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UpdateAgentPinned_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UpdateAgentPinned(ctx, req.(*UpdateAgentPinnedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RankAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RankAgentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RankAgents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RankAgents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RankAgents(ctx, req.(*RankAgentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GetAgentDeleteImpact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAgentDeleteImpactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetAgentDeleteImpact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetAgentDeleteImpact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetAgentDeleteImpact(ctx, req.(*GetAgentDeleteImpactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GetGroupMembershipImpact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetGroupMembershipImpactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GetGroupMembershipImpact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GetGroupMembershipImpact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GetGroupMembershipImpact(ctx, req.(*GetGroupMembershipImpactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_QueryAgentsBoundToDevice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryAgentsBoundToDeviceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).QueryAgentsBoundToDevice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_QueryAgentsBoundToDevice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).QueryAgentsBoundToDevice(ctx, req.(*QueryAgentsBoundToDeviceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_TransferAgentOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferAgentOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TransferAgentOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TransferAgentOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TransferAgentOwnership(ctx, req.(*TransferAgentOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1108,6 +1502,46 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeAgentAccount",
 			Handler:    _AgentService_RevokeAgentAccount_Handler,
+		},
+		{
+			MethodName: "GetBuiltinAgent",
+			Handler:    _AgentService_GetBuiltinAgent_Handler,
+		},
+		{
+			MethodName: "CreateAgentOnly",
+			Handler:    _AgentService_CreateAgentOnly_Handler,
+		},
+		{
+			MethodName: "AddPlatformAgent",
+			Handler:    _AgentService_AddPlatformAgent_Handler,
+		},
+		{
+			MethodName: "ListPlatformAgents",
+			Handler:    _AgentService_ListPlatformAgents_Handler,
+		},
+		{
+			MethodName: "UpdateAgentPinned",
+			Handler:    _AgentService_UpdateAgentPinned_Handler,
+		},
+		{
+			MethodName: "RankAgents",
+			Handler:    _AgentService_RankAgents_Handler,
+		},
+		{
+			MethodName: "GetAgentDeleteImpact",
+			Handler:    _AgentService_GetAgentDeleteImpact_Handler,
+		},
+		{
+			MethodName: "GetGroupMembershipImpact",
+			Handler:    _AgentService_GetGroupMembershipImpact_Handler,
+		},
+		{
+			MethodName: "QueryAgentsBoundToDevice",
+			Handler:    _AgentService_QueryAgentsBoundToDevice_Handler,
+		},
+		{
+			MethodName: "TransferAgentOwnership",
+			Handler:    _AgentService_TransferAgentOwnership_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

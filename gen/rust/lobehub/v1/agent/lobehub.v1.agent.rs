@@ -357,6 +357,16 @@ pub struct UpdateAgentRequest {
     pub profile: ::core::option::Option<NullableValue>,
     #[prost(message, optional, tag="21")]
     pub editor_data: ::core::option::Option<NullableValue>,
+    /// params_delete_keys carries the baseline `undefined` deletion semantics
+    /// for the top-level params map: listed keys are removed; explicit null
+    /// values in params remain stored as JSON null (frontend disable flag).
+    #[prost(string, repeated, tag="22")]
+    pub params_delete_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// replace_working_dir_device_ids mirrors updateConfig's transport-only
+    /// opt-in: listed workingDirByDevice entries are replaced wholesale instead
+    /// of deep-merged.
+    #[prost(string, repeated, tag="23")]
+    pub replace_working_dir_device_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// UpdateAgentResponse returns the updated agent row.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -435,6 +445,12 @@ pub struct TransferAgentRequest {
     pub target_workspace_id: ::prost::alloc::string::String,
     #[prost(enumeration="AgentVisibility", tag="3")]
     pub target_visibility: i32,
+    /// target_member_id initiates a same-workspace ownership handover by
+    /// creating a pending transfer request instead of moving the agent now
+    /// (baseline transferAgent's targetMemberId). Mutually exclusive with
+    /// target_workspace_id.
+    #[prost(string, optional, tag="4")]
+    pub target_member_id: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// TransferredAgent carries one moved agent row and its resolved target slug.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -451,6 +467,12 @@ pub struct TransferredAgent {
 pub struct TransferAgentResponse {
     #[prost(message, optional, tag="1")]
     pub agent: ::core::option::Option<TransferredAgent>,
+    /// Pending member-transfer response fields. When target_member_id is set,
+    /// agent is absent and request_id/request_status report the created request.
+    #[prost(string, optional, tag="2")]
+    pub request_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub request_status: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// TransferAgentsRequest moves several live agents in one atomic transaction.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -540,6 +562,224 @@ pub struct EmptyAgentTrashResponse {
     pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(int32, tag="2")]
     pub purged: i32,
+}
+/// GetBuiltinAgentRequest selects a builtin agent by slug.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBuiltinAgentRequest {
+    #[prost(string, tag="1")]
+    pub slug: ::prost::alloc::string::String,
+}
+/// GetBuiltinAgentResponse reports whether a builtin agent exists or was
+/// provisioned.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetBuiltinAgentResponse {
+    #[prost(bool, tag="1")]
+    pub found: bool,
+    #[prost(message, optional, tag="2")]
+    pub agent: ::core::option::Option<Agent>,
+}
+/// CreateAgentOnlyRequest creates an agent and links it into a chat group.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentOnlyRequest {
+    #[prost(string, tag="1")]
+    pub group_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub config: ::core::option::Option<CreateAgentRequest>,
+}
+/// CreateAgentOnlyResponse returns the created agent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateAgentOnlyResponse {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub agent: ::core::option::Option<Agent>,
+}
+/// AddPlatformAgentRequest adds a platform agent by its catalog id.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddPlatformAgentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+/// AddPlatformAgentResponse reports the resolved agent row and whether it was
+/// created by this call.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddPlatformAgentResponse {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub created: bool,
+}
+/// PlatformAgentSummary is one card in the platform agent catalog.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PlatformAgentSummary {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub avatar: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="6")]
+    pub tags: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// ListPlatformAgentsRequest has no filters.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPlatformAgentsRequest {
+}
+/// ListPlatformAgentsResponse carries the deployment's platform agent cards.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPlatformAgentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<PlatformAgentSummary>,
+}
+/// UpdateAgentPinnedRequest pins or unpins one agent.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateAgentPinnedRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub pinned: bool,
+}
+/// UpdateAgentPinnedResponse returns the updated agent row.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateAgentPinnedResponse {
+    #[prost(message, optional, tag="1")]
+    pub agent: ::core::option::Option<Agent>,
+}
+/// RankAgentsRequest limits the ranking length (default 10, max 50).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RankAgentsRequest {
+    #[prost(int32, optional, tag="1")]
+    pub limit: ::core::option::Option<i32>,
+}
+/// RankedAgent is one agent and its live creator topic count.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RankedAgent {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="7")]
+    pub count: i32,
+}
+/// RankAgentsResponse returns the ranked agents.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RankAgentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<RankedAgent>,
+}
+/// GetAgentDeleteImpactRequest selects the agent whose delete impact is asked.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentDeleteImpactRequest {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+}
+/// GetAgentDeleteImpactResponse describes foreign content a delete would take
+/// down with the agent.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentDeleteImpactResponse {
+    #[prost(bool, tag="1")]
+    pub created_by_other: bool,
+    #[prost(string, optional, tag="2")]
+    pub creator_name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, tag="3")]
+    pub foreign_topic_count: i32,
+    #[prost(bool, tag="4")]
+    pub has_foreign_content: bool,
+}
+/// AgentGroupMembershipRef describes one chat-group membership.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentGroupMembershipRef {
+    #[prost(string, tag="1")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub group_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub group_title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub group_avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub group_background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="6")]
+    pub group_visible: bool,
+}
+/// GetGroupMembershipImpactRequest selects the agents to inspect.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetGroupMembershipImpactRequest {
+    #[prost(string, repeated, tag="1")]
+    pub agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// GetGroupMembershipImpactResponse splits group links by transfer outcome.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetGroupMembershipImpactResponse {
+    #[prost(message, repeated, tag="1")]
+    pub blocked: ::prost::alloc::vec::Vec<AgentGroupMembershipRef>,
+    #[prost(message, repeated, tag="2")]
+    pub leaving: ::prost::alloc::vec::Vec<AgentGroupMembershipRef>,
+}
+/// DeviceBoundAgent is one agent candidate routed to a device.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeviceBoundAgent {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub background_color: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="7")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="8")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="AgentVisibility", tag="9")]
+    pub visibility: i32,
+    #[prost(message, optional, tag="10")]
+    pub agency_config: ::core::option::Option<::prost_types::Value>,
+}
+/// QueryAgentsBoundToDeviceRequest selects a device and optional extra agent
+/// ids (for example from a caller's per-agent device override).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryAgentsBoundToDeviceRequest {
+    #[prost(string, tag="1")]
+    pub device_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub extra_agent_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// QueryAgentsBoundToDeviceResponse returns the visible bound agents.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryAgentsBoundToDeviceResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<DeviceBoundAgent>,
+}
+/// TransferAgentOwnershipRequest accepts one pending handover request.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TransferAgentOwnershipRequest {
+    #[prost(string, tag="1")]
+    pub request_id: ::prost::alloc::string::String,
+}
+/// TransferAgentOwnershipResponse returns the agent after the handover.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TransferAgentOwnershipResponse {
+    #[prost(message, optional, tag="1")]
+    pub agent: ::core::option::Option<Agent>,
+    #[prost(string, tag="2")]
+    pub request_id: ::prost::alloc::string::String,
 }
 /// CreateAgentAccountRequest mounts an existing account handle for an agent.
 /// Capabilities are required because no provider registry is wired in this

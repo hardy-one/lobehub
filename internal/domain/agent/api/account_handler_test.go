@@ -576,4 +576,3 @@ func TestAgentAccountHandlerWorkspacePermissionsAndScope(t *testing.T) {
 		t.Fatalf("bob GetAgentAccount after restore = %v, %v", seen, err)
 	}
 }
-

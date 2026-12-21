@@ -31,8 +31,9 @@ func appActor(actor *kernel.ActorContext) app.Actor {
 }
 
 type handlerConfig struct {
-	clock  func() time.Time
-	cipher agent.SecretCipher
+	clock           func() time.Time
+	cipher          agent.SecretCipher
+	platformCatalog app.PlatformAgentCatalog
 }
 
 // HandlerOption configures the agent ConnectRPC handler.
@@ -53,6 +54,16 @@ func WithClock(now func() time.Time) HandlerOption {
 func WithSecretCipher(cipher agent.SecretCipher) HandlerOption {
 	return func(c *handlerConfig) {
 		c.cipher = cipher
+	}
+}
+
+// WithPlatformAgentCatalog wires a platform agent catalog. Without it the
+// handler behaves like the open-source build: an empty catalog.
+func WithPlatformAgentCatalog(catalog app.PlatformAgentCatalog) HandlerOption {
+	return func(c *handlerConfig) {
+		if catalog != nil {
+			c.platformCatalog = catalog
+		}
 	}
 }
 

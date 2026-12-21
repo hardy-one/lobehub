@@ -236,6 +236,10 @@ func (s *AgentStore) Create(ctx context.Context, input CreateAgentInput) (*Agent
 	if err := s.requireReady("create agent", ctx); err != nil {
 		return nil, err
 	}
+	return s.createOn(ctx, s.db, input)
+}
+
+func (s *AgentStore) createOn(ctx context.Context, db dbTX, input CreateAgentInput) (*AgentRecord, error) {
 	if strings.TrimSpace(input.ID) == "" {
 		return nil, invalidInputError("create agent", "agent id is required")
 	}
@@ -347,7 +351,7 @@ func (s *AgentStore) Create(ctx context.Context, input CreateAgentInput) (*Agent
 		INSERT INTO agents (%s) VALUES (%s)
 		RETURNING %s`,
 		strings.Join(columns, ", "), strings.Join(values, ", "), agentColumns)
-	rec, err := scanAgent(s.db.QueryRowContext(ctx, query, b.args...))
+	rec, err := scanAgent(db.QueryRowContext(ctx, query, b.args...))
 	if err != nil {
 		return nil, mapDBError("create agent", ctx, err)
 	}
@@ -467,6 +471,32 @@ func (s *AgentStore) GetByID(ctx context.Context, agentID string) (*AgentRecord,
 	return rec, nil
 }
 
+// GetBySlug returns one visible live agent by slug or ErrNotFound. Unlike
+// ResolveIDBySlug it returns the complete row (used by GetBuiltinAgent).
+func (s *AgentStore) GetBySlug(ctx context.Context, slug string) (*AgentRecord, error) {
+	if err := s.requireReady("get agent by slug", ctx); err != nil {
+		return nil, err
+	}
+	trimmed := strings.TrimSpace(slug)
+	if trimmed == "" {
+		return nil, invalidInputError("get agent by slug", "slug is required")
+	}
+	b := &queryBuilder{}
+	conditions := append([]string{"slug = " + b.add(trimmed)}, s.scopeConditions(b, false)...)
+	row := s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM agents
+		WHERE %s
+		LIMIT 1`, agentColumns, strings.Join(conditions, " AND ")), b.args...)
+	rec, err := scanAgent(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError("get agent by slug", ctx, err)
+	}
+	return rec, nil
+}
+
 // ResolveIDBySlug resolves a trimmed slug to a visible live agent id or
 // ErrNotFound.
 func (s *AgentStore) ResolveIDBySlug(ctx context.Context, slug string) (string, error) {
@@ -566,6 +596,9 @@ func (s *AgentStore) buildUpdateSets(b *queryBuilder, update AgentUpdate, now ti
 	}
 	if err := addJSON("editor_data", update.EditorData); err != nil {
 		return nil, err
+	}
+	if update.Pinned.Set {
+		sets = append(sets, "pinned = "+b.add(nullableBoolArg(update.Pinned.Value)))
 	}
 	if len(sets) == 0 {
 		return nil, invalidInputError("update agent", "no updatable fields provided")

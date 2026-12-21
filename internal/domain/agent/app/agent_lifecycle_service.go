@@ -109,6 +109,9 @@ func (s *AgentService) TransferAgents(
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireCapability(ctx, normalized, "agent:update"); err != nil {
+		return nil, err
+	}
 	sourceWorkspace := ""
 	if access.workspace {
 		sourceWorkspace = normalized.WorkspaceID
@@ -179,6 +182,9 @@ func (s *AgentService) DuplicateAgent(
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireCapability(ctx, normalized, "agent:fork"); err != nil {
+		return nil, err
+	}
 	agentStore := s.agentStore(normalized)
 	source, err := agentStore.GetByID(ctx, agentID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -239,6 +245,13 @@ func (s *AgentService) DuplicateAgent(
 	if err != nil {
 		return nil, mapStoreError("duplicate agent", err)
 	}
+	if access.workspace && rec.Visibility != core.AgentVisibilityPrivate {
+		if err := agentStore.UpsertGeneralAccess(
+			ctx, "agent", rec.ID, "edit", normalized.UserID,
+		); err != nil {
+			return nil, mapStoreError("set duplicated agent permission", err)
+		}
+	}
 	return rec, nil
 }
 
@@ -255,6 +268,9 @@ func (s *AgentService) DeleteAgents(
 	}
 	normalized, access, err := contextScope(ctx, s.members, actor, true)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireCapability(ctx, normalized, "agent:delete"); err != nil {
 		return nil, err
 	}
 	agentStore := s.agentStore(normalized)
@@ -292,6 +308,9 @@ func (s *AgentService) PurgeAgent(ctx context.Context, actor Actor, agentID stri
 	if err != nil {
 		return "", err
 	}
+	if err := s.requireCapability(ctx, normalized, "agent:delete"); err != nil {
+		return "", err
+	}
 	agentStore := s.agentStore(normalized)
 	current, err := agentStore.GetTrashedByID(ctx, agentID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -327,6 +346,9 @@ func (s *AgentService) PurgeAgents(
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireCapability(ctx, normalized, "agent:delete"); err != nil {
+		return nil, err
+	}
 	agentStore := s.agentStore(normalized)
 	current, err := agentStore.GetTrashedByIDs(ctx, ids)
 	if errors.Is(err, store.ErrNotFound) {
@@ -356,6 +378,9 @@ func (s *AgentService) PurgeAgents(
 func (s *AgentService) EmptyAgentTrash(ctx context.Context, actor Actor) ([]string, error) {
 	normalized, access, err := contextScope(ctx, s.members, actor, true)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireCapability(ctx, normalized, "agent:delete"); err != nil {
 		return nil, err
 	}
 	deletedBy := ""

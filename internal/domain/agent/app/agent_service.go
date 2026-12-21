@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/agent"
@@ -60,18 +59,20 @@ func WithSecretCipher(cipher agent.SecretCipher) ServiceOption {
 // AgentService implements the Agent and AgentAccount application rules over
 // the PostgreSQL stores. It is stateless and safe for concurrent use.
 type AgentService struct {
-	db      *sql.DB
-	members *store.MembershipStore
-	cipher  agent.SecretCipher
-	now     func() time.Time
+	db              *sql.DB
+	members         *store.MembershipStore
+	cipher          agent.SecretCipher
+	platformCatalog PlatformAgentCatalog
+	now             func() time.Time
 }
 
 // NewAgentService creates the agent application service.
 func NewAgentService(db *sql.DB, opts ...ServiceOption) *AgentService {
 	s := &AgentService{
-		db:      db,
-		members: store.NewMembershipStore(db),
-		now:     time.Now,
+		db:              db,
+		members:         store.NewMembershipStore(db),
+		platformCatalog: emptyPlatformAgentCatalog{},
+		now:             time.Now,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -151,47 +152,24 @@ func (s *AgentService) CreateAgent(
 	if err != nil {
 		return nil, err
 	}
-	if input.Visibility == "" {
-		input.Visibility = core.DefaultAgentVisibility
-	}
-	if err := validateCreateAgentInput(input); err != nil {
+	if err := s.requireCapability(ctx, normalized, "agent:create"); err != nil {
 		return nil, err
 	}
-	agencyConfig, err := normalizeAgencyConfig(input.AgencyConfig, access.workspace)
+	prepared, err := s.prepareCreateAgentInput(input, access)
 	if err != nil {
 		return nil, err
 	}
-	input.AgencyConfig = agencyConfig
-
-	if input.Slug != nil {
-		slug := strings.TrimSpace(*input.Slug)
-		switch {
-		case slug == "":
-			input.Slug = nil
-		case core.IsReservedAgentSlug(slug) || core.IsPlatformAgentSlug(slug):
-			// stripReservedSlug: user input must never claim a builtin or
-			// platform slug; the column default then assigns a random slug.
-			input.Slug = nil
-		default:
-			input.Slug = &slug
-		}
-	}
-	if input.Slug == nil {
-		generated, genErr := generateAgentSlug()
-		if genErr != nil {
-			return nil, internalError("generate agent slug", genErr)
-		}
-		input.Slug = &generated
-	}
-	generatedID, err := generateAgentID()
-	if err != nil {
-		return nil, internalError("generate agent id", err)
-	}
-	input.ID = generatedID
-
-	rec, err := s.agentStore(normalized).Create(ctx, input)
+	agentStore := s.agentStore(normalized)
+	rec, err := agentStore.Create(ctx, prepared)
 	if err != nil {
 		return nil, mapStoreError("create agent", err)
+	}
+	if access.workspace && rec.Visibility != core.AgentVisibilityPrivate {
+		if err := agentStore.UpsertGeneralAccess(
+			ctx, "agent", rec.ID, "edit", normalized.UserID,
+		); err != nil {
+			return nil, mapStoreError("set agent resource permission", err)
+		}
 	}
 	return rec, nil
 }
@@ -315,53 +293,6 @@ func validateAgentUpdate(update store.AgentUpdate) error {
 	return nil
 }
 
-// UpdateAgent patches mutable agent configuration fields on one visible live
-// agent. The creator or a workspace owner/admin may write; workspace agency
-// configs keep the baseline selection policy defaults.
-func (s *AgentService) UpdateAgent(
-	ctx context.Context,
-	actor Actor,
-	agentID string,
-	update store.AgentUpdate,
-) (*store.AgentRecord, error) {
-	if err := core.ValidateAgentID(agentID); err != nil {
-		return nil, validationError(err)
-	}
-	if err := validateAgentUpdate(update); err != nil {
-		return nil, err
-	}
-	normalized, access, err := contextScope(ctx, s.members, actor, true)
-	if err != nil {
-		return nil, err
-	}
-	if update.AgencyConfig.Set && update.AgencyConfig.Value != nil {
-		agencyConfig, normErr := normalizeAgencyConfig(update.AgencyConfig.Value, access.workspace)
-		if normErr != nil {
-			return nil, normErr
-		}
-		update.AgencyConfig = store.SetOptional(agencyConfig)
-	}
-	agentStore := s.agentStore(normalized)
-	current, err := agentStore.GetByID(ctx, agentID)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, notFound("agent not found")
-	}
-	if err != nil {
-		return nil, mapStoreError("get agent", err)
-	}
-	if !core.CanEditAgent(access.role, normalized.UserID, current.UserID) {
-		return nil, forbidden("only the agent creator or a workspace owner/admin can update this agent")
-	}
-	rec, err := agentStore.Update(ctx, agentID, update)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, notFound("agent not found")
-	}
-	if err != nil {
-		return nil, mapStoreError("update agent", err)
-	}
-	return rec, nil
-}
-
 // UpdateAgentSlug renames one visible live agent's slug following the
 // baseline updateSlug result contract.
 func (s *AgentService) UpdateAgentSlug(
@@ -378,6 +309,9 @@ func (s *AgentService) UpdateAgentSlug(
 	}
 	normalized, access, err := contextScope(ctx, s.members, actor, true)
 	if err != nil {
+		return SlugUpdateResult{}, err
+	}
+	if err := s.requireCapability(ctx, normalized, "agent:update"); err != nil {
 		return SlugUpdateResult{}, err
 	}
 	agentStore := s.agentStore(normalized)
@@ -437,6 +371,9 @@ func (s *AgentService) SetAgentVisibility(
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireCapability(ctx, normalized, "agent:update"); err != nil {
+		return nil, err
+	}
 	if !access.workspace {
 		return nil, badRequest("agent visibility only applies inside a workspace")
 	}
@@ -464,6 +401,17 @@ func (s *AgentService) SetAgentVisibility(
 	if err != nil {
 		return nil, mapStoreError("set agent visibility", err)
 	}
+	if visibility == core.AgentVisibilityPrivate {
+		if err := agentStore.RemoveResourcePermissions(ctx, "agent", agentID); err != nil {
+			return nil, mapStoreError("remove agent resource permissions", err)
+		}
+	} else {
+		if err := agentStore.UpsertGeneralAccess(
+			ctx, "agent", agentID, "edit", normalized.UserID,
+		); err != nil {
+			return nil, mapStoreError("set agent resource permission", err)
+		}
+	}
 	return rec, nil
 }
 
@@ -478,6 +426,9 @@ func (s *AgentService) DeleteAgent(
 	}
 	normalized, access, err := contextScope(ctx, s.members, actor, true)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireCapability(ctx, normalized, "agent:delete"); err != nil {
 		return nil, err
 	}
 	agentStore := s.agentStore(normalized)
@@ -515,6 +466,9 @@ func (s *AgentService) RestoreAgent(
 	}
 	normalized, access, err := contextScope(ctx, s.members, actor, true)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireCapability(ctx, normalized, "agent:update"); err != nil {
 		return nil, err
 	}
 	agentStore := s.agentStore(normalized)

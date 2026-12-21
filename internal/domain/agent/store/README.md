@@ -6,13 +6,13 @@
   - `Create`：显式写入所有可写列，tags 默认 `[]`、params 默认 `{}`、
     opening_questions 经 `jsonb_array_elements_text` 写成 text[]；未提供列保持 NULL；
     时间列由注入 clock 写入。
-  - `GetByID` / `GetTrashedByID` / `ResolveIDBySlug`：作用域 + `is_deleted IS NOT TRUE`
+  - `GetByID` / `GetBySlug` / `GetTrashedByID` / `ResolveIDBySlug`：作用域 + `is_deleted IS NOT TRUE`
     （trashed 版本仅 `is_deleted = true` 且 includeTrashed 作用域）。
   - `List` / `Count`：关键字 `title/name/description ILIKE`、tag JSONB `@>`、
     `include_inbox`/`include_virtual` 过滤；`updated_at DESC, id ASC` 排序；
     `LIMIT`/`OFFSET` 分页并返回总数。
-  - `Update`：三态 patch；字符串/JSON/JSON 数组可清为 SQL NULL（opening_questions
-    空列表写空数组）；无字段返回 `ErrInvalidInput`。
+  - `Update`：三态 patch（含 `Pinned`）；字符串/JSON/JSON 数组可清为 SQL NULL
+    （opening_questions 空列表写空数组）；无字段返回 `ErrInvalidInput`。
   - `RenameSlug`：唯一索引冲突映射 `ErrAgentSlugConflict`。
   - `SetVisibility` / `SoftDelete` / `Restore`：作用域内更新，restore 前需匹配
     `is_deleted = true`；`SoftDelete`/`Restore` 委托生命周期批量实现，级联 topics /
@@ -258,3 +258,20 @@ personal/workspace 隔离、幂等/冲突/状态机、过滤分页、跨 scope �
 CRUD/过滤/分页、system/固定 dataset、identifier/ID 冲突、experiment-run-case 关联
 与状态机、fork、memory 向量与 removed 过滤、跨 user/workspace/agent/topic 隔离、
 唯一/复合主键冲突、benchmark/dataset/experiment/run/testcase FK 级联与空结果。
+
+## 域 G 管理收尾存储（LOBE-817）
+
+- `agent_manage_store.go`：`UpsertGeneralAccess` / `RemoveResourcePermissions`；
+  `CreateIfAbsent`（builtin/platform 幂等插入）；`MigrateLegacyInboxAgent`；
+  `RankAgents`；`GetDeleteImpact`；`GetGroupMembershipImpact`（隐藏群隐藏身份但
+  计入守卫）；`QueryAgentsBoundToDevice`；`CreateAgentOnly`（单事务创建 + 入群 +
+  默认权限）。
+- `agent_ownership_store.go`：`GetOwnershipTransferRequest`、
+  `CreateOwnershipTransferRequest`（过期旧 pending、7 天 TTL、唯一冲突映射
+  `ErrTransferRequestPending`）、`AcceptOwnershipTransfer`（锁请求/agent/recipient
+  成员，过期/已解决/陈旧 owner 分类，pending job/share/owned group 守卫，private
+  agent group/project/task 解绑，设备绑定清洗，cron/bot 重归属+禁用，请求置
+  accepted）；`TrashAgents` 与跨 scope `TransferAgents` 同步取消 pending handover。
+- 测试：`agent_management_store_test.go` 覆盖 rank/delete impact/group impact/
+  pinned/device query/create only/builtin/legacy inbox/ownership request + handover
+  的成功、越权、冲突、过期、陈旧与跨作用域路径。

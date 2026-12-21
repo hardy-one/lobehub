@@ -203,6 +203,9 @@ func (s *AgentStore) TransferAgents(
 	if err := applyTransferPermissions(ctx, tx, op, ids, s.workspaceID, targetWorkspace, input.TargetVisibility, s.userID); err != nil {
 		return nil, err
 	}
+	if err := s.invalidatePendingOwnershipRequests(ctx, tx, op, ids); err != nil {
+		return nil, err
+	}
 
 	if err := tx.Commit(); err != nil {
 		return nil, mapDBError(op, ctx, err)

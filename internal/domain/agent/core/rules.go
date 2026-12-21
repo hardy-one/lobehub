@@ -92,10 +92,8 @@ func IsReservedAgentSlug(slug string) bool {
 // IsPlatformAgentSlug mirrors isPlatformAgentSlug: `platform:<id>` with a
 // non-empty id.
 func IsPlatformAgentSlug(slug string) bool {
-	if !strings.HasPrefix(slug, PlatformAgentSlugPrefix) {
-		return false
-	}
-	return len(slug) > len(PlatformAgentSlugPrefix)
+	_, ok := ParsePlatformAgentSlug(slug)
+	return ok
 }
 
 // IsInboxSlug reports whether slug is the product inbox agent's slug.

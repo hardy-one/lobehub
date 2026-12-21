@@ -1852,8 +1852,16 @@ type UpdateAgentRequest struct {
 	Metadata         *NullableValue         `protobuf:"bytes,19,opt,name=metadata,proto3" json:"metadata,omitempty"`
 	Profile          *NullableValue         `protobuf:"bytes,20,opt,name=profile,proto3" json:"profile,omitempty"`
 	EditorData       *NullableValue         `protobuf:"bytes,21,opt,name=editor_data,json=editorData,proto3" json:"editor_data,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// params_delete_keys carries the baseline `undefined` deletion semantics
+	// for the top-level params map: listed keys are removed; explicit null
+	// values in params remain stored as JSON null (frontend disable flag).
+	ParamsDeleteKeys []string `protobuf:"bytes,22,rep,name=params_delete_keys,json=paramsDeleteKeys,proto3" json:"params_delete_keys,omitempty"`
+	// replace_working_dir_device_ids mirrors updateConfig's transport-only
+	// opt-in: listed workingDirByDevice entries are replaced wholesale instead
+	// of deep-merged.
+	ReplaceWorkingDirDeviceIds []string `protobuf:"bytes,23,rep,name=replace_working_dir_device_ids,json=replaceWorkingDirDeviceIds,proto3" json:"replace_working_dir_device_ids,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *UpdateAgentRequest) Reset() {
@@ -2029,6 +2037,20 @@ func (x *UpdateAgentRequest) GetProfile() *NullableValue {
 func (x *UpdateAgentRequest) GetEditorData() *NullableValue {
 	if x != nil {
 		return x.EditorData
+	}
+	return nil
+}
+
+func (x *UpdateAgentRequest) GetParamsDeleteKeys() []string {
+	if x != nil {
+		return x.ParamsDeleteKeys
+	}
+	return nil
+}
+
+func (x *UpdateAgentRequest) GetReplaceWorkingDirDeviceIds() []string {
+	if x != nil {
+		return x.ReplaceWorkingDirDeviceIds
 	}
 	return nil
 }
@@ -2494,8 +2516,13 @@ type TransferAgentRequest struct {
 	AgentId           string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	TargetWorkspaceId string                 `protobuf:"bytes,2,opt,name=target_workspace_id,json=targetWorkspaceId,proto3" json:"target_workspace_id,omitempty"`
 	TargetVisibility  AgentVisibility        `protobuf:"varint,3,opt,name=target_visibility,json=targetVisibility,proto3,enum=lobehub.v1.agent.AgentVisibility" json:"target_visibility,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// target_member_id initiates a same-workspace ownership handover by
+	// creating a pending transfer request instead of moving the agent now
+	// (baseline transferAgent's targetMemberId). Mutually exclusive with
+	// target_workspace_id.
+	TargetMemberId *string `protobuf:"bytes,4,opt,name=target_member_id,json=targetMemberId,proto3,oneof" json:"target_member_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *TransferAgentRequest) Reset() {
@@ -2547,6 +2574,13 @@ func (x *TransferAgentRequest) GetTargetVisibility() AgentVisibility {
 		return x.TargetVisibility
 	}
 	return AgentVisibility_AGENT_VISIBILITY_UNSPECIFIED
+}
+
+func (x *TransferAgentRequest) GetTargetMemberId() string {
+	if x != nil && x.TargetMemberId != nil {
+		return *x.TargetMemberId
+	}
+	return ""
 }
 
 // TransferredAgent carries one moved agent row and its resolved target slug.
@@ -2612,8 +2646,12 @@ func (x *TransferredAgent) GetAgent() *Agent {
 
 // TransferAgentResponse returns the moved agent.
 type TransferAgentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Agent         *TransferredAgent      `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Agent *TransferredAgent      `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// Pending member-transfer response fields. When target_member_id is set,
+	// agent is absent and request_id/request_status report the created request.
+	RequestId     *string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3,oneof" json:"request_id,omitempty"`
+	RequestStatus *string `protobuf:"bytes,3,opt,name=request_status,json=requestStatus,proto3,oneof" json:"request_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2653,6 +2691,20 @@ func (x *TransferAgentResponse) GetAgent() *TransferredAgent {
 		return x.Agent
 	}
 	return nil
+}
+
+func (x *TransferAgentResponse) GetRequestId() string {
+	if x != nil && x.RequestId != nil {
+		return *x.RequestId
+	}
+	return ""
+}
+
+func (x *TransferAgentResponse) GetRequestStatus() string {
+	if x != nil && x.RequestStatus != nil {
+		return *x.RequestStatus
+	}
+	return ""
 }
 
 // TransferAgentsRequest moves several live agents in one atomic transaction.
@@ -3281,6 +3333,1370 @@ func (x *EmptyAgentTrashResponse) GetPurged() int32 {
 	return 0
 }
 
+// GetBuiltinAgentRequest selects a builtin agent by slug.
+type GetBuiltinAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBuiltinAgentRequest) Reset() {
+	*x = GetBuiltinAgentRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBuiltinAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBuiltinAgentRequest) ProtoMessage() {}
+
+func (x *GetBuiltinAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBuiltinAgentRequest.ProtoReflect.Descriptor instead.
+func (*GetBuiltinAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *GetBuiltinAgentRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+// GetBuiltinAgentResponse reports whether a builtin agent exists or was
+// provisioned.
+type GetBuiltinAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         bool                   `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	Agent         *Agent                 `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBuiltinAgentResponse) Reset() {
+	*x = GetBuiltinAgentResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBuiltinAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBuiltinAgentResponse) ProtoMessage() {}
+
+func (x *GetBuiltinAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBuiltinAgentResponse.ProtoReflect.Descriptor instead.
+func (*GetBuiltinAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *GetBuiltinAgentResponse) GetFound() bool {
+	if x != nil {
+		return x.Found
+	}
+	return false
+}
+
+func (x *GetBuiltinAgentResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+// CreateAgentOnlyRequest creates an agent and links it into a chat group.
+type CreateAgentOnlyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Config        *CreateAgentRequest    `protobuf:"bytes,2,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateAgentOnlyRequest) Reset() {
+	*x = CreateAgentOnlyRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateAgentOnlyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateAgentOnlyRequest) ProtoMessage() {}
+
+func (x *CreateAgentOnlyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateAgentOnlyRequest.ProtoReflect.Descriptor instead.
+func (*CreateAgentOnlyRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *CreateAgentOnlyRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *CreateAgentOnlyRequest) GetConfig() *CreateAgentRequest {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+// CreateAgentOnlyResponse returns the created agent.
+type CreateAgentOnlyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Agent         *Agent                 `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateAgentOnlyResponse) Reset() {
+	*x = CreateAgentOnlyResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateAgentOnlyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateAgentOnlyResponse) ProtoMessage() {}
+
+func (x *CreateAgentOnlyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateAgentOnlyResponse.ProtoReflect.Descriptor instead.
+func (*CreateAgentOnlyResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CreateAgentOnlyResponse) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *CreateAgentOnlyResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+// AddPlatformAgentRequest adds a platform agent by its catalog id.
+type AddPlatformAgentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddPlatformAgentRequest) Reset() {
+	*x = AddPlatformAgentRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddPlatformAgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddPlatformAgentRequest) ProtoMessage() {}
+
+func (x *AddPlatformAgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddPlatformAgentRequest.ProtoReflect.Descriptor instead.
+func (*AddPlatformAgentRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *AddPlatformAgentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+// AddPlatformAgentResponse reports the resolved agent row and whether it was
+// created by this call.
+type AddPlatformAgentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Created       bool                   `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddPlatformAgentResponse) Reset() {
+	*x = AddPlatformAgentResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddPlatformAgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddPlatformAgentResponse) ProtoMessage() {}
+
+func (x *AddPlatformAgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddPlatformAgentResponse.ProtoReflect.Descriptor instead.
+func (*AddPlatformAgentResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *AddPlatformAgentResponse) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *AddPlatformAgentResponse) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+// PlatformAgentSummary is one card in the platform agent catalog.
+type PlatformAgentSummary struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description     string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Avatar          string                 `protobuf:"bytes,4,opt,name=avatar,proto3" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,5,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	Tags            []string               `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PlatformAgentSummary) Reset() {
+	*x = PlatformAgentSummary{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlatformAgentSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlatformAgentSummary) ProtoMessage() {}
+
+func (x *PlatformAgentSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlatformAgentSummary.ProtoReflect.Descriptor instead.
+func (*PlatformAgentSummary) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *PlatformAgentSummary) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PlatformAgentSummary) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PlatformAgentSummary) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PlatformAgentSummary) GetAvatar() string {
+	if x != nil {
+		return x.Avatar
+	}
+	return ""
+}
+
+func (x *PlatformAgentSummary) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *PlatformAgentSummary) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+// ListPlatformAgentsRequest has no filters.
+type ListPlatformAgentsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPlatformAgentsRequest) Reset() {
+	*x = ListPlatformAgentsRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPlatformAgentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPlatformAgentsRequest) ProtoMessage() {}
+
+func (x *ListPlatformAgentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPlatformAgentsRequest.ProtoReflect.Descriptor instead.
+func (*ListPlatformAgentsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{51}
+}
+
+// ListPlatformAgentsResponse carries the deployment's platform agent cards.
+type ListPlatformAgentsResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Items         []*PlatformAgentSummary `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPlatformAgentsResponse) Reset() {
+	*x = ListPlatformAgentsResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPlatformAgentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPlatformAgentsResponse) ProtoMessage() {}
+
+func (x *ListPlatformAgentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPlatformAgentsResponse.ProtoReflect.Descriptor instead.
+func (*ListPlatformAgentsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ListPlatformAgentsResponse) GetItems() []*PlatformAgentSummary {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// UpdateAgentPinnedRequest pins or unpins one agent.
+type UpdateAgentPinnedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Pinned        bool                   `protobuf:"varint,2,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateAgentPinnedRequest) Reset() {
+	*x = UpdateAgentPinnedRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAgentPinnedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAgentPinnedRequest) ProtoMessage() {}
+
+func (x *UpdateAgentPinnedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAgentPinnedRequest.ProtoReflect.Descriptor instead.
+func (*UpdateAgentPinnedRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *UpdateAgentPinnedRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *UpdateAgentPinnedRequest) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+// UpdateAgentPinnedResponse returns the updated agent row.
+type UpdateAgentPinnedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateAgentPinnedResponse) Reset() {
+	*x = UpdateAgentPinnedResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAgentPinnedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAgentPinnedResponse) ProtoMessage() {}
+
+func (x *UpdateAgentPinnedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAgentPinnedResponse.ProtoReflect.Descriptor instead.
+func (*UpdateAgentPinnedResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *UpdateAgentPinnedResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+// RankAgentsRequest limits the ranking length (default 10, max 50).
+type RankAgentsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         *int32                 `protobuf:"varint,1,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankAgentsRequest) Reset() {
+	*x = RankAgentsRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankAgentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankAgentsRequest) ProtoMessage() {}
+
+func (x *RankAgentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankAgentsRequest.ProtoReflect.Descriptor instead.
+func (*RankAgentsRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *RankAgentsRequest) GetLimit() int32 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	return 0
+}
+
+// RankedAgent is one agent and its live creator topic count.
+type RankedAgent struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug            *string                `protobuf:"bytes,2,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Title           *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Name            *string                `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Avatar          *string                `protobuf:"bytes,5,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,6,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	Count           int32                  `protobuf:"varint,7,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RankedAgent) Reset() {
+	*x = RankedAgent{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankedAgent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankedAgent) ProtoMessage() {}
+
+func (x *RankedAgent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankedAgent.ProtoReflect.Descriptor instead.
+func (*RankedAgent) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *RankedAgent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RankedAgent) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *RankedAgent) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *RankedAgent) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *RankedAgent) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *RankedAgent) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *RankedAgent) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// RankAgentsResponse returns the ranked agents.
+type RankAgentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*RankedAgent         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankAgentsResponse) Reset() {
+	*x = RankAgentsResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankAgentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankAgentsResponse) ProtoMessage() {}
+
+func (x *RankAgentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankAgentsResponse.ProtoReflect.Descriptor instead.
+func (*RankAgentsResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *RankAgentsResponse) GetItems() []*RankedAgent {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// GetAgentDeleteImpactRequest selects the agent whose delete impact is asked.
+type GetAgentDeleteImpactRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentDeleteImpactRequest) Reset() {
+	*x = GetAgentDeleteImpactRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentDeleteImpactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentDeleteImpactRequest) ProtoMessage() {}
+
+func (x *GetAgentDeleteImpactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentDeleteImpactRequest.ProtoReflect.Descriptor instead.
+func (*GetAgentDeleteImpactRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *GetAgentDeleteImpactRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+// GetAgentDeleteImpactResponse describes foreign content a delete would take
+// down with the agent.
+type GetAgentDeleteImpactResponse struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	CreatedByOther    bool                   `protobuf:"varint,1,opt,name=created_by_other,json=createdByOther,proto3" json:"created_by_other,omitempty"`
+	CreatorName       *string                `protobuf:"bytes,2,opt,name=creator_name,json=creatorName,proto3,oneof" json:"creator_name,omitempty"`
+	ForeignTopicCount int32                  `protobuf:"varint,3,opt,name=foreign_topic_count,json=foreignTopicCount,proto3" json:"foreign_topic_count,omitempty"`
+	HasForeignContent bool                   `protobuf:"varint,4,opt,name=has_foreign_content,json=hasForeignContent,proto3" json:"has_foreign_content,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GetAgentDeleteImpactResponse) Reset() {
+	*x = GetAgentDeleteImpactResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentDeleteImpactResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentDeleteImpactResponse) ProtoMessage() {}
+
+func (x *GetAgentDeleteImpactResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentDeleteImpactResponse.ProtoReflect.Descriptor instead.
+func (*GetAgentDeleteImpactResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *GetAgentDeleteImpactResponse) GetCreatedByOther() bool {
+	if x != nil {
+		return x.CreatedByOther
+	}
+	return false
+}
+
+func (x *GetAgentDeleteImpactResponse) GetCreatorName() string {
+	if x != nil && x.CreatorName != nil {
+		return *x.CreatorName
+	}
+	return ""
+}
+
+func (x *GetAgentDeleteImpactResponse) GetForeignTopicCount() int32 {
+	if x != nil {
+		return x.ForeignTopicCount
+	}
+	return 0
+}
+
+func (x *GetAgentDeleteImpactResponse) GetHasForeignContent() bool {
+	if x != nil {
+		return x.HasForeignContent
+	}
+	return false
+}
+
+// AgentGroupMembershipRef describes one chat-group membership.
+type AgentGroupMembershipRef struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	AgentId              string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	GroupId              *string                `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3,oneof" json:"group_id,omitempty"`
+	GroupTitle           *string                `protobuf:"bytes,3,opt,name=group_title,json=groupTitle,proto3,oneof" json:"group_title,omitempty"`
+	GroupAvatar          *string                `protobuf:"bytes,4,opt,name=group_avatar,json=groupAvatar,proto3,oneof" json:"group_avatar,omitempty"`
+	GroupBackgroundColor *string                `protobuf:"bytes,5,opt,name=group_background_color,json=groupBackgroundColor,proto3,oneof" json:"group_background_color,omitempty"`
+	GroupVisible         bool                   `protobuf:"varint,6,opt,name=group_visible,json=groupVisible,proto3" json:"group_visible,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *AgentGroupMembershipRef) Reset() {
+	*x = AgentGroupMembershipRef{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentGroupMembershipRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentGroupMembershipRef) ProtoMessage() {}
+
+func (x *AgentGroupMembershipRef) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentGroupMembershipRef.ProtoReflect.Descriptor instead.
+func (*AgentGroupMembershipRef) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *AgentGroupMembershipRef) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *AgentGroupMembershipRef) GetGroupId() string {
+	if x != nil && x.GroupId != nil {
+		return *x.GroupId
+	}
+	return ""
+}
+
+func (x *AgentGroupMembershipRef) GetGroupTitle() string {
+	if x != nil && x.GroupTitle != nil {
+		return *x.GroupTitle
+	}
+	return ""
+}
+
+func (x *AgentGroupMembershipRef) GetGroupAvatar() string {
+	if x != nil && x.GroupAvatar != nil {
+		return *x.GroupAvatar
+	}
+	return ""
+}
+
+func (x *AgentGroupMembershipRef) GetGroupBackgroundColor() string {
+	if x != nil && x.GroupBackgroundColor != nil {
+		return *x.GroupBackgroundColor
+	}
+	return ""
+}
+
+func (x *AgentGroupMembershipRef) GetGroupVisible() bool {
+	if x != nil {
+		return x.GroupVisible
+	}
+	return false
+}
+
+// GetGroupMembershipImpactRequest selects the agents to inspect.
+type GetGroupMembershipImpactRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentIds      []string               `protobuf:"bytes,1,rep,name=agent_ids,json=agentIds,proto3" json:"agent_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGroupMembershipImpactRequest) Reset() {
+	*x = GetGroupMembershipImpactRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGroupMembershipImpactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGroupMembershipImpactRequest) ProtoMessage() {}
+
+func (x *GetGroupMembershipImpactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGroupMembershipImpactRequest.ProtoReflect.Descriptor instead.
+func (*GetGroupMembershipImpactRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GetGroupMembershipImpactRequest) GetAgentIds() []string {
+	if x != nil {
+		return x.AgentIds
+	}
+	return nil
+}
+
+// GetGroupMembershipImpactResponse splits group links by transfer outcome.
+type GetGroupMembershipImpactResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Blocked       []*AgentGroupMembershipRef `protobuf:"bytes,1,rep,name=blocked,proto3" json:"blocked,omitempty"`
+	Leaving       []*AgentGroupMembershipRef `protobuf:"bytes,2,rep,name=leaving,proto3" json:"leaving,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGroupMembershipImpactResponse) Reset() {
+	*x = GetGroupMembershipImpactResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGroupMembershipImpactResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGroupMembershipImpactResponse) ProtoMessage() {}
+
+func (x *GetGroupMembershipImpactResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGroupMembershipImpactResponse.ProtoReflect.Descriptor instead.
+func (*GetGroupMembershipImpactResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetGroupMembershipImpactResponse) GetBlocked() []*AgentGroupMembershipRef {
+	if x != nil {
+		return x.Blocked
+	}
+	return nil
+}
+
+func (x *GetGroupMembershipImpactResponse) GetLeaving() []*AgentGroupMembershipRef {
+	if x != nil {
+		return x.Leaving
+	}
+	return nil
+}
+
+// DeviceBoundAgent is one agent candidate routed to a device.
+type DeviceBoundAgent struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug            *string                `protobuf:"bytes,2,opt,name=slug,proto3,oneof" json:"slug,omitempty"`
+	Title           *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Name            *string                `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Avatar          *string                `protobuf:"bytes,5,opt,name=avatar,proto3,oneof" json:"avatar,omitempty"`
+	BackgroundColor *string                `protobuf:"bytes,6,opt,name=background_color,json=backgroundColor,proto3,oneof" json:"background_color,omitempty"`
+	UserId          string                 `protobuf:"bytes,7,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	WorkspaceId     *string                `protobuf:"bytes,8,opt,name=workspace_id,json=workspaceId,proto3,oneof" json:"workspace_id,omitempty"`
+	Visibility      AgentVisibility        `protobuf:"varint,9,opt,name=visibility,proto3,enum=lobehub.v1.agent.AgentVisibility" json:"visibility,omitempty"`
+	AgencyConfig    *structpb.Value        `protobuf:"bytes,10,opt,name=agency_config,json=agencyConfig,proto3" json:"agency_config,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DeviceBoundAgent) Reset() {
+	*x = DeviceBoundAgent{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceBoundAgent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceBoundAgent) ProtoMessage() {}
+
+func (x *DeviceBoundAgent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceBoundAgent.ProtoReflect.Descriptor instead.
+func (*DeviceBoundAgent) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *DeviceBoundAgent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetSlug() string {
+	if x != nil && x.Slug != nil {
+		return *x.Slug
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetAvatar() string {
+	if x != nil && x.Avatar != nil {
+		return *x.Avatar
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetBackgroundColor() string {
+	if x != nil && x.BackgroundColor != nil {
+		return *x.BackgroundColor
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetWorkspaceId() string {
+	if x != nil && x.WorkspaceId != nil {
+		return *x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DeviceBoundAgent) GetVisibility() AgentVisibility {
+	if x != nil {
+		return x.Visibility
+	}
+	return AgentVisibility_AGENT_VISIBILITY_UNSPECIFIED
+}
+
+func (x *DeviceBoundAgent) GetAgencyConfig() *structpb.Value {
+	if x != nil {
+		return x.AgencyConfig
+	}
+	return nil
+}
+
+// QueryAgentsBoundToDeviceRequest selects a device and optional extra agent
+// ids (for example from a caller's per-agent device override).
+type QueryAgentsBoundToDeviceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	ExtraAgentIds []string               `protobuf:"bytes,2,rep,name=extra_agent_ids,json=extraAgentIds,proto3" json:"extra_agent_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryAgentsBoundToDeviceRequest) Reset() {
+	*x = QueryAgentsBoundToDeviceRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryAgentsBoundToDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryAgentsBoundToDeviceRequest) ProtoMessage() {}
+
+func (x *QueryAgentsBoundToDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryAgentsBoundToDeviceRequest.ProtoReflect.Descriptor instead.
+func (*QueryAgentsBoundToDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *QueryAgentsBoundToDeviceRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *QueryAgentsBoundToDeviceRequest) GetExtraAgentIds() []string {
+	if x != nil {
+		return x.ExtraAgentIds
+	}
+	return nil
+}
+
+// QueryAgentsBoundToDeviceResponse returns the visible bound agents.
+type QueryAgentsBoundToDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*DeviceBoundAgent    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryAgentsBoundToDeviceResponse) Reset() {
+	*x = QueryAgentsBoundToDeviceResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryAgentsBoundToDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryAgentsBoundToDeviceResponse) ProtoMessage() {}
+
+func (x *QueryAgentsBoundToDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryAgentsBoundToDeviceResponse.ProtoReflect.Descriptor instead.
+func (*QueryAgentsBoundToDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *QueryAgentsBoundToDeviceResponse) GetItems() []*DeviceBoundAgent {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// TransferAgentOwnershipRequest accepts one pending handover request.
+type TransferAgentOwnershipRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferAgentOwnershipRequest) Reset() {
+	*x = TransferAgentOwnershipRequest{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferAgentOwnershipRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferAgentOwnershipRequest) ProtoMessage() {}
+
+func (x *TransferAgentOwnershipRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferAgentOwnershipRequest.ProtoReflect.Descriptor instead.
+func (*TransferAgentOwnershipRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *TransferAgentOwnershipRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+// TransferAgentOwnershipResponse returns the agent after the handover.
+type TransferAgentOwnershipResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	RequestId     string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferAgentOwnershipResponse) Reset() {
+	*x = TransferAgentOwnershipResponse{}
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferAgentOwnershipResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferAgentOwnershipResponse) ProtoMessage() {}
+
+func (x *TransferAgentOwnershipResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferAgentOwnershipResponse.ProtoReflect.Descriptor instead.
+func (*TransferAgentOwnershipResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *TransferAgentOwnershipResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *TransferAgentOwnershipResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 // CreateAgentAccountRequest mounts an existing account handle for an agent.
 // Capabilities are required because no provider registry is wired in this
 // layer; the account starts active.
@@ -3300,7 +4716,7 @@ type CreateAgentAccountRequest struct {
 
 func (x *CreateAgentAccountRequest) Reset() {
 	*x = CreateAgentAccountRequest{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[44]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3312,7 +4728,7 @@ func (x *CreateAgentAccountRequest) String() string {
 func (*CreateAgentAccountRequest) ProtoMessage() {}
 
 func (x *CreateAgentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[44]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3325,7 +4741,7 @@ func (x *CreateAgentAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAgentAccountRequest.ProtoReflect.Descriptor instead.
 func (*CreateAgentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{44}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CreateAgentAccountRequest) GetAgentId() string {
@@ -3394,7 +4810,7 @@ type CreateAgentAccountResponse struct {
 
 func (x *CreateAgentAccountResponse) Reset() {
 	*x = CreateAgentAccountResponse{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[45]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3406,7 +4822,7 @@ func (x *CreateAgentAccountResponse) String() string {
 func (*CreateAgentAccountResponse) ProtoMessage() {}
 
 func (x *CreateAgentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[45]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3419,7 +4835,7 @@ func (x *CreateAgentAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAgentAccountResponse.ProtoReflect.Descriptor instead.
 func (*CreateAgentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{45}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *CreateAgentAccountResponse) GetAccount() *AgentAccount {
@@ -3439,7 +4855,7 @@ type GetAgentAccountRequest struct {
 
 func (x *GetAgentAccountRequest) Reset() {
 	*x = GetAgentAccountRequest{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[46]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3451,7 +4867,7 @@ func (x *GetAgentAccountRequest) String() string {
 func (*GetAgentAccountRequest) ProtoMessage() {}
 
 func (x *GetAgentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[46]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3464,7 +4880,7 @@ func (x *GetAgentAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAgentAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetAgentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{46}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *GetAgentAccountRequest) GetId() string {
@@ -3484,7 +4900,7 @@ type GetAgentAccountResponse struct {
 
 func (x *GetAgentAccountResponse) Reset() {
 	*x = GetAgentAccountResponse{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[47]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3496,7 +4912,7 @@ func (x *GetAgentAccountResponse) String() string {
 func (*GetAgentAccountResponse) ProtoMessage() {}
 
 func (x *GetAgentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[47]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3509,7 +4925,7 @@ func (x *GetAgentAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAgentAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetAgentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{47}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *GetAgentAccountResponse) GetAccount() *AgentAccount {
@@ -3534,7 +4950,7 @@ type ListAgentAccountsRequest struct {
 
 func (x *ListAgentAccountsRequest) Reset() {
 	*x = ListAgentAccountsRequest{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[48]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3546,7 +4962,7 @@ func (x *ListAgentAccountsRequest) String() string {
 func (*ListAgentAccountsRequest) ProtoMessage() {}
 
 func (x *ListAgentAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[48]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3559,7 +4975,7 @@ func (x *ListAgentAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAgentAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{48}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListAgentAccountsRequest) GetAgentId() string {
@@ -3615,7 +5031,7 @@ type ListAgentAccountsResponse struct {
 
 func (x *ListAgentAccountsResponse) Reset() {
 	*x = ListAgentAccountsResponse{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[49]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3627,7 +5043,7 @@ func (x *ListAgentAccountsResponse) String() string {
 func (*ListAgentAccountsResponse) ProtoMessage() {}
 
 func (x *ListAgentAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[49]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3640,7 +5056,7 @@ func (x *ListAgentAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAgentAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{49}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListAgentAccountsResponse) GetItems() []*AgentAccount {
@@ -3672,7 +5088,7 @@ type UpdateAgentAccountRequest struct {
 
 func (x *UpdateAgentAccountRequest) Reset() {
 	*x = UpdateAgentAccountRequest{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[50]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3684,7 +5100,7 @@ func (x *UpdateAgentAccountRequest) String() string {
 func (*UpdateAgentAccountRequest) ProtoMessage() {}
 
 func (x *UpdateAgentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[50]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3697,7 +5113,7 @@ func (x *UpdateAgentAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAgentAccountRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAgentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{50}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *UpdateAgentAccountRequest) GetId() string {
@@ -3745,7 +5161,7 @@ type UpdateAgentAccountResponse struct {
 
 func (x *UpdateAgentAccountResponse) Reset() {
 	*x = UpdateAgentAccountResponse{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[51]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3757,7 +5173,7 @@ func (x *UpdateAgentAccountResponse) String() string {
 func (*UpdateAgentAccountResponse) ProtoMessage() {}
 
 func (x *UpdateAgentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[51]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3770,7 +5186,7 @@ func (x *UpdateAgentAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAgentAccountResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAgentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{51}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UpdateAgentAccountResponse) GetAccount() *AgentAccount {
@@ -3793,7 +5209,7 @@ type SetAgentAccountCredentialRequest struct {
 
 func (x *SetAgentAccountCredentialRequest) Reset() {
 	*x = SetAgentAccountCredentialRequest{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[52]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3805,7 +5221,7 @@ func (x *SetAgentAccountCredentialRequest) String() string {
 func (*SetAgentAccountCredentialRequest) ProtoMessage() {}
 
 func (x *SetAgentAccountCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[52]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3818,7 +5234,7 @@ func (x *SetAgentAccountCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAgentAccountCredentialRequest.ProtoReflect.Descriptor instead.
 func (*SetAgentAccountCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{52}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SetAgentAccountCredentialRequest) GetId() string {
@@ -3853,7 +5269,7 @@ type SetAgentAccountCredentialResponse struct {
 
 func (x *SetAgentAccountCredentialResponse) Reset() {
 	*x = SetAgentAccountCredentialResponse{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[53]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3865,7 +5281,7 @@ func (x *SetAgentAccountCredentialResponse) String() string {
 func (*SetAgentAccountCredentialResponse) ProtoMessage() {}
 
 func (x *SetAgentAccountCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[53]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3878,7 +5294,7 @@ func (x *SetAgentAccountCredentialResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetAgentAccountCredentialResponse.ProtoReflect.Descriptor instead.
 func (*SetAgentAccountCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{53}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *SetAgentAccountCredentialResponse) GetAccount() *AgentAccount {
@@ -3900,7 +5316,7 @@ type RevokeAgentAccountRequest struct {
 
 func (x *RevokeAgentAccountRequest) Reset() {
 	*x = RevokeAgentAccountRequest{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[54]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3912,7 +5328,7 @@ func (x *RevokeAgentAccountRequest) String() string {
 func (*RevokeAgentAccountRequest) ProtoMessage() {}
 
 func (x *RevokeAgentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[54]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3925,7 +5341,7 @@ func (x *RevokeAgentAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAgentAccountRequest.ProtoReflect.Descriptor instead.
 func (*RevokeAgentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{54}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *RevokeAgentAccountRequest) GetId() string {
@@ -3952,7 +5368,7 @@ type RevokeAgentAccountResponse struct {
 
 func (x *RevokeAgentAccountResponse) Reset() {
 	*x = RevokeAgentAccountResponse{}
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[55]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3964,7 +5380,7 @@ func (x *RevokeAgentAccountResponse) String() string {
 func (*RevokeAgentAccountResponse) ProtoMessage() {}
 
 func (x *RevokeAgentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[55]
+	mi := &file_lobehub_v1_agent_agent_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3977,7 +5393,7 @@ func (x *RevokeAgentAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAgentAccountResponse.ProtoReflect.Descriptor instead.
 func (*RevokeAgentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{55}
+	return file_lobehub_v1_agent_agent_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *RevokeAgentAccountResponse) GetAccount() *AgentAccount {
@@ -4205,8 +5621,7 @@ const file_lobehub_v1_agent_agent_proto_rawDesc = "" +
 	"\b_keywordB\x06\n" +
 	"\x04_tag\"+\n" +
 	"\x13CountAgentsResponse\x12\x14\n" +
-	"\x05total\x18\x01 \x01(\x05R\x05total\"\xa0\n" +
-	"\n" +
+	"\x05total\x18\x01 \x01(\x05R\x05total\"\x92\v\n" +
 	"\x12UpdateAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x126\n" +
 	"\x05title\x18\x02 \x01(\v2 .lobehub.v1.agent.NullableStringR\x05title\x124\n" +
@@ -4232,7 +5647,9 @@ const file_lobehub_v1_agent_agent_proto_rawDesc = "" +
 	"\bmetadata\x18\x13 \x01(\v2\x1f.lobehub.v1.agent.NullableValueR\bmetadata\x129\n" +
 	"\aprofile\x18\x14 \x01(\v2\x1f.lobehub.v1.agent.NullableValueR\aprofile\x12@\n" +
 	"\veditor_data\x18\x15 \x01(\v2\x1f.lobehub.v1.agent.NullableValueR\n" +
-	"editorData\"D\n" +
+	"editorData\x12,\n" +
+	"\x12params_delete_keys\x18\x16 \x03(\tR\x10paramsDeleteKeys\x12B\n" +
+	"\x1ereplace_working_dir_device_ids\x18\x17 \x03(\tR\x1areplaceWorkingDirDeviceIds\"D\n" +
 	"\x13UpdateAgentResponse\x12-\n" +
 	"\x05agent\x18\x01 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\"G\n" +
 	"\x16UpdateAgentSlugRequest\x12\x19\n" +
@@ -4260,18 +5677,25 @@ const file_lobehub_v1_agent_agent_proto_rawDesc = "" +
 	"\x13RestoreAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\"E\n" +
 	"\x14RestoreAgentResponse\x12-\n" +
-	"\x05agent\x18\x01 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\"\xb1\x01\n" +
+	"\x05agent\x18\x01 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\"\xf5\x01\n" +
 	"\x14TransferAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12.\n" +
 	"\x13target_workspace_id\x18\x02 \x01(\tR\x11targetWorkspaceId\x12N\n" +
-	"\x11target_visibility\x18\x03 \x01(\x0e2!.lobehub.v1.agent.AgentVisibilityR\x10targetVisibility\"~\n" +
+	"\x11target_visibility\x18\x03 \x01(\x0e2!.lobehub.v1.agent.AgentVisibilityR\x10targetVisibility\x12-\n" +
+	"\x10target_member_id\x18\x04 \x01(\tH\x00R\x0etargetMemberId\x88\x01\x01B\x13\n" +
+	"\x11_target_member_id\"~\n" +
 	"\x10TransferredAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x17\n" +
 	"\x04slug\x18\x02 \x01(\tH\x00R\x04slug\x88\x01\x01\x12-\n" +
 	"\x05agent\x18\x03 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agentB\a\n" +
-	"\x05_slug\"Q\n" +
+	"\x05_slug\"\xc3\x01\n" +
 	"\x15TransferAgentResponse\x128\n" +
-	"\x05agent\x18\x01 \x01(\v2\".lobehub.v1.agent.TransferredAgentR\x05agent\"\xb4\x01\n" +
+	"\x05agent\x18\x01 \x01(\v2\".lobehub.v1.agent.TransferredAgentR\x05agent\x12\"\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tH\x00R\trequestId\x88\x01\x01\x12*\n" +
+	"\x0erequest_status\x18\x03 \x01(\tH\x01R\rrequestStatus\x88\x01\x01B\r\n" +
+	"\v_request_idB\x11\n" +
+	"\x0f_request_status\"\xb4\x01\n" +
 	"\x15TransferAgentsRequest\x12\x1b\n" +
 	"\tagent_ids\x18\x01 \x03(\tR\bagentIds\x12.\n" +
 	"\x13target_workspace_id\x18\x02 \x01(\tR\x11targetWorkspaceId\x12N\n" +
@@ -4305,7 +5729,114 @@ const file_lobehub_v1_agent_agent_proto_rawDesc = "" +
 	"\x16EmptyAgentTrashRequest\"N\n" +
 	"\x17EmptyAgentTrashResponse\x12\x1b\n" +
 	"\tagent_ids\x18\x01 \x03(\tR\bagentIds\x12\x16\n" +
-	"\x06purged\x18\x02 \x01(\x05R\x06purged\"\x9d\x03\n" +
+	"\x06purged\x18\x02 \x01(\x05R\x06purged\",\n" +
+	"\x16GetBuiltinAgentRequest\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\"^\n" +
+	"\x17GetBuiltinAgentResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\bR\x05found\x12-\n" +
+	"\x05agent\x18\x02 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\"q\n" +
+	"\x16CreateAgentOnlyRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12<\n" +
+	"\x06config\x18\x02 \x01(\v2$.lobehub.v1.agent.CreateAgentRequestR\x06config\"c\n" +
+	"\x17CreateAgentOnlyResponse\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12-\n" +
+	"\x05agent\x18\x02 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\")\n" +
+	"\x17AddPlatformAgentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"O\n" +
+	"\x18AddPlatformAgentResponse\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x18\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"\xcf\x01\n" +
+	"\x14PlatformAgentSummary\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
+	"\x06avatar\x18\x04 \x01(\tR\x06avatar\x12.\n" +
+	"\x10background_color\x18\x05 \x01(\tH\x00R\x0fbackgroundColor\x88\x01\x01\x12\x12\n" +
+	"\x04tags\x18\x06 \x03(\tR\x04tagsB\x13\n" +
+	"\x11_background_color\"\x1b\n" +
+	"\x19ListPlatformAgentsRequest\"Z\n" +
+	"\x1aListPlatformAgentsResponse\x12<\n" +
+	"\x05items\x18\x01 \x03(\v2&.lobehub.v1.agent.PlatformAgentSummaryR\x05items\"M\n" +
+	"\x18UpdateAgentPinnedRequest\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n" +
+	"\x06pinned\x18\x02 \x01(\bR\x06pinned\"J\n" +
+	"\x19UpdateAgentPinnedResponse\x12-\n" +
+	"\x05agent\x18\x01 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\"8\n" +
+	"\x11RankAgentsRequest\x12\x19\n" +
+	"\x05limit\x18\x01 \x01(\x05H\x00R\x05limit\x88\x01\x01B\b\n" +
+	"\x06_limit\"\x89\x02\n" +
+	"\vRankedAgent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04slug\x18\x02 \x01(\tH\x00R\x04slug\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x01R\x05title\x88\x01\x01\x12\x17\n" +
+	"\x04name\x18\x04 \x01(\tH\x02R\x04name\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x05 \x01(\tH\x03R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x06 \x01(\tH\x04R\x0fbackgroundColor\x88\x01\x01\x12\x14\n" +
+	"\x05count\x18\a \x01(\x05R\x05countB\a\n" +
+	"\x05_slugB\b\n" +
+	"\x06_titleB\a\n" +
+	"\x05_nameB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_color\"I\n" +
+	"\x12RankAgentsResponse\x123\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.lobehub.v1.agent.RankedAgentR\x05items\"8\n" +
+	"\x1bGetAgentDeleteImpactRequest\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\"\xe1\x01\n" +
+	"\x1cGetAgentDeleteImpactResponse\x12(\n" +
+	"\x10created_by_other\x18\x01 \x01(\bR\x0ecreatedByOther\x12&\n" +
+	"\fcreator_name\x18\x02 \x01(\tH\x00R\vcreatorName\x88\x01\x01\x12.\n" +
+	"\x13foreign_topic_count\x18\x03 \x01(\x05R\x11foreignTopicCount\x12.\n" +
+	"\x13has_foreign_content\x18\x04 \x01(\bR\x11hasForeignContentB\x0f\n" +
+	"\r_creator_name\"\xcb\x02\n" +
+	"\x17AgentGroupMembershipRef\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1e\n" +
+	"\bgroup_id\x18\x02 \x01(\tH\x00R\agroupId\x88\x01\x01\x12$\n" +
+	"\vgroup_title\x18\x03 \x01(\tH\x01R\n" +
+	"groupTitle\x88\x01\x01\x12&\n" +
+	"\fgroup_avatar\x18\x04 \x01(\tH\x02R\vgroupAvatar\x88\x01\x01\x129\n" +
+	"\x16group_background_color\x18\x05 \x01(\tH\x03R\x14groupBackgroundColor\x88\x01\x01\x12#\n" +
+	"\rgroup_visible\x18\x06 \x01(\bR\fgroupVisibleB\v\n" +
+	"\t_group_idB\x0e\n" +
+	"\f_group_titleB\x0f\n" +
+	"\r_group_avatarB\x19\n" +
+	"\x17_group_background_color\">\n" +
+	"\x1fGetGroupMembershipImpactRequest\x12\x1b\n" +
+	"\tagent_ids\x18\x01 \x03(\tR\bagentIds\"\xac\x01\n" +
+	" GetGroupMembershipImpactResponse\x12C\n" +
+	"\ablocked\x18\x01 \x03(\v2).lobehub.v1.agent.AgentGroupMembershipRefR\ablocked\x12C\n" +
+	"\aleaving\x18\x02 \x03(\v2).lobehub.v1.agent.AgentGroupMembershipRefR\aleaving\"\xca\x03\n" +
+	"\x10DeviceBoundAgent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\x04slug\x18\x02 \x01(\tH\x00R\x04slug\x88\x01\x01\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x01R\x05title\x88\x01\x01\x12\x17\n" +
+	"\x04name\x18\x04 \x01(\tH\x02R\x04name\x88\x01\x01\x12\x1b\n" +
+	"\x06avatar\x18\x05 \x01(\tH\x03R\x06avatar\x88\x01\x01\x12.\n" +
+	"\x10background_color\x18\x06 \x01(\tH\x04R\x0fbackgroundColor\x88\x01\x01\x12\x17\n" +
+	"\auser_id\x18\a \x01(\tR\x06userId\x12&\n" +
+	"\fworkspace_id\x18\b \x01(\tH\x05R\vworkspaceId\x88\x01\x01\x12A\n" +
+	"\n" +
+	"visibility\x18\t \x01(\x0e2!.lobehub.v1.agent.AgentVisibilityR\n" +
+	"visibility\x12;\n" +
+	"\ragency_config\x18\n" +
+	" \x01(\v2\x16.google.protobuf.ValueR\fagencyConfigB\a\n" +
+	"\x05_slugB\b\n" +
+	"\x06_titleB\a\n" +
+	"\x05_nameB\t\n" +
+	"\a_avatarB\x13\n" +
+	"\x11_background_colorB\x0f\n" +
+	"\r_workspace_id\"f\n" +
+	"\x1fQueryAgentsBoundToDeviceRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12&\n" +
+	"\x0fextra_agent_ids\x18\x02 \x03(\tR\rextraAgentIds\"\\\n" +
+	" QueryAgentsBoundToDeviceResponse\x128\n" +
+	"\x05items\x18\x01 \x03(\v2\".lobehub.v1.agent.DeviceBoundAgentR\x05items\">\n" +
+	"\x1dTransferAgentOwnershipRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\"n\n" +
+	"\x1eTransferAgentOwnershipResponse\x12-\n" +
+	"\x05agent\x18\x01 \x01(\v2\x17.lobehub.v1.agent.AgentR\x05agent\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\"\x9d\x03\n" +
 	"\x19CreateAgentAccountRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x126\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".lobehub.v1.agent.AgentAccountKindR\x04kind\x12\x1a\n" +
@@ -4377,7 +5908,7 @@ const file_lobehub_v1_agent_agent_proto_rawDesc = "" +
 	" AGENT_SLUG_UPDATE_REASON_INVALID\x10\x01\x12$\n" +
 	" AGENT_SLUG_UPDATE_REASON_BUILTIN\x10\x02\x12%\n" +
 	"!AGENT_SLUG_UPDATE_REASON_RESERVED\x10\x03\x12\"\n" +
-	"\x1eAGENT_SLUG_UPDATE_REASON_TAKEN\x10\x042\xb1\x12\n" +
+	"\x1eAGENT_SLUG_UPDATE_REASON_TAKEN\x10\x042\xa0\x1b\n" +
 	"\fAgentService\x12Z\n" +
 	"\vCreateAgent\x12$.lobehub.v1.agent.CreateAgentRequest\x1a%.lobehub.v1.agent.CreateAgentResponse\x12Q\n" +
 	"\bGetAgent\x12!.lobehub.v1.agent.GetAgentRequest\x1a\".lobehub.v1.agent.GetAgentResponse\x12u\n" +
@@ -4403,7 +5934,18 @@ const file_lobehub_v1_agent_agent_proto_rawDesc = "" +
 	"\x11ListAgentAccounts\x12*.lobehub.v1.agent.ListAgentAccountsRequest\x1a+.lobehub.v1.agent.ListAgentAccountsResponse\x12o\n" +
 	"\x12UpdateAgentAccount\x12+.lobehub.v1.agent.UpdateAgentAccountRequest\x1a,.lobehub.v1.agent.UpdateAgentAccountResponse\x12\x84\x01\n" +
 	"\x19SetAgentAccountCredential\x122.lobehub.v1.agent.SetAgentAccountCredentialRequest\x1a3.lobehub.v1.agent.SetAgentAccountCredentialResponse\x12o\n" +
-	"\x12RevokeAgentAccount\x12+.lobehub.v1.agent.RevokeAgentAccountRequest\x1a,.lobehub.v1.agent.RevokeAgentAccountResponseBEZCgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1b\x06proto3"
+	"\x12RevokeAgentAccount\x12+.lobehub.v1.agent.RevokeAgentAccountRequest\x1a,.lobehub.v1.agent.RevokeAgentAccountResponse\x12f\n" +
+	"\x0fGetBuiltinAgent\x12(.lobehub.v1.agent.GetBuiltinAgentRequest\x1a).lobehub.v1.agent.GetBuiltinAgentResponse\x12f\n" +
+	"\x0fCreateAgentOnly\x12(.lobehub.v1.agent.CreateAgentOnlyRequest\x1a).lobehub.v1.agent.CreateAgentOnlyResponse\x12i\n" +
+	"\x10AddPlatformAgent\x12).lobehub.v1.agent.AddPlatformAgentRequest\x1a*.lobehub.v1.agent.AddPlatformAgentResponse\x12o\n" +
+	"\x12ListPlatformAgents\x12+.lobehub.v1.agent.ListPlatformAgentsRequest\x1a,.lobehub.v1.agent.ListPlatformAgentsResponse\x12l\n" +
+	"\x11UpdateAgentPinned\x12*.lobehub.v1.agent.UpdateAgentPinnedRequest\x1a+.lobehub.v1.agent.UpdateAgentPinnedResponse\x12W\n" +
+	"\n" +
+	"RankAgents\x12#.lobehub.v1.agent.RankAgentsRequest\x1a$.lobehub.v1.agent.RankAgentsResponse\x12u\n" +
+	"\x14GetAgentDeleteImpact\x12-.lobehub.v1.agent.GetAgentDeleteImpactRequest\x1a..lobehub.v1.agent.GetAgentDeleteImpactResponse\x12\x81\x01\n" +
+	"\x18GetGroupMembershipImpact\x121.lobehub.v1.agent.GetGroupMembershipImpactRequest\x1a2.lobehub.v1.agent.GetGroupMembershipImpactResponse\x12\x81\x01\n" +
+	"\x18QueryAgentsBoundToDevice\x121.lobehub.v1.agent.QueryAgentsBoundToDeviceRequest\x1a2.lobehub.v1.agent.QueryAgentsBoundToDeviceResponse\x12{\n" +
+	"\x16TransferAgentOwnership\x12/.lobehub.v1.agent.TransferAgentOwnershipRequest\x1a0.lobehub.v1.agent.TransferAgentOwnershipResponseBEZCgithub.com/hardy-one/lobehub-native/gen/go/lobehub/v1/agent;agentv1b\x06proto3"
 
 var (
 	file_lobehub_v1_agent_agent_proto_rawDescOnce sync.Once
@@ -4418,7 +5960,7 @@ func file_lobehub_v1_agent_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_lobehub_v1_agent_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_lobehub_v1_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_lobehub_v1_agent_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_lobehub_v1_agent_agent_proto_goTypes = []any{
 	(AgentVisibility)(0),                      // 0: lobehub.v1.agent.AgentVisibility
 	(AgentAccountKind)(0),                     // 1: lobehub.v1.agent.AgentAccountKind
@@ -4468,58 +6010,82 @@ var file_lobehub_v1_agent_agent_proto_goTypes = []any{
 	(*PurgeAgentsResponse)(nil),               // 45: lobehub.v1.agent.PurgeAgentsResponse
 	(*EmptyAgentTrashRequest)(nil),            // 46: lobehub.v1.agent.EmptyAgentTrashRequest
 	(*EmptyAgentTrashResponse)(nil),           // 47: lobehub.v1.agent.EmptyAgentTrashResponse
-	(*CreateAgentAccountRequest)(nil),         // 48: lobehub.v1.agent.CreateAgentAccountRequest
-	(*CreateAgentAccountResponse)(nil),        // 49: lobehub.v1.agent.CreateAgentAccountResponse
-	(*GetAgentAccountRequest)(nil),            // 50: lobehub.v1.agent.GetAgentAccountRequest
-	(*GetAgentAccountResponse)(nil),           // 51: lobehub.v1.agent.GetAgentAccountResponse
-	(*ListAgentAccountsRequest)(nil),          // 52: lobehub.v1.agent.ListAgentAccountsRequest
-	(*ListAgentAccountsResponse)(nil),         // 53: lobehub.v1.agent.ListAgentAccountsResponse
-	(*UpdateAgentAccountRequest)(nil),         // 54: lobehub.v1.agent.UpdateAgentAccountRequest
-	(*UpdateAgentAccountResponse)(nil),        // 55: lobehub.v1.agent.UpdateAgentAccountResponse
-	(*SetAgentAccountCredentialRequest)(nil),  // 56: lobehub.v1.agent.SetAgentAccountCredentialRequest
-	(*SetAgentAccountCredentialResponse)(nil), // 57: lobehub.v1.agent.SetAgentAccountCredentialResponse
-	(*RevokeAgentAccountRequest)(nil),         // 58: lobehub.v1.agent.RevokeAgentAccountRequest
-	(*RevokeAgentAccountResponse)(nil),        // 59: lobehub.v1.agent.RevokeAgentAccountResponse
-	(*structpb.Value)(nil),                    // 60: google.protobuf.Value
-	(*timestamppb.Timestamp)(nil),             // 61: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                   // 62: google.protobuf.Struct
+	(*GetBuiltinAgentRequest)(nil),            // 48: lobehub.v1.agent.GetBuiltinAgentRequest
+	(*GetBuiltinAgentResponse)(nil),           // 49: lobehub.v1.agent.GetBuiltinAgentResponse
+	(*CreateAgentOnlyRequest)(nil),            // 50: lobehub.v1.agent.CreateAgentOnlyRequest
+	(*CreateAgentOnlyResponse)(nil),           // 51: lobehub.v1.agent.CreateAgentOnlyResponse
+	(*AddPlatformAgentRequest)(nil),           // 52: lobehub.v1.agent.AddPlatformAgentRequest
+	(*AddPlatformAgentResponse)(nil),          // 53: lobehub.v1.agent.AddPlatformAgentResponse
+	(*PlatformAgentSummary)(nil),              // 54: lobehub.v1.agent.PlatformAgentSummary
+	(*ListPlatformAgentsRequest)(nil),         // 55: lobehub.v1.agent.ListPlatformAgentsRequest
+	(*ListPlatformAgentsResponse)(nil),        // 56: lobehub.v1.agent.ListPlatformAgentsResponse
+	(*UpdateAgentPinnedRequest)(nil),          // 57: lobehub.v1.agent.UpdateAgentPinnedRequest
+	(*UpdateAgentPinnedResponse)(nil),         // 58: lobehub.v1.agent.UpdateAgentPinnedResponse
+	(*RankAgentsRequest)(nil),                 // 59: lobehub.v1.agent.RankAgentsRequest
+	(*RankedAgent)(nil),                       // 60: lobehub.v1.agent.RankedAgent
+	(*RankAgentsResponse)(nil),                // 61: lobehub.v1.agent.RankAgentsResponse
+	(*GetAgentDeleteImpactRequest)(nil),       // 62: lobehub.v1.agent.GetAgentDeleteImpactRequest
+	(*GetAgentDeleteImpactResponse)(nil),      // 63: lobehub.v1.agent.GetAgentDeleteImpactResponse
+	(*AgentGroupMembershipRef)(nil),           // 64: lobehub.v1.agent.AgentGroupMembershipRef
+	(*GetGroupMembershipImpactRequest)(nil),   // 65: lobehub.v1.agent.GetGroupMembershipImpactRequest
+	(*GetGroupMembershipImpactResponse)(nil),  // 66: lobehub.v1.agent.GetGroupMembershipImpactResponse
+	(*DeviceBoundAgent)(nil),                  // 67: lobehub.v1.agent.DeviceBoundAgent
+	(*QueryAgentsBoundToDeviceRequest)(nil),   // 68: lobehub.v1.agent.QueryAgentsBoundToDeviceRequest
+	(*QueryAgentsBoundToDeviceResponse)(nil),  // 69: lobehub.v1.agent.QueryAgentsBoundToDeviceResponse
+	(*TransferAgentOwnershipRequest)(nil),     // 70: lobehub.v1.agent.TransferAgentOwnershipRequest
+	(*TransferAgentOwnershipResponse)(nil),    // 71: lobehub.v1.agent.TransferAgentOwnershipResponse
+	(*CreateAgentAccountRequest)(nil),         // 72: lobehub.v1.agent.CreateAgentAccountRequest
+	(*CreateAgentAccountResponse)(nil),        // 73: lobehub.v1.agent.CreateAgentAccountResponse
+	(*GetAgentAccountRequest)(nil),            // 74: lobehub.v1.agent.GetAgentAccountRequest
+	(*GetAgentAccountResponse)(nil),           // 75: lobehub.v1.agent.GetAgentAccountResponse
+	(*ListAgentAccountsRequest)(nil),          // 76: lobehub.v1.agent.ListAgentAccountsRequest
+	(*ListAgentAccountsResponse)(nil),         // 77: lobehub.v1.agent.ListAgentAccountsResponse
+	(*UpdateAgentAccountRequest)(nil),         // 78: lobehub.v1.agent.UpdateAgentAccountRequest
+	(*UpdateAgentAccountResponse)(nil),        // 79: lobehub.v1.agent.UpdateAgentAccountResponse
+	(*SetAgentAccountCredentialRequest)(nil),  // 80: lobehub.v1.agent.SetAgentAccountCredentialRequest
+	(*SetAgentAccountCredentialResponse)(nil), // 81: lobehub.v1.agent.SetAgentAccountCredentialResponse
+	(*RevokeAgentAccountRequest)(nil),         // 82: lobehub.v1.agent.RevokeAgentAccountRequest
+	(*RevokeAgentAccountResponse)(nil),        // 83: lobehub.v1.agent.RevokeAgentAccountResponse
+	(*structpb.Value)(nil),                    // 84: google.protobuf.Value
+	(*timestamppb.Timestamp)(nil),             // 85: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                   // 86: google.protobuf.Struct
 }
 var file_lobehub_v1_agent_agent_proto_depIdxs = []int32{
-	60,  // 0: lobehub.v1.agent.NullableValue.value:type_name -> google.protobuf.Value
-	60,  // 1: lobehub.v1.agent.Agent.plugins:type_name -> google.protobuf.Value
-	60,  // 2: lobehub.v1.agent.Agent.chat_config:type_name -> google.protobuf.Value
-	60,  // 3: lobehub.v1.agent.Agent.few_shots:type_name -> google.protobuf.Value
-	60,  // 4: lobehub.v1.agent.Agent.params:type_name -> google.protobuf.Value
-	60,  // 5: lobehub.v1.agent.Agent.tts:type_name -> google.protobuf.Value
-	61,  // 6: lobehub.v1.agent.Agent.created_at:type_name -> google.protobuf.Timestamp
-	61,  // 7: lobehub.v1.agent.Agent.updated_at:type_name -> google.protobuf.Timestamp
-	61,  // 8: lobehub.v1.agent.Agent.accessed_at:type_name -> google.protobuf.Timestamp
-	60,  // 9: lobehub.v1.agent.Agent.editor_data:type_name -> google.protobuf.Value
-	60,  // 10: lobehub.v1.agent.Agent.agency_config:type_name -> google.protobuf.Value
+	84,  // 0: lobehub.v1.agent.NullableValue.value:type_name -> google.protobuf.Value
+	84,  // 1: lobehub.v1.agent.Agent.plugins:type_name -> google.protobuf.Value
+	84,  // 2: lobehub.v1.agent.Agent.chat_config:type_name -> google.protobuf.Value
+	84,  // 3: lobehub.v1.agent.Agent.few_shots:type_name -> google.protobuf.Value
+	84,  // 4: lobehub.v1.agent.Agent.params:type_name -> google.protobuf.Value
+	84,  // 5: lobehub.v1.agent.Agent.tts:type_name -> google.protobuf.Value
+	85,  // 6: lobehub.v1.agent.Agent.created_at:type_name -> google.protobuf.Timestamp
+	85,  // 7: lobehub.v1.agent.Agent.updated_at:type_name -> google.protobuf.Timestamp
+	85,  // 8: lobehub.v1.agent.Agent.accessed_at:type_name -> google.protobuf.Timestamp
+	84,  // 9: lobehub.v1.agent.Agent.editor_data:type_name -> google.protobuf.Value
+	84,  // 10: lobehub.v1.agent.Agent.agency_config:type_name -> google.protobuf.Value
 	0,   // 11: lobehub.v1.agent.Agent.visibility:type_name -> lobehub.v1.agent.AgentVisibility
-	60,  // 12: lobehub.v1.agent.Agent.metadata:type_name -> google.protobuf.Value
-	60,  // 13: lobehub.v1.agent.Agent.profile:type_name -> google.protobuf.Value
-	61,  // 14: lobehub.v1.agent.Agent.deleted_at:type_name -> google.protobuf.Timestamp
+	84,  // 12: lobehub.v1.agent.Agent.metadata:type_name -> google.protobuf.Value
+	84,  // 13: lobehub.v1.agent.Agent.profile:type_name -> google.protobuf.Value
+	85,  // 14: lobehub.v1.agent.Agent.deleted_at:type_name -> google.protobuf.Timestamp
 	1,   // 15: lobehub.v1.agent.AgentAccount.kind:type_name -> lobehub.v1.agent.AgentAccountKind
 	2,   // 16: lobehub.v1.agent.AgentAccount.status:type_name -> lobehub.v1.agent.AgentAccountStatus
 	9,   // 17: lobehub.v1.agent.AgentAccount.capabilities:type_name -> lobehub.v1.agent.AgentAccountCapabilities
 	10,  // 18: lobehub.v1.agent.AgentAccount.credential_hint:type_name -> lobehub.v1.agent.AgentAccountCredentialHint
-	62,  // 19: lobehub.v1.agent.AgentAccount.metadata:type_name -> google.protobuf.Struct
-	62,  // 20: lobehub.v1.agent.AgentAccount.settings:type_name -> google.protobuf.Struct
-	61,  // 21: lobehub.v1.agent.AgentAccount.revoked_at:type_name -> google.protobuf.Timestamp
-	61,  // 22: lobehub.v1.agent.AgentAccount.accessed_at:type_name -> google.protobuf.Timestamp
-	61,  // 23: lobehub.v1.agent.AgentAccount.created_at:type_name -> google.protobuf.Timestamp
-	61,  // 24: lobehub.v1.agent.AgentAccount.updated_at:type_name -> google.protobuf.Timestamp
-	60,  // 25: lobehub.v1.agent.CreateAgentRequest.plugins:type_name -> google.protobuf.Value
-	60,  // 26: lobehub.v1.agent.CreateAgentRequest.chat_config:type_name -> google.protobuf.Value
-	60,  // 27: lobehub.v1.agent.CreateAgentRequest.few_shots:type_name -> google.protobuf.Value
-	60,  // 28: lobehub.v1.agent.CreateAgentRequest.params:type_name -> google.protobuf.Value
-	60,  // 29: lobehub.v1.agent.CreateAgentRequest.tts:type_name -> google.protobuf.Value
-	60,  // 30: lobehub.v1.agent.CreateAgentRequest.editor_data:type_name -> google.protobuf.Value
-	60,  // 31: lobehub.v1.agent.CreateAgentRequest.agency_config:type_name -> google.protobuf.Value
+	86,  // 19: lobehub.v1.agent.AgentAccount.metadata:type_name -> google.protobuf.Struct
+	86,  // 20: lobehub.v1.agent.AgentAccount.settings:type_name -> google.protobuf.Struct
+	85,  // 21: lobehub.v1.agent.AgentAccount.revoked_at:type_name -> google.protobuf.Timestamp
+	85,  // 22: lobehub.v1.agent.AgentAccount.accessed_at:type_name -> google.protobuf.Timestamp
+	85,  // 23: lobehub.v1.agent.AgentAccount.created_at:type_name -> google.protobuf.Timestamp
+	85,  // 24: lobehub.v1.agent.AgentAccount.updated_at:type_name -> google.protobuf.Timestamp
+	84,  // 25: lobehub.v1.agent.CreateAgentRequest.plugins:type_name -> google.protobuf.Value
+	84,  // 26: lobehub.v1.agent.CreateAgentRequest.chat_config:type_name -> google.protobuf.Value
+	84,  // 27: lobehub.v1.agent.CreateAgentRequest.few_shots:type_name -> google.protobuf.Value
+	84,  // 28: lobehub.v1.agent.CreateAgentRequest.params:type_name -> google.protobuf.Value
+	84,  // 29: lobehub.v1.agent.CreateAgentRequest.tts:type_name -> google.protobuf.Value
+	84,  // 30: lobehub.v1.agent.CreateAgentRequest.editor_data:type_name -> google.protobuf.Value
+	84,  // 31: lobehub.v1.agent.CreateAgentRequest.agency_config:type_name -> google.protobuf.Value
 	0,   // 32: lobehub.v1.agent.CreateAgentRequest.visibility:type_name -> lobehub.v1.agent.AgentVisibility
-	60,  // 33: lobehub.v1.agent.CreateAgentRequest.metadata:type_name -> google.protobuf.Value
-	60,  // 34: lobehub.v1.agent.CreateAgentRequest.profile:type_name -> google.protobuf.Value
+	84,  // 33: lobehub.v1.agent.CreateAgentRequest.metadata:type_name -> google.protobuf.Value
+	84,  // 34: lobehub.v1.agent.CreateAgentRequest.profile:type_name -> google.protobuf.Value
 	8,   // 35: lobehub.v1.agent.CreateAgentResponse.agent:type_name -> lobehub.v1.agent.Agent
 	8,   // 36: lobehub.v1.agent.GetAgentResponse.agent:type_name -> lobehub.v1.agent.Agent
 	8,   // 37: lobehub.v1.agent.ListAgentsResponse.items:type_name -> lobehub.v1.agent.Agent
@@ -4547,7 +6113,7 @@ var file_lobehub_v1_agent_agent_proto_depIdxs = []int32{
 	3,   // 59: lobehub.v1.agent.UpdateAgentSlugResponse.reason:type_name -> lobehub.v1.agent.AgentSlugUpdateReason
 	0,   // 60: lobehub.v1.agent.SetAgentVisibilityRequest.visibility:type_name -> lobehub.v1.agent.AgentVisibility
 	8,   // 61: lobehub.v1.agent.SetAgentVisibilityResponse.agent:type_name -> lobehub.v1.agent.Agent
-	61,  // 62: lobehub.v1.agent.DeleteAgentResponse.deleted_at:type_name -> google.protobuf.Timestamp
+	85,  // 62: lobehub.v1.agent.DeleteAgentResponse.deleted_at:type_name -> google.protobuf.Timestamp
 	8,   // 63: lobehub.v1.agent.RestoreAgentResponse.agent:type_name -> lobehub.v1.agent.Agent
 	0,   // 64: lobehub.v1.agent.TransferAgentRequest.target_visibility:type_name -> lobehub.v1.agent.AgentVisibility
 	8,   // 65: lobehub.v1.agent.TransferredAgent.agent:type_name -> lobehub.v1.agent.Agent
@@ -4555,76 +6121,108 @@ var file_lobehub_v1_agent_agent_proto_depIdxs = []int32{
 	0,   // 67: lobehub.v1.agent.TransferAgentsRequest.target_visibility:type_name -> lobehub.v1.agent.AgentVisibility
 	33,  // 68: lobehub.v1.agent.TransferAgentsResponse.items:type_name -> lobehub.v1.agent.TransferredAgent
 	8,   // 69: lobehub.v1.agent.DuplicateAgentResponse.agent:type_name -> lobehub.v1.agent.Agent
-	61,  // 70: lobehub.v1.agent.DeletedAgent.deleted_at:type_name -> google.protobuf.Timestamp
+	85,  // 70: lobehub.v1.agent.DeletedAgent.deleted_at:type_name -> google.protobuf.Timestamp
 	40,  // 71: lobehub.v1.agent.DeleteAgentsResponse.items:type_name -> lobehub.v1.agent.DeletedAgent
-	1,   // 72: lobehub.v1.agent.CreateAgentAccountRequest.kind:type_name -> lobehub.v1.agent.AgentAccountKind
-	9,   // 73: lobehub.v1.agent.CreateAgentAccountRequest.capabilities:type_name -> lobehub.v1.agent.AgentAccountCapabilities
-	62,  // 74: lobehub.v1.agent.CreateAgentAccountRequest.metadata:type_name -> google.protobuf.Struct
-	62,  // 75: lobehub.v1.agent.CreateAgentAccountRequest.settings:type_name -> google.protobuf.Struct
-	11,  // 76: lobehub.v1.agent.CreateAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
-	11,  // 77: lobehub.v1.agent.GetAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
-	1,   // 78: lobehub.v1.agent.ListAgentAccountsRequest.kind:type_name -> lobehub.v1.agent.AgentAccountKind
-	11,  // 79: lobehub.v1.agent.ListAgentAccountsResponse.items:type_name -> lobehub.v1.agent.AgentAccount
-	4,   // 80: lobehub.v1.agent.UpdateAgentAccountRequest.display_name:type_name -> lobehub.v1.agent.NullableString
-	9,   // 81: lobehub.v1.agent.UpdateAgentAccountRequest.capabilities:type_name -> lobehub.v1.agent.AgentAccountCapabilities
-	62,  // 82: lobehub.v1.agent.UpdateAgentAccountRequest.metadata:type_name -> google.protobuf.Struct
-	62,  // 83: lobehub.v1.agent.UpdateAgentAccountRequest.settings:type_name -> google.protobuf.Struct
-	11,  // 84: lobehub.v1.agent.UpdateAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
-	62,  // 85: lobehub.v1.agent.SetAgentAccountCredentialRequest.credentials:type_name -> google.protobuf.Struct
-	10,  // 86: lobehub.v1.agent.SetAgentAccountCredentialRequest.hint:type_name -> lobehub.v1.agent.AgentAccountCredentialHint
-	11,  // 87: lobehub.v1.agent.SetAgentAccountCredentialResponse.account:type_name -> lobehub.v1.agent.AgentAccount
-	11,  // 88: lobehub.v1.agent.RevokeAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
-	12,  // 89: lobehub.v1.agent.AgentService.CreateAgent:input_type -> lobehub.v1.agent.CreateAgentRequest
-	14,  // 90: lobehub.v1.agent.AgentService.GetAgent:input_type -> lobehub.v1.agent.GetAgentRequest
-	16,  // 91: lobehub.v1.agent.AgentService.ResolveAgentIdBySlug:input_type -> lobehub.v1.agent.ResolveAgentIdBySlugRequest
-	18,  // 92: lobehub.v1.agent.AgentService.ListAgents:input_type -> lobehub.v1.agent.ListAgentsRequest
-	20,  // 93: lobehub.v1.agent.AgentService.CountAgents:input_type -> lobehub.v1.agent.CountAgentsRequest
-	22,  // 94: lobehub.v1.agent.AgentService.UpdateAgent:input_type -> lobehub.v1.agent.UpdateAgentRequest
-	24,  // 95: lobehub.v1.agent.AgentService.UpdateAgentSlug:input_type -> lobehub.v1.agent.UpdateAgentSlugRequest
-	26,  // 96: lobehub.v1.agent.AgentService.SetAgentVisibility:input_type -> lobehub.v1.agent.SetAgentVisibilityRequest
-	28,  // 97: lobehub.v1.agent.AgentService.DeleteAgent:input_type -> lobehub.v1.agent.DeleteAgentRequest
-	30,  // 98: lobehub.v1.agent.AgentService.RestoreAgent:input_type -> lobehub.v1.agent.RestoreAgentRequest
-	32,  // 99: lobehub.v1.agent.AgentService.TransferAgent:input_type -> lobehub.v1.agent.TransferAgentRequest
-	35,  // 100: lobehub.v1.agent.AgentService.TransferAgents:input_type -> lobehub.v1.agent.TransferAgentsRequest
-	37,  // 101: lobehub.v1.agent.AgentService.DuplicateAgent:input_type -> lobehub.v1.agent.DuplicateAgentRequest
-	39,  // 102: lobehub.v1.agent.AgentService.DeleteAgents:input_type -> lobehub.v1.agent.DeleteAgentsRequest
-	42,  // 103: lobehub.v1.agent.AgentService.PurgeAgent:input_type -> lobehub.v1.agent.PurgeAgentRequest
-	44,  // 104: lobehub.v1.agent.AgentService.PurgeAgents:input_type -> lobehub.v1.agent.PurgeAgentsRequest
-	46,  // 105: lobehub.v1.agent.AgentService.EmptyAgentTrash:input_type -> lobehub.v1.agent.EmptyAgentTrashRequest
-	48,  // 106: lobehub.v1.agent.AgentService.CreateAgentAccount:input_type -> lobehub.v1.agent.CreateAgentAccountRequest
-	50,  // 107: lobehub.v1.agent.AgentService.GetAgentAccount:input_type -> lobehub.v1.agent.GetAgentAccountRequest
-	52,  // 108: lobehub.v1.agent.AgentService.ListAgentAccounts:input_type -> lobehub.v1.agent.ListAgentAccountsRequest
-	54,  // 109: lobehub.v1.agent.AgentService.UpdateAgentAccount:input_type -> lobehub.v1.agent.UpdateAgentAccountRequest
-	56,  // 110: lobehub.v1.agent.AgentService.SetAgentAccountCredential:input_type -> lobehub.v1.agent.SetAgentAccountCredentialRequest
-	58,  // 111: lobehub.v1.agent.AgentService.RevokeAgentAccount:input_type -> lobehub.v1.agent.RevokeAgentAccountRequest
-	13,  // 112: lobehub.v1.agent.AgentService.CreateAgent:output_type -> lobehub.v1.agent.CreateAgentResponse
-	15,  // 113: lobehub.v1.agent.AgentService.GetAgent:output_type -> lobehub.v1.agent.GetAgentResponse
-	17,  // 114: lobehub.v1.agent.AgentService.ResolveAgentIdBySlug:output_type -> lobehub.v1.agent.ResolveAgentIdBySlugResponse
-	19,  // 115: lobehub.v1.agent.AgentService.ListAgents:output_type -> lobehub.v1.agent.ListAgentsResponse
-	21,  // 116: lobehub.v1.agent.AgentService.CountAgents:output_type -> lobehub.v1.agent.CountAgentsResponse
-	23,  // 117: lobehub.v1.agent.AgentService.UpdateAgent:output_type -> lobehub.v1.agent.UpdateAgentResponse
-	25,  // 118: lobehub.v1.agent.AgentService.UpdateAgentSlug:output_type -> lobehub.v1.agent.UpdateAgentSlugResponse
-	27,  // 119: lobehub.v1.agent.AgentService.SetAgentVisibility:output_type -> lobehub.v1.agent.SetAgentVisibilityResponse
-	29,  // 120: lobehub.v1.agent.AgentService.DeleteAgent:output_type -> lobehub.v1.agent.DeleteAgentResponse
-	31,  // 121: lobehub.v1.agent.AgentService.RestoreAgent:output_type -> lobehub.v1.agent.RestoreAgentResponse
-	34,  // 122: lobehub.v1.agent.AgentService.TransferAgent:output_type -> lobehub.v1.agent.TransferAgentResponse
-	36,  // 123: lobehub.v1.agent.AgentService.TransferAgents:output_type -> lobehub.v1.agent.TransferAgentsResponse
-	38,  // 124: lobehub.v1.agent.AgentService.DuplicateAgent:output_type -> lobehub.v1.agent.DuplicateAgentResponse
-	41,  // 125: lobehub.v1.agent.AgentService.DeleteAgents:output_type -> lobehub.v1.agent.DeleteAgentsResponse
-	43,  // 126: lobehub.v1.agent.AgentService.PurgeAgent:output_type -> lobehub.v1.agent.PurgeAgentResponse
-	45,  // 127: lobehub.v1.agent.AgentService.PurgeAgents:output_type -> lobehub.v1.agent.PurgeAgentsResponse
-	47,  // 128: lobehub.v1.agent.AgentService.EmptyAgentTrash:output_type -> lobehub.v1.agent.EmptyAgentTrashResponse
-	49,  // 129: lobehub.v1.agent.AgentService.CreateAgentAccount:output_type -> lobehub.v1.agent.CreateAgentAccountResponse
-	51,  // 130: lobehub.v1.agent.AgentService.GetAgentAccount:output_type -> lobehub.v1.agent.GetAgentAccountResponse
-	53,  // 131: lobehub.v1.agent.AgentService.ListAgentAccounts:output_type -> lobehub.v1.agent.ListAgentAccountsResponse
-	55,  // 132: lobehub.v1.agent.AgentService.UpdateAgentAccount:output_type -> lobehub.v1.agent.UpdateAgentAccountResponse
-	57,  // 133: lobehub.v1.agent.AgentService.SetAgentAccountCredential:output_type -> lobehub.v1.agent.SetAgentAccountCredentialResponse
-	59,  // 134: lobehub.v1.agent.AgentService.RevokeAgentAccount:output_type -> lobehub.v1.agent.RevokeAgentAccountResponse
-	112, // [112:135] is the sub-list for method output_type
-	89,  // [89:112] is the sub-list for method input_type
-	89,  // [89:89] is the sub-list for extension type_name
-	89,  // [89:89] is the sub-list for extension extendee
-	0,   // [0:89] is the sub-list for field type_name
+	8,   // 72: lobehub.v1.agent.GetBuiltinAgentResponse.agent:type_name -> lobehub.v1.agent.Agent
+	12,  // 73: lobehub.v1.agent.CreateAgentOnlyRequest.config:type_name -> lobehub.v1.agent.CreateAgentRequest
+	8,   // 74: lobehub.v1.agent.CreateAgentOnlyResponse.agent:type_name -> lobehub.v1.agent.Agent
+	54,  // 75: lobehub.v1.agent.ListPlatformAgentsResponse.items:type_name -> lobehub.v1.agent.PlatformAgentSummary
+	8,   // 76: lobehub.v1.agent.UpdateAgentPinnedResponse.agent:type_name -> lobehub.v1.agent.Agent
+	60,  // 77: lobehub.v1.agent.RankAgentsResponse.items:type_name -> lobehub.v1.agent.RankedAgent
+	64,  // 78: lobehub.v1.agent.GetGroupMembershipImpactResponse.blocked:type_name -> lobehub.v1.agent.AgentGroupMembershipRef
+	64,  // 79: lobehub.v1.agent.GetGroupMembershipImpactResponse.leaving:type_name -> lobehub.v1.agent.AgentGroupMembershipRef
+	0,   // 80: lobehub.v1.agent.DeviceBoundAgent.visibility:type_name -> lobehub.v1.agent.AgentVisibility
+	84,  // 81: lobehub.v1.agent.DeviceBoundAgent.agency_config:type_name -> google.protobuf.Value
+	67,  // 82: lobehub.v1.agent.QueryAgentsBoundToDeviceResponse.items:type_name -> lobehub.v1.agent.DeviceBoundAgent
+	8,   // 83: lobehub.v1.agent.TransferAgentOwnershipResponse.agent:type_name -> lobehub.v1.agent.Agent
+	1,   // 84: lobehub.v1.agent.CreateAgentAccountRequest.kind:type_name -> lobehub.v1.agent.AgentAccountKind
+	9,   // 85: lobehub.v1.agent.CreateAgentAccountRequest.capabilities:type_name -> lobehub.v1.agent.AgentAccountCapabilities
+	86,  // 86: lobehub.v1.agent.CreateAgentAccountRequest.metadata:type_name -> google.protobuf.Struct
+	86,  // 87: lobehub.v1.agent.CreateAgentAccountRequest.settings:type_name -> google.protobuf.Struct
+	11,  // 88: lobehub.v1.agent.CreateAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
+	11,  // 89: lobehub.v1.agent.GetAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
+	1,   // 90: lobehub.v1.agent.ListAgentAccountsRequest.kind:type_name -> lobehub.v1.agent.AgentAccountKind
+	11,  // 91: lobehub.v1.agent.ListAgentAccountsResponse.items:type_name -> lobehub.v1.agent.AgentAccount
+	4,   // 92: lobehub.v1.agent.UpdateAgentAccountRequest.display_name:type_name -> lobehub.v1.agent.NullableString
+	9,   // 93: lobehub.v1.agent.UpdateAgentAccountRequest.capabilities:type_name -> lobehub.v1.agent.AgentAccountCapabilities
+	86,  // 94: lobehub.v1.agent.UpdateAgentAccountRequest.metadata:type_name -> google.protobuf.Struct
+	86,  // 95: lobehub.v1.agent.UpdateAgentAccountRequest.settings:type_name -> google.protobuf.Struct
+	11,  // 96: lobehub.v1.agent.UpdateAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
+	86,  // 97: lobehub.v1.agent.SetAgentAccountCredentialRequest.credentials:type_name -> google.protobuf.Struct
+	10,  // 98: lobehub.v1.agent.SetAgentAccountCredentialRequest.hint:type_name -> lobehub.v1.agent.AgentAccountCredentialHint
+	11,  // 99: lobehub.v1.agent.SetAgentAccountCredentialResponse.account:type_name -> lobehub.v1.agent.AgentAccount
+	11,  // 100: lobehub.v1.agent.RevokeAgentAccountResponse.account:type_name -> lobehub.v1.agent.AgentAccount
+	12,  // 101: lobehub.v1.agent.AgentService.CreateAgent:input_type -> lobehub.v1.agent.CreateAgentRequest
+	14,  // 102: lobehub.v1.agent.AgentService.GetAgent:input_type -> lobehub.v1.agent.GetAgentRequest
+	16,  // 103: lobehub.v1.agent.AgentService.ResolveAgentIdBySlug:input_type -> lobehub.v1.agent.ResolveAgentIdBySlugRequest
+	18,  // 104: lobehub.v1.agent.AgentService.ListAgents:input_type -> lobehub.v1.agent.ListAgentsRequest
+	20,  // 105: lobehub.v1.agent.AgentService.CountAgents:input_type -> lobehub.v1.agent.CountAgentsRequest
+	22,  // 106: lobehub.v1.agent.AgentService.UpdateAgent:input_type -> lobehub.v1.agent.UpdateAgentRequest
+	24,  // 107: lobehub.v1.agent.AgentService.UpdateAgentSlug:input_type -> lobehub.v1.agent.UpdateAgentSlugRequest
+	26,  // 108: lobehub.v1.agent.AgentService.SetAgentVisibility:input_type -> lobehub.v1.agent.SetAgentVisibilityRequest
+	28,  // 109: lobehub.v1.agent.AgentService.DeleteAgent:input_type -> lobehub.v1.agent.DeleteAgentRequest
+	30,  // 110: lobehub.v1.agent.AgentService.RestoreAgent:input_type -> lobehub.v1.agent.RestoreAgentRequest
+	32,  // 111: lobehub.v1.agent.AgentService.TransferAgent:input_type -> lobehub.v1.agent.TransferAgentRequest
+	35,  // 112: lobehub.v1.agent.AgentService.TransferAgents:input_type -> lobehub.v1.agent.TransferAgentsRequest
+	37,  // 113: lobehub.v1.agent.AgentService.DuplicateAgent:input_type -> lobehub.v1.agent.DuplicateAgentRequest
+	39,  // 114: lobehub.v1.agent.AgentService.DeleteAgents:input_type -> lobehub.v1.agent.DeleteAgentsRequest
+	42,  // 115: lobehub.v1.agent.AgentService.PurgeAgent:input_type -> lobehub.v1.agent.PurgeAgentRequest
+	44,  // 116: lobehub.v1.agent.AgentService.PurgeAgents:input_type -> lobehub.v1.agent.PurgeAgentsRequest
+	46,  // 117: lobehub.v1.agent.AgentService.EmptyAgentTrash:input_type -> lobehub.v1.agent.EmptyAgentTrashRequest
+	72,  // 118: lobehub.v1.agent.AgentService.CreateAgentAccount:input_type -> lobehub.v1.agent.CreateAgentAccountRequest
+	74,  // 119: lobehub.v1.agent.AgentService.GetAgentAccount:input_type -> lobehub.v1.agent.GetAgentAccountRequest
+	76,  // 120: lobehub.v1.agent.AgentService.ListAgentAccounts:input_type -> lobehub.v1.agent.ListAgentAccountsRequest
+	78,  // 121: lobehub.v1.agent.AgentService.UpdateAgentAccount:input_type -> lobehub.v1.agent.UpdateAgentAccountRequest
+	80,  // 122: lobehub.v1.agent.AgentService.SetAgentAccountCredential:input_type -> lobehub.v1.agent.SetAgentAccountCredentialRequest
+	82,  // 123: lobehub.v1.agent.AgentService.RevokeAgentAccount:input_type -> lobehub.v1.agent.RevokeAgentAccountRequest
+	48,  // 124: lobehub.v1.agent.AgentService.GetBuiltinAgent:input_type -> lobehub.v1.agent.GetBuiltinAgentRequest
+	50,  // 125: lobehub.v1.agent.AgentService.CreateAgentOnly:input_type -> lobehub.v1.agent.CreateAgentOnlyRequest
+	52,  // 126: lobehub.v1.agent.AgentService.AddPlatformAgent:input_type -> lobehub.v1.agent.AddPlatformAgentRequest
+	55,  // 127: lobehub.v1.agent.AgentService.ListPlatformAgents:input_type -> lobehub.v1.agent.ListPlatformAgentsRequest
+	57,  // 128: lobehub.v1.agent.AgentService.UpdateAgentPinned:input_type -> lobehub.v1.agent.UpdateAgentPinnedRequest
+	59,  // 129: lobehub.v1.agent.AgentService.RankAgents:input_type -> lobehub.v1.agent.RankAgentsRequest
+	62,  // 130: lobehub.v1.agent.AgentService.GetAgentDeleteImpact:input_type -> lobehub.v1.agent.GetAgentDeleteImpactRequest
+	65,  // 131: lobehub.v1.agent.AgentService.GetGroupMembershipImpact:input_type -> lobehub.v1.agent.GetGroupMembershipImpactRequest
+	68,  // 132: lobehub.v1.agent.AgentService.QueryAgentsBoundToDevice:input_type -> lobehub.v1.agent.QueryAgentsBoundToDeviceRequest
+	70,  // 133: lobehub.v1.agent.AgentService.TransferAgentOwnership:input_type -> lobehub.v1.agent.TransferAgentOwnershipRequest
+	13,  // 134: lobehub.v1.agent.AgentService.CreateAgent:output_type -> lobehub.v1.agent.CreateAgentResponse
+	15,  // 135: lobehub.v1.agent.AgentService.GetAgent:output_type -> lobehub.v1.agent.GetAgentResponse
+	17,  // 136: lobehub.v1.agent.AgentService.ResolveAgentIdBySlug:output_type -> lobehub.v1.agent.ResolveAgentIdBySlugResponse
+	19,  // 137: lobehub.v1.agent.AgentService.ListAgents:output_type -> lobehub.v1.agent.ListAgentsResponse
+	21,  // 138: lobehub.v1.agent.AgentService.CountAgents:output_type -> lobehub.v1.agent.CountAgentsResponse
+	23,  // 139: lobehub.v1.agent.AgentService.UpdateAgent:output_type -> lobehub.v1.agent.UpdateAgentResponse
+	25,  // 140: lobehub.v1.agent.AgentService.UpdateAgentSlug:output_type -> lobehub.v1.agent.UpdateAgentSlugResponse
+	27,  // 141: lobehub.v1.agent.AgentService.SetAgentVisibility:output_type -> lobehub.v1.agent.SetAgentVisibilityResponse
+	29,  // 142: lobehub.v1.agent.AgentService.DeleteAgent:output_type -> lobehub.v1.agent.DeleteAgentResponse
+	31,  // 143: lobehub.v1.agent.AgentService.RestoreAgent:output_type -> lobehub.v1.agent.RestoreAgentResponse
+	34,  // 144: lobehub.v1.agent.AgentService.TransferAgent:output_type -> lobehub.v1.agent.TransferAgentResponse
+	36,  // 145: lobehub.v1.agent.AgentService.TransferAgents:output_type -> lobehub.v1.agent.TransferAgentsResponse
+	38,  // 146: lobehub.v1.agent.AgentService.DuplicateAgent:output_type -> lobehub.v1.agent.DuplicateAgentResponse
+	41,  // 147: lobehub.v1.agent.AgentService.DeleteAgents:output_type -> lobehub.v1.agent.DeleteAgentsResponse
+	43,  // 148: lobehub.v1.agent.AgentService.PurgeAgent:output_type -> lobehub.v1.agent.PurgeAgentResponse
+	45,  // 149: lobehub.v1.agent.AgentService.PurgeAgents:output_type -> lobehub.v1.agent.PurgeAgentsResponse
+	47,  // 150: lobehub.v1.agent.AgentService.EmptyAgentTrash:output_type -> lobehub.v1.agent.EmptyAgentTrashResponse
+	73,  // 151: lobehub.v1.agent.AgentService.CreateAgentAccount:output_type -> lobehub.v1.agent.CreateAgentAccountResponse
+	75,  // 152: lobehub.v1.agent.AgentService.GetAgentAccount:output_type -> lobehub.v1.agent.GetAgentAccountResponse
+	77,  // 153: lobehub.v1.agent.AgentService.ListAgentAccounts:output_type -> lobehub.v1.agent.ListAgentAccountsResponse
+	79,  // 154: lobehub.v1.agent.AgentService.UpdateAgentAccount:output_type -> lobehub.v1.agent.UpdateAgentAccountResponse
+	81,  // 155: lobehub.v1.agent.AgentService.SetAgentAccountCredential:output_type -> lobehub.v1.agent.SetAgentAccountCredentialResponse
+	83,  // 156: lobehub.v1.agent.AgentService.RevokeAgentAccount:output_type -> lobehub.v1.agent.RevokeAgentAccountResponse
+	49,  // 157: lobehub.v1.agent.AgentService.GetBuiltinAgent:output_type -> lobehub.v1.agent.GetBuiltinAgentResponse
+	51,  // 158: lobehub.v1.agent.AgentService.CreateAgentOnly:output_type -> lobehub.v1.agent.CreateAgentOnlyResponse
+	53,  // 159: lobehub.v1.agent.AgentService.AddPlatformAgent:output_type -> lobehub.v1.agent.AddPlatformAgentResponse
+	56,  // 160: lobehub.v1.agent.AgentService.ListPlatformAgents:output_type -> lobehub.v1.agent.ListPlatformAgentsResponse
+	58,  // 161: lobehub.v1.agent.AgentService.UpdateAgentPinned:output_type -> lobehub.v1.agent.UpdateAgentPinnedResponse
+	61,  // 162: lobehub.v1.agent.AgentService.RankAgents:output_type -> lobehub.v1.agent.RankAgentsResponse
+	63,  // 163: lobehub.v1.agent.AgentService.GetAgentDeleteImpact:output_type -> lobehub.v1.agent.GetAgentDeleteImpactResponse
+	66,  // 164: lobehub.v1.agent.AgentService.GetGroupMembershipImpact:output_type -> lobehub.v1.agent.GetGroupMembershipImpactResponse
+	69,  // 165: lobehub.v1.agent.AgentService.QueryAgentsBoundToDevice:output_type -> lobehub.v1.agent.QueryAgentsBoundToDeviceResponse
+	71,  // 166: lobehub.v1.agent.AgentService.TransferAgentOwnership:output_type -> lobehub.v1.agent.TransferAgentOwnershipResponse
+	134, // [134:167] is the sub-list for method output_type
+	101, // [101:134] is the sub-list for method input_type
+	101, // [101:101] is the sub-list for extension type_name
+	101, // [101:101] is the sub-list for extension extendee
+	0,   // [0:101] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_v1_agent_agent_proto_init() }
@@ -4642,18 +6240,26 @@ func file_lobehub_v1_agent_agent_proto_init() {
 	file_lobehub_v1_agent_agent_proto_msgTypes[14].OneofWrappers = []any{}
 	file_lobehub_v1_agent_agent_proto_msgTypes[16].OneofWrappers = []any{}
 	file_lobehub_v1_agent_agent_proto_msgTypes[25].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[28].OneofWrappers = []any{}
 	file_lobehub_v1_agent_agent_proto_msgTypes[29].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[30].OneofWrappers = []any{}
 	file_lobehub_v1_agent_agent_proto_msgTypes[33].OneofWrappers = []any{}
-	file_lobehub_v1_agent_agent_proto_msgTypes[44].OneofWrappers = []any{}
-	file_lobehub_v1_agent_agent_proto_msgTypes[48].OneofWrappers = []any{}
-	file_lobehub_v1_agent_agent_proto_msgTypes[54].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[50].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[55].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[56].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[59].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[60].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[63].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[68].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[72].OneofWrappers = []any{}
+	file_lobehub_v1_agent_agent_proto_msgTypes[78].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_v1_agent_agent_proto_rawDesc), len(file_lobehub_v1_agent_agent_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   56,
+			NumMessages:   80,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

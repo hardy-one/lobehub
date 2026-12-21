@@ -54,6 +54,25 @@ var (
 	// ErrAgentForeignContent matches a transfer of cascaded rows authored by
 	// someone other than the caller when the caller is not the primary owner.
 	ErrAgentForeignContent = errors.New("agent/store: transfer carries other members' conversations")
+	// ErrTransferRequestPending matches resource_transfer_requests_pending_resource_unique:
+	// the agent already carries a live same-workspace handover request.
+	ErrTransferRequestPending = errors.New("agent/store: agent already has a pending ownership transfer request")
+	// ErrTransferRequestNotFound matches a request missing from the caller's
+	// workspace or not addressed to the caller.
+	ErrTransferRequestNotFound = errors.New("agent/store: ownership transfer request not found")
+	// ErrTransferRequestNotPending matches a request that has already resolved.
+	ErrTransferRequestNotPending = errors.New("agent/store: ownership transfer request is not pending")
+	// ErrTransferRequestExpired matches a pending request past its TTL.
+	ErrTransferRequestExpired = errors.New("agent/store: ownership transfer request expired")
+	// ErrTransferRequestStale matches a request whose agent owner changed
+	// since the request was created.
+	ErrTransferRequestStale = errors.New("agent/store: ownership transfer request is stale")
+	// ErrTransferRecipientIneligible matches an accept by a recipient who is no
+	// longer an active workspace member.
+	ErrTransferRecipientIneligible = errors.New("agent/store: transfer recipient is not an active workspace member")
+	// ErrTransferRecipientViewer matches an accept by a recipient downgraded
+	// to workspace viewer.
+	ErrTransferRecipientViewer = errors.New("agent/store: transfer recipient cannot own resources")
 	// ErrAccountRoutingConflict matches agent_accounts_provider_identifier_unique:
 	// a live account already holds this routing key.
 	ErrAccountRoutingConflict = errors.New("agent/store: agent account routing key already exists")
@@ -239,6 +258,8 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrAgentIDConflict)
 	case "agents_slug_user_id_unique", "agents_slug_workspace_id_unique":
 		sentinels = append(sentinels, ErrAgentSlugConflict)
+	case "resource_transfer_requests_pending_resource_unique":
+		sentinels = append(sentinels, ErrTransferRequestPending)
 	case "agent_accounts_provider_identifier_unique":
 		sentinels = append(sentinels, ErrAccountRoutingConflict)
 	case "agent_accounts_agent_kind_provider_identifier_unique":

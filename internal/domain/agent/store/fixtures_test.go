@@ -15,6 +15,8 @@ const (
 func resetDatabase(t *testing.T) {
 	t.Helper()
 	execSQL(t, `TRUNCATE TABLE
+		resource_permissions,
+		resource_transfer_requests,
 		agent_eval_memories,
 		agent_eval_run_topics,
 		agent_eval_runs,
@@ -34,10 +36,17 @@ func resetDatabase(t *testing.T) {
 		agent_quota_calibrations,
 		agent_quota_snapshots,
 		agent_quota_windows,
+		agent_bot_providers,
 		agent_cron_jobs,
 		agent_provider_accounts,
 		agent_operations,
+		project_agents,
+		tasks,
+		projects,
+		topic_comments,
+		topic_comment_mentions,
 		devices,
+		chat_groups_agents,
 		chat_groups,
 		topics,
 		messages,

@@ -99,6 +99,35 @@ const (
 	// AgentServiceRevokeAgentAccountProcedure is the fully-qualified name of the AgentService's
 	// RevokeAgentAccount RPC.
 	AgentServiceRevokeAgentAccountProcedure = "/lobehub.v1.agent.AgentService/RevokeAgentAccount"
+	// AgentServiceGetBuiltinAgentProcedure is the fully-qualified name of the AgentService's
+	// GetBuiltinAgent RPC.
+	AgentServiceGetBuiltinAgentProcedure = "/lobehub.v1.agent.AgentService/GetBuiltinAgent"
+	// AgentServiceCreateAgentOnlyProcedure is the fully-qualified name of the AgentService's
+	// CreateAgentOnly RPC.
+	AgentServiceCreateAgentOnlyProcedure = "/lobehub.v1.agent.AgentService/CreateAgentOnly"
+	// AgentServiceAddPlatformAgentProcedure is the fully-qualified name of the AgentService's
+	// AddPlatformAgent RPC.
+	AgentServiceAddPlatformAgentProcedure = "/lobehub.v1.agent.AgentService/AddPlatformAgent"
+	// AgentServiceListPlatformAgentsProcedure is the fully-qualified name of the AgentService's
+	// ListPlatformAgents RPC.
+	AgentServiceListPlatformAgentsProcedure = "/lobehub.v1.agent.AgentService/ListPlatformAgents"
+	// AgentServiceUpdateAgentPinnedProcedure is the fully-qualified name of the AgentService's
+	// UpdateAgentPinned RPC.
+	AgentServiceUpdateAgentPinnedProcedure = "/lobehub.v1.agent.AgentService/UpdateAgentPinned"
+	// AgentServiceRankAgentsProcedure is the fully-qualified name of the AgentService's RankAgents RPC.
+	AgentServiceRankAgentsProcedure = "/lobehub.v1.agent.AgentService/RankAgents"
+	// AgentServiceGetAgentDeleteImpactProcedure is the fully-qualified name of the AgentService's
+	// GetAgentDeleteImpact RPC.
+	AgentServiceGetAgentDeleteImpactProcedure = "/lobehub.v1.agent.AgentService/GetAgentDeleteImpact"
+	// AgentServiceGetGroupMembershipImpactProcedure is the fully-qualified name of the AgentService's
+	// GetGroupMembershipImpact RPC.
+	AgentServiceGetGroupMembershipImpactProcedure = "/lobehub.v1.agent.AgentService/GetGroupMembershipImpact"
+	// AgentServiceQueryAgentsBoundToDeviceProcedure is the fully-qualified name of the AgentService's
+	// QueryAgentsBoundToDevice RPC.
+	AgentServiceQueryAgentsBoundToDeviceProcedure = "/lobehub.v1.agent.AgentService/QueryAgentsBoundToDevice"
+	// AgentServiceTransferAgentOwnershipProcedure is the fully-qualified name of the AgentService's
+	// TransferAgentOwnership RPC.
+	AgentServiceTransferAgentOwnershipProcedure = "/lobehub.v1.agent.AgentService/TransferAgentOwnership"
 )
 
 // AgentServiceClient is a client for the lobehub.v1.agent.AgentService service.
@@ -192,6 +221,43 @@ type AgentServiceClient interface {
 	// and credentials are purged by default (baseline AgentAccountModel.revoke).
 	// Revoked rows release their partial unique routing key for reuse.
 	RevokeAgentAccount(context.Context, *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error)
+	// Returns a builtin agent by slug, lazily creating its virtual row when it
+	// does not exist yet (baseline AgentModel.getBuiltinAgent). Unknown slugs
+	// that have no stored row resolve to found=false.
+	GetBuiltinAgent(context.Context, *connect.Request[agent.GetBuiltinAgentRequest]) (*connect.Response[agent.GetBuiltinAgentResponse], error)
+	// Creates a standalone agent without a session and links it into a chat
+	// group (baseline lifecycle.createAgentOnly). Workspace calls require edit
+	// access to the group and stamp the default agent resource permission.
+	CreateAgentOnly(context.Context, *connect.Request[agent.CreateAgentOnlyRequest]) (*connect.Response[agent.CreateAgentOnlyResponse], error)
+	// Adds a deployment-published platform agent to the caller's scope,
+	// idempotently (baseline AgentService.addPlatformAgent). The open-source
+	// catalog is empty, so unknown ids return NotFound.
+	AddPlatformAgent(context.Context, *connect.Request[agent.AddPlatformAgentRequest]) (*connect.Response[agent.AddPlatformAgentResponse], error)
+	// Lists the platform agents this deployment offers (empty in the
+	// open-source build).
+	ListPlatformAgents(context.Context, *connect.Request[agent.ListPlatformAgentsRequest]) (*connect.Response[agent.ListPlatformAgentsResponse], error)
+	// Pins or unpins one visible agent (baseline lifecycle.updateAgentPinned).
+	// A public workspace agent's pin is a team pin: only roles holding
+	// agent:update:all may write it.
+	UpdateAgentPinned(context.Context, *connect.Request[agent.UpdateAgentPinnedRequest]) (*connect.Response[agent.UpdateAgentPinnedResponse], error)
+	// Ranks the caller's visible agents by non-visitor live topic count
+	// (baseline AgentModel.rank).
+	RankAgents(context.Context, *connect.Request[agent.RankAgentsRequest]) (*connect.Response[agent.RankAgentsResponse], error)
+	// Reports what deleting an agent would take down besides the caller's own
+	// content, gated like the delete itself (baseline lifecycle.getAgentDeleteImpact).
+	GetAgentDeleteImpact(context.Context, *connect.Request[agent.GetAgentDeleteImpactRequest]) (*connect.Response[agent.GetAgentDeleteImpactResponse], error)
+	// Reports the chat-group memberships that block or will be dropped by a
+	// transfer, limited to agents visible to the caller (baseline
+	// transfer.getGroupMembershipImpact).
+	GetGroupMembershipImpact(context.Context, *connect.Request[agent.GetGroupMembershipImpactRequest]) (*connect.Response[agent.GetGroupMembershipImpactResponse], error)
+	// Returns visible agents whose stored agency config (or an explicit
+	// extra_agent_ids entry) is bound to a device (baseline
+	// AgentModel.queryBoundToDevice).
+	QueryAgentsBoundToDevice(context.Context, *connect.Request[agent.QueryAgentsBoundToDeviceRequest]) (*connect.Response[agent.QueryAgentsBoundToDeviceResponse], error)
+	// Accepts a pending same-workspace ownership handover request and rewrites
+	// the agent's owner in the same transaction (baseline
+	// AgentModel.transferAgentOwnership). The recipient is always the caller.
+	TransferAgentOwnership(context.Context, *connect.Request[agent.TransferAgentOwnershipRequest]) (*connect.Response[agent.TransferAgentOwnershipResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the lobehub.v1.agent.AgentService service. By
@@ -343,6 +409,66 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("RevokeAgentAccount")),
 			connect.WithClientOptions(opts...),
 		),
+		getBuiltinAgent: connect.NewClient[agent.GetBuiltinAgentRequest, agent.GetBuiltinAgentResponse](
+			httpClient,
+			baseURL+AgentServiceGetBuiltinAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetBuiltinAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		createAgentOnly: connect.NewClient[agent.CreateAgentOnlyRequest, agent.CreateAgentOnlyResponse](
+			httpClient,
+			baseURL+AgentServiceCreateAgentOnlyProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("CreateAgentOnly")),
+			connect.WithClientOptions(opts...),
+		),
+		addPlatformAgent: connect.NewClient[agent.AddPlatformAgentRequest, agent.AddPlatformAgentResponse](
+			httpClient,
+			baseURL+AgentServiceAddPlatformAgentProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("AddPlatformAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		listPlatformAgents: connect.NewClient[agent.ListPlatformAgentsRequest, agent.ListPlatformAgentsResponse](
+			httpClient,
+			baseURL+AgentServiceListPlatformAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("ListPlatformAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAgentPinned: connect.NewClient[agent.UpdateAgentPinnedRequest, agent.UpdateAgentPinnedResponse](
+			httpClient,
+			baseURL+AgentServiceUpdateAgentPinnedProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("UpdateAgentPinned")),
+			connect.WithClientOptions(opts...),
+		),
+		rankAgents: connect.NewClient[agent.RankAgentsRequest, agent.RankAgentsResponse](
+			httpClient,
+			baseURL+AgentServiceRankAgentsProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("RankAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		getAgentDeleteImpact: connect.NewClient[agent.GetAgentDeleteImpactRequest, agent.GetAgentDeleteImpactResponse](
+			httpClient,
+			baseURL+AgentServiceGetAgentDeleteImpactProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetAgentDeleteImpact")),
+			connect.WithClientOptions(opts...),
+		),
+		getGroupMembershipImpact: connect.NewClient[agent.GetGroupMembershipImpactRequest, agent.GetGroupMembershipImpactResponse](
+			httpClient,
+			baseURL+AgentServiceGetGroupMembershipImpactProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetGroupMembershipImpact")),
+			connect.WithClientOptions(opts...),
+		),
+		queryAgentsBoundToDevice: connect.NewClient[agent.QueryAgentsBoundToDeviceRequest, agent.QueryAgentsBoundToDeviceResponse](
+			httpClient,
+			baseURL+AgentServiceQueryAgentsBoundToDeviceProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("QueryAgentsBoundToDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		transferAgentOwnership: connect.NewClient[agent.TransferAgentOwnershipRequest, agent.TransferAgentOwnershipResponse](
+			httpClient,
+			baseURL+AgentServiceTransferAgentOwnershipProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("TransferAgentOwnership")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -371,6 +497,16 @@ type agentServiceClient struct {
 	updateAgentAccount        *connect.Client[agent.UpdateAgentAccountRequest, agent.UpdateAgentAccountResponse]
 	setAgentAccountCredential *connect.Client[agent.SetAgentAccountCredentialRequest, agent.SetAgentAccountCredentialResponse]
 	revokeAgentAccount        *connect.Client[agent.RevokeAgentAccountRequest, agent.RevokeAgentAccountResponse]
+	getBuiltinAgent           *connect.Client[agent.GetBuiltinAgentRequest, agent.GetBuiltinAgentResponse]
+	createAgentOnly           *connect.Client[agent.CreateAgentOnlyRequest, agent.CreateAgentOnlyResponse]
+	addPlatformAgent          *connect.Client[agent.AddPlatformAgentRequest, agent.AddPlatformAgentResponse]
+	listPlatformAgents        *connect.Client[agent.ListPlatformAgentsRequest, agent.ListPlatformAgentsResponse]
+	updateAgentPinned         *connect.Client[agent.UpdateAgentPinnedRequest, agent.UpdateAgentPinnedResponse]
+	rankAgents                *connect.Client[agent.RankAgentsRequest, agent.RankAgentsResponse]
+	getAgentDeleteImpact      *connect.Client[agent.GetAgentDeleteImpactRequest, agent.GetAgentDeleteImpactResponse]
+	getGroupMembershipImpact  *connect.Client[agent.GetGroupMembershipImpactRequest, agent.GetGroupMembershipImpactResponse]
+	queryAgentsBoundToDevice  *connect.Client[agent.QueryAgentsBoundToDeviceRequest, agent.QueryAgentsBoundToDeviceResponse]
+	transferAgentOwnership    *connect.Client[agent.TransferAgentOwnershipRequest, agent.TransferAgentOwnershipResponse]
 }
 
 // CreateAgent calls lobehub.v1.agent.AgentService.CreateAgent.
@@ -488,6 +624,56 @@ func (c *agentServiceClient) RevokeAgentAccount(ctx context.Context, req *connec
 	return c.revokeAgentAccount.CallUnary(ctx, req)
 }
 
+// GetBuiltinAgent calls lobehub.v1.agent.AgentService.GetBuiltinAgent.
+func (c *agentServiceClient) GetBuiltinAgent(ctx context.Context, req *connect.Request[agent.GetBuiltinAgentRequest]) (*connect.Response[agent.GetBuiltinAgentResponse], error) {
+	return c.getBuiltinAgent.CallUnary(ctx, req)
+}
+
+// CreateAgentOnly calls lobehub.v1.agent.AgentService.CreateAgentOnly.
+func (c *agentServiceClient) CreateAgentOnly(ctx context.Context, req *connect.Request[agent.CreateAgentOnlyRequest]) (*connect.Response[agent.CreateAgentOnlyResponse], error) {
+	return c.createAgentOnly.CallUnary(ctx, req)
+}
+
+// AddPlatformAgent calls lobehub.v1.agent.AgentService.AddPlatformAgent.
+func (c *agentServiceClient) AddPlatformAgent(ctx context.Context, req *connect.Request[agent.AddPlatformAgentRequest]) (*connect.Response[agent.AddPlatformAgentResponse], error) {
+	return c.addPlatformAgent.CallUnary(ctx, req)
+}
+
+// ListPlatformAgents calls lobehub.v1.agent.AgentService.ListPlatformAgents.
+func (c *agentServiceClient) ListPlatformAgents(ctx context.Context, req *connect.Request[agent.ListPlatformAgentsRequest]) (*connect.Response[agent.ListPlatformAgentsResponse], error) {
+	return c.listPlatformAgents.CallUnary(ctx, req)
+}
+
+// UpdateAgentPinned calls lobehub.v1.agent.AgentService.UpdateAgentPinned.
+func (c *agentServiceClient) UpdateAgentPinned(ctx context.Context, req *connect.Request[agent.UpdateAgentPinnedRequest]) (*connect.Response[agent.UpdateAgentPinnedResponse], error) {
+	return c.updateAgentPinned.CallUnary(ctx, req)
+}
+
+// RankAgents calls lobehub.v1.agent.AgentService.RankAgents.
+func (c *agentServiceClient) RankAgents(ctx context.Context, req *connect.Request[agent.RankAgentsRequest]) (*connect.Response[agent.RankAgentsResponse], error) {
+	return c.rankAgents.CallUnary(ctx, req)
+}
+
+// GetAgentDeleteImpact calls lobehub.v1.agent.AgentService.GetAgentDeleteImpact.
+func (c *agentServiceClient) GetAgentDeleteImpact(ctx context.Context, req *connect.Request[agent.GetAgentDeleteImpactRequest]) (*connect.Response[agent.GetAgentDeleteImpactResponse], error) {
+	return c.getAgentDeleteImpact.CallUnary(ctx, req)
+}
+
+// GetGroupMembershipImpact calls lobehub.v1.agent.AgentService.GetGroupMembershipImpact.
+func (c *agentServiceClient) GetGroupMembershipImpact(ctx context.Context, req *connect.Request[agent.GetGroupMembershipImpactRequest]) (*connect.Response[agent.GetGroupMembershipImpactResponse], error) {
+	return c.getGroupMembershipImpact.CallUnary(ctx, req)
+}
+
+// QueryAgentsBoundToDevice calls lobehub.v1.agent.AgentService.QueryAgentsBoundToDevice.
+func (c *agentServiceClient) QueryAgentsBoundToDevice(ctx context.Context, req *connect.Request[agent.QueryAgentsBoundToDeviceRequest]) (*connect.Response[agent.QueryAgentsBoundToDeviceResponse], error) {
+	return c.queryAgentsBoundToDevice.CallUnary(ctx, req)
+}
+
+// TransferAgentOwnership calls lobehub.v1.agent.AgentService.TransferAgentOwnership.
+func (c *agentServiceClient) TransferAgentOwnership(ctx context.Context, req *connect.Request[agent.TransferAgentOwnershipRequest]) (*connect.Response[agent.TransferAgentOwnershipResponse], error) {
+	return c.transferAgentOwnership.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the lobehub.v1.agent.AgentService service.
 type AgentServiceHandler interface {
 	// Creates an agent in the acting user's personal or workspace scope
@@ -579,6 +765,43 @@ type AgentServiceHandler interface {
 	// and credentials are purged by default (baseline AgentAccountModel.revoke).
 	// Revoked rows release their partial unique routing key for reuse.
 	RevokeAgentAccount(context.Context, *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error)
+	// Returns a builtin agent by slug, lazily creating its virtual row when it
+	// does not exist yet (baseline AgentModel.getBuiltinAgent). Unknown slugs
+	// that have no stored row resolve to found=false.
+	GetBuiltinAgent(context.Context, *connect.Request[agent.GetBuiltinAgentRequest]) (*connect.Response[agent.GetBuiltinAgentResponse], error)
+	// Creates a standalone agent without a session and links it into a chat
+	// group (baseline lifecycle.createAgentOnly). Workspace calls require edit
+	// access to the group and stamp the default agent resource permission.
+	CreateAgentOnly(context.Context, *connect.Request[agent.CreateAgentOnlyRequest]) (*connect.Response[agent.CreateAgentOnlyResponse], error)
+	// Adds a deployment-published platform agent to the caller's scope,
+	// idempotently (baseline AgentService.addPlatformAgent). The open-source
+	// catalog is empty, so unknown ids return NotFound.
+	AddPlatformAgent(context.Context, *connect.Request[agent.AddPlatformAgentRequest]) (*connect.Response[agent.AddPlatformAgentResponse], error)
+	// Lists the platform agents this deployment offers (empty in the
+	// open-source build).
+	ListPlatformAgents(context.Context, *connect.Request[agent.ListPlatformAgentsRequest]) (*connect.Response[agent.ListPlatformAgentsResponse], error)
+	// Pins or unpins one visible agent (baseline lifecycle.updateAgentPinned).
+	// A public workspace agent's pin is a team pin: only roles holding
+	// agent:update:all may write it.
+	UpdateAgentPinned(context.Context, *connect.Request[agent.UpdateAgentPinnedRequest]) (*connect.Response[agent.UpdateAgentPinnedResponse], error)
+	// Ranks the caller's visible agents by non-visitor live topic count
+	// (baseline AgentModel.rank).
+	RankAgents(context.Context, *connect.Request[agent.RankAgentsRequest]) (*connect.Response[agent.RankAgentsResponse], error)
+	// Reports what deleting an agent would take down besides the caller's own
+	// content, gated like the delete itself (baseline lifecycle.getAgentDeleteImpact).
+	GetAgentDeleteImpact(context.Context, *connect.Request[agent.GetAgentDeleteImpactRequest]) (*connect.Response[agent.GetAgentDeleteImpactResponse], error)
+	// Reports the chat-group memberships that block or will be dropped by a
+	// transfer, limited to agents visible to the caller (baseline
+	// transfer.getGroupMembershipImpact).
+	GetGroupMembershipImpact(context.Context, *connect.Request[agent.GetGroupMembershipImpactRequest]) (*connect.Response[agent.GetGroupMembershipImpactResponse], error)
+	// Returns visible agents whose stored agency config (or an explicit
+	// extra_agent_ids entry) is bound to a device (baseline
+	// AgentModel.queryBoundToDevice).
+	QueryAgentsBoundToDevice(context.Context, *connect.Request[agent.QueryAgentsBoundToDeviceRequest]) (*connect.Response[agent.QueryAgentsBoundToDeviceResponse], error)
+	// Accepts a pending same-workspace ownership handover request and rewrites
+	// the agent's owner in the same transaction (baseline
+	// AgentModel.transferAgentOwnership). The recipient is always the caller.
+	TransferAgentOwnership(context.Context, *connect.Request[agent.TransferAgentOwnershipRequest]) (*connect.Response[agent.TransferAgentOwnershipResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -726,6 +949,66 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("RevokeAgentAccount")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceGetBuiltinAgentHandler := connect.NewUnaryHandler(
+		AgentServiceGetBuiltinAgentProcedure,
+		svc.GetBuiltinAgent,
+		connect.WithSchema(agentServiceMethods.ByName("GetBuiltinAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceCreateAgentOnlyHandler := connect.NewUnaryHandler(
+		AgentServiceCreateAgentOnlyProcedure,
+		svc.CreateAgentOnly,
+		connect.WithSchema(agentServiceMethods.ByName("CreateAgentOnly")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceAddPlatformAgentHandler := connect.NewUnaryHandler(
+		AgentServiceAddPlatformAgentProcedure,
+		svc.AddPlatformAgent,
+		connect.WithSchema(agentServiceMethods.ByName("AddPlatformAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceListPlatformAgentsHandler := connect.NewUnaryHandler(
+		AgentServiceListPlatformAgentsProcedure,
+		svc.ListPlatformAgents,
+		connect.WithSchema(agentServiceMethods.ByName("ListPlatformAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceUpdateAgentPinnedHandler := connect.NewUnaryHandler(
+		AgentServiceUpdateAgentPinnedProcedure,
+		svc.UpdateAgentPinned,
+		connect.WithSchema(agentServiceMethods.ByName("UpdateAgentPinned")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceRankAgentsHandler := connect.NewUnaryHandler(
+		AgentServiceRankAgentsProcedure,
+		svc.RankAgents,
+		connect.WithSchema(agentServiceMethods.ByName("RankAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceGetAgentDeleteImpactHandler := connect.NewUnaryHandler(
+		AgentServiceGetAgentDeleteImpactProcedure,
+		svc.GetAgentDeleteImpact,
+		connect.WithSchema(agentServiceMethods.ByName("GetAgentDeleteImpact")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceGetGroupMembershipImpactHandler := connect.NewUnaryHandler(
+		AgentServiceGetGroupMembershipImpactProcedure,
+		svc.GetGroupMembershipImpact,
+		connect.WithSchema(agentServiceMethods.ByName("GetGroupMembershipImpact")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceQueryAgentsBoundToDeviceHandler := connect.NewUnaryHandler(
+		AgentServiceQueryAgentsBoundToDeviceProcedure,
+		svc.QueryAgentsBoundToDevice,
+		connect.WithSchema(agentServiceMethods.ByName("QueryAgentsBoundToDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceTransferAgentOwnershipHandler := connect.NewUnaryHandler(
+		AgentServiceTransferAgentOwnershipProcedure,
+		svc.TransferAgentOwnership,
+		connect.WithSchema(agentServiceMethods.ByName("TransferAgentOwnership")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lobehub.v1.agent.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceCreateAgentProcedure:
@@ -774,6 +1057,26 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceSetAgentAccountCredentialHandler.ServeHTTP(w, r)
 		case AgentServiceRevokeAgentAccountProcedure:
 			agentServiceRevokeAgentAccountHandler.ServeHTTP(w, r)
+		case AgentServiceGetBuiltinAgentProcedure:
+			agentServiceGetBuiltinAgentHandler.ServeHTTP(w, r)
+		case AgentServiceCreateAgentOnlyProcedure:
+			agentServiceCreateAgentOnlyHandler.ServeHTTP(w, r)
+		case AgentServiceAddPlatformAgentProcedure:
+			agentServiceAddPlatformAgentHandler.ServeHTTP(w, r)
+		case AgentServiceListPlatformAgentsProcedure:
+			agentServiceListPlatformAgentsHandler.ServeHTTP(w, r)
+		case AgentServiceUpdateAgentPinnedProcedure:
+			agentServiceUpdateAgentPinnedHandler.ServeHTTP(w, r)
+		case AgentServiceRankAgentsProcedure:
+			agentServiceRankAgentsHandler.ServeHTTP(w, r)
+		case AgentServiceGetAgentDeleteImpactProcedure:
+			agentServiceGetAgentDeleteImpactHandler.ServeHTTP(w, r)
+		case AgentServiceGetGroupMembershipImpactProcedure:
+			agentServiceGetGroupMembershipImpactHandler.ServeHTTP(w, r)
+		case AgentServiceQueryAgentsBoundToDeviceProcedure:
+			agentServiceQueryAgentsBoundToDeviceHandler.ServeHTTP(w, r)
+		case AgentServiceTransferAgentOwnershipProcedure:
+			agentServiceTransferAgentOwnershipHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -873,4 +1176,44 @@ func (UnimplementedAgentServiceHandler) SetAgentAccountCredential(context.Contex
 
 func (UnimplementedAgentServiceHandler) RevokeAgentAccount(context.Context, *connect.Request[agent.RevokeAgentAccountRequest]) (*connect.Response[agent.RevokeAgentAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.RevokeAgentAccount is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetBuiltinAgent(context.Context, *connect.Request[agent.GetBuiltinAgentRequest]) (*connect.Response[agent.GetBuiltinAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.GetBuiltinAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) CreateAgentOnly(context.Context, *connect.Request[agent.CreateAgentOnlyRequest]) (*connect.Response[agent.CreateAgentOnlyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.CreateAgentOnly is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) AddPlatformAgent(context.Context, *connect.Request[agent.AddPlatformAgentRequest]) (*connect.Response[agent.AddPlatformAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.AddPlatformAgent is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) ListPlatformAgents(context.Context, *connect.Request[agent.ListPlatformAgentsRequest]) (*connect.Response[agent.ListPlatformAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.ListPlatformAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) UpdateAgentPinned(context.Context, *connect.Request[agent.UpdateAgentPinnedRequest]) (*connect.Response[agent.UpdateAgentPinnedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.UpdateAgentPinned is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) RankAgents(context.Context, *connect.Request[agent.RankAgentsRequest]) (*connect.Response[agent.RankAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.RankAgents is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetAgentDeleteImpact(context.Context, *connect.Request[agent.GetAgentDeleteImpactRequest]) (*connect.Response[agent.GetAgentDeleteImpactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.GetAgentDeleteImpact is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetGroupMembershipImpact(context.Context, *connect.Request[agent.GetGroupMembershipImpactRequest]) (*connect.Response[agent.GetGroupMembershipImpactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.GetGroupMembershipImpact is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) QueryAgentsBoundToDevice(context.Context, *connect.Request[agent.QueryAgentsBoundToDeviceRequest]) (*connect.Response[agent.QueryAgentsBoundToDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.QueryAgentsBoundToDevice is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) TransferAgentOwnership(context.Context, *connect.Request[agent.TransferAgentOwnershipRequest]) (*connect.Response[agent.TransferAgentOwnershipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.agent.AgentService.TransferAgentOwnership is not implemented"))
 }

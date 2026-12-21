@@ -170,6 +170,64 @@ func validAgentRPCCalls(
 			}))
 			return err
 		},
+		"GetBuiltinAgent": func() error {
+			_, err := client.GetBuiltinAgent(ctx, connect.NewRequest(&agentv1.GetBuiltinAgentRequest{
+				Slug: "verify-agent",
+			}))
+			return err
+		},
+		"CreateAgentOnly": func() error {
+			_, err := client.CreateAgentOnly(ctx, connect.NewRequest(&agentv1.CreateAgentOnlyRequest{
+				GroupId: "grp_probe",
+				Config:  &agentv1.CreateAgentRequest{Title: strPtr("Probe")},
+			}))
+			return err
+		},
+		"AddPlatformAgent": func() error {
+			_, err := client.AddPlatformAgent(ctx, connect.NewRequest(&agentv1.AddPlatformAgentRequest{
+				Id: "probe",
+			}))
+			return err
+		},
+		"ListPlatformAgents": func() error {
+			_, err := client.ListPlatformAgents(ctx, connect.NewRequest(&agentv1.ListPlatformAgentsRequest{}))
+			return err
+		},
+		"UpdateAgentPinned": func() error {
+			_, err := client.UpdateAgentPinned(ctx, connect.NewRequest(&agentv1.UpdateAgentPinnedRequest{
+				AgentId: ids.agentID,
+				Pinned:  true,
+			}))
+			return err
+		},
+		"RankAgents": func() error {
+			_, err := client.RankAgents(ctx, connect.NewRequest(&agentv1.RankAgentsRequest{}))
+			return err
+		},
+		"GetAgentDeleteImpact": func() error {
+			_, err := client.GetAgentDeleteImpact(ctx, connect.NewRequest(&agentv1.GetAgentDeleteImpactRequest{
+				AgentId: ids.agentID,
+			}))
+			return err
+		},
+		"GetGroupMembershipImpact": func() error {
+			_, err := client.GetGroupMembershipImpact(ctx, connect.NewRequest(&agentv1.GetGroupMembershipImpactRequest{
+				AgentIds: []string{ids.agentID},
+			}))
+			return err
+		},
+		"QueryAgentsBoundToDevice": func() error {
+			_, err := client.QueryAgentsBoundToDevice(ctx, connect.NewRequest(&agentv1.QueryAgentsBoundToDeviceRequest{
+				DeviceId: "dev_probe",
+			}))
+			return err
+		},
+		"TransferAgentOwnership": func() error {
+			_, err := client.TransferAgentOwnership(ctx, connect.NewRequest(&agentv1.TransferAgentOwnershipRequest{
+				RequestId: missingUUID,
+			}))
+			return err
+		},
 	}
 }
 

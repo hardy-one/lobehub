@@ -1,16 +1,20 @@
 # agent/api — AgentService ConnectRPC
 
-- `AgentHandler` 实现 `agentv1connect.AgentServiceHandler`（23 unary RPC）：
+- `AgentHandler` 实现 `agentv1connect.AgentServiceHandler`（33 unary RPC）：
   - Agent（`agent_handler.go`）：`CreateAgent`、`GetAgent`、`ResolveAgentIdBySlug`、
     `ListAgents`、`CountAgents`、`UpdateAgent`、`UpdateAgentSlug`、
     `SetAgentVisibility`、`DeleteAgent`、`RestoreAgent`、`TransferAgent`、
     `TransferAgents`、`DuplicateAgent`、`DeleteAgents`、`PurgeAgent`、
-    `PurgeAgents`、`EmptyAgentTrash`。
+    `PurgeAgents`、`EmptyAgentTrash`、`GetBuiltinAgent`、`CreateAgentOnly`、
+    `AddPlatformAgent`、`ListPlatformAgents`、`UpdateAgentPinned`、`RankAgents`、
+    `GetAgentDeleteImpact`、`GetGroupMembershipImpact`、
+    `QueryAgentsBoundToDevice`、`TransferAgentOwnership`。
   - AgentAccount（`account_handler.go`）：`CreateAgentAccount`、`GetAgentAccount`、
     `ListAgentAccounts`、`UpdateAgentAccount`、`SetAgentAccountCredential`、
     `RevokeAgentAccount`。
 - 构造 `NewAgentHandler(db, opts...)`，暴露 `Handler(opts...)` 与 `Mount(mux, opts...)`。
-- Handler option：`WithClock(now func() time.Time)`、`WithSecretCipher(agent.SecretCipher)`。
+- Handler option：`WithClock(now func() time.Time)`、`WithSecretCipher(agent.SecretCipher)`、
+  `WithPlatformAgentCatalog(app.PlatformAgentCatalog)`（默认空目录）。
 - `support.go`：`resolveActor` 仅接受 `kernel.ActorContext`；缺失/无 user id/非法主体类型/
   anonymous → `Unauthenticated("authentication required")`；请求消息从不携带 caller
   user id。三态 wrapper 映射、Struct/Value 与时间戳映射。
@@ -34,7 +38,31 @@
   `EmptyAgentTrash` 返回 id 列表与 purged 计数；空白 `target_workspace_id` 归一化为
   personal scope，`target_visibility` UNSPECIFIED 保留源可见性。
 - 缺口：未挂载到 `edge/server` / `edge/app`；未暴露 AgentAccount 的 provider
-  provisioning、email/inbox RPC、凭证解密 RPC、runtime routing 查询。
+  provisioning、email/inbox RPC、凭证解密 RPC、runtime routing 查询；agent 管理
+  收尾 RPC（见下）已补齐，但编辑锁、知识库/文件挂载、plugin mode、async transfer
+  job、marketplace/fork 查询、session resolve/default config 合成与设备目标
+  override 合成仍未暴露。
+
+### 域 G Agent 管理收尾（LOBE-817）
+
+- `UpdateAgent` 新增 `params_delete_keys` 与 `replace_working_dir_device_ids`，
+  服务端实现深度合并、params 删除、受保护字段拒绝、API binding 清洗、inbox 清理、
+  legacy chatConfig graph 迁移与 platform 定义锁定字段剥离。
+- 新 RPC：`GetBuiltinAgent`（found + row，自动建行/legacy inbox 迁移）、
+  `CreateAgentOnly`（group_id + config，事务创建 + 入群 + 默认权限）、
+  `AddPlatformAgent`（agent_id + created）、`ListPlatformAgents`（catalog 卡片）、
+  `UpdateAgentPinned`、`RankAgents`（optional limit）、`GetAgentDeleteImpact`、
+  `GetGroupMembershipImpact`（blocked/leaving + groupVisible）、
+  `QueryAgentsBoundToDevice`（extra_agent_ids）、`TransferAgentOwnership`
+  （request_id → 交接后的 Agent）。
+- `TransferAgent` 兼容扩展：`target_member_id` 发起 pending handover，响应
+  `request_id` / `request_status`；不传时保持既有跨 scope transfer 行为。
+- 测试矩阵补充：`agent_management_handler_test.go` / `agent_management_flow_test.go`
+  （真实 PG + httptest/h2c）覆盖新 RPC 的 missing actor/anonymous/nil DB、UpdateAgent
+  合并/删除/迁移/保护/清洗、pinned 权限、builtin 自动建行与 legacy inbox、group-only
+  创建与 ACL/回滚、platform 目录注入与幂等、rank、delete/group impact、bound-to-device
+  作用域、ownership pending request / accept / stale / expired / share guard /
+  primary owner 重校验，以及 visibility 与 resource_permissions 同步。
 
 ## 测试矩阵（真实 PG + httptest/h2c）
 

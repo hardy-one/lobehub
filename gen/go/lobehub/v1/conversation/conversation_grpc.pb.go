@@ -2875,3 +2875,357 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "lobehub/v1/conversation/conversation.proto",
 }
+
+const (
+	TrashService_ListTrashItems_FullMethodName    = "/lobehub.v1.conversation.TrashService/ListTrashItems"
+	TrashService_CountTrashByType_FullMethodName  = "/lobehub.v1.conversation.TrashService/CountTrashByType"
+	TrashService_RestoreTrashItems_FullMethodName = "/lobehub.v1.conversation.TrashService/RestoreTrashItems"
+	TrashService_PurgeTrashItems_FullMethodName   = "/lobehub.v1.conversation.TrashService/PurgeTrashItems"
+	TrashService_EmptyTrash_FullMethodName        = "/lobehub.v1.conversation.TrashService/EmptyTrash"
+	TrashService_TrashResources_FullMethodName    = "/lobehub.v1.conversation.TrashService/TrashResources"
+)
+
+// TrashServiceClient is the client API for TrashService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// TrashService exposes the conversation bounded context's recycle bin:
+// public.trash_items registry rows for conversation resources plus the
+// Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
+// purge paths.
+//
+// Every RPC derives the actor and workspace scope only from the verified
+// kernel.ActorContext injected by the edge authn layer; requests never carry a
+// caller user id or workspace id. Personal scope lists roots the caller
+// deleted; workspace scope lists roots the caller deleted inside the verified
+// workspace (deleted_by_user_id must match the caller). A shared cross-domain
+// TrashService covering agent/knowledge roots is not wired yet.
+type TrashServiceClient interface {
+	// Lists recycle-bin root items for conversation resource types, newest
+	// first with (deleted_at, id) keyset pagination. Cascaded children are
+	// never listed.
+	ListTrashItems(ctx context.Context, in *ListTrashItemsRequest, opts ...grpc.CallOption) (*ListTrashItemsResponse, error)
+	// Counts recycle-bin root items per conversation resource type under the
+	// same scope and optional type filter as ListTrashItems.
+	CountTrashByType(ctx context.Context, in *CountTrashByTypeRequest, opts ...grpc.CallOption) (*CountTrashByTypeResponse, error)
+	// Restores one or more roots atomically by trash item id. Every requested
+	// item must be in caller scope; a root whose parent is still in the bin
+	// fails with FailedPrecondition unless that parent is restored earlier in
+	// the same batch. The whole batch rolls back on failure.
+	RestoreTrashItems(ctx context.Context, in *RestoreTrashItemsRequest, opts ...grpc.CallOption) (*RestoreTrashItemsResponse, error)
+	// Permanently deletes one or more roots and their cascades atomically by
+	// trash item id. Source rows are hard-deleted only while still trashed;
+	// stale registry rows are removed without touching live source rows.
+	PurgeTrashItems(ctx context.Context, in *PurgeTrashItemsRequest, opts ...grpc.CallOption) (*PurgeTrashItemsResponse, error)
+	// Permanently deletes up to limit matching roots atomically. expired_only
+	// restricts the sweep to roots whose expires_at is at or before now;
+	// has_more reports whether more roots remain.
+	EmptyTrash(ctx context.Context, in *EmptyTrashRequest, opts ...grpc.CallOption) (*EmptyTrashResponse, error)
+	// Batch soft-deletes conversation resources and registers each as a root
+	// in trash_items atomically in request order. Already-trashed resources
+	// owned by the caller are returned idempotently. Any missing or out-of-scope
+	// resource rolls the whole batch back.
+	TrashResources(ctx context.Context, in *TrashResourcesRequest, opts ...grpc.CallOption) (*TrashResourcesResponse, error)
+}
+
+type trashServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewTrashServiceClient(cc grpc.ClientConnInterface) TrashServiceClient {
+	return &trashServiceClient{cc}
+}
+
+func (c *trashServiceClient) ListTrashItems(ctx context.Context, in *ListTrashItemsRequest, opts ...grpc.CallOption) (*ListTrashItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTrashItemsResponse)
+	err := c.cc.Invoke(ctx, TrashService_ListTrashItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *trashServiceClient) CountTrashByType(ctx context.Context, in *CountTrashByTypeRequest, opts ...grpc.CallOption) (*CountTrashByTypeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountTrashByTypeResponse)
+	err := c.cc.Invoke(ctx, TrashService_CountTrashByType_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *trashServiceClient) RestoreTrashItems(ctx context.Context, in *RestoreTrashItemsRequest, opts ...grpc.CallOption) (*RestoreTrashItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreTrashItemsResponse)
+	err := c.cc.Invoke(ctx, TrashService_RestoreTrashItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *trashServiceClient) PurgeTrashItems(ctx context.Context, in *PurgeTrashItemsRequest, opts ...grpc.CallOption) (*PurgeTrashItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PurgeTrashItemsResponse)
+	err := c.cc.Invoke(ctx, TrashService_PurgeTrashItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *trashServiceClient) EmptyTrash(ctx context.Context, in *EmptyTrashRequest, opts ...grpc.CallOption) (*EmptyTrashResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EmptyTrashResponse)
+	err := c.cc.Invoke(ctx, TrashService_EmptyTrash_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *trashServiceClient) TrashResources(ctx context.Context, in *TrashResourcesRequest, opts ...grpc.CallOption) (*TrashResourcesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TrashResourcesResponse)
+	err := c.cc.Invoke(ctx, TrashService_TrashResources_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// TrashServiceServer is the server API for TrashService service.
+// All implementations must embed UnimplementedTrashServiceServer
+// for forward compatibility.
+//
+// TrashService exposes the conversation bounded context's recycle bin:
+// public.trash_items registry rows for conversation resources plus the
+// Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
+// purge paths.
+//
+// Every RPC derives the actor and workspace scope only from the verified
+// kernel.ActorContext injected by the edge authn layer; requests never carry a
+// caller user id or workspace id. Personal scope lists roots the caller
+// deleted; workspace scope lists roots the caller deleted inside the verified
+// workspace (deleted_by_user_id must match the caller). A shared cross-domain
+// TrashService covering agent/knowledge roots is not wired yet.
+type TrashServiceServer interface {
+	// Lists recycle-bin root items for conversation resource types, newest
+	// first with (deleted_at, id) keyset pagination. Cascaded children are
+	// never listed.
+	ListTrashItems(context.Context, *ListTrashItemsRequest) (*ListTrashItemsResponse, error)
+	// Counts recycle-bin root items per conversation resource type under the
+	// same scope and optional type filter as ListTrashItems.
+	CountTrashByType(context.Context, *CountTrashByTypeRequest) (*CountTrashByTypeResponse, error)
+	// Restores one or more roots atomically by trash item id. Every requested
+	// item must be in caller scope; a root whose parent is still in the bin
+	// fails with FailedPrecondition unless that parent is restored earlier in
+	// the same batch. The whole batch rolls back on failure.
+	RestoreTrashItems(context.Context, *RestoreTrashItemsRequest) (*RestoreTrashItemsResponse, error)
+	// Permanently deletes one or more roots and their cascades atomically by
+	// trash item id. Source rows are hard-deleted only while still trashed;
+	// stale registry rows are removed without touching live source rows.
+	PurgeTrashItems(context.Context, *PurgeTrashItemsRequest) (*PurgeTrashItemsResponse, error)
+	// Permanently deletes up to limit matching roots atomically. expired_only
+	// restricts the sweep to roots whose expires_at is at or before now;
+	// has_more reports whether more roots remain.
+	EmptyTrash(context.Context, *EmptyTrashRequest) (*EmptyTrashResponse, error)
+	// Batch soft-deletes conversation resources and registers each as a root
+	// in trash_items atomically in request order. Already-trashed resources
+	// owned by the caller are returned idempotently. Any missing or out-of-scope
+	// resource rolls the whole batch back.
+	TrashResources(context.Context, *TrashResourcesRequest) (*TrashResourcesResponse, error)
+	mustEmbedUnimplementedTrashServiceServer()
+}
+
+// UnimplementedTrashServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedTrashServiceServer struct{}
+
+func (UnimplementedTrashServiceServer) ListTrashItems(context.Context, *ListTrashItemsRequest) (*ListTrashItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTrashItems not implemented")
+}
+func (UnimplementedTrashServiceServer) CountTrashByType(context.Context, *CountTrashByTypeRequest) (*CountTrashByTypeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CountTrashByType not implemented")
+}
+func (UnimplementedTrashServiceServer) RestoreTrashItems(context.Context, *RestoreTrashItemsRequest) (*RestoreTrashItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreTrashItems not implemented")
+}
+func (UnimplementedTrashServiceServer) PurgeTrashItems(context.Context, *PurgeTrashItemsRequest) (*PurgeTrashItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PurgeTrashItems not implemented")
+}
+func (UnimplementedTrashServiceServer) EmptyTrash(context.Context, *EmptyTrashRequest) (*EmptyTrashResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EmptyTrash not implemented")
+}
+func (UnimplementedTrashServiceServer) TrashResources(context.Context, *TrashResourcesRequest) (*TrashResourcesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TrashResources not implemented")
+}
+func (UnimplementedTrashServiceServer) mustEmbedUnimplementedTrashServiceServer() {}
+func (UnimplementedTrashServiceServer) testEmbeddedByValue()                      {}
+
+// UnsafeTrashServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to TrashServiceServer will
+// result in compilation errors.
+type UnsafeTrashServiceServer interface {
+	mustEmbedUnimplementedTrashServiceServer()
+}
+
+func RegisterTrashServiceServer(s grpc.ServiceRegistrar, srv TrashServiceServer) {
+	// If the following call panics, it indicates UnimplementedTrashServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&TrashService_ServiceDesc, srv)
+}
+
+func _TrashService_ListTrashItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTrashItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).ListTrashItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_ListTrashItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).ListTrashItems(ctx, req.(*ListTrashItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TrashService_CountTrashByType_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountTrashByTypeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).CountTrashByType(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_CountTrashByType_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).CountTrashByType(ctx, req.(*CountTrashByTypeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TrashService_RestoreTrashItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreTrashItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).RestoreTrashItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_RestoreTrashItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).RestoreTrashItems(ctx, req.(*RestoreTrashItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TrashService_PurgeTrashItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PurgeTrashItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).PurgeTrashItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_PurgeTrashItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).PurgeTrashItems(ctx, req.(*PurgeTrashItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TrashService_EmptyTrash_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EmptyTrashRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).EmptyTrash(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_EmptyTrash_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).EmptyTrash(ctx, req.(*EmptyTrashRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TrashService_TrashResources_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TrashResourcesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TrashServiceServer).TrashResources(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TrashService_TrashResources_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TrashServiceServer).TrashResources(ctx, req.(*TrashResourcesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// TrashService_ServiceDesc is the grpc.ServiceDesc for TrashService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var TrashService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "lobehub.v1.conversation.TrashService",
+	HandlerType: (*TrashServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListTrashItems",
+			Handler:    _TrashService_ListTrashItems_Handler,
+		},
+		{
+			MethodName: "CountTrashByType",
+			Handler:    _TrashService_CountTrashByType_Handler,
+		},
+		{
+			MethodName: "RestoreTrashItems",
+			Handler:    _TrashService_RestoreTrashItems_Handler,
+		},
+		{
+			MethodName: "PurgeTrashItems",
+			Handler:    _TrashService_PurgeTrashItems_Handler,
+		},
+		{
+			MethodName: "EmptyTrash",
+			Handler:    _TrashService_EmptyTrash_Handler,
+		},
+		{
+			MethodName: "TrashResources",
+			Handler:    _TrashService_TrashResources_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/v1/conversation/conversation.proto",
+}

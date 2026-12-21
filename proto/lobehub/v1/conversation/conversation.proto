@@ -300,6 +300,50 @@ service ConversationService {
   rpc ListDocumentTopics(ListDocumentTopicsRequest) returns (ListDocumentTopicsResponse);
 }
 
+// TrashService exposes the conversation bounded context's recycle bin:
+// public.trash_items registry rows for conversation resources plus the
+// Topic/Message/Thread/TopicComment/TopicDocument soft-delete, restore and
+// purge paths.
+//
+// Every RPC derives the actor and workspace scope only from the verified
+// kernel.ActorContext injected by the edge authn layer; requests never carry a
+// caller user id or workspace id. Personal scope lists roots the caller
+// deleted; workspace scope lists roots the caller deleted inside the verified
+// workspace (deleted_by_user_id must match the caller). A shared cross-domain
+// TrashService covering agent/knowledge roots is not wired yet.
+service TrashService {
+  // Lists recycle-bin root items for conversation resource types, newest
+  // first with (deleted_at, id) keyset pagination. Cascaded children are
+  // never listed.
+  rpc ListTrashItems(ListTrashItemsRequest) returns (ListTrashItemsResponse);
+
+  // Counts recycle-bin root items per conversation resource type under the
+  // same scope and optional type filter as ListTrashItems.
+  rpc CountTrashByType(CountTrashByTypeRequest) returns (CountTrashByTypeResponse);
+
+  // Restores one or more roots atomically by trash item id. Every requested
+  // item must be in caller scope; a root whose parent is still in the bin
+  // fails with FailedPrecondition unless that parent is restored earlier in
+  // the same batch. The whole batch rolls back on failure.
+  rpc RestoreTrashItems(RestoreTrashItemsRequest) returns (RestoreTrashItemsResponse);
+
+  // Permanently deletes one or more roots and their cascades atomically by
+  // trash item id. Source rows are hard-deleted only while still trashed;
+  // stale registry rows are removed without touching live source rows.
+  rpc PurgeTrashItems(PurgeTrashItemsRequest) returns (PurgeTrashItemsResponse);
+
+  // Permanently deletes up to limit matching roots atomically. expired_only
+  // restricts the sweep to roots whose expires_at is at or before now;
+  // has_more reports whether more roots remain.
+  rpc EmptyTrash(EmptyTrashRequest) returns (EmptyTrashResponse);
+
+  // Batch soft-deletes conversation resources and registers each as a root
+  // in trash_items atomically in request order. Already-trashed resources
+  // owned by the caller are returned idempotently. Any missing or out-of-scope
+  // resource rolls the whole batch back.
+  rpc TrashResources(TrashResourcesRequest) returns (TrashResourcesResponse);
+}
+
 // TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
 enum TopicStatus {
   TOPIC_STATUS_UNSPECIFIED = 0;
@@ -1454,4 +1498,109 @@ message ListDocumentTopicsRequest {
 
 message ListDocumentTopicsResponse {
   repeated string topic_ids = 1;
+}
+
+// TrashResourceType enumerates the conversation resource kinds supported by
+// TrashService. Agent / knowledge kinds live in their own domains and are not
+// listed by this service yet.
+enum TrashResourceType {
+  TRASH_RESOURCE_TYPE_UNSPECIFIED = 0;
+  TRASH_RESOURCE_TYPE_TOPIC = 1;
+  TRASH_RESOURCE_TYPE_MESSAGE = 2;
+  TRASH_RESOURCE_TYPE_THREAD = 3;
+  TRASH_RESOURCE_TYPE_TOPIC_COMMENT = 4;
+  TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT = 5;
+}
+
+// TrashItem mirrors one public.trash_items root row (db/schema.sql:4950-4966).
+message TrashItem {
+  string id = 1;
+  TrashResourceType resource_type = 2;
+  string resource_id = 3;
+  optional string title = 4;
+  google.protobuf.Struct meta = 5;
+  optional string root_id = 6;
+  string user_id = 7;
+  optional string workspace_id = 8;
+  optional string deleted_by_user_id = 9;
+  google.protobuf.Timestamp deleted_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  optional string project_id = 13;
+}
+
+// TrashCursor is the (deleted_at, id) keyset position for ListTrashItems.
+message TrashCursor {
+  google.protobuf.Timestamp deleted_at = 1;
+  string id = 2;
+}
+
+message ListTrashItemsRequest {
+  // Empty selects every conversation resource type.
+  repeated TrashResourceType resource_types = 1;
+  optional TrashCursor before = 2;
+  // Absent/0 defaults to 20; handler clamps present values to 1..200.
+  optional int32 limit = 3;
+}
+
+message ListTrashItemsResponse {
+  repeated TrashItem items = 1;
+  optional TrashCursor next_cursor = 2;
+  int64 total = 3;
+}
+
+message CountTrashByTypeRequest {
+  repeated TrashResourceType resource_types = 1;
+}
+
+message CountTrashByTypeResponse {
+  // Keyed by canonical resource type literal (topic, message, thread,
+  // topicComment, topicDocument).
+  map<string, int64> counts = 1;
+  int64 total = 2;
+}
+
+message RestoreTrashItemsRequest {
+  repeated string ids = 1;
+}
+
+message RestoreTrashItemsResponse {
+  repeated TrashItem items = 1;
+}
+
+message PurgeTrashItemsRequest {
+  repeated string ids = 1;
+}
+
+message PurgeTrashItemsResponse {
+  repeated string removed_item_ids = 1;
+  repeated string removed_resource_ids = 2;
+}
+
+message EmptyTrashRequest {
+  repeated TrashResourceType resource_types = 1;
+  bool expired_only = 2;
+  // Absent/0 defaults to 200; handler clamps present values to 1..1000.
+  optional int32 limit = 3;
+}
+
+message EmptyTrashResponse {
+  repeated string removed_item_ids = 1;
+  int64 purged_count = 2;
+  bool has_more = 3;
+}
+
+// TrashResource identifies one resource to move into the recycle bin. For
+// TRASH_RESOURCE_TYPE_TOPIC_DOCUMENT, resource_id is "<topic_id>:<document_id>".
+message TrashResource {
+  TrashResourceType resource_type = 1;
+  string resource_id = 2;
+}
+
+message TrashResourcesRequest {
+  repeated TrashResource resources = 1;
+}
+
+message TrashResourcesResponse {
+  repeated TrashItem items = 1;
 }

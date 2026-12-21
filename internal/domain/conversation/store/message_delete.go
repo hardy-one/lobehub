@@ -288,18 +288,22 @@ func (s *MessageStore) Delete(ctx context.Context, id string) (int64, error) {
 		`DELETE FROM messages WHERE %s AND messages.id IN (%s)`,
 		deleteScope, strings.Join(placeholders, ", "),
 	)
-	result, err := tx.ExecContext(ctx, deleteQuery, deleteBuilder.args...)
+	deletedIDs, err := queryStringIDsTx(
+		ctx, tx, "delete message", deleteQuery+" RETURNING id", deleteBuilder.args...,
+	)
 	if err != nil {
-		return 0, mapDBError("delete message", ctx, err)
+		return 0, err
 	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("delete message", ctx, err)
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, "delete message", s.userID, s.workspaceID,
+		core.TrashResourceTypeMessage, deletedIDs,
+	); err != nil {
+		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit delete message", ctx, err)
 	}
-	return affected, nil
+	return int64(len(deletedIDs)), nil
 }
 
 // DeleteMany hard-deletes the visible live messages among ids following
@@ -415,18 +419,22 @@ func (s *MessageStore) DeleteMany(ctx context.Context, ids []string) (int64, err
 		`DELETE FROM messages WHERE %s AND messages.id IN (%s)`,
 		deleteScope, strings.Join(placeholders, ", "),
 	)
-	result, err := tx.ExecContext(ctx, deleteQuery, deleteBuilder.args...)
+	deletedIDs, err := queryStringIDsTx(
+		ctx, tx, "delete messages", deleteQuery+" RETURNING id", deleteBuilder.args...,
+	)
 	if err != nil {
-		return 0, mapDBError("delete messages", ctx, err)
+		return 0, err
 	}
-	affected, err := affectedRows(result)
-	if err != nil {
-		return 0, mapDBError("delete messages", ctx, err)
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, "delete messages", s.userID, s.workspaceID,
+		core.TrashResourceTypeMessage, deletedIDs,
+	); err != nil {
+		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit delete messages", ctx, err)
 	}
-	return affected, nil
+	return int64(len(deletedIDs)), nil
 }
 
 // DeleteAll hard-deletes every live message visible in caller scope, matching
@@ -441,16 +449,28 @@ func (s *MessageStore) DeleteAll(ctx context.Context) (int64, error) {
 	}
 	b := &queryBuilder{}
 	scope := s.messageOwnershipSQL(b)
-	result, err := s.db.ExecContext(ctx,
-		fmt.Sprintf(`DELETE FROM messages WHERE %s`, scope), b.args...)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, mapDBError("delete all messages", ctx, err)
+		return 0, mapDBError("begin delete all messages transaction", ctx, err)
 	}
-	affected, err := affectedRows(result)
+	defer func() { _ = tx.Rollback() }()
+	deletedIDs, err := queryStringIDsTx(
+		ctx, tx, "delete all messages",
+		fmt.Sprintf(`DELETE FROM messages WHERE %s RETURNING id`, scope), b.args...,
+	)
 	if err != nil {
-		return 0, mapDBError("delete all messages", ctx, err)
+		return 0, err
 	}
-	return affected, nil
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, "delete all messages", s.userID, s.workspaceID,
+		core.TrashResourceTypeMessage, deletedIDs,
+	); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit delete all messages", ctx, err)
+	}
+	return int64(len(deletedIDs)), nil
 }
 
 // SoftDelete moves the visible live messages among ids to the recycle bin
@@ -464,10 +484,11 @@ func (s *MessageStore) SoftDelete(
 	ids []string,
 	opts MessageSoftDeleteOptions,
 ) ([]*SoftDeletedMessage, error) {
+	const op = "soft delete messages"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("soft delete messages", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
 	if len(ids) == 0 {
@@ -475,10 +496,26 @@ func (s *MessageStore) SoftDelete(
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, mapDBError("begin soft delete messages transaction", ctx, err)
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	entries, err := s.softDeleteTx(ctx, tx, op, ids, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
+	}
+	return entries, nil
+}
 
+func (s *MessageStore) softDeleteTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	op string,
+	ids []string,
+	opts MessageSoftDeleteOptions,
+) ([]*SoftDeletedMessage, error) {
 	requested, err := s.loadMessageTreeRows(ctx, tx, "soft delete messages", ids, true)
 	if err != nil {
 		return nil, err
@@ -620,10 +657,70 @@ func (s *MessageStore) SoftDelete(
 			ChildIDs:    childIDsByParent[row.ID],
 		})
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, mapDBError("commit soft delete messages", ctx, err)
+	rootTrashIDs := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		if entry.IsCompanion {
+			continue
+		}
+		trashEntry := trashEntry{
+			ResourceType: core.TrashResourceTypeMessage,
+			ResourceID:   entry.ID,
+			Title:        core.TrashMessageTitle(entry.Content),
+			Meta:         messageTrashMeta(entry),
+			ProjectID:    entry.ProjectID,
+		}
+		root, registerErr := registerTrashRootTx(
+			ctx, tx, op, s.userID, s.workspaceID, trashEntry, stamp,
+		)
+		if registerErr != nil {
+			return nil, registerErr
+		}
+		rootTrashIDs[entry.ID] = root.ID
+	}
+	for _, entry := range entries {
+		if !entry.IsCompanion || entry.OwnerID == nil {
+			continue
+		}
+		rootID, ok := rootTrashIDs[*entry.OwnerID]
+		if !ok {
+			continue
+		}
+		childEntry := trashEntry{
+			ResourceType: core.TrashResourceTypeMessage,
+			ResourceID:   entry.ID,
+			Title:        core.TrashMessageTitle(entry.Content),
+			Meta:         messageTrashMeta(entry),
+			ProjectID:    entry.ProjectID,
+		}
+		if childErr := registerTrashChildTx(
+			ctx, tx, op, s.userID, s.workspaceID, rootID, childEntry, stamp,
+		); childErr != nil {
+			return nil, childErr
+		}
 	}
 	return entries, nil
+}
+
+func messageTrashMeta(entry *SoftDeletedMessage) map[string]any {
+	childIDs := make([]string, len(entry.ChildIDs))
+	copy(childIDs, entry.ChildIDs)
+	messageTree := map[string]any{"childIds": childIDs}
+	if entry.ParentID != nil {
+		messageTree["parentId"] = *entry.ParentID
+	} else {
+		messageTree["parentId"] = nil
+	}
+	meta := map[string]any{
+		"role":        entry.Role,
+		"messageTree": messageTree,
+	}
+	if entry.TopicID != nil {
+		meta["parentTitle"] = *entry.TopicID
+	}
+	if entry.OwnerID != nil {
+		meta["ownerId"] = *entry.OwnerID
+	}
+	return meta
 }
 
 // Restore brings trashed messages back by clearing deleted_at and is_deleted
@@ -634,10 +731,11 @@ func (s *MessageStore) Restore(
 	ctx context.Context,
 	entries []RestoreMessageEntry,
 ) ([]*MessageRecord, error) {
+	const op = "restore messages"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("restore messages", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
 	if len(entries) == 0 {
@@ -660,10 +758,26 @@ func (s *MessageStore) Restore(
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, mapDBError("begin restore messages transaction", ctx, err)
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	records, err := s.restoreTx(ctx, tx, op, entries, uniqueIDs)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
+	}
+	return records, nil
+}
 
+func (s *MessageStore) restoreTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	op string,
+	entries []RestoreMessageEntry,
+	uniqueIDs []string,
+) ([]*MessageRecord, error) {
 	b := &queryBuilder{}
 	scope := s.messageTrashScopeSQL(b)
 	placeholders := make([]string, len(uniqueIDs))
@@ -710,8 +824,14 @@ func (s *MessageStore) Restore(
 			return nil, mapDBError("reparent restored message children", ctx, err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, mapDBError("commit restore messages", ctx, err)
+	restoredIDs := make([]string, len(restored))
+	for i, rec := range restored {
+		restoredIDs[i] = rec.ID
+	}
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, op, s.userID, s.workspaceID, core.TrashResourceTypeMessage, restoredIDs,
+	); err != nil {
+		return nil, err
 	}
 	result := make([]*MessageRecord, 0, len(uniqueIDs))
 	for _, id := range uniqueIDs {
@@ -782,15 +902,37 @@ func (s *MessageStore) FindTrashedByIDs(
 // the removed ids. Live rows are never touched (is_deleted IS TRUE guard);
 // foreign keys cascade.
 func (s *MessageStore) Purge(ctx context.Context, ids []string) ([]string, error) {
+	const op = "purge messages"
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if err := contextError("purge messages", ctx); err != nil {
+	if err := contextError(op, ctx); err != nil {
 		return nil, err
 	}
 	if len(ids) == 0 {
 		return []string{}, nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapDBError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	removed, err := s.purgeTx(ctx, tx, op, ids)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapDBError("commit "+op, ctx, err)
+	}
+	return removed, nil
+}
+
+func (s *MessageStore) purgeTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	op string,
+	ids []string,
+) ([]string, error) {
 	unique := make([]string, 0, len(ids))
 	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
@@ -807,24 +949,26 @@ func (s *MessageStore) Purge(ctx context.Context, ids []string) ([]string, error
 		placeholders[i] = b.add(id)
 	}
 	query := fmt.Sprintf(
-		`DELETE FROM messages WHERE %s AND messages.id IN (%s) AND messages.is_deleted IS TRUE RETURNING messages.id`,
+		`SELECT messages.id FROM messages WHERE %s AND messages.id IN (%s) AND messages.is_deleted IS TRUE FOR UPDATE`,
 		scope, strings.Join(placeholders, ", "),
 	)
-	rows, err := s.db.QueryContext(ctx, query, b.args...)
+	removed, err := queryStringIDsTx(ctx, tx, op, query, b.args...)
 	if err != nil {
-		return nil, mapDBError("purge messages", ctx, err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	removed := make([]string, 0)
-	for rows.Next() {
-		var id string
-		if scanErr := rows.Scan(&id); scanErr != nil {
-			return nil, mapDBError("scan purged message id", ctx, scanErr)
-		}
-		removed = append(removed, id)
+	if len(removed) == 0 {
+		return []string{}, nil
 	}
-	if err := rows.Err(); err != nil {
-		return nil, mapDBError("iterate purged message ids", ctx, err)
+	if err := removeTrashRowsForResourcesTx(
+		ctx, tx, op, s.userID, s.workspaceID, core.TrashResourceTypeMessage, removed,
+	); err != nil {
+		return nil, err
+	}
+	deleteBuilder := &queryBuilder{}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM messages WHERE `+addTextInClause(deleteBuilder, "id", removed),
+		deleteBuilder.args...); err != nil {
+		return nil, mapDBError(op, ctx, err)
 	}
 	return removed, nil
 }

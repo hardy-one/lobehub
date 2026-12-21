@@ -2,8 +2,9 @@
 
 当前交付：L3-32 `ConversationService` Topic ConnectRPC API（粗粒度）、L3 conversation
 Message（`MessageStore` + `MessageService` + ConnectRPC API，粗粒度）、L3 conversation
-域 B Thread + TopicShare，以及 L3 conversation 域 D TopicComment + TopicDocument
-（`TopicCommentStore` / `TopicDocumentStore` + app service + ConnectRPC API，粗粒度）。
+域 B Thread + TopicShare、L3 conversation 域 D TopicComment + TopicDocument，以及
+L3 conversation 域 E `TrashService` 回收站注册/恢复/彻底删除编排（`TrashStore` +
+`TrashService` + 独立 `TrashService` ConnectRPC API，粗粒度）。
 本轮基于主线 `321af90f25b`（已含前序 Topic/Message/Thread/TopicShare 与多域集成）。
 详细 API/RPC 映射、错误码、测试矩阵与缺口见 [`api/README.md`](./api/README.md)；store 的
 schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
@@ -17,20 +18,26 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   `ExtractMessageToolCallIDs`；Thread 类型/状态校验与默认 active；TopicShare 可见性
   校验、默认 private 与 `CanAccessTopicShare` 访问规则；TopicComment 内容/clientId/
   editorData 校验与 trim、surrogate-safe 截断、锚定摘录、mention 树提取；TopicDocument
-  文件类型等价集）。
+  文件类型等价集；Trash 资源类型、30 天保留期/过期时间、标题截断与
+  `topicId:documentId` 复合键）。
 - `store/`：`public.topics` 的 `TopicStore`、`public.messages` 的 `MessageStore`、
   `public.threads` 的 `ThreadStore`、`public.topic_shares` 的 `TopicShareStore`、
   `public.topic_comments`（含 mention 行）的 `TopicCommentStore` 与
-  `public.topic_documents`（联合 `documents`）的 `TopicDocumentStore`，以及真实 PG 集成测试。
+  `public.topic_documents`（联合 `documents`）的 `TopicDocumentStore`；本轮新增
+  `public.trash_items` 的 `TrashStore`，并把 Topic/Message/Thread/TopicComment/
+  TopicDocument 的软删、恢复、硬删/purge 路径与注册表事务化联动，以及真实 PG 集成测试。
 - `api/`：`ConversationService` 现含 21 个 Topic RPC（`TopicHandler`，行为不变）、
   19 个 Message RPC（`MessageHandler`）、6 个 Thread RPC（`ThreadHandler`）、6 个
   TopicShare RPC（`TopicShareHandler`）、8 个 TopicComment RPC（`TopicCommentHandler`）
   与 5 个 TopicDocument RPC（`TopicDocumentHandler`），由 `ConversationHandler` 组合挂载
-  （共 65 RPC）；从 `kernel.ActorContext` 取 actor 并构造 per-request scoped store，含
-  proto 映射、Connect 错误码翻译与真实 PG 测试。
+  （共 65 RPC，行为不变）；新增独立 `TrashService` 6 个 RPC（`TrashHandler`：
+  `ListTrashItems`/`CountTrashByType`/`RestoreTrashItems`/`PurgeTrashItems`/`EmptyTrash`/
+  `TrashResources`）；从 `kernel.ActorContext` 取 actor 并构造 per-request scoped store，
+  含 proto 映射、Connect 错误码翻译与真实 PG 测试。
 - `app/`：`MessageService`、`ThreadService`、`TopicShareService`、
   `TopicCommentService`、`TopicDocumentService` 及各自 Repository 端口编排校验/默认值、
-  访问权限与存储调用；`ports.go` 保持顶层跨域占位。
+  访问权限与存储调用；新增 `TrashService` 及 `TrashRepository` 端口；`ports.go` 保持
+  顶层跨域占位。
 
 ## 基线与范围摘要
 
@@ -57,8 +64,10 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   批量删/全部删/按父级删/软删/恢复/回收站读取/purge），Go/Rust/TS 生成物随提交。
 - 主要缺口：topicGoal / topicAnalysis 等表与 API 未实现；基线 TopicService 其余 RPC
   （worktree/running operation/search/recent/clone/fork、batchMove、count/has/import 等）
-  未实现；TrashService 的 `trash_items` 注册与 cascade/文件/清理编排未实现；workspace
-  角色/RBAC/路由 guard 不在 store/API 内；列表排序使用 `topics.updated_at` 而非 message
+  未实现；本轮已实现 conversation 域 `TrashService` 的 `trash_items` 注册/恢复/purge/
+  empty 编排，但统一跨域 TrashService（agent/knowledge 等共享 handler 与 edge/cmd 装配）
+  仍缺；workspace 角色/RBAC/路由 guard 不在 store/API 内（TrashService 仅允许本人删除的
+  条目，无 owner/admin 跨成员管理）；列表排序使用 `topics.updated_at` 而非 message
   最新时间，无 `agent_operations` live marker rank 分支，无 `withDetails` 子查询；metadata
   的 model/provider 副作用（清 `reasoningConfig`、`runStartedAt`、保留 ownedWorktrees 等）
   未复制。完整差异清单见 `api/README.md` §6 与 `store/README.md` §4。
@@ -114,6 +123,28 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
 - 未在范围：TrashService 回收站编排、TopicAnalysis/TopicGoal/Workflow、实时编辑锁、
   mention 通知投递、文档去重创建/agentShare 访问作用域、RBAC owner 审核删除入口、edge
   路由/中间件、cmd 装配。
+
+## TrashService 交付（L3 conversation 域 E）
+
+- 本轮新增 `core/trash.go`、`store/trash_{records,store,restore,purge,resources}.go`、
+  `store/{thread_trash,topic_comment_trash,topic_document_trash}.go`、
+  `app/trash_{ports,service}.go`、`api/trash_{handler,mapping,errors}.go`；修改 Topic/
+  Message/Thread/TopicComment/TopicDocument 既有删除/恢复路径，使其在事务内联动
+  `public.trash_items`（无 schema 变更）。
+- `conversation.proto` 新增独立 `TrashService` 6 个 RPC（列表/计数/恢复/彻底删除/
+  清空/批次软删），Go/Rust/TS 生成物随提交；既有 `ConversationService` 65 个 RPC 行为
+  不变（仅内部注册/清理联动）。
+- 支持类型：`topic`、`message`（tool-result companion 注册为 child）、`thread`、
+  `topicComment`（owner moderation 的可恢复路径）、`topicDocument`（junction 无软删列，
+  以 `topicId:documentId` 键在 `trash_items.meta` 暂存并在恢复时重建关联）。
+- 权限：personal 仅本人 rows；workspace 仅 workspace 内本人按下删除的 roots
+  （`deleted_by_user_id` 匹配 caller）；跨用户/workspace/可见性/private 统一 NotFound
+  或空结果，不泄露存在性。无 workspace owner/admin 跨成员管理（ActorContext 无角色）。
+- 作用域/差异/缺口见 `store/README.md` §9 与 `api/README.md` §10；真实 PG 覆盖位于
+  `store/trash_store_test.go`、`api/trash_handler_{pg,auth}_test.go`、`app/trash_service_test.go`。
+- 未在范围：统一跨域 TrashService（agent/knowledge 域 handler、共享 service）、edge/cmd
+  挂载新 `TrashService`、后台定时过期清理 worker、S3/文件清理、workspace 角色 RBAC、
+  agent 软删级联下 conversation 新增子类型（thread/comment/document）的跨域清理。
 
 ## 门禁
 

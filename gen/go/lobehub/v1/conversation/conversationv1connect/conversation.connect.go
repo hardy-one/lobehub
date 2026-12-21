@@ -23,6 +23,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// ConversationServiceName is the fully-qualified name of the ConversationService service.
 	ConversationServiceName = "lobehub.v1.conversation.ConversationService"
+	// TrashServiceName is the fully-qualified name of the TrashService service.
+	TrashServiceName = "lobehub.v1.conversation.TrashService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -228,6 +230,23 @@ const (
 	// ConversationServiceListDocumentTopicsProcedure is the fully-qualified name of the
 	// ConversationService's ListDocumentTopics RPC.
 	ConversationServiceListDocumentTopicsProcedure = "/lobehub.v1.conversation.ConversationService/ListDocumentTopics"
+	// TrashServiceListTrashItemsProcedure is the fully-qualified name of the TrashService's
+	// ListTrashItems RPC.
+	TrashServiceListTrashItemsProcedure = "/lobehub.v1.conversation.TrashService/ListTrashItems"
+	// TrashServiceCountTrashByTypeProcedure is the fully-qualified name of the TrashService's
+	// CountTrashByType RPC.
+	TrashServiceCountTrashByTypeProcedure = "/lobehub.v1.conversation.TrashService/CountTrashByType"
+	// TrashServiceRestoreTrashItemsProcedure is the fully-qualified name of the TrashService's
+	// RestoreTrashItems RPC.
+	TrashServiceRestoreTrashItemsProcedure = "/lobehub.v1.conversation.TrashService/RestoreTrashItems"
+	// TrashServicePurgeTrashItemsProcedure is the fully-qualified name of the TrashService's
+	// PurgeTrashItems RPC.
+	TrashServicePurgeTrashItemsProcedure = "/lobehub.v1.conversation.TrashService/PurgeTrashItems"
+	// TrashServiceEmptyTrashProcedure is the fully-qualified name of the TrashService's EmptyTrash RPC.
+	TrashServiceEmptyTrashProcedure = "/lobehub.v1.conversation.TrashService/EmptyTrash"
+	// TrashServiceTrashResourcesProcedure is the fully-qualified name of the TrashService's
+	// TrashResources RPC.
+	TrashServiceTrashResourcesProcedure = "/lobehub.v1.conversation.TrashService/TrashResources"
 )
 
 // ConversationServiceClient is a client for the lobehub.v1.conversation.ConversationService
@@ -2278,4 +2297,242 @@ func (UnimplementedConversationServiceHandler) ListTopicDocuments(context.Contex
 
 func (UnimplementedConversationServiceHandler) ListDocumentTopics(context.Context, *connect.Request[conversation.ListDocumentTopicsRequest]) (*connect.Response[conversation.ListDocumentTopicsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ListDocumentTopics is not implemented"))
+}
+
+// TrashServiceClient is a client for the lobehub.v1.conversation.TrashService service.
+type TrashServiceClient interface {
+	// Lists recycle-bin root items for conversation resource types, newest
+	// first with (deleted_at, id) keyset pagination. Cascaded children are
+	// never listed.
+	ListTrashItems(context.Context, *connect.Request[conversation.ListTrashItemsRequest]) (*connect.Response[conversation.ListTrashItemsResponse], error)
+	// Counts recycle-bin root items per conversation resource type under the
+	// same scope and optional type filter as ListTrashItems.
+	CountTrashByType(context.Context, *connect.Request[conversation.CountTrashByTypeRequest]) (*connect.Response[conversation.CountTrashByTypeResponse], error)
+	// Restores one or more roots atomically by trash item id. Every requested
+	// item must be in caller scope; a root whose parent is still in the bin
+	// fails with FailedPrecondition unless that parent is restored earlier in
+	// the same batch. The whole batch rolls back on failure.
+	RestoreTrashItems(context.Context, *connect.Request[conversation.RestoreTrashItemsRequest]) (*connect.Response[conversation.RestoreTrashItemsResponse], error)
+	// Permanently deletes one or more roots and their cascades atomically by
+	// trash item id. Source rows are hard-deleted only while still trashed;
+	// stale registry rows are removed without touching live source rows.
+	PurgeTrashItems(context.Context, *connect.Request[conversation.PurgeTrashItemsRequest]) (*connect.Response[conversation.PurgeTrashItemsResponse], error)
+	// Permanently deletes up to limit matching roots atomically. expired_only
+	// restricts the sweep to roots whose expires_at is at or before now;
+	// has_more reports whether more roots remain.
+	EmptyTrash(context.Context, *connect.Request[conversation.EmptyTrashRequest]) (*connect.Response[conversation.EmptyTrashResponse], error)
+	// Batch soft-deletes conversation resources and registers each as a root
+	// in trash_items atomically in request order. Already-trashed resources
+	// owned by the caller are returned idempotently. Any missing or out-of-scope
+	// resource rolls the whole batch back.
+	TrashResources(context.Context, *connect.Request[conversation.TrashResourcesRequest]) (*connect.Response[conversation.TrashResourcesResponse], error)
+}
+
+// NewTrashServiceClient constructs a client for the lobehub.v1.conversation.TrashService service.
+// By default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped
+// responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewTrashServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) TrashServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	trashServiceMethods := conversation.File_lobehub_v1_conversation_conversation_proto.Services().ByName("TrashService").Methods()
+	return &trashServiceClient{
+		listTrashItems: connect.NewClient[conversation.ListTrashItemsRequest, conversation.ListTrashItemsResponse](
+			httpClient,
+			baseURL+TrashServiceListTrashItemsProcedure,
+			connect.WithSchema(trashServiceMethods.ByName("ListTrashItems")),
+			connect.WithClientOptions(opts...),
+		),
+		countTrashByType: connect.NewClient[conversation.CountTrashByTypeRequest, conversation.CountTrashByTypeResponse](
+			httpClient,
+			baseURL+TrashServiceCountTrashByTypeProcedure,
+			connect.WithSchema(trashServiceMethods.ByName("CountTrashByType")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreTrashItems: connect.NewClient[conversation.RestoreTrashItemsRequest, conversation.RestoreTrashItemsResponse](
+			httpClient,
+			baseURL+TrashServiceRestoreTrashItemsProcedure,
+			connect.WithSchema(trashServiceMethods.ByName("RestoreTrashItems")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeTrashItems: connect.NewClient[conversation.PurgeTrashItemsRequest, conversation.PurgeTrashItemsResponse](
+			httpClient,
+			baseURL+TrashServicePurgeTrashItemsProcedure,
+			connect.WithSchema(trashServiceMethods.ByName("PurgeTrashItems")),
+			connect.WithClientOptions(opts...),
+		),
+		emptyTrash: connect.NewClient[conversation.EmptyTrashRequest, conversation.EmptyTrashResponse](
+			httpClient,
+			baseURL+TrashServiceEmptyTrashProcedure,
+			connect.WithSchema(trashServiceMethods.ByName("EmptyTrash")),
+			connect.WithClientOptions(opts...),
+		),
+		trashResources: connect.NewClient[conversation.TrashResourcesRequest, conversation.TrashResourcesResponse](
+			httpClient,
+			baseURL+TrashServiceTrashResourcesProcedure,
+			connect.WithSchema(trashServiceMethods.ByName("TrashResources")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// trashServiceClient implements TrashServiceClient.
+type trashServiceClient struct {
+	listTrashItems    *connect.Client[conversation.ListTrashItemsRequest, conversation.ListTrashItemsResponse]
+	countTrashByType  *connect.Client[conversation.CountTrashByTypeRequest, conversation.CountTrashByTypeResponse]
+	restoreTrashItems *connect.Client[conversation.RestoreTrashItemsRequest, conversation.RestoreTrashItemsResponse]
+	purgeTrashItems   *connect.Client[conversation.PurgeTrashItemsRequest, conversation.PurgeTrashItemsResponse]
+	emptyTrash        *connect.Client[conversation.EmptyTrashRequest, conversation.EmptyTrashResponse]
+	trashResources    *connect.Client[conversation.TrashResourcesRequest, conversation.TrashResourcesResponse]
+}
+
+// ListTrashItems calls lobehub.v1.conversation.TrashService.ListTrashItems.
+func (c *trashServiceClient) ListTrashItems(ctx context.Context, req *connect.Request[conversation.ListTrashItemsRequest]) (*connect.Response[conversation.ListTrashItemsResponse], error) {
+	return c.listTrashItems.CallUnary(ctx, req)
+}
+
+// CountTrashByType calls lobehub.v1.conversation.TrashService.CountTrashByType.
+func (c *trashServiceClient) CountTrashByType(ctx context.Context, req *connect.Request[conversation.CountTrashByTypeRequest]) (*connect.Response[conversation.CountTrashByTypeResponse], error) {
+	return c.countTrashByType.CallUnary(ctx, req)
+}
+
+// RestoreTrashItems calls lobehub.v1.conversation.TrashService.RestoreTrashItems.
+func (c *trashServiceClient) RestoreTrashItems(ctx context.Context, req *connect.Request[conversation.RestoreTrashItemsRequest]) (*connect.Response[conversation.RestoreTrashItemsResponse], error) {
+	return c.restoreTrashItems.CallUnary(ctx, req)
+}
+
+// PurgeTrashItems calls lobehub.v1.conversation.TrashService.PurgeTrashItems.
+func (c *trashServiceClient) PurgeTrashItems(ctx context.Context, req *connect.Request[conversation.PurgeTrashItemsRequest]) (*connect.Response[conversation.PurgeTrashItemsResponse], error) {
+	return c.purgeTrashItems.CallUnary(ctx, req)
+}
+
+// EmptyTrash calls lobehub.v1.conversation.TrashService.EmptyTrash.
+func (c *trashServiceClient) EmptyTrash(ctx context.Context, req *connect.Request[conversation.EmptyTrashRequest]) (*connect.Response[conversation.EmptyTrashResponse], error) {
+	return c.emptyTrash.CallUnary(ctx, req)
+}
+
+// TrashResources calls lobehub.v1.conversation.TrashService.TrashResources.
+func (c *trashServiceClient) TrashResources(ctx context.Context, req *connect.Request[conversation.TrashResourcesRequest]) (*connect.Response[conversation.TrashResourcesResponse], error) {
+	return c.trashResources.CallUnary(ctx, req)
+}
+
+// TrashServiceHandler is an implementation of the lobehub.v1.conversation.TrashService service.
+type TrashServiceHandler interface {
+	// Lists recycle-bin root items for conversation resource types, newest
+	// first with (deleted_at, id) keyset pagination. Cascaded children are
+	// never listed.
+	ListTrashItems(context.Context, *connect.Request[conversation.ListTrashItemsRequest]) (*connect.Response[conversation.ListTrashItemsResponse], error)
+	// Counts recycle-bin root items per conversation resource type under the
+	// same scope and optional type filter as ListTrashItems.
+	CountTrashByType(context.Context, *connect.Request[conversation.CountTrashByTypeRequest]) (*connect.Response[conversation.CountTrashByTypeResponse], error)
+	// Restores one or more roots atomically by trash item id. Every requested
+	// item must be in caller scope; a root whose parent is still in the bin
+	// fails with FailedPrecondition unless that parent is restored earlier in
+	// the same batch. The whole batch rolls back on failure.
+	RestoreTrashItems(context.Context, *connect.Request[conversation.RestoreTrashItemsRequest]) (*connect.Response[conversation.RestoreTrashItemsResponse], error)
+	// Permanently deletes one or more roots and their cascades atomically by
+	// trash item id. Source rows are hard-deleted only while still trashed;
+	// stale registry rows are removed without touching live source rows.
+	PurgeTrashItems(context.Context, *connect.Request[conversation.PurgeTrashItemsRequest]) (*connect.Response[conversation.PurgeTrashItemsResponse], error)
+	// Permanently deletes up to limit matching roots atomically. expired_only
+	// restricts the sweep to roots whose expires_at is at or before now;
+	// has_more reports whether more roots remain.
+	EmptyTrash(context.Context, *connect.Request[conversation.EmptyTrashRequest]) (*connect.Response[conversation.EmptyTrashResponse], error)
+	// Batch soft-deletes conversation resources and registers each as a root
+	// in trash_items atomically in request order. Already-trashed resources
+	// owned by the caller are returned idempotently. Any missing or out-of-scope
+	// resource rolls the whole batch back.
+	TrashResources(context.Context, *connect.Request[conversation.TrashResourcesRequest]) (*connect.Response[conversation.TrashResourcesResponse], error)
+}
+
+// NewTrashServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewTrashServiceHandler(svc TrashServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	trashServiceMethods := conversation.File_lobehub_v1_conversation_conversation_proto.Services().ByName("TrashService").Methods()
+	trashServiceListTrashItemsHandler := connect.NewUnaryHandler(
+		TrashServiceListTrashItemsProcedure,
+		svc.ListTrashItems,
+		connect.WithSchema(trashServiceMethods.ByName("ListTrashItems")),
+		connect.WithHandlerOptions(opts...),
+	)
+	trashServiceCountTrashByTypeHandler := connect.NewUnaryHandler(
+		TrashServiceCountTrashByTypeProcedure,
+		svc.CountTrashByType,
+		connect.WithSchema(trashServiceMethods.ByName("CountTrashByType")),
+		connect.WithHandlerOptions(opts...),
+	)
+	trashServiceRestoreTrashItemsHandler := connect.NewUnaryHandler(
+		TrashServiceRestoreTrashItemsProcedure,
+		svc.RestoreTrashItems,
+		connect.WithSchema(trashServiceMethods.ByName("RestoreTrashItems")),
+		connect.WithHandlerOptions(opts...),
+	)
+	trashServicePurgeTrashItemsHandler := connect.NewUnaryHandler(
+		TrashServicePurgeTrashItemsProcedure,
+		svc.PurgeTrashItems,
+		connect.WithSchema(trashServiceMethods.ByName("PurgeTrashItems")),
+		connect.WithHandlerOptions(opts...),
+	)
+	trashServiceEmptyTrashHandler := connect.NewUnaryHandler(
+		TrashServiceEmptyTrashProcedure,
+		svc.EmptyTrash,
+		connect.WithSchema(trashServiceMethods.ByName("EmptyTrash")),
+		connect.WithHandlerOptions(opts...),
+	)
+	trashServiceTrashResourcesHandler := connect.NewUnaryHandler(
+		TrashServiceTrashResourcesProcedure,
+		svc.TrashResources,
+		connect.WithSchema(trashServiceMethods.ByName("TrashResources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/lobehub.v1.conversation.TrashService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case TrashServiceListTrashItemsProcedure:
+			trashServiceListTrashItemsHandler.ServeHTTP(w, r)
+		case TrashServiceCountTrashByTypeProcedure:
+			trashServiceCountTrashByTypeHandler.ServeHTTP(w, r)
+		case TrashServiceRestoreTrashItemsProcedure:
+			trashServiceRestoreTrashItemsHandler.ServeHTTP(w, r)
+		case TrashServicePurgeTrashItemsProcedure:
+			trashServicePurgeTrashItemsHandler.ServeHTTP(w, r)
+		case TrashServiceEmptyTrashProcedure:
+			trashServiceEmptyTrashHandler.ServeHTTP(w, r)
+		case TrashServiceTrashResourcesProcedure:
+			trashServiceTrashResourcesHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedTrashServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedTrashServiceHandler struct{}
+
+func (UnimplementedTrashServiceHandler) ListTrashItems(context.Context, *connect.Request[conversation.ListTrashItemsRequest]) (*connect.Response[conversation.ListTrashItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.TrashService.ListTrashItems is not implemented"))
+}
+
+func (UnimplementedTrashServiceHandler) CountTrashByType(context.Context, *connect.Request[conversation.CountTrashByTypeRequest]) (*connect.Response[conversation.CountTrashByTypeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.TrashService.CountTrashByType is not implemented"))
+}
+
+func (UnimplementedTrashServiceHandler) RestoreTrashItems(context.Context, *connect.Request[conversation.RestoreTrashItemsRequest]) (*connect.Response[conversation.RestoreTrashItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.TrashService.RestoreTrashItems is not implemented"))
+}
+
+func (UnimplementedTrashServiceHandler) PurgeTrashItems(context.Context, *connect.Request[conversation.PurgeTrashItemsRequest]) (*connect.Response[conversation.PurgeTrashItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.TrashService.PurgeTrashItems is not implemented"))
+}
+
+func (UnimplementedTrashServiceHandler) EmptyTrash(context.Context, *connect.Request[conversation.EmptyTrashRequest]) (*connect.Response[conversation.EmptyTrashResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.TrashService.EmptyTrash is not implemented"))
+}
+
+func (UnimplementedTrashServiceHandler) TrashResources(context.Context, *connect.Request[conversation.TrashResourcesRequest]) (*connect.Response[conversation.TrashResourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.TrashService.TrashResources is not implemented"))
 }

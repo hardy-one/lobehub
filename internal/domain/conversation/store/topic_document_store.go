@@ -283,6 +283,9 @@ func (s *TopicDocumentStore) Associate(
 		if err != nil {
 			return nil, mapDBError("associate topic document lookup existing", ctx, err)
 		}
+		if err := s.removeAssociationTrashTx(ctx, tx, "associate topic document", topicID, documentID); err != nil {
+			return nil, err
+		}
 		if err := tx.Commit(); err != nil {
 			return nil, mapDBError("commit associate topic document existing", ctx, err)
 		}
@@ -290,6 +293,9 @@ func (s *TopicDocumentStore) Associate(
 	}
 	if err != nil {
 		return nil, mapDBError("associate topic document insert", ctx, err)
+	}
+	if err := s.removeAssociationTrashTx(ctx, tx, "associate topic document", topicID, documentID); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, mapDBError("commit associate topic document", ctx, err)
@@ -315,6 +321,11 @@ func (s *TopicDocumentStore) Disassociate(
 	if documentID == "" || topicID == "" {
 		return 0, nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin disassociate topic document transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	docExpr := b.add(documentID)
 	topicExpr := b.add(topicID)
@@ -325,7 +336,7 @@ func (s *TopicDocumentStore) Disassociate(
 		s.topicDocumentTopicFenceSQL(b),
 		"EXISTS (SELECT 1 FROM documents WHERE documents.id = topic_documents.document_id AND " + s.documentOwnershipSQL(b) + ")",
 	}
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
+	result, err := tx.ExecContext(ctx, fmt.Sprintf(
 		`DELETE FROM topic_documents WHERE %s`, strings.Join(conditions, " AND "),
 	), b.args...)
 	if err != nil {
@@ -334,6 +345,14 @@ func (s *TopicDocumentStore) Disassociate(
 	deleted, err := result.RowsAffected()
 	if err != nil {
 		return 0, mapDBError("disassociate topic document rows affected", ctx, err)
+	}
+	if deleted > 0 {
+		if err := s.removeAssociationTrashTx(ctx, tx, "disassociate topic document", topicID, documentID); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit disassociate topic document", ctx, err)
 	}
 	return deleted, nil
 }
@@ -505,6 +524,11 @@ func (s *TopicDocumentStore) DeleteByTopicID(ctx context.Context, topicID string
 	if topicID == "" {
 		return 0, nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin delete topic documents by topic transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	conditions := []string{
 		fmt.Sprintf("topic_documents.topic_id = %s", b.add(topicID)),
@@ -512,7 +536,7 @@ func (s *TopicDocumentStore) DeleteByTopicID(ctx context.Context, topicID string
 		s.topicDocumentTopicFenceSQL(b),
 		"EXISTS (SELECT 1 FROM documents WHERE documents.id = topic_documents.document_id AND " + s.documentOwnershipSQL(b) + ")",
 	}
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
+	result, err := tx.ExecContext(ctx, fmt.Sprintf(
 		`DELETE FROM topic_documents WHERE %s`, strings.Join(conditions, " AND "),
 	), b.args...)
 	if err != nil {
@@ -521,6 +545,12 @@ func (s *TopicDocumentStore) DeleteByTopicID(ctx context.Context, topicID string
 	deleted, err := result.RowsAffected()
 	if err != nil {
 		return 0, mapDBError("delete topic documents by topic rows affected", ctx, err)
+	}
+	if err := s.removeAssociationTrashValueTx(ctx, tx, "delete topic documents by topic", "topicId", topicID); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit delete topic documents by topic", ctx, err)
 	}
 	return deleted, nil
 }
@@ -538,6 +568,11 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx context.Context, documentID 
 	if documentID == "" {
 		return 0, nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, mapDBError("begin delete topic documents by document transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	conditions := []string{
 		fmt.Sprintf("topic_documents.document_id = %s", b.add(documentID)),
@@ -545,7 +580,7 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx context.Context, documentID 
 		s.topicDocumentTopicFenceSQL(b),
 		"EXISTS (SELECT 1 FROM documents WHERE documents.id = topic_documents.document_id AND " + s.documentOwnershipSQL(b) + ")",
 	}
-	result, err := s.db.ExecContext(ctx, fmt.Sprintf(
+	result, err := tx.ExecContext(ctx, fmt.Sprintf(
 		`DELETE FROM topic_documents WHERE %s`, strings.Join(conditions, " AND "),
 	), b.args...)
 	if err != nil {
@@ -554,6 +589,12 @@ func (s *TopicDocumentStore) DeleteByDocumentID(ctx context.Context, documentID 
 	deleted, err := result.RowsAffected()
 	if err != nil {
 		return 0, mapDBError("delete topic documents by document rows affected", ctx, err)
+	}
+	if err := s.removeAssociationTrashValueTx(ctx, tx, "delete topic documents by document", "documentId", documentID); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, mapDBError("commit delete topic documents by document", ctx, err)
 	}
 	return deleted, nil
 }

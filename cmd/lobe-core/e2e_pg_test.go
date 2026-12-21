@@ -464,6 +464,7 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"integration.AgentInboxService", integrationv1connect.AgentInboxServiceListInboxMessagesProcedure},
 		{"identity.NotificationService", identityv1connect.NotificationServiceListNotificationsProcedure},
 		{"identity.OauthAppService", identityv1connect.OauthAppServiceListOauthAppsProcedure},
+		{"identity.OauthServerService", identityv1connect.OauthServerServiceListGrantsProcedure},
 		{"identity.PushTokenService", identityv1connect.PushTokenServiceUnregisterPushTokenProcedure},
 		{"integration.PluginService", integrationv1connect.PluginServiceListInstalledPluginsProcedure},
 		{"integration.SkillService", integrationv1connect.SkillServiceListSkillsProcedure},
@@ -473,17 +474,24 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
 		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
 		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"workspace.ProjectReviewService", workspacev1connect.ProjectReviewServiceListProjectCompletionReviewsProcedure},
+		{"workspace.ProjectSiteService", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
+		{"workspace.ProjectAgentService", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
+		{"workspace.ProjectChatGroupService", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
 		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
 		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
 		{"agent.AgentShareService", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
 		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
 		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
+		{"conversation.ChannelService", conversationv1connect.ChannelServiceListChannelsProcedure},
 		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
 		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
 		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
 		{"agent.AgentCronJobService", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure},
 		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
+		{"agent.OperationService", agentv1connect.OperationServiceListOperationsProcedure},
+		{"agent.InterventionService", agentv1connect.InterventionServiceListInterventionsProcedure},
 		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
 		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
 		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
@@ -586,6 +594,10 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			{"WorkService.ListWorks", workspacev1connect.WorkServiceListWorksProcedure, "{}"},
 			{"AgentCronJobService.ListAgentCronJobs", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure, "{}"},
 			{"AgentHistoryJobService.ListAgentHistoryJobs", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure, "{}"},
+			{"OperationService.ListOperations", agentv1connect.OperationServiceListOperationsProcedure, "{}"},
+			{"InterventionService.ListInterventions", agentv1connect.InterventionServiceListInterventionsProcedure, "{}"},
+			{"ChannelService.ListChannels", conversationv1connect.ChannelServiceListChannelsProcedure, "{}"},
+			{"OauthServerService.ListGrants", identityv1connect.OauthServerServiceListGrantsProcedure, "{}"},
 		} {
 			resp, body := postConnectJSONBody(
 				t,
@@ -613,6 +625,10 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			{"DocumentLikeService.Summary", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
 			{"DocumentShareService.GetDocumentShare", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
 			{"FileShareService.GetShareSettings", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
+			{"ProjectReviewService.ListProjectCompletionReviews", workspacev1connect.ProjectReviewServiceListProjectCompletionReviewsProcedure},
+			{"ProjectSiteService.ListProjectSites", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
+			{"ProjectAgentService.ListProjectAgents", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
+			{"ProjectChatGroupService.ListProjectChatGroups", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
 		} {
 			resp, body := postConnectJSON(
 				t,
@@ -631,6 +647,19 @@ func TestRunServesHealthNewServicesAndGracefulShutdown(t *testing.T) {
 			}
 			if payload.Code != "invalid_argument" {
 				t.Fatalf("authenticated %s Connect code = %q, want invalid_argument; body=%s", request.name, payload.Code, body)
+			}
+		}
+	})
+
+	t.Run("placeholder and internal services stay 404", func(t *testing.T) {
+		for _, procedure := range []string{
+			"/lobehub.v1.integration.IntegrationService/Ping",
+			"/lobehub.v1.model.ModelService/Ping",
+			"/lobehub.internal.v1.WorkerService/Ping",
+		} {
+			resp, _ := postConnectJSON(t, client, baseURL+procedure, nil)
+			if resp.StatusCode != http.StatusNotFound {
+				t.Fatalf("%s status = %d, want 404", procedure, resp.StatusCode)
 			}
 		}
 	})
@@ -748,17 +777,25 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"integration.ConnectorScopeService", integrationv1connect.ConnectorScopeServiceListConfigurableConnectorsProcedure},
 		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
 		{"workspace.ProjectWorkingDirectoryService", workspacev1connect.ProjectWorkingDirectoryServiceListProjectWorkingDirectoriesProcedure},
+		{"workspace.ProjectReviewService", workspacev1connect.ProjectReviewServiceListProjectCompletionReviewsProcedure},
+		{"workspace.ProjectSiteService", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
+		{"workspace.ProjectAgentService", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
+		{"workspace.ProjectChatGroupService", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
 		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
 		{"agent.AgentDocumentService", agentv1connect.AgentDocumentServiceListAgentDocumentsProcedure},
 		{"agent.AgentShareService", agentv1connect.AgentShareServiceListAgentShareGrantsProcedure},
 		{"agent.AgentLabelService", agentv1connect.AgentLabelServiceListAgentLabelsProcedure},
 		{"knowledge.UploadService", knowledgev1connect.UploadServiceListUploadsProcedure},
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
+		{"conversation.ChannelService", conversationv1connect.ChannelServiceListChannelsProcedure},
 		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
 		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
 		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
 		{"agent.AgentCronJobService", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure},
 		{"agent.AgentHistoryJobService", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure},
+		{"agent.OperationService", agentv1connect.OperationServiceListOperationsProcedure},
+		{"agent.InterventionService", agentv1connect.InterventionServiceListInterventionsProcedure},
+		{"identity.OauthServerService", identityv1connect.OauthServerServiceListGrantsProcedure},
 		{"knowledge.KnowledgeBaseOpsService", knowledgev1connect.KnowledgeBaseOpsServiceGetKnowledgeTreeHealthProcedure},
 		{"knowledge.DocumentCommentService", knowledgev1connect.DocumentCommentServiceSummaryProcedure},
 		{"knowledge.DocumentLikeService", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
@@ -805,6 +842,10 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"WorkService.ListWorks", workspacev1connect.WorkServiceListWorksProcedure, "{}"},
 		{"AgentCronJobService.ListAgentCronJobs", agentv1connect.AgentCronJobServiceListAgentCronJobsProcedure, "{}"},
 		{"AgentHistoryJobService.ListAgentHistoryJobs", agentv1connect.AgentHistoryJobServiceListAgentHistoryJobsProcedure, "{}"},
+		{"OperationService.ListOperations", agentv1connect.OperationServiceListOperationsProcedure, "{}"},
+		{"InterventionService.ListInterventions", agentv1connect.InterventionServiceListInterventionsProcedure, "{}"},
+		{"ChannelService.ListChannels", conversationv1connect.ChannelServiceListChannelsProcedure, "{}"},
+		{"OauthServerService.ListGrants", identityv1connect.OauthServerServiceListGrantsProcedure, "{}"},
 	} {
 		t.Run("api key "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(
@@ -834,6 +875,10 @@ func TestBinarySmokeNewServices(t *testing.T) {
 		{"DocumentLikeService.Summary", knowledgev1connect.DocumentLikeServiceSummaryProcedure},
 		{"DocumentShareService.GetDocumentShare", knowledgev1connect.DocumentShareServiceGetDocumentShareProcedure},
 		{"FileShareService.GetShareSettings", knowledgev1connect.FileShareServiceGetShareSettingsProcedure},
+		{"ProjectReviewService.ListProjectCompletionReviews", workspacev1connect.ProjectReviewServiceListProjectCompletionReviewsProcedure},
+		{"ProjectSiteService.ListProjectSites", workspacev1connect.ProjectSiteServiceListProjectSitesProcedure},
+		{"ProjectAgentService.ListProjectAgents", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
+		{"ProjectChatGroupService.ListProjectChatGroups", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
 	} {
 		t.Run("api key validation "+request.name, func(t *testing.T) {
 			resp, body := postConnectJSONBody(
@@ -857,6 +902,19 @@ func TestBinarySmokeNewServices(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("placeholder and internal services stay 404", func(t *testing.T) {
+		for _, procedure := range []string{
+			"/lobehub.v1.integration.IntegrationService/Ping",
+			"/lobehub.v1.model.ModelService/Ping",
+			"/lobehub.internal.v1.WorkerService/Ping",
+		} {
+			resp, _ := postConnectJSON(t, client, baseURL+procedure, nil)
+			if resp.StatusCode != http.StatusNotFound {
+				t.Fatalf("%s status = %d, want 404", procedure, resp.StatusCode)
+			}
+		}
+	})
 
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("send SIGTERM: %v", err)

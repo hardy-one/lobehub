@@ -43,6 +43,38 @@ func NewProjectOpsHandler(
 	}
 }
 
+// ReviewServiceHandler returns the ProjectReviewService ConnectRPC path and
+// HTTP handler.
+func (h *ProjectOpsHandler) ReviewServiceHandler(
+	opts ...connect.HandlerOption,
+) (string, http.Handler) {
+	return workspacev1connect.NewProjectReviewServiceHandler(h, opts...)
+}
+
+// SiteServiceHandler returns the ProjectSiteService ConnectRPC path and HTTP
+// handler.
+func (h *ProjectOpsHandler) SiteServiceHandler(
+	opts ...connect.HandlerOption,
+) (string, http.Handler) {
+	return workspacev1connect.NewProjectSiteServiceHandler(h, opts...)
+}
+
+// AgentServiceHandler returns the ProjectAgentService ConnectRPC path and HTTP
+// handler.
+func (h *ProjectOpsHandler) AgentServiceHandler(
+	opts ...connect.HandlerOption,
+) (string, http.Handler) {
+	return workspacev1connect.NewProjectAgentServiceHandler(h, opts...)
+}
+
+// ChatGroupServiceHandler returns the ProjectChatGroupService ConnectRPC path
+// and HTTP handler.
+func (h *ProjectOpsHandler) ChatGroupServiceHandler(
+	opts ...connect.HandlerOption,
+) (string, http.Handler) {
+	return workspacev1connect.NewProjectChatGroupServiceHandler(h, opts...)
+}
+
 // Mount registers all four project operations services on mux at their
 // generated ConnectRPC paths.
 func (h *ProjectOpsHandler) Mount(

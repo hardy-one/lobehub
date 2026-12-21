@@ -26,6 +26,11 @@ service ConversationService {
   // filters, ordering and pagination (baseline topic.getTopics).
   rpc GetTopics(GetTopicsRequest) returns (GetTopicsResponse);
 
+  // Lists the caller's visible live topics as the baseline management feed
+  // (baseline topic.queryTopics / TopicModel.queryTopics), optionally carrying
+  // each topic's truncated last non-empty assistant reply.
+  rpc QueryTopics(QueryTopicsRequest) returns (QueryTopicsResponse);
+
   // Returns the visible live topics among ids, preserving first-seen input
   // order and deduplicating ids (TopicStore.FindByIDs native extension).
   rpc GetTopicsByIds(GetTopicsByIdsRequest) returns (GetTopicsByIdsResponse);
@@ -698,6 +703,32 @@ message GetTopicsRequest {
 message GetTopicsResponse {
   repeated Topic items = 1;
   int64 total = 2;
+}
+
+// QueryTopicsItem is one row of the baseline TopicModel.queryTopics feed: the
+// full topic row plus optional last-assistant preview, parent visibility and
+// live run start time.
+message QueryTopicsItem {
+  Topic topic = 1;
+  // Last non-empty assistant reply, truncated to 2000 characters plus a
+  // trailing ellipsis when cut. Only set when with_last_message is true.
+  optional string last_assistant_message = 2;
+  // Visibility of the owning agent/group ("private" or "public"); unset for
+  // legacy rows with no resolvable parent.
+  optional string parent_visibility = 3;
+  // Start of the topic's current run when it is running; unset otherwise.
+  google.protobuf.Timestamp run_started_at = 4;
+}
+
+message QueryTopicsRequest {
+  // Page size (baseline default 200, API cap 500).
+  optional int32 page_size = 1;
+  repeated TopicStatus statuses = 2;
+  optional bool with_last_message = 3;
+}
+
+message QueryTopicsResponse {
+  repeated QueryTopicsItem items = 1;
 }
 
 message CreateTopicRequest {

@@ -333,6 +333,40 @@ pub struct GetTopicsResponse {
     #[prost(int64, tag="2")]
     pub total: i64,
 }
+/// QueryTopicsItem is one row of the baseline TopicModel.queryTopics feed: the
+/// full topic row plus optional last-assistant preview, parent visibility and
+/// live run start time.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryTopicsItem {
+    #[prost(message, optional, tag="1")]
+    pub topic: ::core::option::Option<Topic>,
+    /// Last non-empty assistant reply, truncated to 2000 characters plus a
+    /// trailing ellipsis when cut. Only set when with_last_message is true.
+    #[prost(string, optional, tag="2")]
+    pub last_assistant_message: ::core::option::Option<::prost::alloc::string::String>,
+    /// Visibility of the owning agent/group ("private" or "public"); unset for
+    /// legacy rows with no resolvable parent.
+    #[prost(string, optional, tag="3")]
+    pub parent_visibility: ::core::option::Option<::prost::alloc::string::String>,
+    /// Start of the topic's current run when it is running; unset otherwise.
+    #[prost(message, optional, tag="4")]
+    pub run_started_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryTopicsRequest {
+    /// Page size (baseline default 200, API cap 500).
+    #[prost(int32, optional, tag="1")]
+    pub page_size: ::core::option::Option<i32>,
+    #[prost(enumeration="TopicStatus", repeated, tag="2")]
+    pub statuses: ::prost::alloc::vec::Vec<i32>,
+    #[prost(bool, optional, tag="3")]
+    pub with_last_message: ::core::option::Option<bool>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryTopicsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<QueryTopicsItem>,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateTopicRequest {
     #[prost(message, optional, tag="1")]

@@ -9,6 +9,7 @@ import (
 	conversationv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
+	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
@@ -18,10 +19,62 @@ const (
 )
 
 func (h *TopicHandler) readService(actor *kernel.ActorContext) *app.TopicReadService {
+	workspaceID := ""
+	if value := workspaceIDOption(actor); value != nil {
+		workspaceID = *value
+	}
 	return app.NewTopicReadService(h.topicStore(actor), app.TopicReadOptions{
 		UserID:      actor.UserID(),
 		WorkspaceID: workspaceIDOption(actor),
+		AccessGuard: conversationwiring.NewTopicAccessGuard(h.db, conversationwiring.TopicAccessGuardOptions{
+			UserID:      actor.UserID(),
+			WorkspaceID: workspaceID,
+		}),
 	})
+}
+
+// QueryTopics lists the caller's management feed with optional last-assistant
+// message previews (baseline topic.queryTopics).
+func (h *TopicHandler) QueryTopics(
+	ctx context.Context,
+	req *connect.Request[conversationv1.QueryTopicsRequest],
+) (*connect.Response[conversationv1.QueryTopicsResponse], error) {
+	actor, err := h.resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	msg := req.Msg
+	params := store.QueryTopicFeedParams{
+		WithLastMessage: msg.GetWithLastMessage(),
+	}
+	if msg.PageSize != nil {
+		if *msg.PageSize < 0 {
+			return nil, invalidArgument("pageSize must be non-negative")
+		}
+		if *msg.PageSize > store.MaxTopicFeedPageSize {
+			return nil, invalidArgument("pageSize must be at most 500")
+		}
+		params.PageSizeSet = true
+		params.PageSize = int(*msg.PageSize)
+	}
+	statuses, err := topicStatusesFromProto(msg.GetStatuses())
+	if err != nil {
+		return nil, err
+	}
+	params.Statuses = statuses
+
+	items, err := h.topicStore(actor).QueryTopicFeed(ctx, params)
+	if err != nil {
+		return nil, mapTopicStoreError(err)
+	}
+	mapped, err := queryTopicFeedItemsToProto(items)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&conversationv1.QueryTopicsResponse{Items: mapped}), nil
 }
 
 // CountTopics counts visible live non-channel topics with optional filters.
@@ -203,13 +256,20 @@ func (h *TopicHandler) SearchTopics(
 		ContainerSet: true,
 		OnlyMine:     onlyMine,
 	}
-	primary, err := s.QueryByKeyword(ctx, msg.GetKeywords(), primaryScope)
+	search := func(scope store.TopicKeywordScope) ([]*store.TopicRecord, error) {
+		items, searchErr := s.QueryByKeyword(ctx, msg.GetKeywords(), scope)
+		if searchErr != nil && store.IsPgSearchUnavailable(searchErr) {
+			return s.QueryByKeywordLike(ctx, msg.GetKeywords(), scope)
+		}
+		return items, searchErr
+	}
+	primary, err := search(primaryScope)
 	if err != nil {
 		return nil, mapTopicStoreError(err)
 	}
 	topics := primary
 	if resolved.AgentID != nil && resolved.SessionID != nil && !pointerNonEmpty(groupID) {
-		legacy, legacyErr := s.QueryByKeyword(ctx, msg.GetKeywords(), store.TopicKeywordScope{
+		legacy, legacyErr := search(store.TopicKeywordScope{
 			ContainerID:  resolved.SessionID,
 			ContainerSet: true,
 			OnlyMine:     onlyMine,

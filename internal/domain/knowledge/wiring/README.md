@@ -70,6 +70,8 @@ func NewKnowledgeBaseAccess(db *sql.DB, opts ...KnowledgeBaseAccessOption) *Know
 func (a *KnowledgeBaseAccess) AssertKnowledgeBaseBrowsable(ctx context.Context, actor app.Actor, knowledgeBaseID string) error
 func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBase(ctx context.Context, actor app.Actor, ids []string) error
 func (a *KnowledgeBaseAccess) RestrictedKnowledgeBaseIDs(ctx context.Context, actor app.Actor) ([]string, error)
+func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBaseForScope(ctx context.Context, userID, workspaceID string, ids []string) error
+func IsForbiddenError(err error) bool
 
 type DocumentViewAccess string
 const (

@@ -202,13 +202,13 @@ func (h *TopicHandler) BatchMoveTopics(
 	if targetAgentID == "" {
 		return nil, invalidArgument("targetAgentId is required")
 	}
-	moved, err := h.topicStore(actor).BatchMoveToAgent(ctx, req.Msg.GetTopicIds(), targetAgentID)
+	moved, err := h.topicStore(actor).BatchMoveTopics(ctx, req.Msg.GetTopicIds(), targetAgentID)
 	if err != nil {
 		return nil, mapTopicStoreError(err)
 	}
 	return connect.NewResponse(&conversationv1.BatchMoveTopicsResponse{
-		MovedTopicIds: moved,
-		MovedGoalIds:  []string{},
+		MovedTopicIds: moved.MovedTopicIDs,
+		MovedGoalIds:  moved.MovedGoalIDs,
 	}), nil
 }
 

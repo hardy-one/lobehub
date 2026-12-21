@@ -684,6 +684,50 @@ func (s *TopicStore) QueryTopicMessagesForContext(
 	return result.Items, nil
 }
 
+// QueryTopicContentIDs returns the document ids associated with a topic and
+// the file ids attached to its messages, for the restricted knowledge base
+// content guard. The result is deduplicated and deterministic.
+func (s *TopicStore) QueryTopicContentIDs(ctx context.Context, topicID string) ([]string, error) {
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError("query topic content ids", ctx); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(topicID) == "" {
+		return []string{}, nil
+	}
+	b := &queryBuilder{}
+	topicExpr := b.add(topicID)
+	query := fmt.Sprintf(`
+		SELECT document_id AS content_id FROM topic_documents WHERE topic_id = %s
+		UNION
+		SELECT messages_files.file_id AS content_id
+		FROM messages_files
+		INNER JOIN messages ON messages.id = messages_files.message_id
+		WHERE messages.topic_id = %s
+		ORDER BY content_id`, topicExpr, topicExpr)
+	rows, err := s.db.QueryContext(ctx, query, b.args...)
+	if err != nil {
+		return nil, mapDBError("query topic content ids", ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id sql.NullString
+		if scanErr := rows.Scan(&id); scanErr != nil {
+			return nil, mapDBError("scan topic content id", ctx, scanErr)
+		}
+		if id.Valid && id.String != "" {
+			ids = append(ids, id.String)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError("iterate topic content ids", ctx, err)
+	}
+	return ids, nil
+}
+
 // QueryTopicTranscript mirrors MessageModel.queryTopicTranscript: visible live
 // messages of a topic ordered oldest-first with their message_plugins
 // tool_call_id and plugin error. Returns the total count before pagination.
@@ -1169,4 +1213,212 @@ func escapeBm25Term(term string) string {
 		builder.WriteRune(char)
 	}
 	return builder.String()
+}
+
+// IsPgSearchUnavailable reports whether err is the missing pg_search
+// extension/operator failure (the baseline topic search directly requires
+// ParadeDB's @@@ operator). Handlers use it to fall back to
+// QueryByKeywordLike on deployments without pg_search.
+func IsPgSearchUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	var storeErr *Error
+	if errors.As(err, &storeErr) {
+		switch storeErr.SQLState {
+		case "42883", "42704", "58P01":
+			return true
+		}
+		if storeErr.Cause() != nil {
+			msg := strings.ToLower(storeErr.Cause().Error())
+			if strings.Contains(msg, "pg_search") || strings.Contains(msg, "@@@") ||
+				strings.Contains(msg, "operator does not exist") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// sanitizeKeywordTerms mirrors sanitizeBm25Query's term normalization without
+// Tantivy escaping, for the pg_like fallback.
+func sanitizeKeywordTerms(query string) []string {
+	normalized := strings.ReplaceAll(strings.TrimSpace(query), "-", " ")
+	fields := strings.Fields(normalized)
+	terms := make([]string, 0, len(fields))
+	for _, field := range fields {
+		switch strings.ToUpper(field) {
+		case "AND", "OR", "NOT":
+			continue
+		}
+		if len(terms) >= bm25MaxQueryTerms {
+			break
+		}
+		terms = append(terms, field)
+	}
+	return terms
+}
+
+func likeContainsPattern(term string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term)
+	return "%" + escaped + "%"
+}
+
+// QueryByKeywordLike is the extension-free pg_like fallback for
+// QueryByKeyword: every sanitized term must appear (case-insensitively) in the
+// topic title or in one searchable message's content. Scope, onlyMine,
+// channel/visitor exclusions, ordering and merge semantics match
+// QueryByKeyword.
+func (s *TopicStore) QueryByKeywordLike(
+	ctx context.Context,
+	keyword string,
+	scope TopicKeywordScope,
+) ([]*TopicRecord, error) {
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError("search topics (pg_like)", ctx); err != nil {
+		return nil, err
+	}
+	trimmed := strings.TrimSpace(keyword)
+	if trimmed == "" {
+		return []*TopicRecord{}, nil
+	}
+	terms := sanitizeKeywordTerms(trimmed)
+	if len(terms) == 0 {
+		return nil, invalidInputError("search topics (pg_like)", "query is empty after sanitization")
+	}
+
+	scopeSQL := func(b *queryBuilder) string {
+		switch {
+		case pointerNonEmpty(scope.GroupID):
+			return "topics.group_id = " + b.add(*scope.GroupID)
+		case pointerNonEmpty(scope.AgentID):
+			return "topics.agent_id = " + b.add(*scope.AgentID)
+		case scope.ContainerSet:
+			if pointerNonEmpty(scope.ContainerID) {
+				container := b.add(*scope.ContainerID)
+				return fmt.Sprintf(
+					"(topics.session_id = %s OR topics.group_id = %s)", container, container,
+				)
+			}
+			return "(topics.session_id IS NULL AND topics.group_id IS NULL)"
+		default:
+			return ""
+		}
+	}
+	onlyMine := func(b *queryBuilder) string {
+		if !scope.OnlyMine {
+			return ""
+		}
+		return "topics.user_id = " + b.add(s.userID)
+	}
+
+	titleBuilder := &queryBuilder{}
+	titleConditions := []string{
+		s.ownershipSQL(titleBuilder),
+		"(topics.trigger IS NULL OR topics.trigger <> 'channel')",
+	}
+	if condition := scopeSQL(titleBuilder); condition != "" {
+		titleConditions = append(titleConditions, condition)
+	}
+	if condition := onlyMine(titleBuilder); condition != "" {
+		titleConditions = append(titleConditions, condition)
+	}
+	for _, term := range terms {
+		titleConditions = append(titleConditions,
+			"topics.title ILIKE "+titleBuilder.add(likeContainsPattern(term))+" ESCAPE '\\'")
+	}
+	titleQuery := fmt.Sprintf(
+		`SELECT %s FROM topics WHERE %s ORDER BY topics.updated_at DESC, topics.id ASC`,
+		topicColumns, strings.Join(titleConditions, " AND "),
+	)
+	topicsByTitle, err := s.queryTopicRecords(ctx, "search topics by title (pg_like)", titleQuery, titleBuilder.args...)
+	if err != nil {
+		return nil, err
+	}
+
+	messageBuilder := &queryBuilder{}
+	messageConditions := []string{
+		s.messageScopeSQL(messageBuilder),
+		"messages.role <> 'tool'",
+		`(COALESCE(messages.content ~ U&'[^[:space:]\00A0\1680\2000-\200A\2028\2029\202F\205F\FEFF]', false)
+			OR COALESCE(messages.summary ~ U&'[^[:space:]\00A0\1680\2000-\200A\2028\2029\202F\205F\FEFF]', false))`,
+		messageBuilder.topicOwnershipSQL(s.userID, s.workspaceID, s.includeShareVisitor),
+		"(topics.trigger IS NULL OR topics.trigger <> 'channel')",
+	}
+	if condition := scopeSQL(messageBuilder); condition != "" {
+		messageConditions = append(messageConditions, condition)
+	}
+	if condition := onlyMine(messageBuilder); condition != "" {
+		messageConditions = append(messageConditions, condition)
+	}
+	for _, term := range terms {
+		messageConditions = append(messageConditions,
+			"messages.content ILIKE "+messageBuilder.add(likeContainsPattern(term))+" ESCAPE '\\'")
+	}
+	messageQuery := fmt.Sprintf(`
+		SELECT messages.topic_id
+		FROM messages
+		INNER JOIN topics ON messages.topic_id = topics.id
+		WHERE %s
+		GROUP BY messages.topic_id`,
+		strings.Join(messageConditions, " AND "))
+	rows, err := s.db.QueryContext(ctx, messageQuery, messageBuilder.args...)
+	if err != nil {
+		return nil, mapDBError("search topics by message content (pg_like)", ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	topicIDs := make([]string, 0)
+	for rows.Next() {
+		var topicID sql.NullString
+		if err := rows.Scan(&topicID); err != nil {
+			return nil, mapDBError("scan topic search candidate (pg_like)", ctx, err)
+		}
+		if topicID.Valid {
+			topicIDs = append(topicIDs, topicID.String)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError("iterate topic search candidates (pg_like)", ctx, err)
+	}
+	if len(topicIDs) == 0 {
+		return topicsByTitle, nil
+	}
+
+	byIDBuilder := &queryBuilder{}
+	placeholders := make([]string, len(topicIDs))
+	for i, id := range topicIDs {
+		placeholders[i] = byIDBuilder.add(id)
+	}
+	byIDScope := s.ownershipSQL(byIDBuilder)
+	byIDQuery := fmt.Sprintf(
+		`SELECT %s FROM topics WHERE topics.id IN (%s) AND %s ORDER BY topics.updated_at DESC, topics.id ASC`,
+		topicColumns, strings.Join(placeholders, ", "), byIDScope,
+	)
+	topicsByMessages, err := s.queryTopicRecords(ctx, "search topics by message hits (pg_like)", byIDQuery, byIDBuilder.args...)
+	if err != nil {
+		return nil, err
+	}
+
+	merged := make([]*TopicRecord, 0, len(topicsByTitle)+len(topicsByMessages))
+	seen := make(map[string]struct{}, len(topicsByTitle)+len(topicsByMessages))
+	for _, topic := range topicsByTitle {
+		seen[topic.ID] = struct{}{}
+		merged = append(merged, topic)
+	}
+	for _, topic := range topicsByMessages {
+		if _, ok := seen[topic.ID]; ok {
+			continue
+		}
+		seen[topic.ID] = struct{}{}
+		merged = append(merged, topic)
+	}
+	sort.SliceStable(merged, func(i, j int) bool {
+		if merged[i].UpdatedAt.Equal(merged[j].UpdatedAt) {
+			return merged[i].ID < merged[j].ID
+		}
+		return merged[i].UpdatedAt.After(merged[j].UpdatedAt)
+	})
+	return merged, nil
 }

@@ -440,6 +440,11 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"conversation.TrashService", conversationv1connect.TrashServiceListTrashItemsProcedure},
 		{"conversation.ChannelService", conversationv1connect.ChannelServiceListChannelsProcedure},
 		{"conversation.ChannelOpsService", conversationv1connect.ChannelOpsServiceListChannelSectionsProcedure},
+		{"conversation.MeetingService", conversationv1connect.MeetingServiceListMeetingsProcedure},
+		{"conversation.ContactService", conversationv1connect.ContactServiceListContactsProcedure},
+		{"conversation.ContactRequestService", conversationv1connect.ContactRequestServiceListContactRequestsProcedure},
+		{"conversation.ContactTagService", conversationv1connect.ContactTagServiceListContactTagsProcedure},
+		{"conversation.EmojiPackService", conversationv1connect.EmojiPackServiceListEmojiPacksProcedure},
 		{"workspace.WorkspaceService", workspacev1connect.WorkspaceServiceGetWorkspaceProcedure},
 		{"workspace.WorkspaceAuditService", workspacev1connect.WorkspaceAuditServiceListAuditLogsProcedure},
 		{"workspace.ProjectService", workspacev1connect.ProjectServiceListProjectsProcedure},
@@ -449,6 +454,8 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"workspace.ProjectAgentService", workspacev1connect.ProjectAgentServiceListProjectAgentsProcedure},
 		{"workspace.ProjectChatGroupService", workspacev1connect.ProjectChatGroupServiceListProjectChatGroupsProcedure},
 		{"workspace.TaskService", workspacev1connect.TaskServiceListTasksProcedure},
+		{"workspace.TaskCommentService", workspacev1connect.TaskCommentServiceListTaskCommentsProcedure},
+		{"workspace.TaskActivityService", workspacev1connect.TaskActivityServiceListTaskActivitiesProcedure},
 		{"workspace.GoalService", workspacev1connect.GoalServiceListGoalsProcedure},
 		{"workspace.WorkService", workspacev1connect.WorkServiceListWorksProcedure},
 		{"agent.AgentQuotaService", agentv1connect.AgentQuotaServiceListQuotaWindowsProcedure},
@@ -480,6 +487,7 @@ func TestRuntimeRegistersAllDeliveredServices(t *testing.T) {
 		{"integration.AgentInboxService", integrationv1connect.AgentInboxServiceListInboxMessagesProcedure},
 		{"integration.PluginService", integrationv1connect.PluginServiceListInstalledPluginsProcedure},
 		{"integration.SkillService", integrationv1connect.SkillServiceListSkillsProcedure},
+		{"integration.AgentMailService", integrationv1connect.AgentMailServiceListAgentMailsProcedure},
 	}
 
 	for _, service := range services {

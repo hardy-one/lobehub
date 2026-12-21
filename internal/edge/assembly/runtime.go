@@ -446,6 +446,11 @@ func buildEdgeServer(
 		serviceFactory(conversationapi.NewTrashHandler(db)),
 		serviceFactory(conversationapi.NewChannelHandler(db)),
 		serviceFactory(conversationapi.NewChannelOpsHandler(db)),
+		serviceFactory(conversationapi.NewMeetingHandler(db)),
+		serviceFactory(conversationapi.NewContactHandler(db)),
+		serviceFactory(conversationapi.NewContactRequestHandler(db)),
+		serviceFactory(conversationapi.NewContactTagHandler(db)),
+		serviceFactory(conversationapi.NewEmojiPackHandler(db)),
 		serviceFactory(workspaceapi.NewWorkspaceHandler(db)),
 		serviceFactory(workspaceapi.NewAuditLogHandler(db, workspaceapp.WithClock(now))),
 		serviceFactory(projectHandler),
@@ -455,6 +460,8 @@ func buildEdgeServer(
 		serviceHandlerFactory(projectOpsHandler.AgentServiceHandler),
 		serviceHandlerFactory(projectOpsHandler.ChatGroupServiceHandler),
 		serviceFactory(workspaceapi.NewTaskHandler(db)),
+		serviceFactory(workspaceapi.NewTaskCommentHandler(db, workspaceapp.WithTaskClock(now))),
+		serviceFactory(workspaceapi.NewTaskActivityHandler(db, workspaceapp.WithTaskClock(now))),
 		serviceFactory(workspaceapi.NewGoalHandler(db)),
 		serviceFactory(workspaceapi.NewWorkHandler(db, workspaceapp.WithClock(now))),
 		serviceFactory(agentapi.NewQuotaHandler(db, agentapi.WithClock(now))),
@@ -492,6 +499,7 @@ func buildEdgeServer(
 		serviceFactory(integrationapi.NewAgentInboxHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewPluginHandler(db, integrationOpts...)),
 		serviceFactory(integrationapi.NewSkillHandler(db, integrationOpts...)),
+		serviceFactory(integrationapi.NewAgentMailHandler(db, integrationOpts...)),
 	}
 
 	edgeServer, err := edgeserver.New(edgeserver.Options{

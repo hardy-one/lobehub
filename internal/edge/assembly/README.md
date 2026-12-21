@@ -16,7 +16,8 @@
 | `config.go`           | 环境变量名常量、`Config`、`LoadConfig` / `LoadConfigFromEnv`、配置校验与脱敏展示                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `runtime.go`          | `Runtime`、`New`、`Option`（logger/clock/extra routes）、authn/tracing/handler 装配、`Handler`、`HTTPServer`、`Serve`（graceful shutdown）、`Close`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `config_test.go`      | 配置解析 / 校验、OIDC/S3 开关、地址 / 超时 / 代理、错误不泄漏 DSN/secret                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、60 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，以及 LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
+| `assembly_pg_test.go` | 真实 PostgreSQL 17 临时库 `lobe_native_edge_assembly_*`：health、68 个 ConnectRPC 服务路径注册（含 LOBE-753～764 新增 FileService、ConnectorOAuth/Tool/Scope、Project/ProjectWorkingDirectory/Task、AgentDocument/Share/Label、Upload、Trash 服务，LOBE-766～770 新增 Goal、Work、AgentQuota/CronJob/HistoryJob、KnowledgeBaseOps、DocumentComment/Like/Share、FileShare 服务，LOBE-774～778 新增 ProjectReview/Site/Agent/ChatGroup、Operation/Intervention、Channel、OauthServer 服务，LOBE-781～785 新增 WorkspaceAudit、AgentEval、ChannelOps、Favorite、ResourceTransferRequest 服务，以及 LOBE-788～792 新增 Meeting、Contact、ContactRequest、ContactTag、EmojiPack、TaskComment、TaskActivity、AgentMail 服务）、未认证 401（公开 `OauthHandoffService` 例外）、ComfyUI 401、API Key 认证闭环、graceful shutdown、ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径 |
+| `assembly_edge_i_pg_test.go` | 真实 PostgreSQL 17 + HTTP 探针：LOBE-788～792 八个新服务的 Connect 路径互不冲突、未认证 / 伪造 `X-User-Id` / 伪造 `X-Workspace-Id` 返回 401、认证后八个服务可达、伪造 actor 头与请求体 actor 不改变归属、identity/model/conversation/workspace/integration/knowledge 既有代表服务回归、实时监听 graceful shutdown 与幂等 Close |
 
 ## 2. 启动方式
 
@@ -82,17 +83,18 @@ OIDC/JWKS 时不会 “看起来启动了但实际忽略认证开关”。
 
 `edge/server.New` 必填 `ResourcePermissionService` 与 `LLMGenerationTracingService`，
 其余通过 `ServiceFactory` 封装各 `api.New*Handler(db, opts...).Handler(...)`，
-共挂载全部 60 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
+共挂载全部 68 个已实现 edge ConnectRPC 服务（在 LOBE-763 的 29 个基础上
 接入 LOBE-759～764 的 8 个项目 / 任务 / Agent 资源 / 上传 / 回收站服务，接入
 LOBE-766～770 的 10 个 Goal/Work/AgentQuota/AgentCronJob/AgentHistoryJob/
 DocumentComment/DocumentLike/DocumentShare/FileShare/KnowledgeBaseOps 服务，
 接入 LOBE-774～778 的 8 个 ProjectReview/ProjectSite/ProjectAgent/
 ProjectChatGroup/Operation/Intervention/Channel/OauthServer 服务，
-并接入 LOBE-781～785 的 5 个 WorkspaceAudit/AgentEval/ChannelOps/Favorite/
-ResourceTransferRequest 服务）：
+接入 LOBE-781～785 的 5 个 WorkspaceAudit/AgentEval/ChannelOps/Favorite/
+ResourceTransferRequest 服务，并接入 LOBE-788～792 的 8 个 Meeting/Contact/
+ContactRequest/ContactTag/EmojiPack/TaskComment/TaskActivity/AgentMail 服务）：
 
 认证属性：除 `lobehub.v1.identity.OauthHandoffService` 为有意公开的合约（无凭证
-可调用，单独验证 200）外，其余 59 个已挂载服务均要求 API Key 认证，未认证请求
+可调用，单独验证 200）外，其余 67 个已挂载服务均要求 API Key 认证，未认证请求
 返回 Connect `unauthenticated`（HTTP 401）；表格中该服务已标注为公开服务。
 
 | ConnectRPC 服务                                       | 路径前缀                                                | 实现来源                                                                                                             |
@@ -123,6 +125,11 @@ ResourceTransferRequest 服务）：
 | `lobehub.v1.conversation.TrashService`                | `/lobehub.v1.conversation.TrashService/`                | `conversation/api.NewTrashHandler`（回收站注册 / 恢复 / 彻底删除）                                                   |
 | `lobehub.v1.conversation.ChannelService`              | `/lobehub.v1.conversation.ChannelService/`              | `conversation/api.NewChannelHandler`（Channels/Messages/Threads/Reactions/Pins/Favorites）                           |
 | `lobehub.v1.conversation.ChannelOpsService`           | `/lobehub.v1.conversation.ChannelOpsService/`           | `conversation/api.NewChannelOpsHandler`（Sections/Files/Grants/Jobs/Audit）                                          |
+| `lobehub.v1.conversation.MeetingService`              | `/lobehub.v1.conversation.MeetingService/`              | `conversation/api.NewMeetingHandler`（Meetings/Speakers/Segments/Minutes）                                           |
+| `lobehub.v1.conversation.ContactService`              | `/lobehub.v1.conversation.ContactService/`              | `conversation/api.NewContactHandler`（Contacts）                                                                     |
+| `lobehub.v1.conversation.ContactRequestService`       | `/lobehub.v1.conversation.ContactRequestService/`       | `conversation/api.NewContactRequestHandler`（ContactRequests）                                                       |
+| `lobehub.v1.conversation.ContactTagService`           | `/lobehub.v1.conversation.ContactTagService/`           | `conversation/api.NewContactTagHandler`（ContactTags 与联系人标签关联）                                               |
+| `lobehub.v1.conversation.EmojiPackService`            | `/lobehub.v1.conversation.EmojiPackService/`            | `conversation/api.NewEmojiPackHandler`（EmojiPacks 与用户表情包）                                                    |
 | `lobehub.v1.workspace.WorkspaceService`               | `/lobehub.v1.workspace.WorkspaceService/`               | `workspace/api.NewWorkspaceHandler`（Workspace/Member/Team/Invitation/UserSettings）                                 |
 | `lobehub.v1.workspace.WorkspaceAuditService`          | `/lobehub.v1.workspace.WorkspaceAuditService/`          | `workspace/api.NewAuditLogHandler`（注入 `workspace/app.WithClock(now)`）                                            |
 | `lobehub.v1.workspace.ProjectService`                 | `/lobehub.v1.workspace.ProjectService/`                 | `workspace/api.NewProjectHandler`（注入 `workspace/app.WithClock(now)`）                                             |
@@ -132,6 +139,8 @@ ResourceTransferRequest 服务）：
 | `lobehub.v1.workspace.ProjectAgentService`            | `/lobehub.v1.workspace.ProjectAgentService/`            | `workspace/api.NewProjectOpsHandler` 的 `AgentServiceHandler`（复用同一 ProjectOpsService 与 clock）                 |
 | `lobehub.v1.workspace.ProjectChatGroupService`        | `/lobehub.v1.workspace.ProjectChatGroupService/`        | `workspace/api.NewProjectOpsHandler` 的 `ChatGroupServiceHandler`（复用同一 ProjectOpsService 与 clock）             |
 | `lobehub.v1.workspace.TaskService`                    | `/lobehub.v1.workspace.TaskService/`                    | `workspace/api.NewTaskHandler`（Task/Label/Dependency/ExternalLink/Document/Topic）                                  |
+| `lobehub.v1.workspace.TaskCommentService`             | `/lobehub.v1.workspace.TaskCommentService/`             | `workspace/api.NewTaskCommentHandler`（注入 `workspace/app.WithTaskClock(now)`；TaskComments）                       |
+| `lobehub.v1.workspace.TaskActivityService`            | `/lobehub.v1.workspace.TaskActivityService/`            | `workspace/api.NewTaskActivityHandler`（注入 `workspace/app.WithTaskClock(now)`；append-only TaskActivities）         |
 | `lobehub.v1.knowledge.KnowledgeService`               | `/lobehub.v1.knowledge.KnowledgeService/`               | `knowledge/api.NewKnowledgeBaseHandler`（KB + Document/History/Query/Write）                                         |
 | `lobehub.v1.workspace.GoalService`                    | `/lobehub.v1.workspace.GoalService/`                    | `workspace/api.NewGoalHandler`（Goal/Graph/Subscription/Share/Trace）                                                |
 | `lobehub.v1.workspace.WorkService`                    | `/lobehub.v1.workspace.WorkService/`                    | `workspace/api.NewWorkHandler`（注入 `workspace/app.WithClock(now)`）                                                |
@@ -152,6 +161,7 @@ ResourceTransferRequest 服务）：
 | `lobehub.v1.integration.AgentInboxService`            | `/lobehub.v1.integration.AgentInboxService/`            | `integration/api.NewAgentInboxHandler`（注入 clock）                                                                 |
 | `lobehub.v1.integration.PluginService`                | `/lobehub.v1.integration.PluginService/`                | `integration/api.NewPluginHandler`（注入 clock）                                                                     |
 | `lobehub.v1.integration.SkillService`                 | `/lobehub.v1.integration.SkillService/`                 | `integration/api.NewSkillHandler`（注入 clock）                                                                      |
+| `lobehub.v1.integration.AgentMailService`             | `/lobehub.v1.integration.AgentMailService/`             | `integration/api.NewAgentMailHandler`（复用 `integrationOpts`，注入 clock；AgentMails）                              |
 | `lobehub.v1.knowledge.FileService`                    | `/lobehub.v1.knowledge.FileService/`                    | `knowledge/api.NewFileServiceHandler`（注入 `WithFileServiceClock(now)`；URL accessor 按环境降级）                   |
 | `lobehub.v1.knowledge.UploadService`                  | `/lobehub.v1.knowledge.UploadService/`                  | `knowledge/api.NewUploadServiceHandler`（注入 `WithUploadServiceClock(now)`；对象存储按环境配置降级）                |
 | `lobehub.v1.integration.ConnectorOAuthService`        | `/lobehub.v1.integration.ConnectorOAuthService/`        | `integration/api.NewConnectorOAuthHandler`（注入 clock 与 KeyVaults cipher）                                         |
@@ -213,6 +223,14 @@ HTTP 路由：
   要求 workspace 作用域（个人 API Key 认证后分别返回 `failed_precondition` /
   `invalid_argument`），`FavoriteService` 始终按个人侧边栏作用域读写，
   `AgentEvalService` 与 `ChannelOpsService` 按 actor 的个人或 workspace 作用域读写。
+- LOBE-788～792 新挂载服务：`MeetingService` / `ContactService` /
+  `ContactRequestService` / `ContactTagService` / `EmojiPackService` 仅依赖
+  PostgreSQL；`TaskCommentService` / `TaskActivityService` 通过
+  `workspace/api.NewTaskCommentHandler` / `NewTaskActivityHandler` 注入
+  `workspace/app.WithTaskClock(now)`；`AgentMailService` 复用
+  `integrationOpts`（注入 clock；`AgentMailService` 仅使用 clock）。均不新增
+  必填环境变量。LOBE-791 为对象存储写入删除闭环与 Document source 签名 URL，
+  未新增 ConnectRPC 服务，既有 `FileService` / `UploadService` 保持挂载。
 
 ### 5.1 明确未挂载服务
 
@@ -238,7 +256,7 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
 `DROP DATABASE ... WITH (FORCE)` 并只检查本次 run 前缀的残留；不会触碰
 `lobechat_test_hl` 或其他已有数据库。测试监听 `127.0.0.1:0` / `httptest`，不使用固定端口。
 
-- `internal/edge/assembly`：对 59 个需要认证的已挂载服务路径发送未认证请求，断言返回
+- `internal/edge/assembly`：对 67 个需要认证的已挂载服务路径发送未认证请求，断言返回
   Connect `unauthenticated`（401）而非 404；对有意公开的 `OauthHandoffService`
   验证无凭证 `OauthHandoffExists` 返回 200 而非 404；覆盖 health、ComfyUI 401、
   API Key 认证闭环（`AgentService`、`NotificationService`、`PluginService`、
@@ -248,8 +266,10 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   以及 LOBE-766～770 新增的 `GoalService`、`WorkService`、`AgentCronJobService`、
   `AgentHistoryJobService`、LOBE-774～778 新增的 `OperationService`、
   `InterventionService`、`ChannelService`、`OauthServerService`，以及
-  LOBE-781～785 新增的 `FavoriteService`、`AgentEvalService`、`ChannelOpsService`
-  返回 200；
+  LOBE-781～785 新增的 `FavoriteService`、`AgentEvalService`、`ChannelOpsService`，
+  以及 LOBE-788～792 新增的 `MeetingService`、`ContactService`、
+  `ContactRequestService`、`ContactTagService`、`EmojiPackService`、
+  `TaskCommentService`、`TaskActivityService`、`AgentMailService` 返回 200；
   `ProjectWorkingDirectoryService`、
   `AgentShareService`、`AgentQuotaService`、`DocumentCommentService`、
   `DocumentLikeService`、`DocumentShareService`、`FileShareService`、
@@ -258,6 +278,15 @@ go test -timeout 10m -p 1 -count=1 ./cmd/lobe-core/... ./internal/edge/...
   以及 LOBE-781～785 的 `ResourceTransferRequestService`（`invalid_argument`）与
   `WorkspaceAuditService`（`failed_precondition`）经认证后返回参数校验 / 前置条件 400）、graceful shutdown、
   ExtraRoutes、占位服务 404、不可达 DB 与 S3 配置失败路径。
+- `internal/edge/assembly`（`assembly_edge_i_pg_test.go`）：确认 8 个新服务的
+  Connect 路径互不冲突；对 8 个服务验证无凭证 / 仅伪造 `X-User-Id` /
+  `X-Workspace-Id` / 个人 API Key + 伪造 `X-Workspace-Id` 均返回 Connect
+  `unauthenticated`（401）；用 API Key 访问 8 个新服务返回 200；验证伪造
+  `X-User-Id` 不改写 `CreateContactTag` / `CreateTaskComment` /
+  `AppendTaskActivity` / `RecordAgentMail` 的归属，请求体伪造 `actorUserId`
+  返回 `permission_denied`（403）；验证 identity/model/conversation/workspace/
+  integration/knowledge 代表服务仍返回 200；在真实监听上验证新服务可达、
+  graceful shutdown 后停止接收请求且 `Close` 幂等。
 - `cmd/lobe-core`：通过真实 `run()` 启动进程、解析监听地址、验证 `/healthz`、
   47 个新增 / 既有服务路径 401（非 404）、公开 `OauthHandoffService` 无凭证 200、
   API Key 认证访问 `AgentService/ListAgents`、`NotificationService/ListNotifications`

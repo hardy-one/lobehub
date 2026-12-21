@@ -12,8 +12,10 @@ option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/knowl
 //
 // It reserves a storage pathname, issues presigned single or multipart upload
 // credentials, tracks the reservation state machine, and atomically creates
-// public.files metadata when an upload completes. Object bytes travel directly
-// to S3; this service does not stream upload bodies.
+// public.files metadata when an upload completes. Object bytes normally travel
+// directly to S3 through the presigned URL; CompleteUpload can also write an
+// optional content payload through the server-side object storage adapter for
+// callers that cannot upload directly.
 //
 // Every RPC derives user_id and workspace_id exclusively from the verified
 // kernel.ActorContext injected by the edge authn layer.
@@ -32,7 +34,10 @@ service UploadService {
 
   // Finalizes the uploaded object, verifies its size, and atomically creates
   // the files metadata row and settled upload state. Repeating CompleteUpload
-  // for a settled upload returns the existing file without a duplicate.
+  // for a settled upload returns the existing file without a duplicate. When
+  // content is supplied for a single upload, the object is written through
+  // the configured object storage adapter before settlement; a write failure
+  // leaves the reservation active and creates no file metadata.
   rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse);
 
   // Aborts an active upload, removes its multipart/uploaded object, and marks
@@ -152,6 +157,11 @@ message CompleteUploadRequest {
   optional string knowledge_base_id = 15;
   optional string chunk_task_id = 16;
   optional string embedding_task_id = 17;
+  // Optional object bytes written server-side for a single upload. The length
+  // must equal the reserved size. Unset keeps the presigned-upload flow.
+  optional bytes content = 18;
+  // Optional object Content-Type used with a server-side content write.
+  optional string content_type = 19;
 }
 
 message CompleteUploadResponse {

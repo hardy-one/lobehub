@@ -1125,8 +1125,9 @@ type DeleteFileResponse struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Deleted            int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	GlobalFilesDeleted int64                  `protobuf:"varint,2,opt,name=global_files_deleted,json=globalFilesDeleted,proto3" json:"global_files_deleted,omitempty"`
-	// Rows whose backing object no longer has a database reference. Stored
-	// object deletion is outside this RPC.
+	// Rows whose backing object no longer has a database reference. The stored
+	// object is removed when object storage is configured; otherwise callers
+	// may remove it from the returned url.
 	ReleasedObjects []*ReleasedFileObject `protobuf:"bytes,3,rep,name=released_objects,json=releasedObjects,proto3" json:"released_objects,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1258,8 +1259,9 @@ type DeleteFilesResponse struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Deleted            int64                  `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	GlobalFilesDeleted int64                  `protobuf:"varint,2,opt,name=global_files_deleted,json=globalFilesDeleted,proto3" json:"global_files_deleted,omitempty"`
-	// Rows whose backing object no longer has a database reference. Stored
-	// object deletion is outside this RPC.
+	// Rows whose backing object no longer has a database reference. The stored
+	// object is removed when object storage is configured; otherwise callers
+	// may remove it from the returned url.
 	ReleasedObjects []*ReleasedFileObject `protobuf:"bytes,3,rep,name=released_objects,json=releasedObjects,proto3" json:"released_objects,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache

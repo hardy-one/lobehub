@@ -74,7 +74,10 @@ export const FileService = {
     /**
      * Deletes one visible live ordinary file. The default mode is the baseline
      * physical delete with chunk/mirror-document/task/global-file cascades;
-     * SOFT stamps is_deleted + deleted_at instead.
+     * SOFT stamps is_deleted + deleted_at instead. When object storage is
+     * configured, the backing objects of released rows are deleted inside the
+     * hard-delete transaction; a delete failure rolls the database changes back
+     * so the operation can be retried.
      *
      * @generated from rpc lobehub.v1.knowledge.FileService.DeleteFile
      */

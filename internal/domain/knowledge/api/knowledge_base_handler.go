@@ -82,7 +82,28 @@ type KnowledgeBaseHandler struct {
 	canEditDocumentPage func(context.Context, app.Actor, string) (bool, error)
 	knowledgeBaseAccess *wiring.KnowledgeBaseAccess
 	documentViewAccess  *wiring.DocumentViewAccessResolver
+	urlAccessor         core.FileURLAccessor
 	now                 func() time.Time
+}
+
+// KnowledgeBaseHandlerOption customizes a KnowledgeBaseHandler.
+type KnowledgeBaseHandlerOption func(*KnowledgeBaseHandler)
+
+// WithKnowledgeBaseURLAccessor injects the file URL accessor used to resolve
+// Document.source for file-backed documents.
+func WithKnowledgeBaseURLAccessor(
+	accessor core.FileURLAccessor,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) { h.urlAccessor = accessor }
+}
+
+// WithKnowledgeBaseClock injects the handler clock.
+func WithKnowledgeBaseClock(clock func() time.Time) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) {
+		if clock != nil {
+			h.now = clock
+		}
+	}
 }
 
 var (
@@ -91,9 +112,12 @@ var (
 )
 
 // NewKnowledgeBaseHandler builds a handler over the PostgreSQL pool.
-func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
+func NewKnowledgeBaseHandler(
+	db *sql.DB,
+	options ...KnowledgeBaseHandlerOption,
+) *KnowledgeBaseHandler {
 	pageAccess := wiring.NewPageAccessResolver(db)
-	return &KnowledgeBaseHandler{
+	h := &KnowledgeBaseHandler{
 		db: db,
 		newStore: func(db *sql.DB, opts store.KnowledgeBaseStoreOptions) knowledgeBaseStore {
 			return store.NewKnowledgeBaseStore(db, opts)
@@ -115,6 +139,15 @@ func NewKnowledgeBaseHandler(db *sql.DB) *KnowledgeBaseHandler {
 		documentViewAccess:  wiring.NewDocumentViewAccessResolver(db),
 		now:                 time.Now,
 	}
+	if accessor, err := wiring.NewS3FileURLAccessorFromEnv(db); err == nil {
+		h.urlAccessor = accessor
+	}
+	for _, option := range options {
+		if option != nil {
+			option(h)
+		}
+	}
+	return h
 }
 
 // Handler returns the ConnectRPC mount path and HTTP handler for this service.

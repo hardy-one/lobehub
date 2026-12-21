@@ -3,8 +3,37 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 )
+
+// FileObjectDeleter removes the stored object backing a released file row.
+// Implementations receive the row's stored URL (files.url) and decide whether
+// it maps to a managed object key. Returning an error aborts the hard-delete
+// transaction so the caller can retry.
+type FileObjectDeleter interface {
+	DeleteFileObject(ctx context.Context, storedURL string) error
+}
+
+// ObjectCleanupError wraps a FileObjectDeleter failure raised while deleting
+// released file rows. The hard-delete transaction is rolled back before this
+// error is returned, so the rows and their objects remain retryable.
+type ObjectCleanupError struct {
+	Err error
+}
+
+// Error returns a fixed message without leaking storage details.
+func (e *ObjectCleanupError) Error() string {
+	return "knowledge/store: delete released file object"
+}
+
+// Unwrap exposes the underlying deleter error to errors.Is / errors.As.
+func (e *ObjectCleanupError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // FileHardDeleteOptions controls baseline-compatible physical deletion of
 // files rows. Soft deletion remains available through DeleteFile / DeleteFiles.
@@ -16,6 +45,12 @@ type FileHardDeleteOptions struct {
 	// file or custom emoji references are deleted. nil defaults to true,
 	// matching serverDBEnv.REMOVE_GLOBAL_FILE.
 	RemoveGlobalFile *bool
+	// ObjectDeleter, when non-nil, removes the stored object for every released
+	// file row inside the delete transaction, after the database cascades run
+	// and before commit. A deleter error rolls the transaction back and is
+	// returned wrapped in ObjectCleanupError, keeping the deletion retryable
+	// instead of orphaning the object.
+	ObjectDeleter FileObjectDeleter
 }
 
 // FileHardDeleteResult reports the database work performed by a physical file
@@ -149,6 +184,12 @@ func (s *FileWriteStore) hardDeleteFiles(
 		return FileHardDeleteResult{}, mapWriteError("hard delete global files", ctx, err)
 	}
 
+	if opts.ObjectDeleter != nil && len(released) > 0 {
+		if err := deleteReleasedFileObjects(ctx, opts.ObjectDeleter, released); err != nil {
+			return FileHardDeleteResult{}, &ObjectCleanupError{Err: err}
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return FileHardDeleteResult{}, mapWriteError("hard delete files", ctx, err)
 	}
@@ -157,6 +198,34 @@ func (s *FileWriteStore) hardDeleteFiles(
 		GlobalFilesDeleted: globalDeleted,
 		Released:           released,
 	}, nil
+}
+
+func deleteReleasedFileObjects(
+	ctx context.Context,
+	deleter FileObjectDeleter,
+	released []*FileRecord,
+) error {
+	seen := make(map[string]struct{}, len(released))
+	for _, row := range released {
+		if row == nil {
+			continue
+		}
+		storedURL := row.URL
+		if storedURL == "" {
+			continue
+		}
+		if _, ok := seen[storedURL]; ok {
+			continue
+		}
+		seen[storedURL] = struct{}{}
+		if err := deleter.DeleteFileObject(ctx, storedURL); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return err
+			}
+			return fmt.Errorf("knowledge/store: delete released file object: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *FileWriteStore) lockFilesForHardDelete(

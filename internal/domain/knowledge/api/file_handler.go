@@ -45,6 +45,7 @@ type FileServiceHandler struct {
 	db            *sql.DB
 	newReadStore  func(*sql.DB, store.FileStoreOptions) fileReadStore
 	newWriteStore func(*sql.DB, store.FileWriteStoreOptions) fileWriteStore
+	objectStorage wiring.ObjectStorage
 	urlAccessor   core.FileURLAccessor
 	now           func() time.Time
 }
@@ -57,6 +58,14 @@ type FileServiceHandlerOption func(*FileServiceHandler)
 // WithFileServiceURLAccessor injects the object-storage URL adapter.
 func WithFileServiceURLAccessor(accessor core.FileURLAccessor) FileServiceHandlerOption {
 	return func(h *FileServiceHandler) { h.urlAccessor = accessor }
+}
+
+// WithFileServiceObjectStorage injects the object storage adapter used to
+// delete the backing objects of hard-deleted files.
+func WithFileServiceObjectStorage(
+	objectStorage wiring.ObjectStorage,
+) FileServiceHandlerOption {
+	return func(h *FileServiceHandler) { h.objectStorage = objectStorage }
 }
 
 // WithFileServiceClock injects the store clock used for write timestamps.
@@ -87,6 +96,9 @@ func NewFileServiceHandler(
 	}
 	if accessor, err := wiring.NewS3FileURLAccessorFromEnv(db); err == nil {
 		h.urlAccessor = accessor
+	}
+	if objectStorage, err := wiring.NewS3ObjectStorageFromEnv(); err == nil {
+		h.objectStorage = objectStorage
 	}
 	for _, option := range options {
 		if option != nil {
@@ -442,13 +454,16 @@ func (h *FileServiceHandler) DeleteFile(
 	writes := h.writeStore(actor)
 	if hard {
 		options := store.FileHardDeleteOptions{}
+		if h.objectStorage != nil {
+			options.ObjectDeleter = wiring.NewFileObjectDeleter(h.objectStorage)
+		}
 		if msg.RemoveGlobalFile != nil {
 			remove := msg.GetRemoveGlobalFile()
 			options.RemoveGlobalFile = &remove
 		}
 		result, err := writes.HardDeleteFile(ctx, msg.GetId(), options)
 		if err != nil {
-			return nil, mapStoreError(err)
+			return nil, mapFileHardDeleteError(err)
 		}
 		return connect.NewResponse(&knowledgev1.DeleteFileResponse{
 			Deleted:            result.Deleted,
@@ -509,13 +524,16 @@ func (h *FileServiceHandler) DeleteFiles(
 		options := store.FileHardDeleteOptions{
 			RestrictToCreator: msg.GetRestrictToCreator(),
 		}
+		if h.objectStorage != nil {
+			options.ObjectDeleter = wiring.NewFileObjectDeleter(h.objectStorage)
+		}
 		if msg.RemoveGlobalFile != nil {
 			remove := msg.GetRemoveGlobalFile()
 			options.RemoveGlobalFile = &remove
 		}
 		result, err := writes.HardDeleteFiles(ctx, unique, options)
 		if err != nil {
-			return nil, mapStoreError(err)
+			return nil, mapFileHardDeleteError(err)
 		}
 		return connect.NewResponse(&knowledgev1.DeleteFilesResponse{
 			Deleted:            result.Deleted,
@@ -591,5 +609,33 @@ func mapFileURLError(err error) error {
 		return newConnectError(connect.CodeNotFound, "file storage key not found")
 	default:
 		return newConnectError(connect.CodeInternal, "file url resolution failed")
+	}
+}
+
+// mapFileHardDeleteError keeps object-storage cleanup failures explicit
+// without exposing storage internals or credentials. The store rolls the
+// database transaction back before returning an ObjectCleanupError, so a
+// retry after fixing storage can complete the deletion.
+func mapFileHardDeleteError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var cleanupErr *store.ObjectCleanupError
+	if !errors.As(err, &cleanupErr) {
+		return mapStoreError(err)
+	}
+	if errors.Is(err, context.Canceled) {
+		return newConnectError(connect.CodeCanceled, "request canceled")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newConnectError(connect.CodeDeadlineExceeded, "request deadline exceeded")
+	}
+	switch {
+	case errors.Is(err, wiring.ErrObjectStorageDisabled):
+		return newConnectError(connect.CodeFailedPrecondition, "object storage is disabled")
+	case errors.Is(err, wiring.ErrObjectStorageCredentialsMissing):
+		return newConnectError(connect.CodeFailedPrecondition, "object storage credentials are missing")
+	default:
+		return newConnectError(connect.CodeUnavailable, "object storage operation failed")
 	}
 }

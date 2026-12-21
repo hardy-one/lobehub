@@ -897,8 +897,9 @@ export class DeleteFileResponse extends Message<DeleteFileResponse> {
   globalFilesDeleted = protoInt64.zero;
 
   /**
-   * Rows whose backing object no longer has a database reference. Stored
-   * object deletion is outside this RPC.
+   * Rows whose backing object no longer has a database reference. The stored
+   * object is removed when object storage is configured; otherwise callers
+   * may remove it from the returned url.
    *
    * @generated from field: repeated lobehub.v1.knowledge.ReleasedFileObject released_objects = 3;
    */
@@ -1010,8 +1011,9 @@ export class DeleteFilesResponse extends Message<DeleteFilesResponse> {
   globalFilesDeleted = protoInt64.zero;
 
   /**
-   * Rows whose backing object no longer has a database reference. Stored
-   * object deletion is outside this RPC.
+   * Rows whose backing object no longer has a database reference. The stored
+   * object is removed when object storage is configured; otherwise callers
+   * may remove it from the returned url.
    *
    * @generated from field: repeated lobehub.v1.knowledge.ReleasedFileObject released_objects = 3;
    */

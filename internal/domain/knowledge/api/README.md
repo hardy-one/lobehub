@@ -112,7 +112,7 @@ service KnowledgeService {
 
 | Proto RPC | 基线 procedure / service | 基线读取路径 | 本层实现（handler → store） | 请求 → 响应 |
 | --- | --- | --- | --- | --- |
-| `GetDocument` | `document.getDocumentById` → `getDocumentForViewer` → `DocumentService.getDocumentById` | `DocumentModel.findById`（`select()` 全部列）+ `assertContentsNotInRestrictedKnowledgeBase` + `getDocumentForViewer` view 权限区分（本层已接受限 KB 守卫与 workspace 成员/资源 view 判定）+ `FileService.getFileAccessUrl`（source 签名，本层未实现） | `GetDocument` → 受限 KB 守卫 → `DocumentStore.FindByIDFull` → workspace `DocumentViewAccessResolver` | `{id}` → `{document}`（缺失/软删/跨 workspace/agentShare → `NotFound`；他人 private/非成员同 workspace → `PermissionDenied`） |
+| `GetDocument` | `document.getDocumentById` → `getDocumentForViewer` → `DocumentService.getDocumentById` | `DocumentModel.findById`（`select()` 全部列）+ `assertContentsNotInRestrictedKnowledgeBase` + `getDocumentForViewer` view 权限区分（本层已接受限 KB 守卫与 workspace 成员/资源 view 判定）+ `FileService.getFileAccessUrl`（LOBE-791 已接入 `FileURLAccessor` 解析 file-backed `source`） | `GetDocument` → 受限 KB 守卫 → `DocumentStore.FindByIDFull` → workspace `DocumentViewAccessResolver` → `resolveDocumentSource`（`source_type=file` 或有 `file_id` 且非绝对 http(s) URL） | `{id}` → `{document}`（缺失/软删/跨 workspace/agentShare → `NotFound`；他人 private/非成员同 workspace → `PermissionDenied`） |
 | `ListDocumentHistory` | `document.listDocumentHistory` | `assertContentsNotInRestrictedKnowledgeBase` + `DocumentHistoryService.listDocumentHistory` + `historySince = getFreeDocumentHistorySince()` | `ListDocumentHistory` → 受限 KB 守卫 + workspace view 权限 → `DocumentHistoryStore.ListHistory` | `{document_id, limit?, include_current?, before_id?, before_saved_at?}` → `{items[], next_before_id?, next_before_saved_at?}` |
 | `GetDocumentHistoryItem` | `document.getDocumentHistoryItem` | `assertContentsNotInRestrictedKnowledgeBase` + `DocumentHistoryService.getDocumentHistoryItem` + `historySince` | `GetDocumentHistoryItem` → 受限 KB 守卫 + workspace view 权限 → `DocumentHistoryStore.GetHistory` | `{document_id, history_id}` → `{item}`（`history_id="head"` 返回当前文档） |
 | `CompareDocumentHistoryItems` | `document.compareDocumentHistoryItems` | `assertContentsNotInRestrictedKnowledgeBase` + `DocumentHistoryService.compareDocumentHistoryItems`（两次 scoped 读取）+ `historySince` | `CompareDocumentHistoryItems` → 受限 KB 守卫 + workspace view 权限 → `DocumentHistoryStore.GetHistoryItems` | `{document_id, from_history_id, to_history_id}` → `{from, to}`（不计算 diff，与基线一致） |
@@ -600,11 +600,14 @@ CGO_ENABLED=0 go build ./...
 查询/面包屑/历史写入 RPC + 5 个 Document 写/删除 RPC。以下基线能力未实现或存在明确差异，
 **未用假实现伪装，也不声称与基线安全等价**：
 
-1. **Document `source` 的 S3 / 对象存储签名未实现**：基线 `getDocumentById` 对 file-backed
-   文档（`sourceType === 'file'` 或有 `fileId`）调用 `FileService.getFileAccessUrl`，为存储
-   key 生成可访问 URL（绝对 http(s) URL 原样返回）。本层 `GetDocument` 直接返回数据库
-   `documents.source` 原文，不调用 FileService、不生成 S3 预签名 URL、不校验文件对象是否
-   存在；这是功能与安全缺口，调用方不能假设 `source` 可直接下载。
+1. **Document `source` 的 S3 / 对象存储签名（LOBE-791 已补齐）**：`GetDocument` 按基线
+   `getDocumentById` 守卫（`source` 非空、`source_type='file'` 或有 `file_id`、非绝对
+   `http(s)` URL）通过注入的 `core.FileURLAccessor` 解析 `source`：非 development 返回
+   `/f/{file_id || document_id}` 代理 URL；development 返回公共域名或 SigV4 预签名 URL
+   （`X-Amz-Expires` 取 `S3_PREVIEW_URL_EXPIRE_IN`，默认 7200s）。对象存储禁用、缺凭据或缺配置
+   在需要签名时返回 `FailedPrecondition`，不静默回退原文；`QueryDocuments` / 历史读取仍返回
+   数据库 `source` 原文（基线仅 `getDocumentById` 内联签名）。现有 proto 的 `Document.source`
+   与 `FileService.GetFileAccessURL` 已承载该输出，未新增 RPC/字段。
 2. **受限知识库内容守卫（LOBE-753 已补齐，剩余无挂载豁免）**：`GetDocument` / 历史四 RPC /
    `SaveDocumentHistory` / `SnapshotPageVersion` 已先调用 `wiring.KnowledgeBaseAccess.
    AssertContentsNotInRestrictedKnowledgeBase`，`QueryDocuments` 通过
@@ -703,11 +706,12 @@ CGO_ENABLED=0 go build ./...
     UTF-16 计数检查。默认 `CharLimitChecker` 为 `UnlimitedDocumentCharLimitChecker`
     （基线 OSS 默认），生产需通过 `wiring.WithCharLimitChecker` 注入 plan 限额；
     更新额度检查在原 `wiring.RoomWriter` 之外完成，未改变既有适配器行为。
-20. **删除路径未清理 files 行 / 对象存储 / page room**：基线
+20. **Document 删除路径未清理 files 行 / 对象存储 / page room**：基线
     `DocumentService.deleteDocument` 会为文件夹内 `files.parent_id` 与文档
     `file_id` 删除 `files` 行并调用存储 `deleteFile`，并在 workspace 调用
     `dropPageRooms`。本层只删除 `documents` 行（含可见子树）并清理请求 id 的
-    `resource_permissions`；`files` 行、S3/对象存储对象与协同 room 保持原状。文件夹
+    `resource_permissions`；`files` 行、S3/对象存储对象与协同 room 保持原状（LOBE-791 仅补齐
+    `FileService.DeleteFile` / `DeleteFiles` 硬删的对象清理，未改 Document 删除级联）。文件夹
     级联只覆盖调用者 ownership/visibility 作用域内、未软删且沿 `custom/folder` 链可达的
     后代（非 folder 子节点只删除自身，其子节点及他人 private 子节点保留并由 FK 置空
     `parent_id`），且权限清理只针对请求的根 id（不级联子节点），与基线路由调用
@@ -936,9 +940,9 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 | `GetFile` | `file/queries.ts:16-49` `findById` → `FileModel.findById` | `FileStore.FindByID`；缺失 / 软删 / 跨 scope / `agentShare` → `NotFound`；访问 URL 由独立 RPC 获取（与基线把 signed url 内联返回不同，见差异） |
 | `ListFiles` | `file/queries.ts:99-130` `getFiles` → `FileModel.query` + `QueryFileListSchema` 默认 limit 50 / max 100 | `FileWriteStore.QueryFiles`；默认 limit 50、最大 100、offset 默认 0；`parent_id` 未设置 / 空串 root / 非空子节点；其余过滤 / 分类 / 排序 / 分页一致 |
 | `UpdateFile` | `file/update.ts:16-70` `updateFile` → `FileModel.update` + `DocumentModel.syncFromFile` | `FileWriteStore.UpdateFile`；空串可空字段清为 SQL NULL，空 patch 也推进 `updated_at`；不自动同步 mirror document（缺口） |
-| `DeleteFile` | `file/remove.ts:57-78` `removeFile` → `FileModel.delete`（默认硬删；本 API 可显式 `SOFT`） | `FileWriteStore.HardDeleteFile`（默认）或 `DeleteFile`（软删）；`Deleted` / `GlobalFilesDeleted` / `ReleasedObjects`；实际 S3 对象删除由调用方按 `ReleasedObjects` 处理 |
-| `DeleteFiles` | `file/remove.ts:120-145` `removeFiles` → `findByIds` 预检 + `FileModel.deleteMany` | 先去重并校验空 id；`FindByIDs` 预检要求全部可见（否则 `NotFound`）；`HardDeleteFiles`（默认，支持 `restrict_to_creator` / `remove_global_file`）或 `DeleteFiles` 软删 |
-| `GetFileAccessURL` | `services/file/index.ts:216-223` `getFileAccessUrl` + `S3StaticFileImpl.getFullFileUrl`（`:189-220`） | `FileStore.FindByID` → 注入的 `core.FileURLAccessor`；非 development 且 file id 存在返回 `/f/{id}` 代理 URL；development 或直接 `GetFullFileURL` 走公共域名 / SigV4 预签名 |
+| `DeleteFile` | `file/remove.ts:57-78` `removeFile` → `FileModel.delete`（默认硬删；本 API 可显式 `SOFT`） | `FileWriteStore.HardDeleteFile`（默认）或 `DeleteFile`（软删）；`Deleted` / `GlobalFilesDeleted` / `ReleasedObjects`；对象存储已配置时通过 `wiring.FileObjectDeleter` 在硬删事务提交前删除 released 对象（失败回滚并返回 `Unavailable` / `FailedPrecondition`，可重试）；未配置/禁用时仅 DB 删除并返回 `ReleasedObjects` |
+| `DeleteFiles` | `file/remove.ts:120-145` `removeFiles` → `findByIds` 预检 + `FileModel.deleteMany` | 先去重并校验空 id；`FindByIDs` 预检要求全部可见（否则 `NotFound`）；`HardDeleteFiles`（默认，支持 `restrict_to_creator` / `remove_global_file`，同事务边界删除 released 对象）或 `DeleteFiles` 软删 |
+| `GetFileAccessURL` | `services/file/index.ts:216-223` `getFileAccessUrl` + `S3StaticFileImpl.getFullFileUrl`（`:189-220`） | `FileStore.FindByID` → 注入的 `core.FileURLAccessor`；非 development 且 file id 存在返回 `/f/{id}` 代理 URL；development 或直接 `GetFullFileURL` 走公共域名 / SigV4 预签名（过期时间由 `S3_PREVIEW_URL_EXPIRE_IN` 控制） |
 
 ### 9.2 请求 / 响应与错误约定
 
@@ -954,14 +958,17 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
   `client_id` / `chunk_task_id` / `embedding_task_id` 显式空串清为 NULL；`metadata` 无法显式清空
   （proto `Struct` 无 null，需后续协议扩展）；`value` 必填但允许空 patch 刷新 `updated_at`。
 - `DeleteFile` / `DeleteFiles` 的 `mode` 未指定默认 `HARD`；`SOFT` 写 `is_deleted=true` +
-  `deleted_at=Clock` 并保留 KB link；`HARD` 在事务内物理删除并级联，返回 `released_objects` 供
-  S3 清理，`remove_global_file` 未指定默认 true。`DeleteFiles` 空列表返回 `deleted=0`，任一空 id
+  `deleted_at=Clock` 并保留 KB link；`HARD` 在事务内物理删除并级联，`remove_global_file` 未指定
+  默认 true。传入对象存储时，`Released` 行的对象在事务提交前删除（失败整体回滚，不留下坏元数据），
+  成功响应仍返回 `released_objects` 以保留基线响应形状；对象存储禁用/未配置时仅删除 DB 行并返回
+  `released_objects` 供调用方清理。`DeleteFiles` 空列表返回 `deleted=0`，任一空 id
   → `InvalidArgument`，任一不可见 / 缺失 id → `NotFound` 且不删除任何行。
 - 错误码：store `ErrInvalidInput` → `InvalidArgument`，`ErrConflict` → `AlreadyExists`，
   `ErrReferenceViolation` / `ErrFileNotFound` / `ErrNotFound` → `NotFound`，`ErrNilDB` / 未知 →
   `Internal "internal error"`；URL 适配器 `ErrObjectStorageDisabled` /
   `ErrObjectStorageCredentialsMissing` → `FailedPrecondition`，`ErrFileStorageKeyNotFound` →
-  `NotFound`；所有错误不转发 SQL / 绑定值 / 凭据 / 存储内部错误。
+  `NotFound`；硬删对象清理失败经 `store.ObjectCleanupError` 映射为 `Unavailable`
+  （禁用/缺凭据为 `FailedPrecondition`）；所有错误不转发 SQL / 绑定值 / 凭据 / 存储内部错误。
 - 真实 PG 测试覆盖：创建 / 读取 / 全字段映射 / 元数据与 NULL、列表分类 / keyword / fileType /
   visibility / parent / 排序 / limit / offset / invalid pagination、更新 + 时钟推进、软删隐藏但
   保留行与 KB link、恢复后硬删级联 KB link / global file、批量预检与硬删、重复 id / client_id 唯一、
@@ -973,8 +980,11 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 1. **`CreateFile` 不含 multipart / `file_uploads` 会话**：`CreateFile` 只落元数据，要求调用方先提供对象
    key；`file_uploads` 状态机、预签名与 multipart 控制面由 LOBE-762 §10 的独立
    `UploadService` 交付，病毒扫描仍不在范围。
-2. **不实际删除 S3 对象**：硬删仅回收 DB 并返回 `ReleasedObjects`；调用方/后续 worker 才可删除
-   对应对象。`FileWriteStore.CreateFile` 不实现 `global_files` 去重（`insertToGlobalFiles`）。
+2. **对象删除边界（LOBE-791）**：`DeleteFile` / `DeleteFiles` 硬删通过注入的 `ObjectStorage`
+   在事务提交前删除 `Released` 行对应对象；失败回滚并返回 `Unavailable` / `FailedPrecondition`，
+   可重试；对象存储禁用/未配置时退化为仅 DB 删除并返回 `released_objects`。S3 删除成功但 DB commit
+   失败时，重试会按幂等删除（缺失对象视为成功）并完成落库。`FileWriteStore.CreateFile` 仍不实现
+   `global_files` 去重（`insertToGlobalFiles`）。
 3. **权限 B 不在本任务**：未接 restricted knowledge-base 守卫、`withScopedPermission` RBAC
    / `file:update` / `file:delete` 动作校验；只实现 personal / workspace visibility 与 ordinary
    `agentShare` provenance 作用域。`UpdateFile` 不调用 `DocumentModel.syncFromFile`。
@@ -1003,10 +1013,12 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 | `../store/file_upload_store.go` | `FileUploadStore`：`file_uploads` 状态机、scope、幂等/冲突/过期与 Complete 原子 File 元数据 |
 | `../wiring/object_storage.go` | `ObjectStorage` 可注入端口与 `S3ObjectStorage` 默认适配（env / KeyVaults 凭据、平台 S3 + SigV4 presigner） |
 | `../wiring/object_storage_memory.go` | `InMemoryObjectStorage` fake（测试用，无网络 I/O） |
+| `../wiring/upload_object_store.go` | 对象写入/删除 helper、`FileObjectDeleter`（`store.FileObjectDeleter` 适配，含 URL→key 解析）、`SweepExpiredUploads`（过期上传清理） |
 | `upload_handler.go` | `UploadServiceHandler` 实现 `knowledgev1connect.UploadServiceHandler`、`NewUploadServiceHandler(db, opts...)`、`Handler`/`Mount`、actor 解析、按请求 store 工厂、对象存储/URL accessor 注入 |
 | `upload_mapping.go` | `UploadStatus` / `Upload` / `UploadedPart` 映射、预签名 header 映射 |
 | `upload_handler_test.go` | 无 DB 校验：6 个 RPC actor 缺失 / 匿名 → `Unauthenticated`；缺参 / 负 size / 非法 multipart / limit / offset / status → `InvalidArgument`；nil DB → 通用 `Internal` |
 | `upload_service_pg_test.go` | 真实 PG 17 + ConnectRPC：single/multipart 生命周期、FileService 衔接、幂等 Complete、缺片/预完成 fallback、Abort 清理、冲突/过期/回滚/作用域隔离/清理失败重试 |
+| `storage_closure_pg_test.go` | 真实 PG 17 + fake object store：`CompleteUpload` 服务端 content 写入/重放/失败重试/大小与 multipart 校验/空内容/无存储；硬删单条与批量对象清理/失败回滚重试/部分失败重试/`RemoveGlobalFile=false`/internal URL/禁用存储；`GetDocument` source 代理、SigV4 签名与过期参数、禁用/缺凭据/缺配置/无 accessor |
 
 ### 10.1 RPC 与对象存储约定
 
@@ -1022,6 +1034,10 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
   若 S3 已预完成（`NoSuchUpload`）但 Head 大小一致则允许幂等 settle。随后 `FileUploadStore.Complete`
   在单个事务内写 `files` + FTS outbox + 可选 KB link 并置 `settled`，通过注入的
   `core.FileURLAccessor` 返回 `access_url`（在 `FileService.GetFileAccessURL` 中一致）。
+  single 上传可传 `content` + `content_type`：服务端先校验长度等于预留 `size`（不匹配
+  `InvalidArgument`、不写对象/元数据），再通过 `wiring.WriteUploadObject`（`ObjectStorage.PutObject`）
+  写入并用 `HeadObject` 复核；写入失败返回 `Unavailable`/`FailedPrecondition` 且预留保持 `active`、
+  不落 `files` 行，重试幂等；已 settled 重放不重复写对象或元数据；multipart 不接受 `content`。
 - `AbortUpload`：将 active/cleaning 预留推进至清理；对 multipart 调 `AbortMultipartUpload`，再
   `DeleteObject`（缺失对象/上传按幂等忽略），TTL 已过时终态为 `expired`，否则 `released`；对象清理
   失败保留 `cleaning` 供重试；已 settled 拒绝（`FailedPrecondition`）。
@@ -1041,10 +1057,11 @@ TS（`file_pb.ts` / `file_connect.ts`）与 Rust（同 package 的
 2. **不接真实 S3 网络或集群**：默认 `S3ObjectStorage` 复用平台 S3 HTTP 客户端与 SigV4
    presigner，测试使用 httptest S3 / in-memory fake；凭据从 env（含 `S3_SESSION_TOKEN`）或
    KeyVaults 解析，错误与日志不含凭据。
-3. **不实现后台 sweeper / 配额 / 病毒扫描 / RAG**：`ClaimExpired` 只提供
-   store 级领取能力，周期任务与 edge/cmd 装配由后续任务完成；上传配额与 `global_files`
-   去重不在本任务。上传 Complete → Document → parse-to-chunks 的同步入库接线已由
-   LOBE-777 补齐（见 §13），但后台 River 调度/重试队列与 embedding 仍在范围外。
+3. **不实现周期调度 / 配额 / 病毒扫描 / RAG**：LOBE-791 新增
+   `wiring.SweepExpiredUploads`（`ClaimExpired` → 删除 multipart/object → `MarkExpired` →
+   `DeleteTerminal`，失败保留 `cleaning` 可重试），但周期任务调度与 edge/cmd 装配仍由后续任务
+   完成；上传配额与 `global_files` 去重不在本任务。上传 Complete → Document → parse-to-chunks
+   的同步入库接线已由 LOBE-777 补齐（见 §13），但后台 River 调度/重试队列与 embedding 仍在范围外。
 4. **逐分片元数据不入 PG**：按 schema 只持久化 `multipart_upload_id` / `multipart_part_size`，
    分片列表由对象存储 `ListParts` 校验；`CompleteUpload` 支持可选客户端 parts 但以服务端列表为准。
 

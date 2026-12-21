@@ -11,8 +11,10 @@ import { MethodKind } from "@bufbuild/protobuf";
  *
  * It reserves a storage pathname, issues presigned single or multipart upload
  * credentials, tracks the reservation state machine, and atomically creates
- * public.files metadata when an upload completes. Object bytes travel directly
- * to S3; this service does not stream upload bodies.
+ * public.files metadata when an upload completes. Object bytes normally travel
+ * directly to S3 through the presigned URL; CompleteUpload can also write an
+ * optional content payload through the server-side object storage adapter for
+ * callers that cannot upload directly.
  *
  * Every RPC derives user_id and workspace_id exclusively from the verified
  * kernel.ActorContext injected by the edge authn layer.
@@ -61,7 +63,10 @@ export const UploadService = {
     /**
      * Finalizes the uploaded object, verifies its size, and atomically creates
      * the files metadata row and settled upload state. Repeating CompleteUpload
-     * for a settled upload returns the existing file without a duplicate.
+     * for a settled upload returns the existing file without a duplicate. When
+     * content is supplied for a single upload, the object is written through
+     * the configured object storage adapter before settlement; a write failure
+     * leaves the reservation active and creates no file metadata.
      *
      * @generated from rpc lobehub.v1.knowledge.UploadService.CompleteUpload
      */

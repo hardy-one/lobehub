@@ -738,8 +738,13 @@ type CompleteUploadRequest struct {
 	KnowledgeBaseId *string          `protobuf:"bytes,15,opt,name=knowledge_base_id,json=knowledgeBaseId,proto3,oneof" json:"knowledge_base_id,omitempty"`
 	ChunkTaskId     *string          `protobuf:"bytes,16,opt,name=chunk_task_id,json=chunkTaskId,proto3,oneof" json:"chunk_task_id,omitempty"`
 	EmbeddingTaskId *string          `protobuf:"bytes,17,opt,name=embedding_task_id,json=embeddingTaskId,proto3,oneof" json:"embedding_task_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Optional object bytes written server-side for a single upload. The length
+	// must equal the reserved size. Unset keeps the presigned-upload flow.
+	Content []byte `protobuf:"bytes,18,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	// Optional object Content-Type used with a server-side content write.
+	ContentType   *string `protobuf:"bytes,19,opt,name=content_type,json=contentType,proto3,oneof" json:"content_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CompleteUploadRequest) Reset() {
@@ -887,6 +892,20 @@ func (x *CompleteUploadRequest) GetChunkTaskId() string {
 func (x *CompleteUploadRequest) GetEmbeddingTaskId() string {
 	if x != nil && x.EmbeddingTaskId != nil {
 		return *x.EmbeddingTaskId
+	}
+	return ""
+}
+
+func (x *CompleteUploadRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *CompleteUploadRequest) GetContentType() string {
+	if x != nil && x.ContentType != nil {
+		return *x.ContentType
 	}
 	return ""
 }
@@ -1263,7 +1282,7 @@ const file_lobehub_v1_knowledge_upload_proto_rawDesc = "" +
 	"partNumber\x12\x12\n" +
 	"\x04etag\x18\x02 \x01(\tR\x04etag\x12\x17\n" +
 	"\x04size\x18\x03 \x01(\x03H\x00R\x04size\x88\x01\x01B\a\n" +
-	"\x05_size\"\xc4\x06\n" +
+	"\x05_size\"\xa8\a\n" +
 	"\x15CompleteUploadRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\bpathname\x18\x02 \x01(\tH\x00R\bpathname\x88\x01\x01\x12\"\n" +
@@ -1286,7 +1305,9 @@ const file_lobehub_v1_knowledge_upload_proto_rawDesc = "" +
 	"\x11knowledge_base_id\x18\x0f \x01(\tH\tR\x0fknowledgeBaseId\x88\x01\x01\x12'\n" +
 	"\rchunk_task_id\x18\x10 \x01(\tH\n" +
 	"R\vchunkTaskId\x88\x01\x01\x12/\n" +
-	"\x11embedding_task_id\x18\x11 \x01(\tH\vR\x0fembeddingTaskId\x88\x01\x01B\v\n" +
+	"\x11embedding_task_id\x18\x11 \x01(\tH\vR\x0fembeddingTaskId\x88\x01\x01\x12\x1d\n" +
+	"\acontent\x18\x12 \x01(\fH\fR\acontent\x88\x01\x01\x12&\n" +
+	"\fcontent_type\x18\x13 \x01(\tH\rR\vcontentType\x88\x01\x01B\v\n" +
 	"\t_pathnameB\r\n" +
 	"\v_part_countB\a\n" +
 	"\x05_sizeB\x06\n" +
@@ -1301,7 +1322,10 @@ const file_lobehub_v1_knowledge_upload_proto_rawDesc = "" +
 	"\v_visibilityB\x14\n" +
 	"\x12_knowledge_base_idB\x10\n" +
 	"\x0e_chunk_task_idB\x14\n" +
-	"\x12_embedding_task_id\"\x9d\x01\n" +
+	"\x12_embedding_task_idB\n" +
+	"\n" +
+	"\b_contentB\x0f\n" +
+	"\r_content_type\"\x9d\x01\n" +
 	"\x16CompleteUploadResponse\x124\n" +
 	"\x06upload\x18\x01 \x01(\v2\x1c.lobehub.v1.knowledge.UploadR\x06upload\x12.\n" +
 	"\x04file\x18\x02 \x01(\v2\x1a.lobehub.v1.knowledge.FileR\x04file\x12\x1d\n" +

@@ -122,7 +122,11 @@ export const KnowledgeService = {
     /**
      * Returns one document visible in the caller's scope with its complete
      * content and editor state (baseline getDocumentById). Missing,
-     * soft-deleted or out-of-scope rows return NotFound.
+     * soft-deleted or out-of-scope rows return NotFound. For file-backed
+     * documents (source_type=file or file_id set) whose stored source is not an
+     * absolute http(s) URL, the returned document.source is resolved through
+     * the configured FileURLAccessor (proxy or presigned URL), matching the
+     * baseline.
      *
      * @generated from rpc lobehub.v1.knowledge.KnowledgeService.GetDocument
      */

@@ -57,7 +57,10 @@ type FileServiceClient interface {
 	UpdateFile(ctx context.Context, in *UpdateFileRequest, opts ...grpc.CallOption) (*UpdateFileResponse, error)
 	// Deletes one visible live ordinary file. The default mode is the baseline
 	// physical delete with chunk/mirror-document/task/global-file cascades;
-	// SOFT stamps is_deleted + deleted_at instead.
+	// SOFT stamps is_deleted + deleted_at instead. When object storage is
+	// configured, the backing objects of released rows are deleted inside the
+	// hard-delete transaction; a delete failure rolls the database changes back
+	// so the operation can be retried.
 	DeleteFile(ctx context.Context, in *DeleteFileRequest, opts ...grpc.CallOption) (*DeleteFileResponse, error)
 	// Batch form of DeleteFile. Duplicate ids are collapsed. The baseline
 	// physical mode accepts restrict_to_creator and remove_global_file.
@@ -175,7 +178,10 @@ type FileServiceServer interface {
 	UpdateFile(context.Context, *UpdateFileRequest) (*UpdateFileResponse, error)
 	// Deletes one visible live ordinary file. The default mode is the baseline
 	// physical delete with chunk/mirror-document/task/global-file cascades;
-	// SOFT stamps is_deleted + deleted_at instead.
+	// SOFT stamps is_deleted + deleted_at instead. When object storage is
+	// configured, the backing objects of released rows are deleted inside the
+	// hard-delete transaction; a delete failure rolls the database changes back
+	// so the operation can be retried.
 	DeleteFile(context.Context, *DeleteFileRequest) (*DeleteFileResponse, error)
 	// Batch form of DeleteFile. Duplicate ids are collapsed. The baseline
 	// physical mode accepts restrict_to_creator and remove_global_file.

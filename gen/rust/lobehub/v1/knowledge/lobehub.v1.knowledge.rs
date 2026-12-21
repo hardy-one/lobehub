@@ -1951,8 +1951,9 @@ pub struct DeleteFileResponse {
     pub deleted: i64,
     #[prost(int64, tag="2")]
     pub global_files_deleted: i64,
-    /// Rows whose backing object no longer has a database reference. Stored
-    /// object deletion is outside this RPC.
+    /// Rows whose backing object no longer has a database reference. The stored
+    /// object is removed when object storage is configured; otherwise callers
+    /// may remove it from the returned url.
     #[prost(message, repeated, tag="3")]
     pub released_objects: ::prost::alloc::vec::Vec<ReleasedFileObject>,
 }
@@ -1976,8 +1977,9 @@ pub struct DeleteFilesResponse {
     pub deleted: i64,
     #[prost(int64, tag="2")]
     pub global_files_deleted: i64,
-    /// Rows whose backing object no longer has a database reference. Stored
-    /// object deletion is outside this RPC.
+    /// Rows whose backing object no longer has a database reference. The stored
+    /// object is removed when object storage is configured; otherwise callers
+    /// may remove it from the returned url.
     #[prost(message, repeated, tag="3")]
     pub released_objects: ::prost::alloc::vec::Vec<ReleasedFileObject>,
 }
@@ -2278,6 +2280,7 @@ pub struct Document {
     pub content: ::core::option::Option<::prost::alloc::string::String>,
     #[prost(string, optional, tag="12")]
     pub filename: ::core::option::Option<::prost::alloc::string::String>,
+    /// Stored source. GetDocument resolves file-backed sources to an access URL.
     #[prost(string, tag="13")]
     pub source: ::prost::alloc::string::String,
     #[prost(string, tag="14")]
@@ -3267,6 +3270,13 @@ pub struct CompleteUploadRequest {
     pub chunk_task_id: ::core::option::Option<::prost::alloc::string::String>,
     #[prost(string, optional, tag="17")]
     pub embedding_task_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional object bytes written server-side for a single upload. The length
+    /// must equal the reserved size. Unset keeps the presigned-upload flow.
+    #[prost(bytes="vec", optional, tag="18")]
+    pub content: ::core::option::Option<::prost::alloc::vec::Vec<u8>>,
+    /// Optional object Content-Type used with a server-side content write.
+    #[prost(string, optional, tag="19")]
+    pub content_type: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CompleteUploadResponse {

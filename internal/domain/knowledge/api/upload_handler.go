@@ -526,6 +526,14 @@ func (h *UploadServiceHandler) CompleteUpload(
 	if msg.Url != nil && msg.GetUrl() != "" && msg.GetUrl() != upload.Pathname {
 		return nil, invalidArgument("file url does not match upload reservation")
 	}
+	if msg.Content != nil {
+		if upload.MultipartUploadID != "" {
+			return nil, invalidArgument("content is not supported for multipart uploads")
+		}
+		if len(msg.Content) != upload.Size {
+			return nil, invalidArgument("content size does not match upload reservation")
+		}
+	}
 
 	if upload.Status == store.FileUploadStatusActive {
 		if !upload.ExpiresAt.After(h.now().UTC()) {
@@ -536,6 +544,19 @@ func (h *UploadServiceHandler) CompleteUpload(
 		}
 		if upload.MultipartUploadID != "" {
 			if err := h.finalizeMultipartObject(ctx, upload, msg); err != nil {
+				return nil, err
+			}
+		} else if msg.Content != nil {
+			if err := wiring.WriteUploadObject(
+				ctx,
+				h.objectStorage,
+				upload.Pathname,
+				msg.Content,
+				msg.GetContentType(),
+			); err != nil {
+				return nil, mapUploadError(err)
+			}
+			if err := h.verifyUploadedObject(ctx, upload); err != nil {
 				return nil, err
 			}
 		} else if err := h.verifyUploadedObject(ctx, upload); err != nil {
@@ -764,16 +785,9 @@ func (h *UploadServiceHandler) AbortUpload(
 		if err := h.requireObjectStorage(); err != nil {
 			return nil, err
 		}
-		if claimed.MultipartUploadID != "" {
-			err := h.objectStorage.AbortMultipartUpload(
-				ctx, claimed.Pathname, claimed.MultipartUploadID,
-			)
-			if err != nil && !errors.Is(err, storage.ErrMultipartUploadNotFound) {
-				return nil, mapUploadError(err)
-			}
-		}
-		if err := h.objectStorage.DeleteObject(ctx, claimed.Pathname); err != nil &&
-			!errors.Is(err, storage.ErrObjectNotFound) {
+		if err := wiring.DeleteUploadObject(
+			ctx, h.objectStorage, claimed.Pathname, claimed.MultipartUploadID,
+		); err != nil {
 			return nil, mapUploadError(err)
 		}
 		if !claimed.ExpiresAt.After(h.now().UTC()) {

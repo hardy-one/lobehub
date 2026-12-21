@@ -349,6 +349,36 @@ func (a *KnowledgeBaseAccess) HasWorkspaceScopedPermission(
 		containsPermissionCode(codes, action+":owner"), nil
 }
 
+// WorkspaceExists reports whether workspaceID names a row in workspaces. The
+// knowledge-base transfer/copy APIs use it to map a missing target workspace
+// to NotFound before authorization or writes (instead of surfacing a foreign
+// key failure). A blank workspace id is never a workspace destination.
+func (a *KnowledgeBaseAccess) WorkspaceExists(
+	ctx context.Context,
+	workspaceID string,
+) (bool, error) {
+	ctx = normalizeContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if a == nil || a.db == nil {
+		return false, store.ErrNilDB
+	}
+	workspaceID = strings.TrimSpace(workspaceID)
+	if workspaceID == "" {
+		return false, nil
+	}
+	var exists bool
+	if err := a.db.QueryRowContext(
+		ctx,
+		`SELECT EXISTS (SELECT 1 FROM workspaces WHERE id = $1)`,
+		workspaceID,
+	).Scan(&exists); err != nil {
+		return false, fmt.Errorf("knowledge/wiring: check workspace exists: %w", err)
+	}
+	return exists, nil
+}
+
 // IsWorkspaceOwner reports whether userID is an active owner of workspaceID.
 // It mirrors the baseline ctx.workspaceRole === 'owner' check used by
 // assertWorkspaceRowManageable/isWorkspaceNonOwner.

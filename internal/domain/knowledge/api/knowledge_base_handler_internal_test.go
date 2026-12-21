@@ -81,12 +81,16 @@ type fakeKnowledgeBaseStore struct {
 	repairResult int64
 	repairErr    error
 
-	agentSpaces    []store.AgentSpaceRecord
-	agentSpacesErr error
-
-	hasForeign    bool
-	hasForeignErr error
-	hasForeignID  string
+	agentSpaces      []store.AgentSpaceRecord
+	agentSpacesErr   error
+	agentSpacesCalls int
+	fileUsage        int64
+	fileUsageErr     error
+	fileUsageCalls   int
+	fileUsageID      string
+	hasForeign       bool
+	hasForeignErr    error
+	hasForeignID     string
 }
 
 func (f *fakeKnowledgeBaseStore) FindByID(_ context.Context, _ string, _ ...store.CallerAgentVisibility) (*store.KnowledgeBaseRecord, error) {
@@ -212,9 +216,15 @@ func (f *fakeKnowledgeBaseStore) ReRootUnreachableDocuments(
 }
 
 func (f *fakeKnowledgeBaseStore) AgentSpaces(_ context.Context) ([]store.AgentSpaceRecord, error) {
+	f.agentSpacesCalls++
 	return f.agentSpaces, f.agentSpacesErr
 }
 
+func (f *fakeKnowledgeBaseStore) CountFileUsage(_ context.Context, id string) (int64, error) {
+	f.fileUsageCalls++
+	f.fileUsageID = id
+	return f.fileUsage, f.fileUsageErr
+}
 func (f *fakeKnowledgeBaseStore) HasForeignLinkedRows(_ context.Context, id string) (bool, error) {
 	f.hasForeignID = id
 	return f.hasForeign, f.hasForeignErr

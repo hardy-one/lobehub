@@ -2447,8 +2447,8 @@ user_id = caller))`）与 `is_deleted IS NOT TRUE` 过滤。
 | Store 方法 | 基线实现 | 语义 |
 | --- | --- | --- |
 | `SetVisibility(ctx, id, visibility)` | `packages/database/src/models/knowledgeBase.ts` `setVisibility` | 事务内 creator-only 翻转入库；仅当 visibility 变化时更新 KB 行与 `updated_at`；无论是否变化都把 creator 名下的 linked files（含 `updated_at`）与匹配 documents（`knowledge_base_id = id OR file_id IN linkedFileIds`，不改 `updated_at`）同步到目标 visibility；foreign-owned 行不动；返回 KB 行是否变化（基线 `returning` 行集） |
-| `TransferTo(ctx, id, targetWorkspaceID, targetUserID, targetVisibility)` | 同文件 `transferTo` + `resolveAvailableName` | 事务内：作用域内查 KB；目标作用域重名追加 ` (n)`；KB / `knowledge_base_files` / linked `files` / 匹配 `documents` 的 `user_id`、`workspace_id` 全部迁移；仅目标为 workspace 且给定 visibility 时覆盖；linked files 更新 `updated_at`、documents 不更新；返回原 id |
-| `CopyToWorkspace(ctx, id, targetWorkspaceID, targetUserID, targetVisibility)` | 同文件 `copyToWorkspace` + `resolveAvailableName` | 事务内：复制 KB（name/description/avatar/type/is_public/settings 原样；目标为 workspace 且有 visibility 时覆盖，否则 schema 默认 `public`）；按父子拓扑复制 documents（`client_id=null`、`file_id=null`、`metadata.duplicatedFrom`、父 id 重映射、`knowledge_base_id` 映射仅针对被复制的 KB）；复制 linked files（`chunk_task_id/embedding_task_id/client_id=null`、`metadata.duplicatedFrom`、`parent_id` 经 document 映射）；复制 `knowledge_base_files` 链接；回填 copied document 的 `file_id` |
+| `TransferTo(ctx, id, targetWorkspaceID, targetUserID, targetVisibility)` | 同文件 `transferTo` + `resolveAvailableName` | 事务内：作用域内查 KB；非空目标 workspace 经 `ensureTargetWorkspaceExistsTx` 校验存在（缺失返回 `ErrTargetWorkspaceNotFound`，wraps `ErrNotFound`）；目标作用域重名追加 ` (n)`；KB / `knowledge_base_files` / linked `files` / 匹配 `documents` 的 `user_id`、`workspace_id` 全部迁移；仅目标为 workspace 且给定 visibility 时覆盖；linked files 更新 `updated_at`、documents 不更新；返回原 id |
+| `CopyToWorkspace(ctx, id, targetWorkspaceID, targetUserID, targetVisibility)` | 同文件 `copyToWorkspace` + `resolveAvailableName` | 事务内：作用域内查 KB；非空目标 workspace 经 `ensureTargetWorkspaceExistsTx` 校验存在（缺失返回 `ErrTargetWorkspaceNotFound`）；复制 KB（name/description/avatar/type/is_public/settings 原样；目标为 workspace 且有 visibility 时覆盖，否则目标 `public`）；按父子拓扑复制 documents（基线谓词不筛 `is_deleted`，软删源行也复制为活跃行；`client_id=null`、`file_id=null`、`metadata.duplicatedFrom`、父 id 重映射、`knowledge_base_id` 映射仅针对被复制的 KB）；复制 linked files（`chunk_task_id/embedding_task_id/client_id=null`、`metadata.duplicatedFrom`、`parent_id` 经 document 映射）；复制 `knowledge_base_files` 链接；回填 copied document 的 `file_id` |
 | `ReorderItems(ctx, params)` | `packages/database/src/repositories/knowledge/index.ts` `reorderItems` | 事务内：KB 不可见返回 `(false, nil)`；同级列表按 file/document UNION 查询（file arm 含隐藏 source / agentShare / workspace visibility 过滤，document arm 排除 `source_type='file'`/`file_id IS NOT NULL`/`agent-tool-results`）；按 `custom`/`name`/`createdAt`/`size`/`updatedAt` 与 asc/desc 排序（folder 优先；`custom` 用 `metadata.sortOrder`，nulls last）；执行 folder/file 分组、前后插入与 folder↔file 边界移动；回写 `documents.metadata.sortOrder` 与（linked）`files.metadata.sortOrder = (index+1)*1000`，不改 `updated_at`；未知 target 返回 `(true, nil)` |
 | `InspectDocumentTree(ctx, kbID)` | `packages/database/src/repositories/knowledge/treeHealth.ts` `inspectDocumentTree` | 递归 CTE：`library_file`（`knowledge_base_files`）→ `member`（`knowledge_base_id = kb OR file_id IN library_file`，按调用者 scope + 未软删）→ `reachable`（root 向下）→ `candidate`（`parent_present`、`filed_elsewhere`）→ `broken` → `walk`（512 深度、路径判环）→ `cycle_member`；返回 `cycle[]`、`orphan[]`（仅 parent 不在库内）与 `unreachable`（broken 行总数，含子节点） |
 | `ReRootUnreachableDocuments(ctx, kbID)` | 同文件 `reRootUnreachableDocuments` | 调用 `InspectDocumentTree`，对 cycle + orphan 的唯一 top id 在事务内 `parent_id = NULL`，`updated_at = GREATEST(date_trunc('milliseconds', clock_timestamp()), updated_at + 1ms)`；对返回的 `file_id` 同步清空 `files.parent_id`；返回 `len(ids)` |
@@ -2500,20 +2500,28 @@ user_id = caller))`）与 `is_deleted IS NOT TRUE` 过滤。
 - `TestKnowledgeBaseStoreAgentSpacesScopeAndOrdering`：personal/workspace 作用域、
   public/private agent 与 space、trashed 排除、`settings.owner.id` 匹配、按
   `agents.updated_at DESC` 排序、跨用户隔离。
+- `TestKnowledgeBaseStoreTargetWorkspaceNotFound`（LOBE-832）：`TransferTo`/`CopyToWorkspace`
+  目标 workspace 不存在返回 `ErrTargetWorkspaceNotFound`（`errors.Is(..., ErrNotFound)` 也成立）
+  且知识库/文件/文档/链接零写入。
+- `TestKnowledgeBaseStoreCopyAndTransferSoftDeletedDocuments`（LOBE-832）：`CopyToWorkspace`
+  复制软删源文档（含 knowledge_base_id 与 file_id 匹配）为活跃副本并保留 `duplicatedFrom`；
+  `TransferTo` 搬运软删行并保留 `is_deleted`。
 
 ### 14.4 已知差异 / 缺口
 
 - store 层只负责数据与作用域，不执行 RBAC/creator/dedicated/目标 workspace 权限判断；
-  这些由 `api` + `wiring.KnowledgeBaseAccess` 完成（见 `../api/README.md` §12）。
-- `CopyToWorkspace` 沿用基线不筛 `is_deleted` 的行为；`TransferTo` 同样搬运匹配到的
-  全部行（含软删行）。
+  这些由 `api` + `wiring.KnowledgeBaseAccess` 完成（见 `../api/README.md` §12）。目标
+  workspace 存在性校验是数据前提：store 事务内预检并返回 `ErrTargetWorkspaceNotFound`。
+- `CopyToWorkspace` 沿用基线不筛 `is_deleted` 的行为，软删源文档复制为活跃副本；`TransferTo`
+  同样搬运匹配到的全部行（含软删行）；真实 PG 测试（`kb_contract_ops_test.go`）固定该语义。
 - `ReorderItems` 的 natural sort 在 Go 侧实现（与基线 SQL `naturalNameKey` 相同编码），
   不受数据库 collation 影响；PostgreSQL `lower()` 与 Go `strings.ToLower` 在极端 Unicode
   大小写映射上可能存在细微差异。
 - 不实现基线 `AgentSpaceRepository.ensure` / `migrateBatch` / `ejectSkillFilesWithTx`：
   它们属于 agent document 空间迁移/后台流程，不在本任务范围。
-- 存储配额（`businessFileTransferStorageCheck`）与 `deleteWithFiles` 文件对象清理不在
-  store 层实现，见 API README §12.5。
+- 存储配额（`businessFileTransferStorageCheck`）由 API 层可注入 `app.FileTransferStorageChecker`
+  端口在 Transfer/Copy 写前调用（默认 nil 不检查，见 API README §12.5 #3），store 不实现 billing；
+  `deleteWithFiles` 文件对象清理已在 store 的 Delete/Purge 路径（§17）。
 
 ## 15. 入库文档幂等创建（LOBE-777）
 
@@ -2672,7 +2680,9 @@ DeleteAll 与 Purge、对象失败回滚重试。
   `UpdateFile` mirror sync（多 mirror、slug/id parent、detach、metadata-only、self/cycle、FK 回滚、
   workspace public 同步）；见 `../api/README.md` §20.3。
 - 差异：transfer 不调用 `businessFileTransferStorageCheck`（无配额子系统）、不触发资源事件/room；
-  target workspace 不存在由 FK 错误映射为 Internal（与 KB ops 一致）；`SetVisibility` 的 works 更新
+  target workspace 不存在仍由 `DocumentStore.TransferTo` 的 FK/DB 错误路径处理（KB 的
+  `TransferTo`/`CopyToWorkspace` 已改为显式 `NotFound` 预检，见 §14.4 与 API README §12.5 #9）；
+  `SetVisibility` 的 works 更新
   使用数据库 `now()` 而非应用时钟（基线 Drizzle `$onUpdate new Date()` 为应用时钟近似）。
 
 ## 19. 回收站登记 / 恢复 / purge（LOBE-824）

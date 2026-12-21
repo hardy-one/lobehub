@@ -100,6 +100,8 @@ func mapStoreError(err error) error {
 		return newConnectError(connect.CodePermissionDenied, "file share is private")
 	case errors.Is(err, store.ErrShareExpired):
 		return newConnectError(connect.CodeFailedPrecondition, "share has expired")
+	case errors.Is(err, store.ErrTargetWorkspaceNotFound):
+		return newConnectError(connect.CodeNotFound, "target workspace not found")
 	case errors.Is(err, store.ErrNotFound):
 		return newConnectError(connect.CodeNotFound, "knowledge resource not found")
 	case errors.Is(err, store.ErrInvalidInput):

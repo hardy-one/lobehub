@@ -34,6 +34,11 @@ var (
 	ErrReferenceViolation = errors.New("knowledge/store: document reference violation")
 	// ErrDatabase matches database failures that do not fit another category.
 	ErrDatabase = errors.New("knowledge/store: document database error")
+	// ErrTargetWorkspaceNotFound marks knowledge-base transfer/copy targets
+	// whose workspace id does not exist (the baseline relies on the
+	// knowledge_bases.workspace_id FK; the API maps it to Connect NotFound).
+	// It wraps ErrNotFound so callers checking either sentinel match.
+	ErrTargetWorkspaceNotFound = fmt.Errorf("%w: target workspace not found", ErrNotFound)
 )
 
 // WriteError is the typed error returned by document write methods. Its

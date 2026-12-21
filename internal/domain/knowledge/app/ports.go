@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
@@ -207,6 +208,32 @@ type ResourceEvent struct {
 // ResourceEventPublisher publishes best-effort realtime resource events.
 type ResourceEventPublisher interface {
 	PublishResourceEvent(ctx context.Context, event ResourceEvent) error
+}
+
+// FileTransferStorageCheckParams mirrors BusinessFileTransferStorageCheckParams
+// in packages/business-server/src/lambda-routers/file.ts:17-21.
+type FileTransferStorageCheckParams struct {
+	AdditionalSize    int64
+	TargetUserID      string
+	TargetWorkspaceID *string
+}
+
+// ErrStorageQuotaExceeded marks a storage quota rejection from a
+// FileTransferStorageChecker. The API maps it to Connect ResourceExhausted.
+var ErrStorageQuotaExceeded = errors.New("knowledge: storage quota exceeded")
+
+// FileTransferStorageChecker mirrors businessFileTransferStorageCheck: it
+// enforces the target user's/workspace's storage quota before a knowledge
+// base transfer or copy writes. A nil checker disables enforcement (the
+// default, matching the OSS no-op stub); assembly may inject a real quota
+// provider. Returning ErrStorageQuotaExceeded rejects with ResourceExhausted;
+// returning an *app.Error preserves that baseline refusal kind/message; any
+// other error maps to the generic Internal response.
+type FileTransferStorageChecker interface {
+	CheckFileTransferStorage(
+		ctx context.Context,
+		params FileTransferStorageCheckParams,
+	) error
 }
 
 // AfterResponseScheduler mirrors scheduleAfterResponse.ts's after(work) host

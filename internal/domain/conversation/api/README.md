@@ -580,7 +580,6 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   AgentRuntime；sections/message files 列表无分页；member/agent grant schema 无 expiry；
   未接入统一跨域 TrashService。
 
-
 ## 13. MeetingService ConnectRPC（L3 conversation 域 H，LOBE-788）
 
 ### 13.1 文件与挂载
@@ -638,3 +637,73 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   转写/AI 纪要生成、外部会议平台集成、实时推送、日历邀请、音频对象存储/URL 与文件清理、
   restricted knowledge base 守卫；minutes 引用 segment 归属与 document 可见性为原生加固；
   未接入统一跨域 TrashService。
+
+## 14. Contact / ContactRequest / ContactTag / EmojiPack ConnectRPC（L3 conversation 域 I，LOBE-792）
+
+### 14.1 文件与挂载
+
+- `proto/lobehub/v1/conversation/contact.proto` 新增 4 个独立服务共 25 个 unary RPC：
+  `ContactService`（5）、`ContactRequestService`（6）、`ContactTagService`（9）、
+  `EmojiPackService`（5），以及 Contact/ContactRequest/ContactTag/ContactTagAssignment/
+  EmojiPack/CustomEmoji/UserEmojiPack 消息与 ContactType/ContactRequestStatus/
+  ContactRequestDirection/EmojiPackScope/EmojiPackKind/EmojiPackVisibility 枚举；
+  Go/Rust/TS 生成物（`gen/go/lobehub/v1/conversation/contact*.go` + connect、
+  `gen/ts/lobehub/v1/conversation/contact_*`、`gen/rust/.../lobehub.v1.conversation.*`）
+  随提交，`make buf lint` 与 `make gen-check` 零差异。既有 `ConversationService`/
+  `TrashService`/`ChannelService`/`ChannelOpsService` 契约与行为不变。
+- `contact_handler.go`：`ContactHandler`（`ContactServiceHandler`）、
+  `NewContactHandler(db)`、`Handler`/`Mount` 挂载 `/lobehub.v1.conversation.ContactService/*`；
+  共享 `resolveContactActor` 与 `contactServiceFor`（actor→scoped `store.ContactStore`→
+  `app.ContactService`）。
+- `contact_request_handler.go`：`ContactRequestHandler` 挂载 `ContactRequestService`。
+- `contact_tag_handler.go`：`ContactTagHandler` 挂载 `ContactTagService`。
+- `emoji_pack_handler.go`：`EmojiPackHandler` 挂载 `EmojiPackService`（actor→
+  `store.EmojiPackStore`→`app.EmojiPackService`）。
+- `contact_mapping.go`：proto ↔ store 全字段映射（nullable tri-state 包装器、phones
+  `ContactStringList`、metadata/source Struct、JSONB phones、枚举双向、timestamp、
+  EmojiPack/CustomEmoji/UserEmojiPack、分页 1..100 校验）。
+- `contact_errors.go`：store sentinel/分类 → Connect 码固定安全文案。
+
+### 14.2 RPC 映射与错误语义
+
+| 服务 | RPC | 行为 / 说明 |
+| --- | --- | --- |
+| ContactService | `CreateContact`/`GetContact`/`ListContacts`/`UpdateContact`/`DeleteContact` | caller 当前 scope 地址簿 CRUD；创建 user 联系人需存在且非自己、agent 联系人需 scope 可见 agent；`ListContacts` 支持 type/tagId/query/current/pageSize(1..100) 分页过滤；`UpdateContact` 支持 tri-state remark/description/phones/metadata（`ContactNullableString`/`ContactStringList`/`ContactNullableStruct`）；跨用户/跨 scope/不存在统一 NotFound；重复 user/agent 唯一冲突 AlreadyExists；删除影响 0 行→NotFound；tag assignments 级联 |
+| ContactRequestService | `SendContactRequest`/`GetContactRequest`/`ListContactRequests`/`AcceptContactRequest`/`DeclineContactRequest`/`CancelContactRequest` | `SendContactRequest` 同 scope 发送：己方 pending 幂等返回，对方 pending 自动接受；已是联系人→AlreadyExists；message trim 上限 200；`Accept` 仅 addressee 且 pending，事务内写双向联系人；`Decline` 仅 addressee、`Cancel` 仅 requester；非 pending→FailedPrecondition；非当事人/跨 scope→NotFound；列表支持 direction/status/分页 |
+| ContactTagService | `CreateContactTag`/`GetContactTag`/`ListContactTags`/`UpdateContactTag`/`DeleteContactTag`/`AssignContactTag`/`UnassignContactTag`/`ListContactTagsForContact`/`ListTagContacts` | tag 仅 caller 私有，名称 trim 非空上限 64 且 `(user, name)` 唯一→AlreadyExists；更新支持 nullable name/color/sortOrder；跨用户 tag→NotFound；分配需 tag 属 caller 且 contact 在 caller 当前 scope，重复→AlreadyExists，越权→NotFound；解除不存在 assignment 返回 deleted=0；按联系人/按标签查询双向 scope 过滤；删除 tag/contact 级联 |
+| EmojiPackService | `ListEmojiPacks`/`GetEmojiPack`/`AddUserEmojiPack`/`UpdateUserEmojiPack`/`RemoveUserEmojiPack` | 仅管理 caller 的 `user_emoji_packs` picker 条目并读取 pack/emoji 元数据；pack 需 `removed_at IS NULL` 且为 caller 私有/当前 workspace/公共可见，跨 scope 私有 pack→NotFound；重复添加→AlreadyExists；列表支持 scope/kind/includeRemoved/分页，按 sort_order+created_at 排序；`GetEmojiPack` 返回 pack 元数据、live custom emoji 元数据（含 file_hash/keywords/bound_emojis/animated/width/height/sort_order，不返回文件字节）、`in_user_packs/sort_order`；更新/删除缺失 picker entry→NotFound |
+
+错误码：`ErrContactNotFound`/`ErrContactRequestNotFound`/`ErrContactTagNotFound`/
+`ErrEmojiPackNotFound`/`ErrEmojiPackEntryNotFound` → NotFound；`ErrContactAlreadyExists`/
+`ErrContactUserConflict`/`ErrContactAgentConflict`/`ErrContactRequestPendingConflict`/
+`ErrContactTagNameConflict`/`ErrContactTagAssignmentConflict`/`ErrEmojiPackConflict` →
+AlreadyExists；`ErrContactRequestNotPending` → FailedPrecondition；`ErrInvalidInput`/
+handler 校验（空必填、非法枚举、负 current、pageSize 0/101、空 nullable 必填）→
+InvalidArgument；nil DB/未知错误 → 固定 Internal `"internal error"`；不转发 SQL/绑定值/cause。
+
+### 14.3 真实 PG 测试与缺口
+
+- `contact_api_test.go` 启动 h2c httptest 同时挂载 4 个服务，按真实 `kernel.ActorContext`
+  注入并验证：
+  - `TestContactAndRequestHandlersPGRoundTripScopeAndStateMachine`：ContactService CRUD/
+    list 过滤/分页校验/agent 联系人/自增冲突/缺失引用；workspace 跨 scope 与跨用户隔离；
+    ContactRequestService 发送/幂等/交叉接受并创建双向联系人/接受/拒绝/取消状态机/
+    FailedPrecondition/AlreadyExists/列表 direction 过滤/workspace request 严格 scope。
+  - `TestContactTagHandlersPGUniqueAssignmentAndCascade`：tag CRUD/唯一名称冲突/排序/更新
+    nullable 字段/跨用户隔离；assignment 唯一/归属/跨 scope/跨用户校验；按联系人/按标签/
+    QueryContacts tag 过滤/workspace 隔离；解除幂等；删除 tag/contact 后 assignment 级联。
+  - `TestEmojiPackHandlersPGListMetadataAccessAndCascade`：List 初始空/排序/分页校验；
+    Get 元数据与 custom emoji 字段/排除 removed/`in_user_packs/sort_order`；Add 公开可加、
+    私有越权/removed/缺失 NotFound、重复 AlreadyExists；List scope 非法 InvalidArgument；
+    Update/Remove picker 条目及跨用户 NotFound；workspace pack 跨 workspace 隔离列表与
+    Get/Add；删除 pack 后 picker 条目级联。
+  - `TestContactHandlersAuthInvalidAndNilDB`：4 个服务缺失 actor→Unauthenticated；
+    nil DB→通用 Internal；空 id/非法枚举/空 name/非法 nullable 参数→InvalidArgument；
+    伪造 `X-User-Id`/`X-Workspace-Id` 头无效。
+- 真实 PG 临时库沿用 `lobe_native_conversation_api_*` harness，结束 DROP 并查残留，
+  不触碰 `lobechat_test_hl`，`-p 1` 运行。
+- 缺口（不在本轮范围）：未挂载 edge/`cmd/lobe-core`；无通知/推送/实时好友状态/外部 IM
+  同步、无 `openContactConversation` 触发、无 workspace RBAC/external 角色聚合、无
+  ContactUserProfile/ContactAgentProfile 扩展视图、无 agent share link 解析、无 emoji pack/
+  custom emoji 创建编辑、图片上传/对象存储/头像处理、`listPeople`/`search`/`relationTo`/
+  card 分享 RPC。

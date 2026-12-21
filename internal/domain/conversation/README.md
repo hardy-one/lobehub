@@ -282,3 +282,41 @@ make gen-check
   audio URL/文件元数据拼装与 restricted knowledge base 守卫（仅做 file 可见性与类型校验）；
   minutes 引用 segment 归属与文档可见性为原生加固（基线未校验）；完整 RPC/错误/测试矩阵见
   `store/README.md` §12 与 `api/README.md` §13。
+
+## Contacts / ContactRequests / Tags / EmojiPacks 交付（L3 conversation 域 I，LOBE-792）
+
+- 基线 `3ee1fea7016cea7c231fcff6da820e811d728eed`；新增独立
+  `proto/lobehub/v1/conversation/contact.proto`，定义 `ContactService`（5 RPC）、
+  `ContactRequestService`（6 RPC）、`ContactTagService`（9 RPC）、`EmojiPackService`
+  （5 RPC）共 25 个 unary RPC；Go/Rust/TS 生成物随提交，`make gen-check` 零差异。
+  不改既有 `conversation.proto`/`channel.proto`/`channel_ops.proto` 与既有 Channel/
+  Meeting/Topic RPC 行为。
+- 新增 `core/contact.go`（联系人类型/请求状态/emoji pack 枚举与长度限制归一化）、
+  `store/contact_{records,store,request_store,tag_store,errors}.go` 与
+  `store/emoji_pack_store.go` 覆盖冻结 schema `user_contacts`、`user_contact_requests`、
+  `user_contact_tags`、`user_contact_tag_assignments`、`user_emoji_packs`（并只读联表
+  `emoji_packs`/`custom_emojis` 元数据）；`app/contact_{ports,service}.go`、
+  `app/emoji_pack_service.go` 提供端口与编排；`api/contact_{handler,request_handler,
+  tag_handler,mapping,errors}.go`、`api/emoji_pack_handler.go` 实现全部 ConnectRPC 适配、
+  actor→scoped store 构造、参数校验与 Connect 错误映射。
+- 作用域/规则：actor 仅来自已验证 `kernel.ActorContext`，请求体不含 caller user/workspace；
+  personal/workspace 严格边界（`workspace_id IS NULL` / `= actor.workspace_id`），联系人
+  归属 caller、请求仅当事人可见、tag 为 caller 私有 personal 资产、assignment 需双方归属
+  且联系人处于当前 scope；请求状态机 `pending → accepted | declined | cancelled`，接受事务
+  内写双向联系人，重复 pending 幂等、反向 pending 自动接受；标签 `(user,name)` 唯一、
+  assignment `(tag,contact)` 唯一；emoji pack 按 caller picker 表读写并校验 pack
+  私有/当前 workspace/公共可访问，removed pack 默认隐藏，`GetEmojiPack` 返回 pack 与 live
+  custom emoji 元数据（不存不传图片大文件）；删除 tag/contact/pack/workspace/user 依赖 FK
+  级联清理子表，冲突/状态/越权映射稳定 Connect 码且不泄露 SQL/cause。
+- 真实 PG 覆盖：`store/contact_store_test.go`、`store/emoji_pack_store_test.go`、
+  `api/contact_api_test.go`、`core/contact_test.go`；使用
+  `lobe_native_conversation_{store,api}_*` 临时库，结束 DROP 并查残留，不触碰
+  `lobechat_test_hl`，`-p 1`。
+- 差异与缺口：未复制基线 workspace member/external 角色与 `openTo`/`removeExternal`/
+  `listExternalWorkspaces`、`search`/`relationTo`/`listPeople`、联系人 profile 聚合与
+  agent share link 解析；`CreateContact` 为单条低层 CRUD（接受请求才写双向），
+  `DeleteContact` 仅删本人记录（基线删双向）；workspace 邀请因 strict scope 在请求所属
+  workspace 回答；未实现通知/推送/实时好友状态/外部 IM 同步、emoji pack 与 custom emoji
+  创建编辑/图片上传/对象存储/头像处理、workspace RBAC、edge/`cmd/lobe-core` 装配与统一
+  跨域 TrashService。详情见 `store/README.md` §13、`api/README.md` §14 与
+  `LOBE-792-delivery-report.md`。

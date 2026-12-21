@@ -185,6 +185,7 @@ func conflictSentinels(constraint string) []error {
 	sentinels := []error{ErrConflict}
 	sentinels = append(sentinels, channelConflictSentinels(constraint)...)
 	sentinels = append(sentinels, meetingConflictSentinels(constraint)...)
+	sentinels = append(sentinels, contactConflictSentinels(constraint)...)
 	switch constraint {
 	case "topics_client_id_user_id_unique":
 		sentinels = append(sentinels, ErrClientIDConflict)

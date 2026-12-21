@@ -52,6 +52,12 @@ var (
 	// ErrTopicNotFound marks a missing, soft-deleted or out-of-scope topic
 	// referenced by a topic-scoped write such as enabling a share.
 	ErrTopicNotFound = errors.New("conversation/store: topic not found")
+	// ErrDocumentNotFound marks a missing, soft-deleted or out-of-scope
+	// document referenced by a topic document association.
+	ErrDocumentNotFound = errors.New("conversation/store: document not found")
+	// ErrModerationExpired marks a moderated comment whose recovery window has
+	// already passed.
+	ErrModerationExpired = errors.New("conversation/store: moderation recovery window has expired")
 	// ErrReferenceViolation matches foreign-key violations and referenced
 	// rows missing or outside the caller's scope.
 	ErrReferenceViolation = errors.New("conversation/store: missing reference")
@@ -212,5 +218,23 @@ func topicNotFoundStoreError(op string) error {
 		Kind:      ErrorKindReference,
 		Sentinels: []error{ErrReferenceViolation, ErrTopicNotFound},
 		cause:     fmt.Errorf("topic is missing, soft-deleted or outside scope"),
+	}
+}
+
+func documentNotFoundStoreError(op string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindReference,
+		Sentinels: []error{ErrReferenceViolation, ErrDocumentNotFound},
+		cause:     fmt.Errorf("document is missing, soft-deleted or outside scope"),
+	}
+}
+
+func moderationExpiredStoreError(op string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindInvalidInput,
+		Sentinels: []error{ErrInvalidInput, ErrModerationExpired},
+		cause:     fmt.Errorf("moderation recovery window has expired"),
 	}
 }

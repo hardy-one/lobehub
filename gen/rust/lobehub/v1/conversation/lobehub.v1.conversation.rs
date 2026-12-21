@@ -1298,6 +1298,277 @@ pub struct RecordTopicShareViewResponse {
     #[prost(message, optional, tag="1")]
     pub share: ::core::option::Option<TopicShare>,
 }
+/// TopicComment mirrors one public.topic_comments row returned by
+/// TopicCommentStore. Nullable columns use proto3 optional; jsonb columns map
+/// to Value/Struct and timestamps to Timestamp.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TopicComment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub parent_comment_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub author_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="8")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, tag="9")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="10")]
+    pub anchor_preview: ::core::option::Option<::prost_types::Struct>,
+    #[prost(message, optional, tag="11")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub moderated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub moderation_expires_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="14")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// TopicCommentThread pairs one root comment with its live reply count.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TopicCommentThread {
+    #[prost(message, optional, tag="1")]
+    pub root: ::core::option::Option<TopicComment>,
+    #[prost(int64, tag="2")]
+    pub reply_count: i64,
+}
+/// TopicCommentSummary aggregates live comments for a topic.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TopicCommentSummary {
+    #[prost(int64, tag="1")]
+    pub total: i64,
+    #[prost(map="string, int64", tag="2")]
+    pub count_by_message: ::std::collections::HashMap<::prost::alloc::string::String, i64>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicCommentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTopicCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TopicComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTopicCommentThreadsRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    /// Present restricts roots to this anchored message id; must be non-empty.
+    #[prost(string, optional, tag="2")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub cursor: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present must be 1..50; absent defaults to 20.
+    #[prost(int32, optional, tag="4")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTopicCommentThreadsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TopicCommentThread>,
+    #[prost(string, optional, tag="2")]
+    pub next_cursor: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTopicCommentRepliesRequest {
+    #[prost(string, tag="1")]
+    pub root_comment_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub cursor: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present must be 1..50; absent defaults to 50.
+    #[prost(int32, optional, tag="3")]
+    pub limit: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTopicCommentRepliesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TopicComment>,
+    #[prost(string, optional, tag="2")]
+    pub next_cursor: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present only on the first cursor page.
+    #[prost(int64, optional, tag="3")]
+    pub total: ::core::option::Option<i64>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTopicCommentRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+    #[prost(string, optional, tag="5")]
+    pub message_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub parent_comment_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTopicCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TopicComment>,
+    #[prost(bool, tag="2")]
+    pub is_duplicate: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTopicCommentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="3")]
+    pub editor_data: ::core::option::Option<::prost_types::Value>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateTopicCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TopicComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTopicCommentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteTopicCommentResponse {
+    #[prost(enumeration="TopicCommentDeleteMode", tag="1")]
+    pub mode: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreTopicCommentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RestoreTopicCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TopicComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicCommentSummaryRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetTopicCommentSummaryResponse {
+    #[prost(message, optional, tag="1")]
+    pub summary: ::core::option::Option<TopicCommentSummary>,
+}
+/// TopicDocument mirrors one public.documents row listed for a topic with its
+/// association timestamp (baseline notebook.listDocuments DTO).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TopicDocument {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub content: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="5")]
+    pub file_type: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(int32, tag="7")]
+    pub total_char_count: i32,
+    #[prost(int32, tag="8")]
+    pub total_line_count: i32,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="10")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub associated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// TopicDocumentAssociation mirrors one public.topic_documents row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TopicDocumentAssociation {
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="5")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssociateTopicDocumentRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub document_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AssociateTopicDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub association: ::core::option::Option<TopicDocumentAssociation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisassociateTopicDocumentRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub document_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisassociateTopicDocumentResponse {
+    #[prost(int64, tag="1")]
+    pub deleted: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicDocumentRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub document_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetTopicDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub association: ::core::option::Option<TopicDocumentAssociation>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListTopicDocumentsRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    /// Optional baseline file-type filter; equivalent plain document kinds match
+    /// each other.
+    #[prost(string, optional, tag="2")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListTopicDocumentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<TopicDocument>,
+    #[prost(int64, tag="2")]
+    pub total: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListDocumentTopicsRequest {
+    #[prost(string, tag="1")]
+    pub document_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListDocumentTopicsResponse {
+    #[prost(string, repeated, tag="1")]
+    pub topic_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// TopicStatus mirrors TOPIC_STATUSES in packages/types/src/topic/topic.ts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -1557,6 +1828,38 @@ impl TopicShareVisibility {
             "TOPIC_SHARE_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
             "TOPIC_SHARE_VISIBILITY_PRIVATE" => Some(Self::Private),
             "TOPIC_SHARE_VISIBILITY_LINK" => Some(Self::Link),
+            _ => None,
+        }
+    }
+}
+/// TopicCommentDeleteMode reports which deletion path DeleteTopicComment used:
+/// 'hard' removes the row, 'soft' keeps a tombstone while structural replies
+/// remain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TopicCommentDeleteMode {
+    Unspecified = 0,
+    Hard = 1,
+    Soft = 2,
+}
+impl TopicCommentDeleteMode {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED",
+            Self::Hard => "TOPIC_COMMENT_DELETE_MODE_HARD",
+            Self::Soft => "TOPIC_COMMENT_DELETE_MODE_SOFT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED" => Some(Self::Unspecified),
+            "TOPIC_COMMENT_DELETE_MODE_HARD" => Some(Self::Hard),
+            "TOPIC_COMMENT_DELETE_MODE_SOFT" => Some(Self::Soft),
             _ => None,
         }
     }

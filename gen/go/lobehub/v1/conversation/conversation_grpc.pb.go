@@ -71,6 +71,19 @@ const (
 	ConversationService_UpdateTopicShareVisibility_FullMethodName   = "/lobehub.v1.conversation.ConversationService/UpdateTopicShareVisibility"
 	ConversationService_GetTopicShareAccess_FullMethodName          = "/lobehub.v1.conversation.ConversationService/GetTopicShareAccess"
 	ConversationService_RecordTopicShareView_FullMethodName         = "/lobehub.v1.conversation.ConversationService/RecordTopicShareView"
+	ConversationService_GetTopicComment_FullMethodName              = "/lobehub.v1.conversation.ConversationService/GetTopicComment"
+	ConversationService_ListTopicCommentThreads_FullMethodName      = "/lobehub.v1.conversation.ConversationService/ListTopicCommentThreads"
+	ConversationService_ListTopicCommentReplies_FullMethodName      = "/lobehub.v1.conversation.ConversationService/ListTopicCommentReplies"
+	ConversationService_CreateTopicComment_FullMethodName           = "/lobehub.v1.conversation.ConversationService/CreateTopicComment"
+	ConversationService_UpdateTopicComment_FullMethodName           = "/lobehub.v1.conversation.ConversationService/UpdateTopicComment"
+	ConversationService_DeleteTopicComment_FullMethodName           = "/lobehub.v1.conversation.ConversationService/DeleteTopicComment"
+	ConversationService_RestoreTopicComment_FullMethodName          = "/lobehub.v1.conversation.ConversationService/RestoreTopicComment"
+	ConversationService_GetTopicCommentSummary_FullMethodName       = "/lobehub.v1.conversation.ConversationService/GetTopicCommentSummary"
+	ConversationService_AssociateTopicDocument_FullMethodName       = "/lobehub.v1.conversation.ConversationService/AssociateTopicDocument"
+	ConversationService_DisassociateTopicDocument_FullMethodName    = "/lobehub.v1.conversation.ConversationService/DisassociateTopicDocument"
+	ConversationService_GetTopicDocument_FullMethodName             = "/lobehub.v1.conversation.ConversationService/GetTopicDocument"
+	ConversationService_ListTopicDocuments_FullMethodName           = "/lobehub.v1.conversation.ConversationService/ListTopicDocuments"
+	ConversationService_ListDocumentTopics_FullMethodName           = "/lobehub.v1.conversation.ConversationService/ListDocumentTopics"
 )
 
 // ConversationServiceClient is the client API for ConversationService service.
@@ -259,6 +272,51 @@ type ConversationServiceClient interface {
 	// Records one page view on an accessible live share and returns the updated
 	// row (baseline TopicShareModel.incrementPageViewCount).
 	RecordTopicShareView(ctx context.Context, in *RecordTopicShareViewRequest, opts ...grpc.CallOption) (*RecordTopicShareViewResponse, error)
+	// Returns one topic comment visible in caller workspace scope (baseline
+	// topicComment.get). Missing, out-of-scope or moderated-away rows return
+	// NotFound.
+	GetTopicComment(ctx context.Context, in *GetTopicCommentRequest, opts ...grpc.CallOption) (*GetTopicCommentResponse, error)
+	// Lists root comment threads of a visible live topic in caller workspace
+	// scope, ordered newest-first with deletion-stable keyset pagination
+	// (baseline topicComment.listThreads).
+	ListTopicCommentThreads(ctx context.Context, in *ListTopicCommentThreadsRequest, opts ...grpc.CallOption) (*ListTopicCommentThreadsResponse, error)
+	// Lists replies for one root comment in caller workspace scope, ordered
+	// oldest-first with keyset pagination (baseline topicComment.listReplies).
+	ListTopicCommentReplies(ctx context.Context, in *ListTopicCommentRepliesRequest, opts ...grpc.CallOption) (*ListTopicCommentRepliesResponse, error)
+	// Creates one workspace topic comment idempotently on
+	// (topic_id, author_user_id, client_id), optionally anchored to a message or
+	// replying to a top-level comment (baseline topicComment.create).
+	CreateTopicComment(ctx context.Context, in *CreateTopicCommentRequest, opts ...grpc.CallOption) (*CreateTopicCommentResponse, error)
+	// Updates one active comment authored by the caller (baseline
+	// topicComment.update). Comment edits are author-only.
+	UpdateTopicComment(ctx context.Context, in *UpdateTopicCommentRequest, opts ...grpc.CallOption) (*UpdateTopicCommentResponse, error)
+	// Deletes one active comment owned by the caller: comments with structural
+	// replies are tombstoned and reply-less ones are hard-deleted, collecting an
+	// orphaned root tombstone (baseline topicComment.delete).
+	DeleteTopicComment(ctx context.Context, in *DeleteTopicCommentRequest, opts ...grpc.CallOption) (*DeleteTopicCommentResponse, error)
+	// Restores one owner-moderated comment within its recovery window (baseline
+	// topicComment.restore). Only the recorded moderator may restore it.
+	RestoreTopicComment(ctx context.Context, in *RestoreTopicCommentRequest, opts ...grpc.CallOption) (*RestoreTopicCommentResponse, error)
+	// Returns live comment totals and per-message live thread counts for a
+	// visible live topic (baseline topicComment.summary).
+	GetTopicCommentSummary(ctx context.Context, in *GetTopicCommentSummaryRequest, opts ...grpc.CallOption) (*GetTopicCommentSummaryResponse, error)
+	// Associates a visible live document with a visible live topic idempotently
+	// on (document_id, topic_id) (baseline notebook.associateDocument /
+	// TopicDocumentModel.associate).
+	AssociateTopicDocument(ctx context.Context, in *AssociateTopicDocumentRequest, opts ...grpc.CallOption) (*AssociateTopicDocumentResponse, error)
+	// Removes one document-topic association in caller scope (baseline
+	// TopicDocumentModel.disassociate).
+	DisassociateTopicDocument(ctx context.Context, in *DisassociateTopicDocumentRequest, opts ...grpc.CallOption) (*DisassociateTopicDocumentResponse, error)
+	// Returns one visible document-topic association (TopicDocumentModel
+	// findByDocumentId/isAssociated query surface).
+	GetTopicDocument(ctx context.Context, in *GetTopicDocumentRequest, opts ...grpc.CallOption) (*GetTopicDocumentResponse, error)
+	// Lists documents associated with a visible live topic, optionally filtered
+	// by baseline file-type equivalence (baseline notebook.listDocuments /
+	// TopicDocumentModel.findByTopicId).
+	ListTopicDocuments(ctx context.Context, in *ListTopicDocumentsRequest, opts ...grpc.CallOption) (*ListTopicDocumentsResponse, error)
+	// Lists visible topic ids associated with a visible document (baseline
+	// TopicDocumentModel.findByDocumentId).
+	ListDocumentTopics(ctx context.Context, in *ListDocumentTopicsRequest, opts ...grpc.CallOption) (*ListDocumentTopicsResponse, error)
 }
 
 type conversationServiceClient struct {
@@ -789,6 +847,136 @@ func (c *conversationServiceClient) RecordTopicShareView(ctx context.Context, in
 	return out, nil
 }
 
+func (c *conversationServiceClient) GetTopicComment(ctx context.Context, in *GetTopicCommentRequest, opts ...grpc.CallOption) (*GetTopicCommentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicCommentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListTopicCommentThreads(ctx context.Context, in *ListTopicCommentThreadsRequest, opts ...grpc.CallOption) (*ListTopicCommentThreadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTopicCommentThreadsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListTopicCommentThreads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListTopicCommentReplies(ctx context.Context, in *ListTopicCommentRepliesRequest, opts ...grpc.CallOption) (*ListTopicCommentRepliesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTopicCommentRepliesResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListTopicCommentReplies_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) CreateTopicComment(ctx context.Context, in *CreateTopicCommentRequest, opts ...grpc.CallOption) (*CreateTopicCommentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTopicCommentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_CreateTopicComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) UpdateTopicComment(ctx context.Context, in *UpdateTopicCommentRequest, opts ...grpc.CallOption) (*UpdateTopicCommentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateTopicCommentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_UpdateTopicComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DeleteTopicComment(ctx context.Context, in *DeleteTopicCommentRequest, opts ...grpc.CallOption) (*DeleteTopicCommentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteTopicCommentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DeleteTopicComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) RestoreTopicComment(ctx context.Context, in *RestoreTopicCommentRequest, opts ...grpc.CallOption) (*RestoreTopicCommentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreTopicCommentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_RestoreTopicComment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicCommentSummary(ctx context.Context, in *GetTopicCommentSummaryRequest, opts ...grpc.CallOption) (*GetTopicCommentSummaryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicCommentSummaryResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicCommentSummary_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) AssociateTopicDocument(ctx context.Context, in *AssociateTopicDocumentRequest, opts ...grpc.CallOption) (*AssociateTopicDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AssociateTopicDocumentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_AssociateTopicDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) DisassociateTopicDocument(ctx context.Context, in *DisassociateTopicDocumentRequest, opts ...grpc.CallOption) (*DisassociateTopicDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DisassociateTopicDocumentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_DisassociateTopicDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) GetTopicDocument(ctx context.Context, in *GetTopicDocumentRequest, opts ...grpc.CallOption) (*GetTopicDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTopicDocumentResponse)
+	err := c.cc.Invoke(ctx, ConversationService_GetTopicDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListTopicDocuments(ctx context.Context, in *ListTopicDocumentsRequest, opts ...grpc.CallOption) (*ListTopicDocumentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTopicDocumentsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListTopicDocuments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) ListDocumentTopics(ctx context.Context, in *ListDocumentTopicsRequest, opts ...grpc.CallOption) (*ListDocumentTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDocumentTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_ListDocumentTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ConversationServiceServer is the server API for ConversationService service.
 // All implementations must embed UnimplementedConversationServiceServer
 // for forward compatibility.
@@ -975,6 +1163,51 @@ type ConversationServiceServer interface {
 	// Records one page view on an accessible live share and returns the updated
 	// row (baseline TopicShareModel.incrementPageViewCount).
 	RecordTopicShareView(context.Context, *RecordTopicShareViewRequest) (*RecordTopicShareViewResponse, error)
+	// Returns one topic comment visible in caller workspace scope (baseline
+	// topicComment.get). Missing, out-of-scope or moderated-away rows return
+	// NotFound.
+	GetTopicComment(context.Context, *GetTopicCommentRequest) (*GetTopicCommentResponse, error)
+	// Lists root comment threads of a visible live topic in caller workspace
+	// scope, ordered newest-first with deletion-stable keyset pagination
+	// (baseline topicComment.listThreads).
+	ListTopicCommentThreads(context.Context, *ListTopicCommentThreadsRequest) (*ListTopicCommentThreadsResponse, error)
+	// Lists replies for one root comment in caller workspace scope, ordered
+	// oldest-first with keyset pagination (baseline topicComment.listReplies).
+	ListTopicCommentReplies(context.Context, *ListTopicCommentRepliesRequest) (*ListTopicCommentRepliesResponse, error)
+	// Creates one workspace topic comment idempotently on
+	// (topic_id, author_user_id, client_id), optionally anchored to a message or
+	// replying to a top-level comment (baseline topicComment.create).
+	CreateTopicComment(context.Context, *CreateTopicCommentRequest) (*CreateTopicCommentResponse, error)
+	// Updates one active comment authored by the caller (baseline
+	// topicComment.update). Comment edits are author-only.
+	UpdateTopicComment(context.Context, *UpdateTopicCommentRequest) (*UpdateTopicCommentResponse, error)
+	// Deletes one active comment owned by the caller: comments with structural
+	// replies are tombstoned and reply-less ones are hard-deleted, collecting an
+	// orphaned root tombstone (baseline topicComment.delete).
+	DeleteTopicComment(context.Context, *DeleteTopicCommentRequest) (*DeleteTopicCommentResponse, error)
+	// Restores one owner-moderated comment within its recovery window (baseline
+	// topicComment.restore). Only the recorded moderator may restore it.
+	RestoreTopicComment(context.Context, *RestoreTopicCommentRequest) (*RestoreTopicCommentResponse, error)
+	// Returns live comment totals and per-message live thread counts for a
+	// visible live topic (baseline topicComment.summary).
+	GetTopicCommentSummary(context.Context, *GetTopicCommentSummaryRequest) (*GetTopicCommentSummaryResponse, error)
+	// Associates a visible live document with a visible live topic idempotently
+	// on (document_id, topic_id) (baseline notebook.associateDocument /
+	// TopicDocumentModel.associate).
+	AssociateTopicDocument(context.Context, *AssociateTopicDocumentRequest) (*AssociateTopicDocumentResponse, error)
+	// Removes one document-topic association in caller scope (baseline
+	// TopicDocumentModel.disassociate).
+	DisassociateTopicDocument(context.Context, *DisassociateTopicDocumentRequest) (*DisassociateTopicDocumentResponse, error)
+	// Returns one visible document-topic association (TopicDocumentModel
+	// findByDocumentId/isAssociated query surface).
+	GetTopicDocument(context.Context, *GetTopicDocumentRequest) (*GetTopicDocumentResponse, error)
+	// Lists documents associated with a visible live topic, optionally filtered
+	// by baseline file-type equivalence (baseline notebook.listDocuments /
+	// TopicDocumentModel.findByTopicId).
+	ListTopicDocuments(context.Context, *ListTopicDocumentsRequest) (*ListTopicDocumentsResponse, error)
+	// Lists visible topic ids associated with a visible document (baseline
+	// TopicDocumentModel.findByDocumentId).
+	ListDocumentTopics(context.Context, *ListDocumentTopicsRequest) (*ListDocumentTopicsResponse, error)
 	mustEmbedUnimplementedConversationServiceServer()
 }
 
@@ -1140,6 +1373,45 @@ func (UnimplementedConversationServiceServer) GetTopicShareAccess(context.Contex
 }
 func (UnimplementedConversationServiceServer) RecordTopicShareView(context.Context, *RecordTopicShareViewRequest) (*RecordTopicShareViewResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordTopicShareView not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicComment(context.Context, *GetTopicCommentRequest) (*GetTopicCommentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicComment not implemented")
+}
+func (UnimplementedConversationServiceServer) ListTopicCommentThreads(context.Context, *ListTopicCommentThreadsRequest) (*ListTopicCommentThreadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTopicCommentThreads not implemented")
+}
+func (UnimplementedConversationServiceServer) ListTopicCommentReplies(context.Context, *ListTopicCommentRepliesRequest) (*ListTopicCommentRepliesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTopicCommentReplies not implemented")
+}
+func (UnimplementedConversationServiceServer) CreateTopicComment(context.Context, *CreateTopicCommentRequest) (*CreateTopicCommentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTopicComment not implemented")
+}
+func (UnimplementedConversationServiceServer) UpdateTopicComment(context.Context, *UpdateTopicCommentRequest) (*UpdateTopicCommentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateTopicComment not implemented")
+}
+func (UnimplementedConversationServiceServer) DeleteTopicComment(context.Context, *DeleteTopicCommentRequest) (*DeleteTopicCommentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteTopicComment not implemented")
+}
+func (UnimplementedConversationServiceServer) RestoreTopicComment(context.Context, *RestoreTopicCommentRequest) (*RestoreTopicCommentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RestoreTopicComment not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicCommentSummary(context.Context, *GetTopicCommentSummaryRequest) (*GetTopicCommentSummaryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicCommentSummary not implemented")
+}
+func (UnimplementedConversationServiceServer) AssociateTopicDocument(context.Context, *AssociateTopicDocumentRequest) (*AssociateTopicDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AssociateTopicDocument not implemented")
+}
+func (UnimplementedConversationServiceServer) DisassociateTopicDocument(context.Context, *DisassociateTopicDocumentRequest) (*DisassociateTopicDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DisassociateTopicDocument not implemented")
+}
+func (UnimplementedConversationServiceServer) GetTopicDocument(context.Context, *GetTopicDocumentRequest) (*GetTopicDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTopicDocument not implemented")
+}
+func (UnimplementedConversationServiceServer) ListTopicDocuments(context.Context, *ListTopicDocumentsRequest) (*ListTopicDocumentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTopicDocuments not implemented")
+}
+func (UnimplementedConversationServiceServer) ListDocumentTopics(context.Context, *ListDocumentTopicsRequest) (*ListDocumentTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDocumentTopics not implemented")
 }
 func (UnimplementedConversationServiceServer) mustEmbedUnimplementedConversationServiceServer() {}
 func (UnimplementedConversationServiceServer) testEmbeddedByValue()                             {}
@@ -2098,6 +2370,240 @@ func _ConversationService_RecordTopicShareView_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConversationService_GetTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicComment(ctx, req.(*GetTopicCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListTopicCommentThreads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTopicCommentThreadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListTopicCommentThreads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListTopicCommentThreads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListTopicCommentThreads(ctx, req.(*ListTopicCommentThreadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListTopicCommentReplies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTopicCommentRepliesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListTopicCommentReplies(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListTopicCommentReplies_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListTopicCommentReplies(ctx, req.(*ListTopicCommentRepliesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_CreateTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTopicCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).CreateTopicComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_CreateTopicComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).CreateTopicComment(ctx, req.(*CreateTopicCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_UpdateTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateTopicCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).UpdateTopicComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_UpdateTopicComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).UpdateTopicComment(ctx, req.(*UpdateTopicCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DeleteTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteTopicCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DeleteTopicComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DeleteTopicComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DeleteTopicComment(ctx, req.(*DeleteTopicCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_RestoreTopicComment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreTopicCommentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).RestoreTopicComment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_RestoreTopicComment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).RestoreTopicComment(ctx, req.(*RestoreTopicCommentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicCommentSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicCommentSummaryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicCommentSummary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicCommentSummary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicCommentSummary(ctx, req.(*GetTopicCommentSummaryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_AssociateTopicDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AssociateTopicDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).AssociateTopicDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_AssociateTopicDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).AssociateTopicDocument(ctx, req.(*AssociateTopicDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_DisassociateTopicDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisassociateTopicDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).DisassociateTopicDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_DisassociateTopicDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).DisassociateTopicDocument(ctx, req.(*DisassociateTopicDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_GetTopicDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTopicDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).GetTopicDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_GetTopicDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).GetTopicDocument(ctx, req.(*GetTopicDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListTopicDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTopicDocumentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListTopicDocuments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListTopicDocuments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListTopicDocuments(ctx, req.(*ListTopicDocumentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_ListDocumentTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDocumentTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).ListDocumentTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_ListDocumentTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).ListDocumentTopics(ctx, req.(*ListDocumentTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ConversationService_ServiceDesc is the grpc.ServiceDesc for ConversationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2312,6 +2818,58 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RecordTopicShareView",
 			Handler:    _ConversationService_RecordTopicShareView_Handler,
+		},
+		{
+			MethodName: "GetTopicComment",
+			Handler:    _ConversationService_GetTopicComment_Handler,
+		},
+		{
+			MethodName: "ListTopicCommentThreads",
+			Handler:    _ConversationService_ListTopicCommentThreads_Handler,
+		},
+		{
+			MethodName: "ListTopicCommentReplies",
+			Handler:    _ConversationService_ListTopicCommentReplies_Handler,
+		},
+		{
+			MethodName: "CreateTopicComment",
+			Handler:    _ConversationService_CreateTopicComment_Handler,
+		},
+		{
+			MethodName: "UpdateTopicComment",
+			Handler:    _ConversationService_UpdateTopicComment_Handler,
+		},
+		{
+			MethodName: "DeleteTopicComment",
+			Handler:    _ConversationService_DeleteTopicComment_Handler,
+		},
+		{
+			MethodName: "RestoreTopicComment",
+			Handler:    _ConversationService_RestoreTopicComment_Handler,
+		},
+		{
+			MethodName: "GetTopicCommentSummary",
+			Handler:    _ConversationService_GetTopicCommentSummary_Handler,
+		},
+		{
+			MethodName: "AssociateTopicDocument",
+			Handler:    _ConversationService_AssociateTopicDocument_Handler,
+		},
+		{
+			MethodName: "DisassociateTopicDocument",
+			Handler:    _ConversationService_DisassociateTopicDocument_Handler,
+		},
+		{
+			MethodName: "GetTopicDocument",
+			Handler:    _ConversationService_GetTopicDocument_Handler,
+		},
+		{
+			MethodName: "ListTopicDocuments",
+			Handler:    _ConversationService_ListTopicDocuments_Handler,
+		},
+		{
+			MethodName: "ListDocumentTopics",
+			Handler:    _ConversationService_ListDocumentTopics_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

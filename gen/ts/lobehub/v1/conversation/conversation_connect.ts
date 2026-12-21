@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, EnableTopicShareRequest, EnableTopicShareResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
+import { AssociateTopicDocumentRequest, AssociateTopicDocumentResponse, BatchCreateMessagesRequest, BatchCreateMessagesResponse, BatchCreateTopicsRequest, BatchCreateTopicsResponse, BatchDeleteTopicsByAgentIdRequest, BatchDeleteTopicsByAgentIdResponse, BatchDeleteTopicsByGroupIdRequest, BatchDeleteTopicsByGroupIdResponse, BatchDeleteTopicsBySessionIdRequest, BatchDeleteTopicsBySessionIdResponse, BatchDeleteTopicsRequest, BatchDeleteTopicsResponse, CheckMessageDescendantRequest, CheckMessageDescendantResponse, CreateMessageRequest, CreateMessageResponse, CreateThreadRequest, CreateThreadResponse, CreateTopicCommentRequest, CreateTopicCommentResponse, CreateTopicRequest, CreateTopicResponse, DeleteAllMessagesRequest, DeleteAllMessagesResponse, DeleteAllThreadsRequest, DeleteAllThreadsResponse, DeleteAllTopicsRequest, DeleteAllTopicsResponse, DeleteMessageRequest, DeleteMessageResponse, DeleteMessagesRequest, DeleteMessagesResponse, DeleteThreadRequest, DeleteThreadResponse, DeleteTopicCommentRequest, DeleteTopicCommentResponse, DeleteTopicRequest, DeleteTopicResponse, DisableTopicShareRequest, DisableTopicShareResponse, DisassociateTopicDocumentRequest, DisassociateTopicDocumentResponse, EnableTopicShareRequest, EnableTopicShareResponse, GetMessageByClientIdRequest, GetMessageByClientIdResponse, GetMessageChildrenRequest, GetMessageChildrenResponse, GetMessageDetailRequest, GetMessageDetailResponse, GetMessagesByIdsRequest, GetMessagesByIdsResponse, GetMessagesBySessionIdRequest, GetMessagesBySessionIdResponse, GetMessagesRequest, GetMessagesResponse, GetThreadRequest, GetThreadResponse, GetTopicCommentRequest, GetTopicCommentResponse, GetTopicCommentSummaryRequest, GetTopicCommentSummaryResponse, GetTopicDetailRequest, GetTopicDetailResponse, GetTopicDocumentRequest, GetTopicDocumentResponse, GetTopicMessageTreeRequest, GetTopicMessageTreeResponse, GetTopicsByIdsRequest, GetTopicsByIdsResponse, GetTopicShareAccessRequest, GetTopicShareAccessResponse, GetTopicShareRequest, GetTopicShareResponse, GetTopicsRequest, GetTopicsResponse, ListDocumentTopicsRequest, ListDocumentTopicsResponse, ListThreadsRequest, ListThreadsResponse, ListTopicCommentRepliesRequest, ListTopicCommentRepliesResponse, ListTopicCommentThreadsRequest, ListTopicCommentThreadsResponse, ListTopicDocumentsRequest, ListTopicDocumentsResponse, ListTrashedMessagesRequest, ListTrashedMessagesResponse, ListTrashedTopicsRequest, ListTrashedTopicsResponse, MarkTopicReadRequest, MarkTopicReadResponse, PurgeMessagesRequest, PurgeMessagesResponse, PurgeTopicsRequest, PurgeTopicsResponse, RecordTopicShareViewRequest, RecordTopicShareViewResponse, RestoreMessagesRequest, RestoreMessagesResponse, RestoreTopicCommentRequest, RestoreTopicCommentResponse, RestoreTopicsRequest, RestoreTopicsResponse, SoftDeleteAllTopicsRequest, SoftDeleteAllTopicsResponse, SoftDeleteMessagesRequest, SoftDeleteMessagesResponse, SoftDeleteTopicsByGroupIdRequest, SoftDeleteTopicsByGroupIdResponse, SoftDeleteTopicsBySessionIdRequest, SoftDeleteTopicsBySessionIdResponse, SoftDeleteTopicsRequest, SoftDeleteTopicsResponse, UpdateMessageMetadataRequest, UpdateMessageMetadataResponse, UpdateMessageRequest, UpdateMessageResponse, UpdateThreadRequest, UpdateThreadResponse, UpdateTopicCommentRequest, UpdateTopicCommentResponse, UpdateTopicMetadataRequest, UpdateTopicMetadataResponse, UpdateTopicRequest, UpdateTopicResponse, UpdateTopicShareVisibilityRequest, UpdateTopicShareVisibilityResponse } from "./conversation_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -660,6 +660,168 @@ export const ConversationService = {
       name: "RecordTopicShareView",
       I: RecordTopicShareViewRequest,
       O: RecordTopicShareViewResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one topic comment visible in caller workspace scope (baseline
+     * topicComment.get). Missing, out-of-scope or moderated-away rows return
+     * NotFound.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicComment
+     */
+    getTopicComment: {
+      name: "GetTopicComment",
+      I: GetTopicCommentRequest,
+      O: GetTopicCommentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists root comment threads of a visible live topic in caller workspace
+     * scope, ordered newest-first with deletion-stable keyset pagination
+     * (baseline topicComment.listThreads).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListTopicCommentThreads
+     */
+    listTopicCommentThreads: {
+      name: "ListTopicCommentThreads",
+      I: ListTopicCommentThreadsRequest,
+      O: ListTopicCommentThreadsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists replies for one root comment in caller workspace scope, ordered
+     * oldest-first with keyset pagination (baseline topicComment.listReplies).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListTopicCommentReplies
+     */
+    listTopicCommentReplies: {
+      name: "ListTopicCommentReplies",
+      I: ListTopicCommentRepliesRequest,
+      O: ListTopicCommentRepliesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Creates one workspace topic comment idempotently on
+     * (topic_id, author_user_id, client_id), optionally anchored to a message or
+     * replying to a top-level comment (baseline topicComment.create).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.CreateTopicComment
+     */
+    createTopicComment: {
+      name: "CreateTopicComment",
+      I: CreateTopicCommentRequest,
+      O: CreateTopicCommentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Updates one active comment authored by the caller (baseline
+     * topicComment.update). Comment edits are author-only.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.UpdateTopicComment
+     */
+    updateTopicComment: {
+      name: "UpdateTopicComment",
+      I: UpdateTopicCommentRequest,
+      O: UpdateTopicCommentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Deletes one active comment owned by the caller: comments with structural
+     * replies are tombstoned and reply-less ones are hard-deleted, collecting an
+     * orphaned root tombstone (baseline topicComment.delete).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DeleteTopicComment
+     */
+    deleteTopicComment: {
+      name: "DeleteTopicComment",
+      I: DeleteTopicCommentRequest,
+      O: DeleteTopicCommentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Restores one owner-moderated comment within its recovery window (baseline
+     * topicComment.restore). Only the recorded moderator may restore it.
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.RestoreTopicComment
+     */
+    restoreTopicComment: {
+      name: "RestoreTopicComment",
+      I: RestoreTopicCommentRequest,
+      O: RestoreTopicCommentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns live comment totals and per-message live thread counts for a
+     * visible live topic (baseline topicComment.summary).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicCommentSummary
+     */
+    getTopicCommentSummary: {
+      name: "GetTopicCommentSummary",
+      I: GetTopicCommentSummaryRequest,
+      O: GetTopicCommentSummaryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Associates a visible live document with a visible live topic idempotently
+     * on (document_id, topic_id) (baseline notebook.associateDocument /
+     * TopicDocumentModel.associate).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.AssociateTopicDocument
+     */
+    associateTopicDocument: {
+      name: "AssociateTopicDocument",
+      I: AssociateTopicDocumentRequest,
+      O: AssociateTopicDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Removes one document-topic association in caller scope (baseline
+     * TopicDocumentModel.disassociate).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.DisassociateTopicDocument
+     */
+    disassociateTopicDocument: {
+      name: "DisassociateTopicDocument",
+      I: DisassociateTopicDocumentRequest,
+      O: DisassociateTopicDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Returns one visible document-topic association (TopicDocumentModel
+     * findByDocumentId/isAssociated query surface).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.GetTopicDocument
+     */
+    getTopicDocument: {
+      name: "GetTopicDocument",
+      I: GetTopicDocumentRequest,
+      O: GetTopicDocumentResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists documents associated with a visible live topic, optionally filtered
+     * by baseline file-type equivalence (baseline notebook.listDocuments /
+     * TopicDocumentModel.findByTopicId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListTopicDocuments
+     */
+    listTopicDocuments: {
+      name: "ListTopicDocuments",
+      I: ListTopicDocumentsRequest,
+      O: ListTopicDocumentsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lists visible topic ids associated with a visible document (baseline
+     * TopicDocumentModel.findByDocumentId).
+     *
+     * @generated from rpc lobehub.v1.conversation.ConversationService.ListDocumentTopics
+     */
+    listDocumentTopics: {
+      name: "ListDocumentTopics",
+      I: ListDocumentTopicsRequest,
+      O: ListDocumentTopicsResponse,
       kind: MethodKind.Unary,
     },
   }

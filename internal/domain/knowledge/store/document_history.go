@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
-	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
 // Constants mirroring src/const/documentHistory.ts.
@@ -98,6 +97,15 @@ type DocumentHistoryStore struct {
 	db    *sql.DB
 	scope readScope
 	now   func() time.Time
+}
+
+// historyQueryer is the subset of *sql.DB / *sql.Tx used by history writes so
+// the same create/trim logic can run both standalone and atomically inside a
+// document update transaction.
+type historyQueryer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // NewDocumentHistoryStore creates a per-request document history store. A nil
@@ -241,145 +249,7 @@ func (s *DocumentHistoryStore) CreateHistory(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	if _, ok := DocumentHistorySourceLimit(input.SaveSource); !ok {
-		return nil, fmt.Errorf(
-			"knowledge/store: create document history: %w: unknown save_source %q",
-			ErrInvalidInput, input.SaveSource,
-		)
-	}
-
-	exists, err := s.documentExists(ctx, input.DocumentID)
-	if err != nil {
-		return nil, fmt.Errorf("knowledge/store: create document history: check document: %w", err)
-	}
-	if !exists {
-		return nil, fmt.Errorf("knowledge/store: create document history: %w", ErrDocumentNotFound)
-	}
-
-	editorDataArg, err := encodeHistoryJSON(input.EditorData)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"knowledge/store: create document history: %w: encode editor_data: %w",
-			ErrInvalidInput, err,
-		)
-	}
-
-	savedAt := input.SavedAt
-	if savedAt.IsZero() {
-		savedAt = s.now()
-	}
-	editorIDs := mergeDocumentHistoryEditorIDs(input.EditorIDs)
-
-	if input.SaveSource == DocumentHistorySaveSourceLLMCall &&
-		input.OperationID != nil && *input.OperationID != "" {
-		existing, err := s.findByOperationID(ctx, input.DocumentID, *input.OperationID)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"knowledge/store: create document history: find operation version: %w", err,
-			)
-		}
-		if existing != nil {
-			if len(editorIDs) > 0 {
-				merged := mergeDocumentHistoryEditorIDs(existing.editorIDs, editorIDs)
-				scopeSQL, scopeArgs := s.historyScopePredicate(3)
-				query := fmt.Sprintf(
-					`UPDATE document_histories SET editor_ids = $1::text[]
-					 WHERE id = $2 AND (%s)`,
-					scopeSQL,
-				)
-				args := append([]any{merged, existing.id}, scopeArgs...)
-				if _, err := s.db.ExecContext(ctx, query, args...); err != nil {
-					return nil, fmt.Errorf(
-						"knowledge/store: create document history: merge operation editors: %w", err,
-					)
-				}
-			}
-			return &DocumentHistorySaveResult{ID: existing.id, SavedAt: existing.savedAt}, nil
-		}
-	}
-
-	if input.SaveSource == DocumentHistorySaveSourceAutosave && !input.BreakAutosaveWindow {
-		latest, err := s.findLatestHistoryRow(ctx, input.DocumentID)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"knowledge/store: create document history: find latest version: %w", err,
-			)
-		}
-		if latest != nil && latest.SaveSource == DocumentHistorySaveSourceAutosave &&
-			floorDiv(latest.SavedAt.UnixMilli(), DocumentHistoryAutosaveWindowMS) ==
-				floorDiv(savedAt.UnixMilli(), DocumentHistoryAutosaveWindowMS) {
-			sets := []string{"editor_data = $1::jsonb", "saved_at = $2"}
-			args := []any{editorDataArg, savedAt}
-			if len(editorIDs) > 0 {
-				base := latest.EditorIDs
-				if base == nil {
-					base = []string{latest.UserID}
-				}
-				merged := mergeDocumentHistoryEditorIDs(base, editorIDs)
-				args = append(args, merged)
-				sets = append(sets, fmt.Sprintf("editor_ids = $%d::text[]", len(args)))
-			}
-			idPlaceholder := len(args) + 1
-			scopeSQL, scopeArgs := s.historyScopePredicate(idPlaceholder + 1)
-			args = append(args, latest.ID)
-			args = append(args, scopeArgs...)
-			query := fmt.Sprintf(
-				`UPDATE document_histories SET %s WHERE id = $%d AND (%s)`,
-				strings.Join(sets, ", "), idPlaceholder, scopeSQL,
-			)
-			if _, err := s.db.ExecContext(ctx, query, args...); err != nil {
-				return nil, fmt.Errorf(
-					"knowledge/store: create document history: coalesce autosave: %w", err,
-				)
-			}
-			return &DocumentHistorySaveResult{ID: latest.ID, SavedAt: savedAt}, nil
-		}
-	}
-
-	id, err := kernel.NewNanoID(documentHistoryIDSize)
-	if err != nil {
-		return nil, fmt.Errorf("knowledge/store: create document history: generate id: %w", err)
-	}
-
-	userID := s.scope.userID
-	if len(editorIDs) > 0 {
-		userID = editorIDs[0]
-	}
-	var workspaceID any
-	if s.scope.kind != scopePersonal {
-		workspaceID = s.scope.workspaceID
-	}
-	var editorIDsArg any
-	if len(editorIDs) > 0 {
-		editorIDsArg = editorIDs
-	}
-
-	insertQuery := `INSERT INTO document_histories
-		(id, document_id, user_id, editor_data, save_source, saved_at,
-		 workspace_id, editor_ids, operation_id, agent_id)
-		VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8::text[], $9, $10)`
-	if _, err := s.db.ExecContext(
-		ctx,
-		insertQuery,
-		id,
-		input.DocumentID,
-		userID,
-		editorDataArg,
-		string(input.SaveSource),
-		savedAt,
-		workspaceID,
-		editorIDsArg,
-		nullableString(input.OperationID),
-		nullableString(input.AgentID),
-	); err != nil {
-		return nil, fmt.Errorf("knowledge/store: create document history: insert: %w", err)
-	}
-
-	if _, err := s.trimHistoryBySource(ctx, input.DocumentID, input.SaveSource); err != nil {
-		return nil, fmt.Errorf("knowledge/store: create document history: trim: %w", err)
-	}
-
-	return &DocumentHistorySaveResult{ID: id, SavedAt: savedAt}, nil
+	return s.createHistoryWith(ctx, s.db, input, true)
 }
 
 // GetHistory returns one history snapshot for a visible document. It mirrors
@@ -664,7 +534,7 @@ func (s *DocumentHistoryStore) GetLatestHistory(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	exists, err := s.documentExists(ctx, documentID)
+	exists, err := s.documentExists(ctx, s.db, documentID)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"knowledge/store: get latest document history: check document: %w", err,
@@ -673,7 +543,7 @@ func (s *DocumentHistoryStore) GetLatestHistory(
 	if !exists {
 		return nil, nil
 	}
-	rec, err := s.findLatestHistoryRow(ctx, documentID)
+	rec, err := s.findLatestHistoryRow(ctx, s.db, documentID)
 	if err != nil {
 		return nil, fmt.Errorf("knowledge/store: get latest document history: %w", err)
 	}
@@ -702,7 +572,7 @@ func (s *DocumentHistoryStore) TrimHistoryBySource(
 			ErrInvalidInput, saveSource,
 		)
 	}
-	exists, err := s.documentExists(ctx, documentID)
+	exists, err := s.documentExists(ctx, s.db, documentID)
 	if err != nil {
 		return 0, fmt.Errorf("knowledge/store: trim document history: check document: %w", err)
 	}
@@ -711,7 +581,7 @@ func (s *DocumentHistoryStore) TrimHistoryBySource(
 			"knowledge/store: trim document history %s: %w", documentID, ErrDocumentNotFound,
 		)
 	}
-	deleted, err := s.trimHistoryBySource(ctx, documentID, saveSource)
+	deleted, err := s.trimHistoryBySource(ctx, s.db, documentID, saveSource)
 	if err != nil {
 		return 0, fmt.Errorf("knowledge/store: trim document history: %w", err)
 	}
@@ -720,6 +590,7 @@ func (s *DocumentHistoryStore) TrimHistoryBySource(
 
 func (s *DocumentHistoryStore) trimHistoryBySource(
 	ctx context.Context,
+	q historyQueryer,
 	documentID string,
 	saveSource DocumentHistorySaveSource,
 ) (int64, error) {
@@ -743,7 +614,7 @@ func (s *DocumentHistoryStore) trimHistoryBySource(
 	selectArgs = append(selectArgs, scopeArgs...)
 	selectArgs = append(selectArgs, limit, documentHistoryTrimBatchSize)
 
-	rows, err := s.db.QueryContext(ctx, selectQuery, selectArgs...)
+	rows, err := q.QueryContext(ctx, selectQuery, selectArgs...)
 	if err != nil {
 		return 0, err
 	}
@@ -785,7 +656,7 @@ func (s *DocumentHistoryStore) trimHistoryBySource(
 			AND (%s)`,
 		strings.Join(placeholders, ", "), deleteScopeSQL,
 	)
-	result, err := s.db.ExecContext(ctx, deleteQuery, deleteArgs...)
+	result, err := q.ExecContext(ctx, deleteQuery, deleteArgs...)
 	if err != nil {
 		return 0, err
 	}
@@ -804,6 +675,7 @@ type historyOperationRow struct {
 
 func (s *DocumentHistoryStore) findByOperationID(
 	ctx context.Context,
+	q historyQueryer,
 	documentID string,
 	operationID string,
 ) (*historyOperationRow, error) {
@@ -824,7 +696,7 @@ func (s *DocumentHistoryStore) findByOperationID(
 		row          historyOperationRow
 		editorIDsRaw sql.NullString
 	)
-	err := s.db.QueryRowContext(ctx, query, args...).Scan(
+	err := q.QueryRowContext(ctx, query, args...).Scan(
 		&row.id, &row.savedAt, &editorIDsRaw,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -839,6 +711,7 @@ func (s *DocumentHistoryStore) findByOperationID(
 
 func (s *DocumentHistoryStore) findLatestHistoryRow(
 	ctx context.Context,
+	q historyQueryer,
 	documentID string,
 ) (*DocumentHistoryRecord, error) {
 	scopeSQL, scopeArgs := s.historyScopePredicate(2)
@@ -853,11 +726,12 @@ func (s *DocumentHistoryStore) findLatestHistoryRow(
 	args := make([]any, 0, 1+len(scopeArgs))
 	args = append(args, documentID)
 	args = append(args, scopeArgs...)
-	return scanDocumentHistory(s.db.QueryRowContext(ctx, query, args...))
+	return scanDocumentHistory(q.QueryRowContext(ctx, query, args...))
 }
 
 func (s *DocumentHistoryStore) documentExists(
 	ctx context.Context,
+	q historyQueryer,
 	documentID string,
 ) (bool, error) {
 	scopeSQL, scopeArgs := s.documentScopePredicate(2)
@@ -869,7 +743,7 @@ func (s *DocumentHistoryStore) documentExists(
 	args = append(args, documentID)
 	args = append(args, scopeArgs...)
 	var one int
-	err := s.db.QueryRowContext(ctx, query, args...).Scan(&one)
+	err := q.QueryRowContext(ctx, query, args...).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

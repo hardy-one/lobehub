@@ -270,8 +270,54 @@ func (s *DocumentStore) Update(
 		return nil, err
 	}
 
+	sets, args, err := s.documentUpdateSets(patch, []any{id})
+	if err != nil {
+		return nil, err
+	}
+
+	// Visibility and UpdatedAt are intentionally stripped.
+	sets = append(sets, "updated_at = "+nextDocumentUpdatedAtExpr)
+	scopeSQL, scopeArgs := s.readScopePredicate(len(args) + 1)
+	args = append(args, scopeArgs...)
+
+	query := fmt.Sprintf(
+		`UPDATE documents SET %s WHERE id = $1 AND (%s) RETURNING updated_at`,
+		strings.Join(sets, ", "), scopeSQL,
+	)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin update document", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var updatedAt time.Time
+	err = tx.QueryRowContext(ctx, query, args...).Scan(&updatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, mapWriteError("update document", ctx, err)
+	}
+	if err := enqueueDocumentFtsOutboxTx(
+		ctx, tx, []string{id}, queue.OutboxPriorityDefault,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit update document", ctx, err)
+	}
+	return &updatedAt, nil
+}
+
+// documentUpdateSets renders the SET clauses contributed by patch, appending
+// bound values after baseArgs. Visibility and UpdatedAt are intentionally not
+// patchable; callers add the updated_at assignment themselves.
+func (s *DocumentStore) documentUpdateSets(
+	patch DocumentUpdate,
+	baseArgs []any,
+) ([]string, []any, error) {
 	sets := make([]string, 0, 12)
-	args := []any{id}
+	args := append([]any(nil), baseArgs...)
 	add := func(column string, value any) {
 		args = append(args, value)
 		sets = append(sets, fmt.Sprintf("%s = $%d", column, len(args)))
@@ -319,21 +365,21 @@ func (s *DocumentStore) Update(
 	if patch.Metadata.Set {
 		encoded, err := encodeJSONArg("metadata", s.scopeMetadata(patch.Metadata.Value))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		add("metadata", encoded)
 	}
 	if patch.EditorData.Set {
 		encoded, err := encodeJSONArg("editor_data", patch.EditorData.Value)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		add("editor_data", encoded)
 	}
 	if patch.Pages.Set {
 		encoded, err := encodeJSONArg("pages", patch.Pages.Value)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		add("pages", encoded)
 	}
@@ -349,39 +395,7 @@ func (s *DocumentStore) Update(
 	if patch.DeletedAt.Set {
 		add("deleted_at", nullableTime(patch.DeletedAt.Value))
 	}
-
-	// Visibility and UpdatedAt are intentionally stripped.
-	sets = append(sets, "updated_at = "+nextDocumentUpdatedAtExpr)
-	scopeSQL, scopeArgs := s.readScopePredicate(len(args) + 1)
-	args = append(args, scopeArgs...)
-
-	query := fmt.Sprintf(
-		`UPDATE documents SET %s WHERE id = $1 AND (%s) RETURNING updated_at`,
-		strings.Join(sets, ", "), scopeSQL,
-	)
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, mapWriteError("begin update document", ctx, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	var updatedAt time.Time
-	err = tx.QueryRowContext(ctx, query, args...).Scan(&updatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, mapWriteError("update document", ctx, err)
-	}
-	if err := enqueueDocumentFtsOutboxTx(
-		ctx, tx, []string{id}, queue.OutboxPriorityDefault,
-	); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, mapWriteError("commit update document", ctx, err)
-	}
-	return &updatedAt, nil
+	return sets, args, nil
 }
 
 // SyncFromFile mirrors DocumentModel.syncFromFile: it copies a file's name
@@ -519,7 +533,6 @@ func (s *DocumentStore) Delete(ctx context.Context, id string) (int64, error) {
 	}
 	return 1, nil
 }
-
 
 // DeleteAll hard-deletes every live document in the caller's readScope and
 // returns the number of affected rows. Rows outside the scope and rows that

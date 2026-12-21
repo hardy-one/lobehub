@@ -1909,8 +1909,8 @@ export class CreateDocumentRequest extends Message<CreateDocumentRequest> {
   visibility?: DocumentVisibility;
 
   /**
-   * Accepted for baseline input parity. Work registration is outside this API
-   * and is not performed.
+   * Agent run to credit with the created document as a Work version when the
+   * operation is owned and running. Ignored otherwise.
    *
    * @generated from field: optional string operation_id = 10;
    */
@@ -2219,6 +2219,10 @@ export class UpdateDocumentRequest extends Message<UpdateDocumentRequest> {
   parentId?: string;
 
   /**
+   * Caller-supplied restored version id, accepted for baseline input parity.
+   * The restored body travels in content/editor_data and is tagged by
+   * save_source; the server does not re-resolve the history id.
+   *
    * @generated from field: optional string restore_from_history_id = 10;
    */
   restoreFromHistoryId?: string;
@@ -2234,8 +2238,8 @@ export class UpdateDocumentRequest extends Message<UpdateDocumentRequest> {
   title?: string;
 
   /**
-   * Accepted for baseline input parity. Work registration is outside this API
-   * and is not performed.
+   * Agent run to credit with this document update as a Work version when
+   * content or title is supplied and the operation is owned and running.
    *
    * @generated from field: optional string operation_id = 13;
    */

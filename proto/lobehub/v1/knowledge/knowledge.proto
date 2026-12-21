@@ -454,8 +454,8 @@ message CreateDocumentRequest {
   string title = 8;
   // Workspace-only knob; omitted lets the write flow default/inherit it.
   optional DocumentVisibility visibility = 9;
-  // Accepted for baseline input parity. Work registration is outside this API
-  // and is not performed.
+  // Agent run to credit with the created document as a Work version when the
+  // operation is owned and running. Ignored otherwise.
   optional string operation_id = 10;
 }
 
@@ -505,11 +505,14 @@ message UpdateDocumentRequest {
   // string detaches the document (SQL NULL, the baseline parentId: null);
   // a present non-empty value moves it under that document id.
   optional string parent_id = 9;
+  // Caller-supplied restored version id, accepted for baseline input parity.
+  // The restored body travels in content/editor_data and is tagged by
+  // save_source; the server does not re-resolve the history id.
   optional string restore_from_history_id = 10;
   optional DocumentHistorySaveSource save_source = 11;
   optional string title = 12;
-  // Accepted for baseline input parity. Work registration is outside this API
-  // and is not performed.
+  // Agent run to credit with this document update as a Work version when
+  // content or title is supplied and the operation is owned and running.
   optional string operation_id = 13;
 }
 

@@ -79,6 +79,7 @@ type KnowledgeBaseHandler struct {
 	newFileStore        fileStoreFactory
 	newHistoryStore     documentHistoryStoreFactory
 	newWriteContext     func(app.Actor) *app.DocumentWriteContext
+	writeOptions        []wiring.DocumentWriteContextOption
 	canEditDocumentPage func(context.Context, app.Actor, string) (bool, error)
 	knowledgeBaseAccess *wiring.KnowledgeBaseAccess
 	documentViewAccess  *wiring.DocumentViewAccessResolver
@@ -116,6 +117,22 @@ func WithKnowledgeBaseClock(clock func() time.Time) KnowledgeBaseHandlerOption {
 	}
 }
 
+// WithKnowledgeBaseWriteOptions appends DocumentWriteContext options used by
+// the document write RPCs (for example a MentionNotifier, edit-lock checker,
+// Work registrar or resource-event publisher). Options run after the handler's
+// defaults, so callers can replace them.
+func WithKnowledgeBaseWriteOptions(
+	options ...wiring.DocumentWriteContextOption,
+) KnowledgeBaseHandlerOption {
+	return func(h *KnowledgeBaseHandler) {
+		for _, option := range options {
+			if option != nil {
+				h.writeOptions = append(h.writeOptions, option)
+			}
+		}
+	}
+}
+
 var (
 	_ knowledgev1connect.KnowledgeServiceHandler        = (*KnowledgeBaseHandler)(nil)
 	_ knowledgev1connect.KnowledgeBaseOpsServiceHandler = (*KnowledgeBaseHandler)(nil)
@@ -148,8 +165,11 @@ func NewKnowledgeBaseHandler(
 		now:                 time.Now,
 	}
 	h.newWriteContext = func(actor app.Actor) *app.DocumentWriteContext {
+		writeOptions := make([]wiring.DocumentWriteContextOption, 0, len(h.writeOptions)+1)
+		writeOptions = append(writeOptions, wiring.WithDocumentObjectStorage(h.objectStorage))
+		writeOptions = append(writeOptions, h.writeOptions...)
 		return wiring.NewDocumentWriteContext(
-			db, actor, wiring.WithDocumentObjectStorage(h.objectStorage),
+			db, actor, writeOptions...,
 		)
 	}
 	if accessor, err := wiring.NewS3FileURLAccessorFromEnv(db); err == nil {

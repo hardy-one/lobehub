@@ -2301,8 +2301,8 @@ type CreateDocumentRequest struct {
 	Title string `protobuf:"bytes,8,opt,name=title,proto3" json:"title,omitempty"`
 	// Workspace-only knob; omitted lets the write flow default/inherit it.
 	Visibility *DocumentVisibility `protobuf:"varint,9,opt,name=visibility,proto3,enum=lobehub.v1.knowledge.DocumentVisibility,oneof" json:"visibility,omitempty"`
-	// Accepted for baseline input parity. Work registration is outside this API
-	// and is not performed.
+	// Agent run to credit with the created document as a Work version when the
+	// operation is owned and running. Ignored otherwise.
 	OperationId   *string `protobuf:"bytes,10,opt,name=operation_id,json=operationId,proto3,oneof" json:"operation_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2670,12 +2670,15 @@ type UpdateDocumentRequest struct {
 	// Tri-state parent: absent leaves the parent untouched; a present empty
 	// string detaches the document (SQL NULL, the baseline parentId: null);
 	// a present non-empty value moves it under that document id.
-	ParentId             *string                    `protobuf:"bytes,9,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	ParentId *string `protobuf:"bytes,9,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	// Caller-supplied restored version id, accepted for baseline input parity.
+	// The restored body travels in content/editor_data and is tagged by
+	// save_source; the server does not re-resolve the history id.
 	RestoreFromHistoryId *string                    `protobuf:"bytes,10,opt,name=restore_from_history_id,json=restoreFromHistoryId,proto3,oneof" json:"restore_from_history_id,omitempty"`
 	SaveSource           *DocumentHistorySaveSource `protobuf:"varint,11,opt,name=save_source,json=saveSource,proto3,enum=lobehub.v1.knowledge.DocumentHistorySaveSource,oneof" json:"save_source,omitempty"`
 	Title                *string                    `protobuf:"bytes,12,opt,name=title,proto3,oneof" json:"title,omitempty"`
-	// Accepted for baseline input parity. Work registration is outside this API
-	// and is not performed.
+	// Agent run to credit with this document update as a Work version when
+	// content or title is supplied and the operation is owned and running.
 	OperationId   *string `protobuf:"bytes,13,opt,name=operation_id,json=operationId,proto3,oneof" json:"operation_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

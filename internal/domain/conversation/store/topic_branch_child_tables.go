@@ -18,6 +18,19 @@ func md5Prefix(value string, length int) string {
 	return encoded[:length]
 }
 
+// messageChildScopeSQL mirrors buildWorkspaceWhere({userId, workspaceId}, table)
+// applied to the source message child tables: personal scope keeps the owner's
+// personal rows, workspace scope keeps every row of the workspace regardless of
+// which member created it.
+func (s *TopicStore) messageChildScopeSQL(b *queryBuilder, alias string) string {
+	if s.workspaceID == "" {
+		userExpr := b.add(s.userID)
+		return fmt.Sprintf("(%s.user_id = %s AND %s.workspace_id IS NULL)", alias, userExpr, alias)
+	}
+	wsExpr := b.add(s.workspaceID)
+	return fmt.Sprintf("(%s.workspace_id = %s)", alias, wsExpr)
+}
+
 func copyMessageChildTablesV2Tx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -38,30 +51,27 @@ func copyMessageChildTablesV2Tx(
 		return invalidInputError("copy message children", err.Error())
 	}
 	workspaceArg := any(nil)
-	workspaceCondition := "workspace_id IS NULL"
 	if s.workspaceID != "" {
 		workspaceArg = s.workspaceID
-		workspaceCondition = "workspace_id = $3"
 	}
-	_ = workspaceArg
-	_ = workspaceCondition
 
 	// messages_files keeps pointing at the existing files row.
 	b := &queryBuilder{}
 	pairs := b.add(string(pairsJSON))
 	user := b.add(s.userID)
 	workspace := b.add(workspaceArg)
+	scope := s.messageChildScopeSQL(b, "source")
 	query := fmt.Sprintf(`
 		WITH map AS (
 			SELECT value->>0 AS source_id, value->>1 AS new_id
 			FROM jsonb_array_elements(%s::jsonb)
 		)
 		INSERT INTO messages_files (file_id, message_id, user_id, workspace_id)
-		SELECT messages_files.file_id, map.new_id, %s, %s
-		FROM messages_files
-		JOIN map ON map.source_id = messages_files.message_id
-		WHERE messages_files.user_id = %s`,
-		pairs, user, workspace, user)
+		SELECT source.file_id, map.new_id, %s, %s
+		FROM messages_files source
+		JOIN map ON map.source_id = source.message_id
+		WHERE %s`,
+		pairs, user, workspace, scope)
 	if _, err := tx.ExecContext(ctx, query, b.args...); err != nil {
 		return mapDBError("copy messages_files rows", ctx, err)
 	}
@@ -70,6 +80,7 @@ func copyMessageChildTablesV2Tx(
 	translatePairs := translateBuilder.add(string(pairsJSON))
 	translateUser := translateBuilder.add(s.userID)
 	translateWorkspace := translateBuilder.add(workspaceArg)
+	translateScope := s.messageChildScopeSQL(translateBuilder, "source")
 	translateQuery := fmt.Sprintf(`
 		WITH map AS (
 			SELECT value->>0 AS source_id, value->>1 AS new_id
@@ -79,8 +90,8 @@ func copyMessageChildTablesV2Tx(
 		SELECT map.new_id, source.content, source."from", source."to", %s, NULL, %s
 		FROM message_translates source
 		JOIN map ON map.source_id = source.id
-		WHERE source.user_id = %s`,
-		translatePairs, translateUser, translateWorkspace, translateUser)
+		WHERE %s`,
+		translatePairs, translateUser, translateWorkspace, translateScope)
 	if _, err := tx.ExecContext(ctx, translateQuery, translateBuilder.args...); err != nil {
 		return mapDBError("copy message_translates rows", ctx, err)
 	}
@@ -89,6 +100,7 @@ func copyMessageChildTablesV2Tx(
 	ttsPairs := ttsBuilder.add(string(pairsJSON))
 	ttsUser := ttsBuilder.add(s.userID)
 	ttsWorkspace := ttsBuilder.add(workspaceArg)
+	ttsScope := s.messageChildScopeSQL(ttsBuilder, "source")
 	ttsQuery := fmt.Sprintf(`
 		WITH map AS (
 			SELECT value->>0 AS source_id, value->>1 AS new_id
@@ -98,8 +110,8 @@ func copyMessageChildTablesV2Tx(
 		SELECT map.new_id, source.content_md5, source.file_id, source.voice, %s, NULL, %s
 		FROM message_tts source
 		JOIN map ON map.source_id = source.id
-		WHERE source.user_id = %s`,
-		ttsPairs, ttsUser, ttsWorkspace, ttsUser)
+		WHERE %s`,
+		ttsPairs, ttsUser, ttsWorkspace, ttsScope)
 	if _, err := tx.ExecContext(ctx, ttsQuery, ttsBuilder.args...); err != nil {
 		return mapDBError("copy message_tts rows", ctx, err)
 	}
@@ -108,6 +120,7 @@ func copyMessageChildTablesV2Tx(
 	queryPairs := qb.add(string(pairsJSON))
 	queryUser := qb.add(s.userID)
 	queryWorkspace := qb.add(workspaceArg)
+	queryScope := s.messageChildScopeSQL(qb, "source")
 	queriesQuery := fmt.Sprintf(`
 		WITH map AS (
 			SELECT value->>0 AS source_id, value->>1 AS new_id
@@ -118,8 +131,8 @@ func copyMessageChildTablesV2Tx(
 			source.user_query, source.embeddings_id, %s, NULL, %s
 		FROM message_queries source
 		JOIN map ON map.source_id = source.message_id
-		WHERE source.user_id = %s`,
-		queryPairs, queryUser, queryWorkspace, queryUser)
+		WHERE %s`,
+		queryPairs, queryUser, queryWorkspace, queryScope)
 	if _, err := tx.ExecContext(ctx, queriesQuery, qb.args...); err != nil {
 		return mapDBError("copy message_queries rows", ctx, err)
 	}
@@ -128,6 +141,7 @@ func copyMessageChildTablesV2Tx(
 	chunkPairs := chunkBuilder.add(string(pairsJSON))
 	chunkUser := chunkBuilder.add(s.userID)
 	chunkWorkspace := chunkBuilder.add(workspaceArg)
+	chunkScope := s.messageChildScopeSQL(chunkBuilder, "source")
 	chunkQuery := fmt.Sprintf(`
 		WITH map AS (
 			SELECT value->>0 AS source_id, value->>1 AS new_id
@@ -138,8 +152,8 @@ func copyMessageChildTablesV2Tx(
 			source.similarity, %s, %s
 		FROM message_query_chunks source
 		JOIN map ON map.source_id = source.id
-		WHERE source.user_id = %s`,
-		chunkPairs, chunkUser, chunkWorkspace, chunkUser)
+		WHERE %s`,
+		chunkPairs, chunkUser, chunkWorkspace, chunkScope)
 	if _, err := tx.ExecContext(ctx, chunkQuery, chunkBuilder.args...); err != nil {
 		return mapDBError("copy message_query_chunks rows", ctx, err)
 	}
@@ -148,6 +162,7 @@ func copyMessageChildTablesV2Tx(
 	mcPairs := mcb.add(string(pairsJSON))
 	mcUser := mcb.add(s.userID)
 	mcWorkspace := mcb.add(workspaceArg)
+	mcScope := s.messageChildScopeSQL(mcb, "source")
 	mcQuery := fmt.Sprintf(`
 		WITH map AS (
 			SELECT value->>0 AS source_id, value->>1 AS new_id
@@ -157,8 +172,8 @@ func copyMessageChildTablesV2Tx(
 		SELECT map.new_id, source.chunk_id, %s, %s
 		FROM message_chunks source
 		JOIN map ON map.source_id = source.message_id
-		WHERE source.user_id = %s`,
-		mcPairs, mcUser, mcWorkspace, mcUser)
+		WHERE %s`,
+		mcPairs, mcUser, mcWorkspace, mcScope)
 	if _, err := tx.ExecContext(ctx, mcQuery, mcb.args...); err != nil {
 		return mapDBError("copy message_chunks rows", ctx, err)
 	}

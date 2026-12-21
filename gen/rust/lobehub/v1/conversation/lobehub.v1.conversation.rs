@@ -2997,10 +2997,25 @@ pub struct DeleteTopicCommentRequest {
     #[prost(string, tag="1")]
     pub id: ::prost::alloc::string::String,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct DeleteTopicCommentResponse {
     #[prost(enumeration="TopicCommentDeleteMode", tag="1")]
     pub mode: i32,
+    /// Present when mode is TOPIC_COMMENT_DELETE_MODE_MODERATED.
+    #[prost(message, optional, tag="2")]
+    pub comment: ::core::option::Option<TopicComment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ModerateRemoveTopicCommentRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ModerateRemoveTopicCommentResponse {
+    #[prost(message, optional, tag="1")]
+    pub comment: ::core::option::Option<TopicComment>,
+    #[prost(message, optional, tag="2")]
+    pub moderation_expires_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RestoreTopicCommentRequest {
@@ -3075,6 +3090,36 @@ pub struct AssociateTopicDocumentResponse {
     #[prost(message, optional, tag="1")]
     pub association: ::core::option::Option<TopicDocumentAssociation>,
 }
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTopicDocumentRequest {
+    #[prost(string, tag="1")]
+    pub topic_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional baseline file type; absent maps to "markdown".
+    #[prost(string, optional, tag="5")]
+    pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="6")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    /// Optional provenance fields; absent map to "notebook" and "api".
+    #[prost(string, optional, tag="7")]
+    pub source: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="8")]
+    pub source_type: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateTopicDocumentResponse {
+    #[prost(message, optional, tag="1")]
+    pub document: ::core::option::Option<TopicDocument>,
+    #[prost(bool, tag="2")]
+    pub is_duplicate: bool,
+    #[prost(message, optional, tag="3")]
+    pub association: ::core::option::Option<TopicDocumentAssociation>,
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DisassociateTopicDocumentRequest {
     #[prost(string, tag="1")]
@@ -3107,6 +3152,11 @@ pub struct ListTopicDocumentsRequest {
     /// each other.
     #[prost(string, optional, tag="2")]
     pub r#type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub cursor: ::core::option::Option<::prost::alloc::string::String>,
+    /// Present must be 1..200; absent defaults to 50.
+    #[prost(int32, optional, tag="4")]
+    pub limit: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListTopicDocumentsResponse {
@@ -3114,11 +3164,16 @@ pub struct ListTopicDocumentsResponse {
     pub items: ::prost::alloc::vec::Vec<TopicDocument>,
     #[prost(int64, tag="2")]
     pub total: i64,
+    #[prost(string, optional, tag="3")]
+    pub next_cursor: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListDocumentTopicsRequest {
     #[prost(string, tag="1")]
     pub document_id: ::prost::alloc::string::String,
+    /// Optional topic id used to bind an Agent Share document access scope.
+    #[prost(string, optional, tag="2")]
+    pub topic_id: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListDocumentTopicsResponse {
@@ -3593,13 +3648,15 @@ impl TopicShareVisibility {
 }
 /// TopicCommentDeleteMode reports which deletion path DeleteTopicComment used:
 /// 'hard' removes the row, 'soft' keeps a tombstone while structural replies
-/// remain.
+/// remain, 'moderated' starts the recoverable moderation window for another
+/// author's comment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum TopicCommentDeleteMode {
     Unspecified = 0,
     Hard = 1,
     Soft = 2,
+    Moderated = 3,
 }
 impl TopicCommentDeleteMode {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -3611,6 +3668,7 @@ impl TopicCommentDeleteMode {
             Self::Unspecified => "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED",
             Self::Hard => "TOPIC_COMMENT_DELETE_MODE_HARD",
             Self::Soft => "TOPIC_COMMENT_DELETE_MODE_SOFT",
+            Self::Moderated => "TOPIC_COMMENT_DELETE_MODE_MODERATED",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -3619,6 +3677,7 @@ impl TopicCommentDeleteMode {
             "TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED" => Some(Self::Unspecified),
             "TOPIC_COMMENT_DELETE_MODE_HARD" => Some(Self::Hard),
             "TOPIC_COMMENT_DELETE_MODE_SOFT" => Some(Self::Soft),
+            "TOPIC_COMMENT_DELETE_MODE_MODERATED" => Some(Self::Moderated),
             _ => None,
         }
     }

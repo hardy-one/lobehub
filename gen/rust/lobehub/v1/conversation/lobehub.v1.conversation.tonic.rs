@@ -3625,6 +3625,35 @@ pub mod conversation_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn moderate_remove_topic_comment(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ModerateRemoveTopicCommentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ModerateRemoveTopicCommentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ConversationService/ModerateRemoveTopicComment",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ConversationService",
+                        "ModerateRemoveTopicComment",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn restore_topic_comment(
             &mut self,
             request: impl tonic::IntoRequest<super::RestoreTopicCommentRequest>,
@@ -3708,6 +3737,35 @@ pub mod conversation_service_client {
                     GrpcMethod::new(
                         "lobehub.v1.conversation.ConversationService",
                         "AssociateTopicDocument",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_topic_document(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateTopicDocumentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateTopicDocumentResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ConversationService/CreateTopicDocument",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ConversationService",
+                        "CreateTopicDocument",
                     ),
                 );
             self.inner.unary(req, path, codec).await
@@ -4691,6 +4749,13 @@ pub mod conversation_service_server {
             tonic::Response<super::DeleteTopicCommentResponse>,
             tonic::Status,
         >;
+        async fn moderate_remove_topic_comment(
+            &self,
+            request: tonic::Request<super::ModerateRemoveTopicCommentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ModerateRemoveTopicCommentResponse>,
+            tonic::Status,
+        >;
         async fn restore_topic_comment(
             &self,
             request: tonic::Request<super::RestoreTopicCommentRequest>,
@@ -4710,6 +4775,13 @@ pub mod conversation_service_server {
             request: tonic::Request<super::AssociateTopicDocumentRequest>,
         ) -> std::result::Result<
             tonic::Response<super::AssociateTopicDocumentResponse>,
+            tonic::Status,
+        >;
+        async fn create_topic_document(
+            &self,
+            request: tonic::Request<super::CreateTopicDocumentRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateTopicDocumentResponse>,
             tonic::Status,
         >;
         async fn disassociate_topic_document(
@@ -10740,6 +10812,60 @@ pub mod conversation_service_server {
                     };
                     Box::pin(fut)
                 }
+                "/lobehub.v1.conversation.ConversationService/ModerateRemoveTopicComment" => {
+                    #[allow(non_camel_case_types)]
+                    struct ModerateRemoveTopicCommentSvc<T: ConversationService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ConversationService,
+                    > tonic::server::UnaryService<
+                        super::ModerateRemoveTopicCommentRequest,
+                    > for ModerateRemoveTopicCommentSvc<T> {
+                        type Response = super::ModerateRemoveTopicCommentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ModerateRemoveTopicCommentRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConversationService>::moderate_remove_topic_comment(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ModerateRemoveTopicCommentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
                 "/lobehub.v1.conversation.ConversationService/RestoreTopicComment" => {
                     #[allow(non_camel_case_types)]
                     struct RestoreTopicCommentSvc<T: ConversationService>(pub Arc<T>);
@@ -10872,6 +10998,55 @@ pub mod conversation_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = AssociateTopicDocumentSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ConversationService/CreateTopicDocument" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateTopicDocumentSvc<T: ConversationService>(pub Arc<T>);
+                    impl<
+                        T: ConversationService,
+                    > tonic::server::UnaryService<super::CreateTopicDocumentRequest>
+                    for CreateTopicDocumentSvc<T> {
+                        type Response = super::CreateTopicDocumentResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CreateTopicDocumentRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ConversationService>::create_topic_document(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateTopicDocumentSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

@@ -401,6 +401,9 @@ const (
 	// ConversationServiceDeleteTopicCommentProcedure is the fully-qualified name of the
 	// ConversationService's DeleteTopicComment RPC.
 	ConversationServiceDeleteTopicCommentProcedure = "/lobehub.v1.conversation.ConversationService/DeleteTopicComment"
+	// ConversationServiceModerateRemoveTopicCommentProcedure is the fully-qualified name of the
+	// ConversationService's ModerateRemoveTopicComment RPC.
+	ConversationServiceModerateRemoveTopicCommentProcedure = "/lobehub.v1.conversation.ConversationService/ModerateRemoveTopicComment"
 	// ConversationServiceRestoreTopicCommentProcedure is the fully-qualified name of the
 	// ConversationService's RestoreTopicComment RPC.
 	ConversationServiceRestoreTopicCommentProcedure = "/lobehub.v1.conversation.ConversationService/RestoreTopicComment"
@@ -410,6 +413,9 @@ const (
 	// ConversationServiceAssociateTopicDocumentProcedure is the fully-qualified name of the
 	// ConversationService's AssociateTopicDocument RPC.
 	ConversationServiceAssociateTopicDocumentProcedure = "/lobehub.v1.conversation.ConversationService/AssociateTopicDocument"
+	// ConversationServiceCreateTopicDocumentProcedure is the fully-qualified name of the
+	// ConversationService's CreateTopicDocument RPC.
+	ConversationServiceCreateTopicDocumentProcedure = "/lobehub.v1.conversation.ConversationService/CreateTopicDocument"
 	// ConversationServiceDisassociateTopicDocumentProcedure is the fully-qualified name of the
 	// ConversationService's DisassociateTopicDocument RPC.
 	ConversationServiceDisassociateTopicDocumentProcedure = "/lobehub.v1.conversation.ConversationService/DisassociateTopicDocument"
@@ -840,10 +846,17 @@ type ConversationServiceClient interface {
 	UpdateTopicComment(context.Context, *connect.Request[conversation.UpdateTopicCommentRequest]) (*connect.Response[conversation.UpdateTopicCommentResponse], error)
 	// Deletes one active comment owned by the caller: comments with structural
 	// replies are tombstoned and reply-less ones are hard-deleted, collecting an
-	// orphaned root tombstone (baseline topicComment.delete).
+	// orphaned root tombstone (baseline topicComment.delete). A caller holding
+	// topic_comment:delete:all moderates another author's comment instead and
+	// receives MODERATED plus the moderated row.
 	DeleteTopicComment(context.Context, *connect.Request[conversation.DeleteTopicCommentRequest]) (*connect.Response[conversation.DeleteTopicCommentResponse], error)
+	// Recoverably removes another author's active comment for the 30-day
+	// moderation window (baseline TopicCommentModel.moderateRemove). Requires
+	// the workspace RBAC capability topic_comment:delete:all.
+	ModerateRemoveTopicComment(context.Context, *connect.Request[conversation.ModerateRemoveTopicCommentRequest]) (*connect.Response[conversation.ModerateRemoveTopicCommentResponse], error)
 	// Restores one owner-moderated comment within its recovery window (baseline
-	// topicComment.restore). Only the recorded moderator may restore it.
+	// topicComment.restore). The recorded moderator or a caller holding
+	// topic_comment:restore:all may restore it.
 	RestoreTopicComment(context.Context, *connect.Request[conversation.RestoreTopicCommentRequest]) (*connect.Response[conversation.RestoreTopicCommentResponse], error)
 	// Returns live comment totals and per-message live thread counts for a
 	// visible live topic (baseline topicComment.summary).
@@ -852,6 +865,10 @@ type ConversationServiceClient interface {
 	// on (document_id, topic_id) (baseline notebook.associateDocument /
 	// TopicDocumentModel.associate).
 	AssociateTopicDocument(context.Context, *connect.Request[conversation.AssociateTopicDocumentRequest]) (*connect.Response[conversation.AssociateTopicDocumentResponse], error)
+	// Creates one topic document, reusing an existing verbatim twin (same title,
+	// same body and equivalent kind) instead of inserting a duplicate (baseline
+	// notebook.createDocument / TopicDocumentModel.findVerbatimTwin).
+	CreateTopicDocument(context.Context, *connect.Request[conversation.CreateTopicDocumentRequest]) (*connect.Response[conversation.CreateTopicDocumentResponse], error)
 	// Removes one document-topic association in caller scope (baseline
 	// TopicDocumentModel.disassociate).
 	DisassociateTopicDocument(context.Context, *connect.Request[conversation.DisassociateTopicDocumentRequest]) (*connect.Response[conversation.DisassociateTopicDocumentResponse], error)
@@ -859,8 +876,9 @@ type ConversationServiceClient interface {
 	// findByDocumentId/isAssociated query surface).
 	GetTopicDocument(context.Context, *connect.Request[conversation.GetTopicDocumentRequest]) (*connect.Response[conversation.GetTopicDocumentResponse], error)
 	// Lists documents associated with a visible live topic, optionally filtered
-	// by baseline file-type equivalence (baseline notebook.listDocuments /
-	// TopicDocumentModel.findByTopicId).
+	// by baseline file-type equivalence and paginated by a stable
+	// (associated_at DESC, document_id ASC) keyset cursor (baseline
+	// notebook.listDocuments / TopicDocumentModel.findByTopicId).
 	ListTopicDocuments(context.Context, *connect.Request[conversation.ListTopicDocumentsRequest]) (*connect.Response[conversation.ListTopicDocumentsResponse], error)
 	// Lists visible topic ids associated with a visible document (baseline
 	// TopicDocumentModel.findByDocumentId).
@@ -1611,6 +1629,12 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(conversationServiceMethods.ByName("DeleteTopicComment")),
 			connect.WithClientOptions(opts...),
 		),
+		moderateRemoveTopicComment: connect.NewClient[conversation.ModerateRemoveTopicCommentRequest, conversation.ModerateRemoveTopicCommentResponse](
+			httpClient,
+			baseURL+ConversationServiceModerateRemoveTopicCommentProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("ModerateRemoveTopicComment")),
+			connect.WithClientOptions(opts...),
+		),
 		restoreTopicComment: connect.NewClient[conversation.RestoreTopicCommentRequest, conversation.RestoreTopicCommentResponse](
 			httpClient,
 			baseURL+ConversationServiceRestoreTopicCommentProcedure,
@@ -1627,6 +1651,12 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+ConversationServiceAssociateTopicDocumentProcedure,
 			connect.WithSchema(conversationServiceMethods.ByName("AssociateTopicDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		createTopicDocument: connect.NewClient[conversation.CreateTopicDocumentRequest, conversation.CreateTopicDocumentResponse](
+			httpClient,
+			baseURL+ConversationServiceCreateTopicDocumentProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("CreateTopicDocument")),
 			connect.WithClientOptions(opts...),
 		),
 		disassociateTopicDocument: connect.NewClient[conversation.DisassociateTopicDocumentRequest, conversation.DisassociateTopicDocumentResponse](
@@ -1780,9 +1810,11 @@ type conversationServiceClient struct {
 	createTopicComment           *connect.Client[conversation.CreateTopicCommentRequest, conversation.CreateTopicCommentResponse]
 	updateTopicComment           *connect.Client[conversation.UpdateTopicCommentRequest, conversation.UpdateTopicCommentResponse]
 	deleteTopicComment           *connect.Client[conversation.DeleteTopicCommentRequest, conversation.DeleteTopicCommentResponse]
+	moderateRemoveTopicComment   *connect.Client[conversation.ModerateRemoveTopicCommentRequest, conversation.ModerateRemoveTopicCommentResponse]
 	restoreTopicComment          *connect.Client[conversation.RestoreTopicCommentRequest, conversation.RestoreTopicCommentResponse]
 	getTopicCommentSummary       *connect.Client[conversation.GetTopicCommentSummaryRequest, conversation.GetTopicCommentSummaryResponse]
 	associateTopicDocument       *connect.Client[conversation.AssociateTopicDocumentRequest, conversation.AssociateTopicDocumentResponse]
+	createTopicDocument          *connect.Client[conversation.CreateTopicDocumentRequest, conversation.CreateTopicDocumentResponse]
 	disassociateTopicDocument    *connect.Client[conversation.DisassociateTopicDocumentRequest, conversation.DisassociateTopicDocumentResponse]
 	getTopicDocument             *connect.Client[conversation.GetTopicDocumentRequest, conversation.GetTopicDocumentResponse]
 	listTopicDocuments           *connect.Client[conversation.ListTopicDocumentsRequest, conversation.ListTopicDocumentsResponse]
@@ -2415,6 +2447,12 @@ func (c *conversationServiceClient) DeleteTopicComment(ctx context.Context, req 
 	return c.deleteTopicComment.CallUnary(ctx, req)
 }
 
+// ModerateRemoveTopicComment calls
+// lobehub.v1.conversation.ConversationService.ModerateRemoveTopicComment.
+func (c *conversationServiceClient) ModerateRemoveTopicComment(ctx context.Context, req *connect.Request[conversation.ModerateRemoveTopicCommentRequest]) (*connect.Response[conversation.ModerateRemoveTopicCommentResponse], error) {
+	return c.moderateRemoveTopicComment.CallUnary(ctx, req)
+}
+
 // RestoreTopicComment calls lobehub.v1.conversation.ConversationService.RestoreTopicComment.
 func (c *conversationServiceClient) RestoreTopicComment(ctx context.Context, req *connect.Request[conversation.RestoreTopicCommentRequest]) (*connect.Response[conversation.RestoreTopicCommentResponse], error) {
 	return c.restoreTopicComment.CallUnary(ctx, req)
@@ -2428,6 +2466,11 @@ func (c *conversationServiceClient) GetTopicCommentSummary(ctx context.Context, 
 // AssociateTopicDocument calls lobehub.v1.conversation.ConversationService.AssociateTopicDocument.
 func (c *conversationServiceClient) AssociateTopicDocument(ctx context.Context, req *connect.Request[conversation.AssociateTopicDocumentRequest]) (*connect.Response[conversation.AssociateTopicDocumentResponse], error) {
 	return c.associateTopicDocument.CallUnary(ctx, req)
+}
+
+// CreateTopicDocument calls lobehub.v1.conversation.ConversationService.CreateTopicDocument.
+func (c *conversationServiceClient) CreateTopicDocument(ctx context.Context, req *connect.Request[conversation.CreateTopicDocumentRequest]) (*connect.Response[conversation.CreateTopicDocumentResponse], error) {
+	return c.createTopicDocument.CallUnary(ctx, req)
 }
 
 // DisassociateTopicDocument calls
@@ -2850,10 +2893,17 @@ type ConversationServiceHandler interface {
 	UpdateTopicComment(context.Context, *connect.Request[conversation.UpdateTopicCommentRequest]) (*connect.Response[conversation.UpdateTopicCommentResponse], error)
 	// Deletes one active comment owned by the caller: comments with structural
 	// replies are tombstoned and reply-less ones are hard-deleted, collecting an
-	// orphaned root tombstone (baseline topicComment.delete).
+	// orphaned root tombstone (baseline topicComment.delete). A caller holding
+	// topic_comment:delete:all moderates another author's comment instead and
+	// receives MODERATED plus the moderated row.
 	DeleteTopicComment(context.Context, *connect.Request[conversation.DeleteTopicCommentRequest]) (*connect.Response[conversation.DeleteTopicCommentResponse], error)
+	// Recoverably removes another author's active comment for the 30-day
+	// moderation window (baseline TopicCommentModel.moderateRemove). Requires
+	// the workspace RBAC capability topic_comment:delete:all.
+	ModerateRemoveTopicComment(context.Context, *connect.Request[conversation.ModerateRemoveTopicCommentRequest]) (*connect.Response[conversation.ModerateRemoveTopicCommentResponse], error)
 	// Restores one owner-moderated comment within its recovery window (baseline
-	// topicComment.restore). Only the recorded moderator may restore it.
+	// topicComment.restore). The recorded moderator or a caller holding
+	// topic_comment:restore:all may restore it.
 	RestoreTopicComment(context.Context, *connect.Request[conversation.RestoreTopicCommentRequest]) (*connect.Response[conversation.RestoreTopicCommentResponse], error)
 	// Returns live comment totals and per-message live thread counts for a
 	// visible live topic (baseline topicComment.summary).
@@ -2862,6 +2912,10 @@ type ConversationServiceHandler interface {
 	// on (document_id, topic_id) (baseline notebook.associateDocument /
 	// TopicDocumentModel.associate).
 	AssociateTopicDocument(context.Context, *connect.Request[conversation.AssociateTopicDocumentRequest]) (*connect.Response[conversation.AssociateTopicDocumentResponse], error)
+	// Creates one topic document, reusing an existing verbatim twin (same title,
+	// same body and equivalent kind) instead of inserting a duplicate (baseline
+	// notebook.createDocument / TopicDocumentModel.findVerbatimTwin).
+	CreateTopicDocument(context.Context, *connect.Request[conversation.CreateTopicDocumentRequest]) (*connect.Response[conversation.CreateTopicDocumentResponse], error)
 	// Removes one document-topic association in caller scope (baseline
 	// TopicDocumentModel.disassociate).
 	DisassociateTopicDocument(context.Context, *connect.Request[conversation.DisassociateTopicDocumentRequest]) (*connect.Response[conversation.DisassociateTopicDocumentResponse], error)
@@ -2869,8 +2923,9 @@ type ConversationServiceHandler interface {
 	// findByDocumentId/isAssociated query surface).
 	GetTopicDocument(context.Context, *connect.Request[conversation.GetTopicDocumentRequest]) (*connect.Response[conversation.GetTopicDocumentResponse], error)
 	// Lists documents associated with a visible live topic, optionally filtered
-	// by baseline file-type equivalence (baseline notebook.listDocuments /
-	// TopicDocumentModel.findByTopicId).
+	// by baseline file-type equivalence and paginated by a stable
+	// (associated_at DESC, document_id ASC) keyset cursor (baseline
+	// notebook.listDocuments / TopicDocumentModel.findByTopicId).
 	ListTopicDocuments(context.Context, *connect.Request[conversation.ListTopicDocumentsRequest]) (*connect.Response[conversation.ListTopicDocumentsResponse], error)
 	// Lists visible topic ids associated with a visible document (baseline
 	// TopicDocumentModel.findByDocumentId).
@@ -3616,6 +3671,12 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		connect.WithSchema(conversationServiceMethods.ByName("DeleteTopicComment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conversationServiceModerateRemoveTopicCommentHandler := connect.NewUnaryHandler(
+		ConversationServiceModerateRemoveTopicCommentProcedure,
+		svc.ModerateRemoveTopicComment,
+		connect.WithSchema(conversationServiceMethods.ByName("ModerateRemoveTopicComment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	conversationServiceRestoreTopicCommentHandler := connect.NewUnaryHandler(
 		ConversationServiceRestoreTopicCommentProcedure,
 		svc.RestoreTopicComment,
@@ -3632,6 +3693,12 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		ConversationServiceAssociateTopicDocumentProcedure,
 		svc.AssociateTopicDocument,
 		connect.WithSchema(conversationServiceMethods.ByName("AssociateTopicDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceCreateTopicDocumentHandler := connect.NewUnaryHandler(
+		ConversationServiceCreateTopicDocumentProcedure,
+		svc.CreateTopicDocument,
+		connect.WithSchema(conversationServiceMethods.ByName("CreateTopicDocument")),
 		connect.WithHandlerOptions(opts...),
 	)
 	conversationServiceDisassociateTopicDocumentHandler := connect.NewUnaryHandler(
@@ -3904,12 +3971,16 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceUpdateTopicCommentHandler.ServeHTTP(w, r)
 		case ConversationServiceDeleteTopicCommentProcedure:
 			conversationServiceDeleteTopicCommentHandler.ServeHTTP(w, r)
+		case ConversationServiceModerateRemoveTopicCommentProcedure:
+			conversationServiceModerateRemoveTopicCommentHandler.ServeHTTP(w, r)
 		case ConversationServiceRestoreTopicCommentProcedure:
 			conversationServiceRestoreTopicCommentHandler.ServeHTTP(w, r)
 		case ConversationServiceGetTopicCommentSummaryProcedure:
 			conversationServiceGetTopicCommentSummaryHandler.ServeHTTP(w, r)
 		case ConversationServiceAssociateTopicDocumentProcedure:
 			conversationServiceAssociateTopicDocumentHandler.ServeHTTP(w, r)
+		case ConversationServiceCreateTopicDocumentProcedure:
+			conversationServiceCreateTopicDocumentHandler.ServeHTTP(w, r)
 		case ConversationServiceDisassociateTopicDocumentProcedure:
 			conversationServiceDisassociateTopicDocumentHandler.ServeHTTP(w, r)
 		case ConversationServiceGetTopicDocumentProcedure:
@@ -4415,6 +4486,10 @@ func (UnimplementedConversationServiceHandler) DeleteTopicComment(context.Contex
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.DeleteTopicComment is not implemented"))
 }
 
+func (UnimplementedConversationServiceHandler) ModerateRemoveTopicComment(context.Context, *connect.Request[conversation.ModerateRemoveTopicCommentRequest]) (*connect.Response[conversation.ModerateRemoveTopicCommentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.ModerateRemoveTopicComment is not implemented"))
+}
+
 func (UnimplementedConversationServiceHandler) RestoreTopicComment(context.Context, *connect.Request[conversation.RestoreTopicCommentRequest]) (*connect.Response[conversation.RestoreTopicCommentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.RestoreTopicComment is not implemented"))
 }
@@ -4425,6 +4500,10 @@ func (UnimplementedConversationServiceHandler) GetTopicCommentSummary(context.Co
 
 func (UnimplementedConversationServiceHandler) AssociateTopicDocument(context.Context, *connect.Request[conversation.AssociateTopicDocumentRequest]) (*connect.Response[conversation.AssociateTopicDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.AssociateTopicDocument is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) CreateTopicDocument(context.Context, *connect.Request[conversation.CreateTopicDocumentRequest]) (*connect.Response[conversation.CreateTopicDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.CreateTopicDocument is not implemented"))
 }
 
 func (UnimplementedConversationServiceHandler) DisassociateTopicDocument(context.Context, *connect.Request[conversation.DisassociateTopicDocumentRequest]) (*connect.Response[conversation.DisassociateTopicDocumentResponse], error) {

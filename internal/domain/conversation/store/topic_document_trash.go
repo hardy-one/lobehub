@@ -223,9 +223,7 @@ func (s *TopicDocumentStore) restoreAssociationTx(
 	}
 	if !visibleDocument {
 		checkBuilder := &queryBuilder{}
-		scope := checkBuilder.workspaceScopeQualified(
-			"documents", s.userID, s.workspaceID, true, true, true,
-		) + " AND NOT COALESCE(documents.metadata ? 'agentShare', false)"
+		scope := s.documentScopeSQL(checkBuilder, true)
 		var found int
 		checkErr := tx.QueryRowContext(ctx, fmt.Sprintf(`
 			SELECT 1 FROM documents

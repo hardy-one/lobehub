@@ -19,6 +19,9 @@ var (
 	// ErrTopicContentForbidden marks topic content that references a restricted
 	// knowledge base document or file.
 	ErrTopicContentForbidden = errors.New("conversation/app: topic content is restricted")
+	// ErrTopicCommentForbidden marks a topic-comment moderation operation the
+	// caller's workspace RBAC does not grant.
+	ErrTopicCommentForbidden = errors.New("conversation/app: topic comment moderation is forbidden")
 )
 
 // TopicContentForbiddenError carries the caller-safe baseline refusal message

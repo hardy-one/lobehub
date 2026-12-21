@@ -2,7 +2,8 @@
 
 当前交付：L3-32 `ConversationService` Topic ConnectRPC API（粗粒度）、L3 conversation
 Message（`MessageStore` + `MessageService` + ConnectRPC API，粗粒度）、L3 conversation
-域 B Thread + TopicShare、L3 conversation 域 D TopicComment + TopicDocument，以及
+域 B Thread + TopicShare、L3 conversation 域 D TopicComment + TopicDocument（含 LOBE-829
+审核删除/去重创建/agentShare 作用域/分页收尾），以及
 L3 conversation 域 E `TrashService` 回收站注册/恢复/彻底删除编排（`TrashStore` +
 `TrashService` + 独立 `TrashService` ConnectRPC API，粗粒度）。
 本轮基于主线 `321af90f25b`（已含前序 Topic/Message/Thread/TopicShare 与多域集成）。
@@ -28,9 +29,10 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   TopicDocument 的软删、恢复、硬删/purge 路径与注册表事务化联动，以及真实 PG 集成测试。
 - `api/`：`ConversationService` 现含 21 个 Topic RPC（`TopicHandler`，行为不变）、
   58 个 Message RPC（`MessageHandler`，LOBE-823 新增 39 个）、6 个 Thread RPC（`ThreadHandler`）、6 个
-  TopicShare RPC（`TopicShareHandler`）、8 个 TopicComment RPC（`TopicCommentHandler`）
-  与 5 个 TopicDocument RPC（`TopicDocumentHandler`），由 `ConversationHandler` 组合挂载
-  （共 65 RPC，行为不变）；新增独立 `TrashService` 6 个 RPC（`TrashHandler`：
+  TopicShare RPC（`TopicShareHandler`）、9 个 TopicComment RPC（`TopicCommentHandler`，
+  LOBE-829 新增 `ModerateRemoveTopicComment`）与 6 个 TopicDocument RPC
+  （`TopicDocumentHandler`，LOBE-829 新增 `CreateTopicDocument`），由
+  `ConversationHandler` 组合挂载；新增独立 `TrashService` 6 个 RPC（`TrashHandler`：
   `ListTrashItems`/`CountTrashByType`/`RestoreTrashItems`/`PurgeTrashItems`/`EmptyTrash`/
   `TrashResources`）；从 `kernel.ActorContext` 取 actor 并构造 per-request scoped store，
   含 proto 映射、Connect 错误码翻译与真实 PG 测试。
@@ -117,12 +119,22 @@ schema/基线 file:line、作用域/错误语义、测试矩阵与缺口见
   DeleteTopicComment/RestoreTopicComment/GetTopicCommentSummary）与 5 个 TopicDocument
   RPC（AssociateTopicDocument/DisassociateTopicDocument/GetTopicDocument/
   ListTopicDocuments/ListDocumentTopics），Go/Rust/TS 生成物随提交；既有 RPC 行为不变。
+- LOBE-829 在此基础上追加 `ModerateRemoveTopicComment` 与 `CreateTopicDocument`（当前
+  9 / 6 个 RPC）：`DeleteTopicComment` 增加 owner/RBAC `topic_comment:delete:all` 审核
+  分支（返回 `MODERATED`），`RestoreTopicComment` 支持 `topic_comment:restore:all` 并
+  保留记录 moderator 本人恢复；文档创建使用 `findVerbatimTwin` 去重（同 topic/标题/
+  正文/等价 kind），支持 `DocumentAccessScope`（ordinary 与 agentShare
+  shareId/visitorUserId/topicId）与 `ListTopicDocuments` keyset 分页（默认 50、上限 200）。
 - 范围、基线映射、差异与未实现清单见 `store/README.md` §8 与 `api/README.md` §9；真实
   PG 覆盖位于 `store/topic_comment_*_test.go`、`store/topic_document_store_test.go`、
-  `api/topic_comment_*_test.go`、`api/topic_document_handler_pg_test.go`。
-- 未在范围：TrashService 回收站编排、TopicAnalysis/TopicGoal/Workflow、实时编辑锁、
-  mention 通知投递、文档去重创建/agentShare 访问作用域、RBAC owner 审核删除入口、edge
-  路由/中间件、cmd 装配。
+  `api/topic_comment_*_test.go`、`api/topic_document_handler_pg_test.go`；LOBE-829 新增
+  `store/topic_comment_moderation_override_test.go`、
+  `store/topic_document_create_scope_test.go`、
+  `api/topic_comment_moderation_pg_test.go`、
+  `api/topic_document_create_scope_pg_test.go`。
+- 未在范围：TopicComment `WatchEvents` 流式事件、mention 通知投递、TopicAnalysis/
+  TopicGoal/Workflow、实时编辑锁、文档更新/删除本体（由 knowledge/Notebook 服务承担）、
+  edge 路由/中间件、cmd 装配。
 
 ## TrashService 交付（L3 conversation 域 E）
 
@@ -405,12 +417,55 @@ make gen-check
   GetTopicContext workspace 权限与 restricted KB 拒绝、BatchMoveTopics moved_goal_ids）；
   沿用 `lobe_native_conversation_{store,api}_*` 临时库，结束 DROP 查残留，不触碰
   `lobechat_test_hl`，`-p 1`。
-- 未实现/延后：hetero session importer、真实设备 worktree gateway 执行、
+- 未实现/延后（LOBE-829 已补齐其中 `UpdateTopicModel` legacy reasoning 迁移与
+  Clone/Fork/Branch message 子表复制/md5 口径；其余仍延后）：hetero session importer、真实设备 worktree gateway 执行、
   AgentStateManager Redis 兜底、LLM 摘要/AgentRuntime、FTS candidate prefilter
-  （非 pg_search provider 外部仓储）、`UpdateTopicModel` legacy reasoning key 迁移、
-  `Clone/Fork/Branch` 其余 message 子表复制、branch id 哈希口径差异。详见
+  （非 pg_search provider 外部仓储）。详见
   [`LOBE-813-delivery-report.md`](./LOBE-813-delivery-report.md)、
   [`store/README.md`](./store/README.md) §15 与 [`api/README.md`](./api/README.md) §16。
+
+## Topic 子表/legacy 迁移与 TopicComment/TopicDocument 收尾（LOBE-829）
+
+- 基线 `8b89827fbdcf760490088e4784c95f523623efca`（`refactor/native-backend`）。
+- **Topic/Message 子表复制**：`DuplicateTopic`（Clone/Fork）与 `BranchAtMessage` 统一经
+  `copyMessageChildTablesV2Tx` 复制 `messages_files`、`message_translates`、`message_tts`、
+  `message_queries`（query id = `md5(new_message_id || source_query_id)` UUID，
+  `query_chunks.query_id` 同步重映射）、`message_query_chunks`、`message_chunks`；源行按
+  基线 `buildWorkspaceWhere` 语义过滤（personal：`user_id=caller AND workspace_id IS NULL`；
+  workspace：`workspace_id=ws`，包含其他成员创建的子行），目标行写 caller user 与当前
+  workspace，`client_id` 清空。消息子表事务内复制，源行不变。
+  `BranchAtMessage` 的 group id（`mg_`+20 位 md5）与 tool id（`toolu_`+24 位 md5）继续
+  对齐基线；既有分支数据/测试使用 md5 规则，已移除未使用的 sha256 辅助函数。
+- **UpdateTopicModel legacy reasoning**：`TopicStore.UpdateModelPin` 在写入前复用
+  `model/core.TranslateLegacyReasoningConfig`（经 `internal/domain/model/reasoning.go`
+  顶层跨域入口），按模型卡 legacy effort key 优先、未知模型单 key 迁移、冲突丢弃并保留
+  generic `reasoningEffort` 的基线规则迁移 `metadata.reasoningConfig`；重复调用幂等，
+  未传 reasoningConfig 时仍丢弃旧 pin。
+- **TopicComment 审核收尾**：新增 `ModerateRemoveTopicComment` RPC；`DeleteTopicComment`
+  在 `topic_comment:delete:all` 下对非作者评论执行可恢复审核删除（`MODE_MODERATED` +
+  comment，作者删除仍为 `HARD`/`SOFT`）；`RestoreTopicComment` 允许
+  `topic_comment:restore:all` 或记录 moderator 本人恢复。RBAC 由
+  `conversation/wiring.TopicCommentPermissionGuard` 基于 active membership、内置角色矩阵
+  与全局 DB grants 解析，无权限审核返回 PermissionDenied，个人 scope 仍 InvalidArgument。
+- **TopicDocument 收尾**：新增 `CreateTopicDocument`（`findVerbatimTwin` 去重，等价
+  plain 文档 kind 命中已有行、labelled/structured kind 严格区分，UTF-16 char/line 统计），
+  `ListTopicDocuments` 支持 `(associated_at DESC, document_id ASC)` keyset 分页
+  （default 50/max 200，返回 `next_cursor` 与总数），`ListDocumentTopics` 增加可选
+  `topic_id`。`TopicDocumentStoreOptions.AccessScope` 支持 ordinary 与 agentShare
+  （metadata.agentShare shareId/visitorUserId/topicId 精确匹配；AgentShare actor 由
+  `ActorContext.SpendOrigin.AgentShare` + topic 绑定，创建时写入服务端 provenance 并剥离
+  调用方伪造值）。
+- 真实 PG + API 测试：`store/topic_subtable_copy_store_test.go`、
+  `store/topic_legacy_reasoning_store_test.go`、
+  `store/topic_comment_moderation_override_test.go`、
+  `store/topic_document_create_scope_test.go`、
+  `api/topic_model_legacy_pg_test.go`、`api/topic_comment_moderation_pg_test.go`、
+  `api/topic_document_create_scope_pg_test.go`；沿用 `lobe_native_conversation_*` 临时库并
+  DROP 查残留，不触碰 `lobechat_test_hl`。
+- 未实现/延后：TopicComment `WatchEvents` 流式事件与 mention 通知投递、TopicGoal/
+  TopicAnalysis ConnectRPC、文档更新/删除本体、真实设备 gateway、hetero importer、LLM
+  摘要、edge/cmd 新装配。完整映射与门禁见
+  [`LOBE-829-delivery-report.md`](./LOBE-829-delivery-report.md)。
 
 
 ## Contacts 关系聚合与 workspace external 收尾（L3 conversation 域 I 收尾，LOBE-818）

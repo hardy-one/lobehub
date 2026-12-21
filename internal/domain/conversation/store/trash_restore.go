@@ -414,7 +414,7 @@ func (s *TrashStore) restoreTopicCommentTx(
 		}
 		return false, trashItemNotFoundStoreError(op, "topic comment parent topic is missing")
 	}
-	restored, err := store.restoreModeratedTx(ctx, tx, op, item.ResourceID)
+	restored, err := store.restoreModeratedTx(ctx, tx, op, item.ResourceID, false)
 	if err != nil {
 		return false, err
 	}

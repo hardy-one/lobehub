@@ -52,6 +52,59 @@ func (s *TopicDocumentService) Associate(
 	return repo.Associate(ctx, documentID, topicID)
 }
 
+// Create validates the baseline notebook createDocument input and inserts the
+// document, reusing an existing verbatim twin when present.
+func (s *TopicDocumentService) Create(
+	ctx context.Context,
+	input store.CreateTopicDocumentInput,
+) (*store.CreateTopicDocumentResult, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	input.TopicID = strings.TrimSpace(input.TopicID)
+	if input.TopicID == "" {
+		return nil, fmt.Errorf("%w: topic id is required", store.ErrInvalidInput)
+	}
+	input.FileType = strings.TrimSpace(input.FileType)
+	if input.FileType == "" {
+		input.FileType = "markdown"
+	}
+	input.Source = strings.TrimSpace(input.Source)
+	if input.Source == "" {
+		input.Source = "notebook"
+	}
+	input.SourceType = strings.TrimSpace(input.SourceType)
+	if input.SourceType == "" {
+		input.SourceType = "api"
+	}
+	if input.Description != nil {
+		trimmed := strings.TrimSpace(*input.Description)
+		input.Description = &trimmed
+	}
+	return repo.Create(ctx, input)
+}
+
+// FindVerbatimTwin returns the topic's existing verbatim document twin.
+func (s *TopicDocumentService) FindVerbatimTwin(
+	ctx context.Context,
+	params store.FindTopicDocumentTwinParams,
+) (*store.TopicDocumentRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	params.TopicID = strings.TrimSpace(params.TopicID)
+	params.FileType = strings.TrimSpace(params.FileType)
+	if params.TopicID == "" {
+		return nil, fmt.Errorf("%w: topic id is required", store.ErrInvalidInput)
+	}
+	if params.FileType == "" {
+		return nil, fmt.Errorf("%w: file type is required", store.ErrInvalidInput)
+	}
+	return repo.FindVerbatimTwin(ctx, params)
+}
+
 // Disassociate removes one document-topic association and returns the affected
 // row count.
 func (s *TopicDocumentService) Disassociate(
@@ -110,6 +163,33 @@ func (s *TopicDocumentService) ListByTopic(
 		filterType = &trimmed
 	}
 	return repo.FindByTopicID(ctx, topicID, filterType)
+}
+
+// ListByTopicPage validates the optional file-type filter and pagination
+// bounds, then returns one stable page of topic documents.
+func (s *TopicDocumentService) ListByTopicPage(
+	ctx context.Context,
+	params store.ListTopicDocumentsParams,
+) (*store.TopicDocumentPage, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	params.TopicID = strings.TrimSpace(params.TopicID)
+	if params.TopicID == "" {
+		return nil, fmt.Errorf("%w: topic id is required", store.ErrInvalidInput)
+	}
+	if params.FilterType != nil {
+		trimmed := strings.TrimSpace(*params.FilterType)
+		if trimmed == "" {
+			return nil, fmt.Errorf("%w: type filter must be non-empty", store.ErrInvalidInput)
+		}
+		params.FilterType = &trimmed
+	}
+	if params.Limit < 0 || params.Limit > store.MaxTopicDocumentListLimit {
+		return nil, fmt.Errorf("%w: limit must be between 1 and %d", store.ErrInvalidInput, store.MaxTopicDocumentListLimit)
+	}
+	return repo.ListByTopic(ctx, params)
 }
 
 // ListTopicsForDocument lists visible topic ids associated with a document.

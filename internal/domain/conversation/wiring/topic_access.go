@@ -288,69 +288,7 @@ func (g *TopicAccessGuard) loadResourceMeta(
 func (g *TopicAccessGuard) loadMembershipAndCodes(
 	ctx context.Context,
 ) (identity.WorkspaceMembership, []string, error) {
-	var rawRole, primaryOwner string
-	err := g.db.QueryRowContext(ctx, `
-		SELECT wm.role::text, w.primary_owner_id
-		FROM workspace_members AS wm
-		INNER JOIN workspaces AS w ON w.id = wm.workspace_id
-		WHERE wm.workspace_id = $1 AND wm.user_id = $2 AND wm.deleted_at IS NULL
-		LIMIT 1`, g.workspaceID, g.userID).Scan(&rawRole, &primaryOwner)
-	if errors.Is(err, sql.ErrNoRows) {
-		return identity.WorkspaceMembership{State: identity.MembershipStateNonMember}, nil, nil
-	}
-	if err != nil {
-		return identity.WorkspaceMembership{}, nil, fmt.Errorf(
-			"conversation/wiring: load workspace membership: %w", err,
-		)
-	}
-	membership := identity.WorkspaceMembership{
-		State:          identity.MembershipStateActive,
-		RawRole:        rawRole,
-		IsPrimaryOwner: primaryOwner == g.userID,
-	}
-	rows, err := g.db.QueryContext(ctx, `
-		SELECT code FROM (
-			SELECT DISTINCT p.code::text AS code
-			FROM rbac_user_roles AS ur
-			INNER JOIN rbac_roles AS r ON r.id = ur.role_id
-			INNER JOIN rbac_role_permissions AS rp ON rp.role_id = r.id
-			INNER JOIN rbac_permissions AS p ON p.id = rp.permission_id
-			WHERE ur.user_id = $1::text
-			  AND ur.workspace_id IS NULL
-			  AND r.is_active = true
-			  AND p.is_active = true
-			  AND (ur.expires_at IS NULL OR ur.expires_at > $2::timestamptz)
-		) AS effective_codes
-		ORDER BY code COLLATE "C"`, g.userID, g.now())
-	if err != nil {
-		return identity.WorkspaceMembership{}, nil, fmt.Errorf(
-			"conversation/wiring: load permission codes: %w", err,
-		)
-	}
-	defer func() { _ = rows.Close() }()
-	grants := make([]identity.PermissionGrant, 0)
-	for rows.Next() {
-		var code string
-		if scanErr := rows.Scan(&code); scanErr != nil {
-			return identity.WorkspaceMembership{}, nil, fmt.Errorf(
-				"conversation/wiring: scan permission code: %w", scanErr,
-			)
-		}
-		grants = append(grants, identity.PermissionGrant{
-			Code:             code,
-			RoleActive:       true,
-			PermissionActive: true,
-		})
-	}
-	if err := rows.Err(); err != nil {
-		return identity.WorkspaceMembership{}, nil, fmt.Errorf(
-			"conversation/wiring: iterate permission codes: %w", err,
-		)
-	}
-	codes := identity.ResolveWorkspacePermissionCodes(
-		rawRole, membership.IsPrimaryOwner, grants, g.now(),
-	)
-	return membership, codes, nil
+	return loadWorkspaceMembershipAndCodes(ctx, g.db, g.userID, g.workspaceID, g.now())
 }
 
 func (g *TopicAccessGuard) loadGeneralAccess(

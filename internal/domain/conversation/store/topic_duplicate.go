@@ -177,6 +177,9 @@ func (s *TopicStore) DuplicateTopic(
 			return nil, err
 		}
 	}
+	if err := copyMessageChildTablesV2Tx(ctx, tx, s, messageIDMap); err != nil {
+		return nil, err
+	}
 
 	loadedMessages, err := loadMessagesByIDsTx(ctx, tx, orderedMessageIDs(originalMessages, messageIDMap))
 	if err != nil {

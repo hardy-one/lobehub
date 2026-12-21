@@ -85,6 +85,8 @@ func topicCommentDeleteModeToProto(mode string) (conversationv1.TopicCommentDele
 		return conversationv1.TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_HARD, nil
 	case "soft":
 		return conversationv1.TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_SOFT, nil
+	case "moderated":
+		return conversationv1.TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_MODERATED, nil
 	default:
 		return conversationv1.TopicCommentDeleteMode_TOPIC_COMMENT_DELETE_MODE_UNSPECIFIED,
 			fmt.Errorf("unsupported topic comment delete mode %q", mode)

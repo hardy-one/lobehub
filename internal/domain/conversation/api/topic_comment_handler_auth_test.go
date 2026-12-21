@@ -51,6 +51,10 @@ func validTopicCommentRPCCalls(
 			_, err := client.DeleteTopicComment(ctx, connect.NewRequest(&conversationv1.DeleteTopicCommentRequest{Id: "tcm_x"}))
 			return err
 		},
+		"ModerateRemoveTopicComment": func() error {
+			_, err := client.ModerateRemoveTopicComment(ctx, connect.NewRequest(&conversationv1.ModerateRemoveTopicCommentRequest{Id: "tcm_x"}))
+			return err
+		},
 		"RestoreTopicComment": func() error {
 			_, err := client.RestoreTopicComment(ctx, connect.NewRequest(&conversationv1.RestoreTopicCommentRequest{Id: "tcm_x"}))
 			return err
@@ -74,6 +78,12 @@ func validTopicDocumentRPCCalls(
 		"AssociateTopicDocument": func() error {
 			_, err := client.AssociateTopicDocument(ctx, connect.NewRequest(&conversationv1.AssociateTopicDocumentRequest{
 				TopicId: "tpc_x", DocumentId: "doc_x",
+			}))
+			return err
+		},
+		"CreateTopicDocument": func() error {
+			_, err := client.CreateTopicDocument(ctx, connect.NewRequest(&conversationv1.CreateTopicDocumentRequest{
+				TopicId: "tpc_x", Title: "title", Content: "body",
 			}))
 			return err
 		},
@@ -147,6 +157,7 @@ func TestTopicCommentAndDocumentHandlersInvalidArguments(t *testing.T) {
 	emptyDocument := "  "
 	zeroLimit := int32(0)
 	tooLargeLimit := int32(51)
+	tooLargeDocumentLimit := int32(201)
 	emptyContent := ""
 	emptyType := "  "
 
@@ -260,6 +271,10 @@ func TestTopicCommentAndDocumentHandlersInvalidArguments(t *testing.T) {
 			_, err := server.client.DeleteTopicComment(ctx, connect.NewRequest(&conversationv1.DeleteTopicCommentRequest{Id: " "}))
 			return err
 		}},
+		{"ModerateRemoveTopicComment blank id", func() error {
+			_, err := server.client.ModerateRemoveTopicComment(ctx, connect.NewRequest(&conversationv1.ModerateRemoveTopicCommentRequest{Id: " "}))
+			return err
+		}},
 		{"RestoreTopicComment blank id", func() error {
 			_, err := server.client.RestoreTopicComment(ctx, connect.NewRequest(&conversationv1.RestoreTopicCommentRequest{Id: " "}))
 			return err
@@ -277,6 +292,18 @@ func TestTopicCommentAndDocumentHandlersInvalidArguments(t *testing.T) {
 		{"AssociateTopicDocument blank document", func() error {
 			_, err := server.client.AssociateTopicDocument(ctx, connect.NewRequest(&conversationv1.AssociateTopicDocumentRequest{
 				TopicId: "tpc_x", DocumentId: emptyDocument,
+			}))
+			return err
+		}},
+		{"CreateTopicDocument blank topic", func() error {
+			_, err := server.client.CreateTopicDocument(ctx, connect.NewRequest(&conversationv1.CreateTopicDocumentRequest{
+				TopicId: " ", Title: "title", Content: "body",
+			}))
+			return err
+		}},
+		{"CreateTopicDocument blank type", func() error {
+			_, err := server.client.CreateTopicDocument(ctx, connect.NewRequest(&conversationv1.CreateTopicDocumentRequest{
+				TopicId: "tpc_x", Title: "title", Content: "body", Type: &emptyType,
 			}))
 			return err
 		}},
@@ -299,6 +326,24 @@ func TestTopicCommentAndDocumentHandlersInvalidArguments(t *testing.T) {
 		{"ListTopicDocuments blank type", func() error {
 			_, err := server.client.ListTopicDocuments(ctx, connect.NewRequest(&conversationv1.ListTopicDocumentsRequest{
 				TopicId: "tpc_x", Type: &emptyType,
+			}))
+			return err
+		}},
+		{"ListTopicDocuments empty cursor", func() error {
+			_, err := server.client.ListTopicDocuments(ctx, connect.NewRequest(&conversationv1.ListTopicDocumentsRequest{
+				TopicId: "tpc_x", Cursor: &emptyCursor,
+			}))
+			return err
+		}},
+		{"ListTopicDocuments zero limit", func() error {
+			_, err := server.client.ListTopicDocuments(ctx, connect.NewRequest(&conversationv1.ListTopicDocumentsRequest{
+				TopicId: "tpc_x", Limit: &zeroLimit,
+			}))
+			return err
+		}},
+		{"ListTopicDocuments oversized limit", func() error {
+			_, err := server.client.ListTopicDocuments(ctx, connect.NewRequest(&conversationv1.ListTopicDocumentsRequest{
+				TopicId: "tpc_x", Limit: &tooLargeDocumentLimit,
 			}))
 			return err
 		}},

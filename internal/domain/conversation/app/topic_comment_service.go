@@ -16,7 +16,8 @@ const maxTopicCommentPageLimit = 50
 // extraction and pagination bounds live here using pure core rules; the store
 // repeats boundary validation so direct use stays safe.
 type TopicCommentService struct {
-	repo TopicCommentRepository
+	repo  TopicCommentRepository
+	perms TopicCommentPermissionGuard
 }
 
 // NewTopicCommentService builds a service over the injected repository port.
@@ -24,11 +25,27 @@ func NewTopicCommentService(repo TopicCommentRepository) *TopicCommentService {
 	return &TopicCommentService{repo: repo}
 }
 
+// NewTopicCommentServiceWithPermissions builds a service that resolves
+// moderation capabilities through the supplied guard.
+func NewTopicCommentServiceWithPermissions(
+	repo TopicCommentRepository,
+	perms TopicCommentPermissionGuard,
+) *TopicCommentService {
+	return &TopicCommentService{repo: repo, perms: perms}
+}
+
 func (s *TopicCommentService) repository() (TopicCommentRepository, error) {
 	if s == nil || s.repo == nil {
 		return nil, store.ErrNilDB
 	}
 	return s.repo, nil
+}
+
+func (s *TopicCommentService) permissions(ctx context.Context) (TopicCommentPermissions, error) {
+	if s == nil || s.perms == nil {
+		return TopicCommentPermissions{}, nil
+	}
+	return s.perms.TopicCommentPermissions(ctx)
 }
 
 func normalizeOptionalCommentID(value *string) (*string, error) {
@@ -152,13 +169,80 @@ func (s *TopicCommentService) Delete(ctx context.Context, id string) (string, er
 	return repo.Delete(ctx, id)
 }
 
+// DeleteWithPermissions mirrors the baseline topicComment.delete: an author
+// deletes their own comment (hard/soft), while a caller holding
+// topic_comment:delete:all moderates another author's comment and receives
+// mode "moderated" plus the row. Without the capability the behavior remains
+// author-only ("" when not owned).
+func (s *TopicCommentService) DeleteWithPermissions(
+	ctx context.Context,
+	id string,
+) (string, *store.TopicCommentRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return "", nil, err
+	}
+	mode, err := repo.Delete(ctx, id)
+	if err != nil {
+		return "", nil, err
+	}
+	if mode != "" {
+		return mode, nil, nil
+	}
+	perms, err := s.permissions(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if !perms.ModerateDelete {
+		return "", nil, nil
+	}
+	rec, err := repo.ModerateRemove(ctx, id)
+	if err != nil {
+		return "", nil, err
+	}
+	if rec == nil {
+		return "", nil, nil
+	}
+	return "moderated", rec, nil
+}
+
+// ModerateRemove recoverably removes another author's active comment. The
+// caller must hold topic_comment:delete:all.
+func (s *TopicCommentService) ModerateRemove(
+	ctx context.Context,
+	id string,
+) (*store.TopicCommentRecord, error) {
+	repo, err := s.repository()
+	if err != nil {
+		return nil, err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, fmt.Errorf("%w: comment id is required", store.ErrInvalidInput)
+	}
+	perms, err := s.permissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !perms.ModerateDelete {
+		return nil, ErrTopicCommentForbidden
+	}
+	return repo.ModerateRemove(ctx, id)
+}
+
 // RestoreModerated restores one owner-moderated comment within its window.
+// The recorded moderator may always restore; topic_comment:restore:all also
+// allows a workspace owner/delegate to restore another moderator's removal.
 func (s *TopicCommentService) RestoreModerated(ctx context.Context, id string) (*store.TopicCommentRecord, error) {
 	repo, err := s.repository()
 	if err != nil {
 		return nil, err
 	}
-	return repo.RestoreModerated(ctx, id)
+	perms, err := s.permissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return repo.RestoreModeratedWithOverride(ctx, id, perms.RestoreAny)
 }
 
 func validatePageLimit(limit int) error {

@@ -10,6 +10,7 @@ import (
 	conversationv1 "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
+	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
 )
 
@@ -42,7 +43,18 @@ func (h *TopicCommentHandler) topicCommentService(actor *kernel.ActorContext) *a
 		UserID:      actor.UserID(),
 		WorkspaceID: workspaceIDOption(actor),
 	})
-	return app.NewTopicCommentService(repo)
+	workspaceID := ""
+	if value := workspaceIDOption(actor); value != nil {
+		workspaceID = *value
+	}
+	guard := conversationwiring.NewTopicCommentPermissionGuard(
+		h.db,
+		conversationwiring.TopicCommentPermissionGuardOptions{
+			UserID:      actor.UserID(),
+			WorkspaceID: workspaceID,
+		},
+	)
+	return app.NewTopicCommentServiceWithPermissions(repo, guard)
 }
 
 func validateTopicCommentPage(cursor *string, limit *int32) (string, int, error) {
@@ -262,10 +274,13 @@ func (h *TopicCommentHandler) DeleteTopicComment(ctx context.Context, req *conne
 	if req == nil || req.Msg == nil {
 		return nil, invalidArgument("request is required")
 	}
+	if workspaceIDOption(actor) == nil {
+		return nil, invalidArgument("workspace id is required for topic comments")
+	}
 	if strings.TrimSpace(req.Msg.GetId()) == "" {
 		return nil, invalidArgument("id is required")
 	}
-	mode, err := h.topicCommentService(actor).Delete(ctx, req.Msg.GetId())
+	mode, moderated, err := h.topicCommentService(actor).DeleteWithPermissions(ctx, req.Msg.GetId())
 	if err != nil {
 		return nil, mapTopicCommentStoreError(err)
 	}
@@ -276,7 +291,52 @@ func (h *TopicCommentHandler) DeleteTopicComment(ctx context.Context, req *conne
 	if err != nil {
 		return nil, internalError()
 	}
-	return connect.NewResponse(&conversationv1.DeleteTopicCommentResponse{Mode: protoMode}), nil
+	resp := &conversationv1.DeleteTopicCommentResponse{Mode: protoMode}
+	if moderated != nil {
+		comment, mapErr := topicCommentRecordToProto(moderated)
+		if mapErr != nil {
+			return nil, internalError()
+		}
+		resp.Comment = comment
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// ModerateRemoveTopicComment recoverably removes another author's active
+// comment for the 30-day moderation window.
+func (h *TopicCommentHandler) ModerateRemoveTopicComment(ctx context.Context, req *connect.Request[conversationv1.ModerateRemoveTopicCommentRequest]) (*connect.Response[conversationv1.ModerateRemoveTopicCommentResponse], error) {
+	actor, err := h.resolveActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg == nil {
+		return nil, invalidArgument("request is required")
+	}
+	if workspaceIDOption(actor) == nil {
+		return nil, invalidArgument("workspace id is required for topic comments")
+	}
+	if strings.TrimSpace(req.Msg.GetId()) == "" {
+		return nil, invalidArgument("id is required")
+	}
+	rec, err := h.topicCommentService(actor).ModerateRemove(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, mapTopicCommentStoreError(err)
+	}
+	if rec == nil {
+		return nil, topicCommentNotFoundError()
+	}
+	comment, err := topicCommentRecordToProto(rec)
+	if err != nil {
+		return nil, internalError()
+	}
+	expiresAt, err := toProtoOptionalTimestamp(rec.ModerationExpiresAt)
+	if err != nil {
+		return nil, internalError()
+	}
+	return connect.NewResponse(&conversationv1.ModerateRemoveTopicCommentResponse{
+		Comment:             comment,
+		ModerationExpiresAt: expiresAt,
+	}), nil
 }
 
 // RestoreTopicComment restores one moderated comment within its recovery window.

@@ -10,6 +10,8 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/workspace/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // WorkspaceStore is the PostgreSQL store for public.workspaces plus the
@@ -451,6 +453,12 @@ func (s *WorkspaceStore) Delete(ctx context.Context, id string) (int64, error) {
 		return 0, ErrPendingAgentTransfer
 	}
 
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{WorkspaceIDs: []string{id}},
+	)
+	if err != nil {
+		return 0, mapDBError("collect workspace delete cascade", ctx, err)
+	}
 	result, err := tx.ExecContext(ctx,
 		`DELETE FROM workspaces WHERE id = $1 AND primary_owner_id = $2`,
 		id,
@@ -462,6 +470,28 @@ func (s *WorkspaceStore) Delete(ctx context.Context, id string) (int64, error) {
 	affected, err := result.RowsAffected()
 	if err != nil {
 		return 0, mapDBError("read delete workspace count", ctx, err)
+	}
+	if affected > 0 {
+		items := make(
+			[]ftsoutbox.Item, 0, len(cascade.TopicIDs)+len(cascade.MessageIDs),
+		)
+		for _, topicID := range cascade.TopicIDs {
+			items = append(items, ftsoutbox.Item{
+				Entity:   ftsoutbox.EntityTopics,
+				ID:       topicID,
+				Priority: queue.OutboxPriorityDestructive,
+			})
+		}
+		for _, messageID := range cascade.MessageIDs {
+			items = append(items, ftsoutbox.Item{
+				Entity:   ftsoutbox.EntityMessages,
+				ID:       messageID,
+				Priority: queue.OutboxPriorityDestructive,
+			})
+		}
+		if err := ftsoutbox.EnqueueItemsTx(ctx, tx, items); err != nil {
+			return 0, mapDBError("enqueue workspace fts outbox", ctx, err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit delete workspace", ctx, err)

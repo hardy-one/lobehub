@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/agent/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
 )
 
 // TransferAgentsInput describes one cross-scope agent move. TargetWorkspaceID
@@ -598,7 +599,7 @@ func notInCondition(b *queryBuilder, column string, values []string) string {
 
 func moveTransferTopics(
 	ctx context.Context,
-	tx dbTX,
+	tx *sql.Tx,
 	op string,
 	ids []string,
 	targetUser string,
@@ -606,6 +607,16 @@ func moveTransferTopics(
 	targetWorkspace string,
 	heldSessionIDs []string,
 ) ([]string, error) {
+	oldBuilder := &queryBuilder{}
+	oldTopics, err := queryAgentTopicFtsSnapshotsTx(ctx, tx, `
+		SELECT id, agent_id, content, description, group_id, session_id, status,
+		       title, user_id, workspace_id
+		FROM topics
+		WHERE `+addInClause(oldBuilder, "agent_id", ids)+`
+		FOR UPDATE`, oldBuilder.args...)
+	if err != nil {
+		return nil, err
+	}
 	b := &queryBuilder{}
 	topicIDs, err := queryStringColumn(ctx, tx, op, `
 		UPDATE topics SET user_id = `+b.add(targetUser)+`, workspace_id = `+b.add(workspaceArg)+`
@@ -625,6 +636,32 @@ func moveTransferTopics(
 			hb.args...); err != nil {
 			return nil, err
 		}
+	}
+	heldSessions := make(map[string]struct{}, len(heldSessionIDs))
+	for _, sessionID := range heldSessionIDs {
+		heldSessions[sessionID] = struct{}{}
+	}
+	targetWorkspacePtr := workspacePtr(targetWorkspace)
+	items := make([]ftsoutbox.Item, 0, len(topicIDs))
+	for _, topicID := range topicIDs {
+		old, ok := oldTopics[topicID]
+		if !ok {
+			continue
+		}
+		next := old
+		next.UserID = targetUser
+		next.WorkspaceID = targetWorkspacePtr
+		if old.SessionID != nil {
+			if _, held := heldSessions[*old.SessionID]; held {
+				next.SessionID = nil
+			}
+		}
+		if item, ok := ftsoutbox.TopicUpdateItem(topicID, old, next); ok {
+			items = append(items, item)
+		}
+	}
+	if err := enqueueAgentFtsItemsTx(ctx, tx, items); err != nil {
+		return nil, err
 	}
 	if targetWorkspace != "" {
 		cb := &queryBuilder{}
@@ -652,7 +689,7 @@ func moveTransferTopics(
 
 func moveTransferMessages(
 	ctx context.Context,
-	tx dbTX,
+	tx *sql.Tx,
 	op string,
 	agentIDs []string,
 	topicIDs []string,
@@ -679,10 +716,43 @@ func moveTransferMessages(
 			" THEN NULL ELSE session_id END"
 	}
 
+	oldBuilder := &queryBuilder{}
+	oldMessages, err := queryAgentMessageFtsSnapshotsTx(ctx, tx, `
+		SELECT id, role, content, summary, agent_id, group_id, session_id, thread_id,
+		       topic_id, user_id, workspace_id
+		FROM messages
+		WHERE `+anchor(oldBuilder, "")+`
+		FOR UPDATE`, oldBuilder.args...)
+	if err != nil {
+		return err
+	}
+
 	mb := &queryBuilder{}
 	if err := execMapped(ctx, tx, op, `
 		UPDATE messages SET user_id = `+mb.add(targetUser)+`, workspace_id = `+mb.add(workspaceArg)+detachSet(mb)+`
 		WHERE `+anchor(mb, ""), mb.args...); err != nil {
+		return err
+	}
+	heldSessions := make(map[string]struct{}, len(heldSessionIDs))
+	for _, sessionID := range heldSessionIDs {
+		heldSessions[sessionID] = struct{}{}
+	}
+	targetWorkspacePtr := anyWorkspacePtr(workspaceArg)
+	items := make([]ftsoutbox.Item, 0, len(oldMessages))
+	for messageID, old := range oldMessages {
+		next := old
+		next.UserID = targetUser
+		next.WorkspaceID = targetWorkspacePtr
+		if old.SessionID != nil {
+			if _, held := heldSessions[*old.SessionID]; held {
+				next.SessionID = nil
+			}
+		}
+		if item, ok := ftsoutbox.MessageUpdateItem(messageID, old, next); ok {
+			items = append(items, item)
+		}
+	}
+	if err := enqueueAgentFtsItemsTx(ctx, tx, items); err != nil {
 		return err
 	}
 

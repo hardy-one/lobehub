@@ -10,6 +10,7 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 type queryRower interface {
@@ -24,12 +25,21 @@ func (s *UserMemoryStore) CreateMemory(
 	if s == nil || s.db == nil {
 		return nil, ErrNilDB
 	}
-	return s.insertMemory(ctx, s.db, input, "create user memory")
+	var record *UserMemoryRecord
+	err := s.withUserMemoryTx(ctx, "create user memory", func(tx *sql.Tx) error {
+		var insertErr error
+		record, insertErr = s.insertMemory(ctx, tx, input, "create user memory")
+		return insertErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return record, nil
 }
 
 func (s *UserMemoryStore) insertMemory(
 	ctx context.Context,
-	q queryRower,
+	tx *sql.Tx,
 	input CreateUserMemoryInput,
 	op string,
 ) (*UserMemoryRecord, error) {
@@ -74,7 +84,7 @@ func (s *UserMemoryStore) insertMemory(
 		RETURNING %s`,
 		userMemoryColumns(""),
 	)
-	rec, err := scanUserMemory(q.QueryRowContext(
+	rec, err := scanUserMemory(tx.QueryRowContext(
 		ctx,
 		query,
 		id,
@@ -102,6 +112,11 @@ func (s *UserMemoryStore) insertMemory(
 	}
 	if rec == nil {
 		return nil, mapWriteError(op, ctx, sql.ErrNoRows)
+	}
+	if err := enqueueUserMemoryWriteTx(
+		ctx, tx, rec.ID, queue.OutboxPriorityDefault, true,
+	); err != nil {
+		return nil, err
 	}
 	return rec, nil
 }
@@ -215,12 +230,28 @@ func (s *UserMemoryStore) UpdateMemory(
 		userArg,
 		userMemoryColumns(""),
 	)
-	rec, err := scanUserMemory(s.db.QueryRowContext(ctx, query, b.argsSlice()...))
+	fanout := patch.MemoryCategory.Set || patch.MemoryLayer.Set || patch.Title.Set ||
+		patch.Summary.Set || patch.Details.Set || patch.Status.Set ||
+		patch.CapturedAt.Set || patch.Tags.Set
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin update user memory transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	rec, err := scanUserMemory(tx.QueryRowContext(ctx, query, b.argsSlice()...))
 	if errors.Is(err, sql.ErrNoRows) || rec == nil {
 		return nil, ErrUserMemoryNotFound
 	}
 	if err != nil {
 		return nil, mapWriteError("update user memory", ctx, err)
+	}
+	if err := enqueueUserMemoryWriteTx(
+		ctx, tx, rec.ID, queue.OutboxPriorityDefault, fanout,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit update user memory", ctx, err)
 	}
 	return rec, nil
 }
@@ -230,7 +261,31 @@ func (s *UserMemoryStore) DeleteMemory(ctx context.Context, id string) (bool, er
 	if s == nil || s.db == nil {
 		return false, ErrNilDB
 	}
-	result, err := s.db.ExecContext(
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, mapWriteError("begin delete user memory transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var lockedID string
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT id FROM user_memories WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+		id,
+		s.userID,
+	).Scan(&lockedID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, mapWriteError("lock user memory for delete", ctx, err)
+	}
+	fanoutItems, err := memoryFanoutItemsTx(
+		ctx, tx, []string{id}, queue.OutboxPriorityDestructive,
+	)
+	if err != nil {
+		return false, err
+	}
+	result, err := tx.ExecContext(
 		ctx,
 		`DELETE FROM user_memories WHERE id = $1 AND user_id = $2`,
 		id,
@@ -242,6 +297,16 @@ func (s *UserMemoryStore) DeleteMemory(ctx context.Context, id string) (bool, er
 	affected, err := result.RowsAffected()
 	if err != nil {
 		return false, mapWriteError("delete user memory", ctx, err)
+	}
+	if affected > 0 {
+		if err := enqueueUserMemoryDeleteItemsTx(
+			ctx, tx, []string{id}, fanoutItems,
+		); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, mapWriteError("commit delete user memory", ctx, err)
 	}
 	return affected > 0, nil
 }
@@ -262,12 +327,25 @@ func (s *UserMemoryStore) TrashMemory(
 		 RETURNING %s`,
 		userMemoryColumns(""),
 	)
-	rec, err := scanUserMemory(s.db.QueryRowContext(ctx, query, now, id, s.userID))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin trash user memory transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	rec, err := scanUserMemory(tx.QueryRowContext(ctx, query, now, id, s.userID))
 	if errors.Is(err, sql.ErrNoRows) || rec == nil {
 		return nil, ErrUserMemoryNotFound
 	}
 	if err != nil {
 		return nil, mapWriteError("trash user memory", ctx, err)
+	}
+	if err := enqueueUserMemoryWriteTx(
+		ctx, tx, rec.ID, queue.OutboxPriorityDefault, false,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit trash user memory", ctx, err)
 	}
 	return rec, nil
 }
@@ -288,12 +366,25 @@ func (s *UserMemoryStore) RestoreMemory(
 		 RETURNING %s`,
 		userMemoryColumns(""),
 	)
-	rec, err := scanUserMemory(s.db.QueryRowContext(ctx, query, now, id, s.userID))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, mapWriteError("begin restore user memory transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	rec, err := scanUserMemory(tx.QueryRowContext(ctx, query, now, id, s.userID))
 	if errors.Is(err, sql.ErrNoRows) || rec == nil {
 		return nil, ErrUserMemoryNotFound
 	}
 	if err != nil {
 		return nil, mapWriteError("restore user memory", ctx, err)
+	}
+	if err := enqueueUserMemoryWriteTx(
+		ctx, tx, rec.ID, queue.OutboxPriorityDefault, false,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, mapWriteError("commit restore user memory", ctx, err)
 	}
 	return rec, nil
 }
@@ -311,6 +402,30 @@ func (s *UserMemoryStore) DeleteAllMemories(ctx context.Context) (int64, error) 
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	memoryIDs, err := queryFtsOutboxIDsTx(
+		ctx,
+		tx,
+		`SELECT id FROM user_memories WHERE user_id = $1 ORDER BY id FOR UPDATE`,
+		s.userID,
+	)
+	if err != nil {
+		return 0, mapWriteError("list user memories for delete", ctx, err)
+	}
+	fanoutItems, err := memoryFanoutItemsTx(
+		ctx, tx, memoryIDs, queue.OutboxPriorityDestructive,
+	)
+	if err != nil {
+		return 0, err
+	}
+	personaIDs, err := queryFtsOutboxIDsTx(
+		ctx,
+		tx,
+		`SELECT id FROM user_memory_persona_documents WHERE user_id = $1 ORDER BY id FOR UPDATE`,
+		s.userID,
+	)
+	if err != nil {
+		return 0, mapWriteError("list persona documents for delete", ctx, err)
+	}
 	result, err := tx.ExecContext(ctx, `DELETE FROM user_memories WHERE user_id = $1`, s.userID)
 	if err != nil {
 		return 0, mapWriteError("delete all user memories", ctx, err)
@@ -319,12 +434,22 @@ func (s *UserMemoryStore) DeleteAllMemories(ctx context.Context) (int64, error) 
 	if err != nil {
 		return 0, mapWriteError("delete all user memories", ctx, err)
 	}
+	if err := enqueueUserMemoryDeleteItemsTx(
+		ctx, tx, memoryIDs, fanoutItems,
+	); err != nil {
+		return 0, err
+	}
 	if _, err := tx.ExecContext(
 		ctx,
 		`DELETE FROM user_memory_persona_documents WHERE user_id = $1`,
 		s.userID,
 	); err != nil {
 		return 0, mapWriteError("delete all user memories: persona", ctx, err)
+	}
+	if err := enqueueMemoryEntityIDsTx(
+		ctx, tx, PersonaDocumentFtsOutboxEntity, personaIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
 	}
 	if _, err := tx.ExecContext(
 		ctx,

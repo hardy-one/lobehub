@@ -88,6 +88,9 @@ func (s *TopicStore) DuplicateTopic(
 	if err != nil {
 		return nil, mapDBError("insert duplicated topic", ctx, err)
 	}
+	if err := enqueueTopicInsertTx(ctx, tx, duplicated); err != nil {
+		return nil, err
+	}
 
 	messages, plugins, err := s.loadTopicMessagesTx(ctx, tx, topicID)
 	if err != nil {

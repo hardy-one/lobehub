@@ -1115,3 +1115,12 @@ schema，无新表/迁移：
   缺少软删列的 `task_comments` 删除语义；`task_activities` 的不可变仅靠 store/API 不暴露
   更新删除入口与基线 append-only 语义，未加数据库触发器（以保留 `ON DELETE SET NULL`
   外键动作）；`TaskStore.Update` 既有不向子表级联 visibility 的缺口保持原状。
+
+## 14. Workspace 删除的 FTS outbox 级联（LOBE-819）
+
+`WorkspaceStore.Delete` 在锁定 owner 与通过 pending agent-transfer guard 后，用
+`ftsoutbox.CollectCascadeTx`（`WorkspaceIDs`）展开 workspace → agents / topics /
+threads / message_groups → messages，随后在同一事务内删除 workspace 并入队
+`topics:<id>` / `messages:<id>` 0。非 owner、未命中或存在 pending transfer 时不写
+outbox。真实 PG `fts_outbox_test.go` 覆盖 workspace 内 topic、可搜索 message 与 tool
+message 的删除级联入队。

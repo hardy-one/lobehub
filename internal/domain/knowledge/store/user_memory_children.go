@@ -10,6 +10,7 @@ import (
 
 	"github.com/hardy-one/lobehub-native/internal/domain/knowledge/core"
 	"github.com/hardy-one/lobehub-native/internal/kernel"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 func (s *UserMemoryStore) withUserMemoryTx(
@@ -131,7 +132,13 @@ func (s *UserMemoryStore) CreateContextMemory(
 				UpdatedAt:          now,
 			},
 		)
-		return err
+		if err != nil {
+			return err
+		}
+		return enqueueMemoryEntityIDsTx(
+			ctx, tx, MemoryContextFtsOutboxEntity, []string{contextRecord.ID},
+			queue.OutboxPriorityDefault,
+		)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -257,7 +264,10 @@ func (s *UserMemoryStore) CreateActivityMemory(
 		if err != nil {
 			return mapWriteError("create user memory activity", ctx, err)
 		}
-		return nil
+		return enqueueMemoryEntityIDsTx(
+			ctx, tx, MemoryActivityFtsOutboxEntity, []string{activity.ID},
+			queue.OutboxPriorityDefault,
+		)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -359,7 +369,10 @@ func (s *UserMemoryStore) CreatePreferenceMemory(
 		if err != nil {
 			return mapWriteError("create user memory preference", ctx, err)
 		}
-		return nil
+		return enqueueMemoryEntityIDsTx(
+			ctx, tx, MemoryPreferenceFtsOutboxEntity, []string{preference.ID},
+			queue.OutboxPriorityDefault,
+		)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -448,7 +461,10 @@ func (s *UserMemoryStore) CreateExperienceMemory(
 		if err != nil {
 			return mapWriteError("create user memory experience", ctx, err)
 		}
-		return nil
+		return enqueueMemoryEntityIDsTx(
+			ctx, tx, MemoryExperienceFtsOutboxEntity, []string{experience.ID},
+			queue.OutboxPriorityDefault,
+		)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -535,7 +551,10 @@ func (s *UserMemoryStore) CreateIdentityMemory(
 		)); err != nil {
 			return mapWriteError("create user memory identity", ctx, err)
 		}
-		return nil
+		return enqueueMemoryEntityIDsTx(
+			ctx, tx, MemoryIdentityFtsOutboxEntity, []string{identityID},
+			queue.OutboxPriorityDefault,
+		)
 	})
 	if err != nil {
 		return "", "", err
@@ -718,13 +737,28 @@ func (s *UserMemoryStore) updateChildRow(
 		visibility,
 		alias,
 	)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, mapWriteError("begin "+op+" transaction", ctx, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	var updatedID string
-	err := s.db.QueryRowContext(ctx, query, b.argsSlice()...).Scan(&updatedID)
+	err = tx.QueryRowContext(ctx, query, b.argsSlice()...).Scan(&updatedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, mapWriteError(op, ctx, err)
+	}
+	if entity := memoryChildEntity(table); entity != "" {
+		if err := enqueueMemoryEntityIDsTx(
+			ctx, tx, entity, []string{updatedID}, queue.OutboxPriorityDefault,
+		); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, mapWriteError("commit "+op, ctx, err)
 	}
 	return true, nil
 }
@@ -774,12 +808,34 @@ func (s *UserMemoryStore) DeleteContext(ctx context.Context, id string) (bool, e
 		); err != nil {
 			return mapWriteError("delete user memory context", ctx, err)
 		}
+		if err := enqueueMemoryEntityIDsTx(
+			ctx, tx, MemoryContextFtsOutboxEntity, []string{id},
+			queue.OutboxPriorityDestructive,
+		); err != nil {
+			return err
+		}
 		memoryIDs := make([]string, 0, 2)
 		if userMemoryID.Valid && userMemoryID.String != "" {
 			memoryIDs = append(memoryIDs, userMemoryID.String)
 		}
 		memoryIDs = appendUniqueStrings(memoryIDs, decodeStringArrayJSON(userMemoryIDs)...)
 		if len(memoryIDs) > 0 {
+			deletedParents, err := queryFtsOutboxIDsTx(ctx, tx, `
+				SELECT id FROM user_memories
+				WHERE user_id = $1 AND id = ANY($2::text[])
+					AND is_deleted IS NOT TRUE
+					AND (state IS NULL OR state NOT IN ('superseded', 'rejected'))
+				ORDER BY id
+				FOR UPDATE`, s.userID, memoryIDs)
+			if err != nil {
+				return mapWriteError("lock user memory context parents", ctx, err)
+			}
+			fanoutItems, err := memoryFanoutItemsTx(
+				ctx, tx, deletedParents, queue.OutboxPriorityDestructive,
+			)
+			if err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(
 				ctx,
 				`DELETE FROM user_memories
@@ -790,6 +846,11 @@ func (s *UserMemoryStore) DeleteContext(ctx context.Context, id string) (bool, e
 				memoryIDs,
 			); err != nil {
 				return mapWriteError("delete user memory context", ctx, err)
+			}
+			if err := enqueueUserMemoryDeleteItemsTx(
+				ctx, tx, deletedParents, fanoutItems,
+			); err != nil {
+				return err
 			}
 		}
 		deleted = true
@@ -850,6 +911,12 @@ func (s *UserMemoryStore) deleteChildParentMemory(
 		if !parentID.Valid || parentID.String == "" {
 			return nil
 		}
+		fanoutItems, err := memoryFanoutItemsTx(
+			ctx, tx, []string{parentID.String}, queue.OutboxPriorityDestructive,
+		)
+		if err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(
 			ctx,
 			`DELETE FROM user_memories
@@ -867,6 +934,13 @@ func (s *UserMemoryStore) deleteChildParentMemory(
 			return mapWriteError(op, ctx, err)
 		}
 		deleted = affected > 0
+		if affected > 0 {
+			if err := enqueueUserMemoryDeleteItemsTx(
+				ctx, tx, []string{parentID.String}, fanoutItems,
+			); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	return deleted, err

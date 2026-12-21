@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 func (s *ThreadStore) threadTrashScopeSQL(b *queryBuilder, requireLiveTopic bool) string {
@@ -259,11 +261,29 @@ func (s *ThreadStore) purgeTx(
 	b := &queryBuilder{}
 	idCond := addTextInClause(b, "threads.id", ids)
 	scope := s.threadTrashScopeSQL(b, false)
+	matched, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(`
+		SELECT id FROM threads
+		WHERE %s AND %s AND threads.is_deleted IS TRUE
+		FOR UPDATE`, idCond, scope), b.args...)
+	if err != nil {
+		return nil, err
+	}
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{ThreadIDs: matched},
+	)
+	if err != nil {
+		return nil, mapDBError("collect purge thread cascade", ctx, err)
+	}
 	removed, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(`
 		DELETE FROM threads
 		WHERE %s AND %s AND threads.is_deleted IS TRUE
 		RETURNING id`, idCond, scope), b.args...)
 	if err != nil {
+		return nil, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
 		return nil, err
 	}
 	if err := removeTrashRowsForResourcesTx(

@@ -243,6 +243,9 @@ func insertMessageRecord(ctx context.Context, tx *sql.Tx, rec *MessageRecord) er
 	), b.args...); err != nil {
 		return mapDBError("insert message", ctx, err)
 	}
+	if err := enqueueMessageInsertTx(ctx, tx, rec); err != nil {
+		return err
+	}
 	return nil
 }
 

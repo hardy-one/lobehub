@@ -77,7 +77,7 @@ func normalizeCreateMessage(input CreateMessageInput, op string) (CreateMessageI
 
 func (s *MessageStore) insertMessage(
 	ctx context.Context,
-	q dbTX,
+	tx *sql.Tx,
 	op string,
 	input CreateMessageInput,
 	now time.Time,
@@ -94,7 +94,7 @@ func (s *MessageStore) insertMessage(
 		}
 		id = generated.String()
 	}
-	if err := s.validateMessageReferences(ctx, q, op, messageReferences{
+	if err := s.validateMessageReferences(ctx, tx, op, messageReferences{
 		TopicID:        input.TopicID,
 		SessionID:      input.SessionID,
 		AgentID:        input.AgentID,
@@ -153,7 +153,7 @@ func (s *MessageStore) insertMessage(
 		updatedAt = *input.UpdatedAt
 	}
 
-	row := q.QueryRowContext(ctx, fmt.Sprintf(`
+	row := tx.QueryRowContext(ctx, fmt.Sprintf(`
 		INSERT INTO messages (
 			id, role, content, editor_data, summary, reasoning, search,
 			metadata, usage, model, provider, favorite, error, tools, trace_id,
@@ -202,6 +202,9 @@ func (s *MessageStore) insertMessage(
 	rec, err := scanMessage(row)
 	if err != nil {
 		return nil, mapDBError(op, ctx, err)
+	}
+	if err := enqueueMessageInsertTx(ctx, tx, rec); err != nil {
+		return nil, err
 	}
 	return rec, nil
 }

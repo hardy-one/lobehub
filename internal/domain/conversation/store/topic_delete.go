@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/core"
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 func scanTopicRows(rows *sql.Rows) ([]*TopicRecord, error) {
@@ -60,6 +62,12 @@ func (s *TopicStore) deleteTopicsWhere(
 	if err := cleanupTrashUnderTopicsTx(ctx, tx, op, s.userID, s.workspaceID, ids); err != nil {
 		return 0, err
 	}
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{TopicIDs: ids},
+	)
+	if err != nil {
+		return 0, mapDBError("collect topic delete cascade", ctx, err)
+	}
 	delBuilder := &queryBuilder{}
 	result, err := tx.ExecContext(ctx, `DELETE FROM topics WHERE `+addTextInClause(delBuilder, "id", ids), delBuilder.args...)
 	if err != nil {
@@ -68,6 +76,16 @@ func (s *TopicStore) deleteTopicsWhere(
 	affected, err := affectedRows(result)
 	if err != nil {
 		return 0, mapDBError(op, ctx, err)
+	}
+	if err := enqueueTopicIDsTx(
+		ctx, tx, cascade.TopicIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, mapDBError("commit "+op, ctx, err)
@@ -561,6 +579,12 @@ func (s *TopicStore) purgeTx(
 	if len(removed) == 0 {
 		return []string{}, nil
 	}
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{TopicIDs: removed},
+	)
+	if err != nil {
+		return nil, mapDBError("collect purge topic cascade", ctx, err)
+	}
 	if err := cleanupTrashUnderTopicsTx(
 		ctx, tx, op, s.userID, s.workspaceID, removed,
 	); err != nil {
@@ -571,6 +595,16 @@ func (s *TopicStore) purgeTx(
 		`DELETE FROM topics WHERE `+addTextInClause(deleteBuilder, "id", removed),
 		deleteBuilder.args...); err != nil {
 		return nil, mapDBError(op, ctx, err)
+	}
+	if err := enqueueTopicIDsTx(
+		ctx, tx, cascade.TopicIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return nil, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
+		return nil, err
 	}
 	return removed, nil
 }

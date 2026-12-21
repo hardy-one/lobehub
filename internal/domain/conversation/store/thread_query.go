@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
+	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
 // Query lists visible live threads with optional filters, updated_at DESC
@@ -137,10 +140,28 @@ func (s *ThreadStore) Delete(ctx context.Context, id string) (int64, error) {
 	b := &queryBuilder{}
 	idExpr := b.add(id)
 	scope := s.threadOwnershipSQL(b)
+	matched, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(
+		`SELECT threads.id FROM threads WHERE threads.id = %s AND %s FOR UPDATE`,
+		idExpr, scope,
+	), b.args...)
+	if err != nil {
+		return 0, err
+	}
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{ThreadIDs: matched},
+	)
+	if err != nil {
+		return 0, mapDBError("collect thread delete cascade", ctx, err)
+	}
 	deleted, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(
 		`DELETE FROM threads WHERE threads.id = %s AND %s RETURNING threads.id`, idExpr, scope,
 	), b.args...)
 	if err != nil {
+		return 0, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
 		return 0, err
 	}
 	if err := removeTrashRowsForResourcesTx(
@@ -171,10 +192,27 @@ func (s *ThreadStore) DeleteAll(ctx context.Context) (int64, error) {
 	defer func() { _ = tx.Rollback() }()
 	b := &queryBuilder{}
 	scope := s.threadMineSQL(b)
+	matched, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(
+		`SELECT threads.id FROM threads WHERE %s FOR UPDATE`, scope,
+	), b.args...)
+	if err != nil {
+		return 0, err
+	}
+	cascade, err := ftsoutbox.CollectCascadeTx(
+		ctx, tx, ftsoutbox.CascadeSeed{ThreadIDs: matched},
+	)
+	if err != nil {
+		return 0, mapDBError("collect delete all thread cascade", ctx, err)
+	}
 	deleted, err := queryStringIDsTx(ctx, tx, op, fmt.Sprintf(
 		`DELETE FROM threads WHERE %s RETURNING threads.id`, scope,
 	), b.args...)
 	if err != nil {
+		return 0, err
+	}
+	if err := enqueueMessageIDsTx(
+		ctx, tx, cascade.MessageIDs, queue.OutboxPriorityDestructive,
+	); err != nil {
 		return 0, err
 	}
 	if err := removeTrashRowsForResourcesTx(

@@ -202,6 +202,9 @@ func (s *TopicStore) BranchAtMessage(
 	if err != nil {
 		return nil, mapDBError("insert branch topic", ctx, err)
 	}
+	if err := enqueueTopicInsertTx(ctx, tx, branch); err != nil {
+		return nil, err
+	}
 
 	messages, plugins, err := s.loadTopicMessagesTx(ctx, tx, topicID)
 	if err != nil {
@@ -226,6 +229,7 @@ func (s *TopicStore) BranchAtMessage(
 		return nil, err
 	}
 	toolIDMap := make(map[string]string)
+	var boundaryOld *MessageRecord
 	for _, message := range keptMessages {
 		newMessageID := messageIDMap[message.ID]
 		tools, listOK := message.Tools.([]any)
@@ -283,6 +287,10 @@ func (s *TopicStore) BranchAtMessage(
 		if err := insertMessageRecord(ctx, tx, &copied); err != nil {
 			return nil, mapDBError("insert branch message", ctx, err)
 		}
+		if message.ID == messageID {
+			snapshot := copied
+			boundaryOld = &snapshot
+		}
 	}
 	for _, plugin := range plugins {
 		newMessageID, ok := messageIDMap[plugin.messageID]
@@ -333,6 +341,17 @@ func (s *TopicStore) BranchAtMessage(
 			contentPlaceholder, idPlaceholder,
 		), updateBuilder.args...); err != nil {
 			return nil, mapDBError("update branch boundary message", ctx, err)
+		}
+	}
+	if boundaryOld != nil {
+		next := *boundaryOld
+		next.Content = &content
+		if err := enqueueMessageUpdateTx(
+			ctx, tx, branchMessageID,
+			snapshotFromMessageRecord(boundaryOld),
+			snapshotFromMessageRecord(&next),
+		); err != nil {
+			return nil, err
 		}
 	}
 

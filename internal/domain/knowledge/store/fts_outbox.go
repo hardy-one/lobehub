@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/hardy-one/lobehub-native/internal/platform/ftsoutbox"
 	"github.com/hardy-one/lobehub-native/internal/platform/queue"
 )
 
@@ -11,8 +12,15 @@ import (
 // fts_search_sync_outbox entities for files and knowledgeBases rows. Document
 // rows use DocumentFtsOutboxEntity (document_fts_outbox.go).
 const (
-	FileFtsOutboxEntity          = "files"
-	KnowledgeBaseFtsOutboxEntity = "knowledgeBases"
+	FileFtsOutboxEntity             = "files"
+	KnowledgeBaseFtsOutboxEntity    = "knowledgeBases"
+	UserMemoryFtsOutboxEntity       = "userMemories"
+	MemoryContextFtsOutboxEntity    = "memoryContexts"
+	MemoryPreferenceFtsOutboxEntity = "memoryPreferences"
+	MemoryActivityFtsOutboxEntity   = "memoryActivities"
+	MemoryIdentityFtsOutboxEntity   = "memoryIdentities"
+	MemoryExperienceFtsOutboxEntity = "memoryExperiences"
+	PersonaDocumentFtsOutboxEntity  = "personaDocuments"
 )
 
 // ftsOutboxItem is one (entity, document_id, priority) enqueue request.
@@ -84,6 +92,176 @@ func enqueueFtsOutboxIDsTx(
 		items = append(items, ftsOutboxItem{entity: entity, id: id, priority: priority})
 	}
 	return enqueueFtsOutboxItemsTx(ctx, tx, items)
+}
+
+func enqueueMemoryEntityIDsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	entity string,
+	ids []string,
+	priority int16,
+) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	items := make([]ftsoutbox.Item, 0, len(ids))
+	for _, id := range ids {
+		items = append(items, ftsoutbox.Item{Entity: entity, ID: id, Priority: priority})
+	}
+	if err := ftsoutbox.EnqueueItemsTx(ctx, tx, items); err != nil {
+		return mapWriteError("enqueue fts sync outbox", ctx, err)
+	}
+	return nil
+}
+
+func queryFtsOutboxIDsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	query string,
+	args ...any,
+) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, mapWriteError("query fts outbox ids", ctx, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if scanErr := rows.Scan(&id); scanErr != nil {
+			return nil, mapWriteError("scan fts outbox id", ctx, scanErr)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapWriteError("iterate fts outbox ids", ctx, err)
+	}
+	return ids, nil
+}
+
+// memoryFanoutItemsTx mirrors capture_fts_search_sync_memory_fanout: every
+// parent user_memories mutation enqueues the derived memory projections that
+// reference it (and a delete fans out at destructive priority).
+func memoryFanoutItemsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	memoryIDs []string,
+	priority int16,
+) ([]ftsoutbox.Item, error) {
+	if len(memoryIDs) == 0 {
+		return nil, nil
+	}
+	queries := []struct {
+		entity string
+		query  string
+	}{
+		{
+			entity: MemoryContextFtsOutboxEntity,
+			query: `SELECT DISTINCT id FROM user_memories_contexts
+				WHERE EXISTS (
+					SELECT 1 FROM unnest($1::text[]) AS mid
+					WHERE user_memory_ids @> to_jsonb(ARRAY[mid])
+				)
+				ORDER BY id`,
+		},
+		{
+			entity: MemoryPreferenceFtsOutboxEntity,
+			query:  `SELECT id FROM user_memories_preferences WHERE user_memory_id = ANY($1::text[]) ORDER BY id`,
+		},
+		{
+			entity: MemoryActivityFtsOutboxEntity,
+			query:  `SELECT id FROM user_memories_activities WHERE user_memory_id = ANY($1::text[]) ORDER BY id`,
+		},
+		{
+			entity: MemoryIdentityFtsOutboxEntity,
+			query:  `SELECT id FROM user_memories_identities WHERE user_memory_id = ANY($1::text[]) ORDER BY id`,
+		},
+		{
+			entity: MemoryExperienceFtsOutboxEntity,
+			query:  `SELECT id FROM user_memories_experiences WHERE user_memory_id = ANY($1::text[]) ORDER BY id`,
+		},
+	}
+	items := make([]ftsoutbox.Item, 0)
+	for _, entry := range queries {
+		ids, err := queryFtsOutboxIDsTx(ctx, tx, entry.query, memoryIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			items = append(items, ftsoutbox.Item{
+				Entity:   entry.entity,
+				ID:       id,
+				Priority: priority,
+			})
+		}
+	}
+	return items, nil
+}
+
+func enqueueUserMemoryWriteTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	memoryID string,
+	priority int16,
+	fanout bool,
+) error {
+	items := []ftsoutbox.Item{{
+		Entity:   UserMemoryFtsOutboxEntity,
+		ID:       memoryID,
+		Priority: priority,
+	}}
+	if fanout {
+		fanoutItems, err := memoryFanoutItemsTx(ctx, tx, []string{memoryID}, priority)
+		if err != nil {
+			return err
+		}
+		items = append(items, fanoutItems...)
+	}
+	if err := ftsoutbox.EnqueueItemsTx(ctx, tx, items); err != nil {
+		return mapWriteError("enqueue user memory fts outbox", ctx, err)
+	}
+	return nil
+}
+
+func enqueueUserMemoryDeleteItemsTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	memoryIDs []string,
+	fanoutItems []ftsoutbox.Item,
+) error {
+	if len(memoryIDs) == 0 && len(fanoutItems) == 0 {
+		return nil
+	}
+	items := make([]ftsoutbox.Item, 0, len(memoryIDs)+len(fanoutItems))
+	for _, id := range memoryIDs {
+		items = append(items, ftsoutbox.Item{
+			Entity:   UserMemoryFtsOutboxEntity,
+			ID:       id,
+			Priority: queue.OutboxPriorityDestructive,
+		})
+	}
+	items = append(items, fanoutItems...)
+	if err := ftsoutbox.EnqueueItemsTx(ctx, tx, items); err != nil {
+		return mapWriteError("enqueue user memory delete fts outbox", ctx, err)
+	}
+	return nil
+}
+
+func memoryChildEntity(table string) string {
+	switch table {
+	case "user_memories_contexts":
+		return MemoryContextFtsOutboxEntity
+	case "user_memories_preferences":
+		return MemoryPreferenceFtsOutboxEntity
+	case "user_memories_activities":
+		return MemoryActivityFtsOutboxEntity
+	case "user_memories_identities":
+		return MemoryIdentityFtsOutboxEntity
+	case "user_memories_experiences":
+		return MemoryExperienceFtsOutboxEntity
+	default:
+		return ""
+	}
 }
 
 // documentIDsByFileIDsTx mirrors the baseline knowledge_base_files fan-out:

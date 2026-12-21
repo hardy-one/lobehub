@@ -275,3 +275,21 @@ CRUD/过滤/分页、system/固定 dataset、identifier/ID 冲突、experiment-r
 - 测试：`agent_management_store_test.go` 覆盖 rank/delete impact/group impact/
   pinned/device query/create only/builtin/legacy inbox/ownership request + handover
   的成功、越权、冲突、过期、陈旧与跨作用域路径。
+
+## 域 G（续）FTS Sync Outbox Hooks（LOBE-819）
+
+`agent/store` 通过 `fts_outbox.go` 复用 `internal/platform/ftsoutbox`，在
+`TransferAgents` 与 `PurgeAgents`/`EmptyTrash` 的现有事务内补齐 conversation 实体的
+FTS outbox 入队，不改变任何 RPC/应用层语义：
+
+- `moveTransferTopics` / `moveTransferMessages`：先以 `FOR UPDATE` 读取旧搜索快照，按
+  基线规则比较 `user_id`/`workspace_id`（变化 0）、`session_id`、`agent_id` 等搜索列
+  （变化 10）以及消息可搜索性；同一 `(entity, id)` 只保留最低 priority。
+- `purgeAgentsTx`：`UPDATE messages SET agent_id = NULL` 用 `RETURNING` 捕获实际行，
+  可搜索消息入队 10（tool/空白排除）；`DELETE FROM agents` 前用
+  `ftsoutbox.CollectCascadeTx` 展开 agents → topics/threads/message_groups → messages
+  的 FK 级联，删除后同事务入队 topics/messages 0。
+- `TrashAgents` / `RestoreAgents` 仅更新 `deleted_at`、`is_deleted`、`updated_at`，
+  v2 基线消息/主题触发器列不含这些列，因此与基线一致不入队。
+- 真实 PG `fts_outbox_test.go` 覆盖 purge（含 detach 10、cascade 0、tool 排除）、
+  transfer（ownership 0、tool 排除）以及故障触发器下 purge/transfer 全量回滚。

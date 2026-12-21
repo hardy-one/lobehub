@@ -17,4 +17,8 @@
   构造 completion review / site / project agent / project chat group 四个 store，注入
   共享 `WithClock`，暴露 22 个 RPC 对应用例；actor 校验在 app 层，事务、项目有效角色、
   workspace/project scope、可见性、唯一冲突与级联守卫在 store 层完成。
+- `audit_log_service.go`（LOBE-781）：`AuditLogService` 应用层门面，按 `Actor` 绑定
+  per-request `AuditLogStore`，暴露 `AppendAuditLog` 复用写入口、`ListAuditLogs` 与
+  `GetAuditLog`；workspace/actor 不接受请求覆盖，owner/admin 读取权限、SQL 过滤分页与
+  metadata 清洗由 store 执行。
 - 事务边界与权限前移保留在各 store 内（见 `../store/README.md` §7）。

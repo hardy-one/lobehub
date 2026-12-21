@@ -4901,5 +4901,74 @@ impl WorkVersionChangeType {
         }
     }
 }
+/// WorkspaceAuditLog mirrors one public.workspace_audit_logs row. Metadata is
+/// sanitized on write and defensively on read so sensitive keys and values are
+/// never returned.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkspaceAuditLog {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="4")]
+    pub action: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub resource_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub resource_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="7")]
+    pub metadata: ::core::option::Option<::prost_types::Struct>,
+    #[prost(string, optional, tag="8")]
+    pub ip_address: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="9")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListAuditLogsRequest {
+    /// Optional exact filters.
+    #[prost(string, optional, tag="1")]
+    pub action: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="2")]
+    pub resource_type: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="3")]
+    pub resource_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Optional actor filter. Empty and duplicate ids are ignored.
+    #[prost(string, repeated, tag="4")]
+    pub user_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Optional inclusive created_at range.
+    #[prost(message, optional, tag="5")]
+    pub start_time: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="6")]
+    pub end_time: ::core::option::Option<::prost_types::Timestamp>,
+    /// Optional case-insensitive keyword matched against action, resource_type,
+    /// resource_id and ip_address.
+    #[prost(string, tag="7")]
+    pub q: ::prost::alloc::string::String,
+    /// Opaque keyset cursor returned as next_cursor by a previous page.
+    #[prost(string, tag="8")]
+    pub cursor: ::prost::alloc::string::String,
+    /// Page size. Zero uses the default 50; values above 200 are rejected.
+    #[prost(int32, tag="9")]
+    pub limit: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListAuditLogsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<WorkspaceAuditLog>,
+    #[prost(string, optional, tag="2")]
+    pub next_cursor: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAuditLogRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetAuditLogResponse {
+    #[prost(message, optional, tag="1")]
+    pub audit_log: ::core::option::Option<WorkspaceAuditLog>,
+}
 include!("lobehub.v1.workspace.tonic.rs");
 // @@protoc_insertion_point(module)

@@ -1,6 +1,6 @@
-# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools（L3 integration 域 A/B/C/D/F + ToolRegistry）
+# integration — Device / Connector / InboundWebhook + BotProvider / Messenger / AgentInbox + Plugin / Skill + Connector OAuth / Tools / Scope + AgentMail + Builtin Tools + Remote MCP（L3 integration 域 A/B/C/D/F + ToolRegistry + MCP 远程接线）
 
-本目录交付 native integration 限界上下文的六批基础能力（第六批为工具注册与首批 Tier 1 工具）：
+本目录交付 native integration 限界上下文的六批基础能力（第六批为工具注册与首批 Tier 1 工具），以及基于这些能力接线的远程 MCP 连接/工具调用：
 
 - 第一批（域 A）：`Device` / `DeviceExecGrant`、`Connector`、`InboundWebhook`。
 - 第二批（域 B）：`AgentBotProvider` / `SystemBotProvider`、`MessengerInstallation`、
@@ -27,8 +27,20 @@
   `builtin-goal`（alias `lobe-goal`）六个进程内 Go 工具；执行器只依赖本包定义并注入的
   领域端口，不直接访问 store，未新增 proto/ConnectRPC 服务。详见 `tools/README.md` 与
   `BUILTIN_TOOLS_L_DELIVERY.md`。
+- 远程 MCP 接线（LOBE-806）：扩展现有 `ConnectorToolService`，新增
+  `SyncRemoteConnectorTools` 与 `CallConnectorTool` 两个 RPC，基于冻结表
+  `user_connectors` / `user_connector_tools`（含加密 OAuth accounts）与
+  LOBE-796 `mcp` 包完成远程 HTTP/SSE MCP 的 URL/SSRF 校验、KeyVault 凭据解密、
+  `tools/list` 同步与 `tools/call` 结果/错误映射；不新增表或字段。详见
+  `MCP_REMOTE_CONNECT_DELIVERY.md`。
 
 ## 基线与范围
+
+- 远程 MCP 接线 worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-mcp-connect-s`，
+  分支 `refactor/native-layer3-integration-mcp-connect-s`，从主线
+  `/home/hardy/Workspace/LobeHub/lobehub-native-rewrite`（`refactor/native-backend`）
+  基线 SHA `6d2a5822be9d8ad0f34bced2b966c527311fdfc8` 创建；未 push。交付报告见
+  `MCP_REMOTE_CONNECT_DELIVERY.md`。
 
 - 域 F worktree：`/home/hardy/Workspace/LobeHub/lobehub-native-integration-agentmail-f`，
   分支 `refactor/native-layer3-integration-agentmail-f`，从主线 `refactor/native-backend`
@@ -92,6 +104,11 @@
     `public.user_connector_tools`（工具元数据/权限）、`public.users`（授权者展示）、
     `public.agents` / `public.topics` / `public.topic_shares` / `public.chat_groups`
     （agent/topic 运行期作用域）。
+  - 远程 MCP 接线（LOBE-806）复用上述 `public.user_connectors`（`mcp_server_url` /
+    `mcp_connection_type` / `credentials` / `oidc_config` / `metadata` / `is_enabled` /
+    `status` / 作用域列）与 `public.user_connector_tools`（同步工具元数据与权限）；
+    并校验 `public.agents` / `public.topics` / `public.topic_shares` / `public.workspace_members`
+    以复用 agent/topic 作用域。
   - 域 F 表：`public.agent_mails`，并校验/关联 `public.agent_accounts`、`public.signals`、
     `public.agents`、`public.workspace_members`、`public.users`、`public.workspaces`。
 
@@ -99,9 +116,9 @@
 
 | 层 | 内容 |
 | --- | --- |
-| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避；域 F 的 agent mail 必填字段、方向枚举、分页上限与 thread 选择器校验。 |
-| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`AgentMailStore`、`MembershipStore`；作用域谓词与错误分类。 |
-| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
+| `core/` | 无 I/O 纯规则：device / connector / webhook / bot provider / messenger / agent inbox 的字段校验、可见性、管理权限与 inbox 分页上限；plugin 目录/安装元数据校验与 Composio 参数归属/脱敏；skill 名称、来源、可见性、版本策略校验；域 D 的 OAuth 凭据/link 名称/工具字段校验、`deriveLinkDisplayName`/`allocateLinkName`、base identifier advisory-lock key、tool-set 排序/偏好与 `toolIdentifier` 冲突规避；`InferConnectorToolCRUDType`（远程 MCP 工具名 → read/write/update/delete）；域 F 的 agent mail 必填字段、方向枚举、分页上限与 thread 选择器校验。 |
+| `store/` | 真实 PostgreSQL 存储：`DeviceStore`、`DeviceExecGrantStore`、`ConnectorStore`、`InboundWebhookStore`、`AgentBotProviderStore`、`SystemBotProviderStore`、`MessengerInstallationStore`、`MessengerAccountLinkStore`、`AgentInboxStore`、`PluginStore`、`SkillStore`（含版本与绑定方法）、`ConnectorLinkStore`、`ConnectorToolStore`、`ConnectorScopeStore`、`AgentMailStore`、`MembershipStore`；远程 MCP 复用的 `ConnectorScopeStore.GetRunVisibleByID` / `GetVisibleCredentialsCiphertext`；作用域谓词与错误分类。 |
+| `app/` | 应用服务：`DeviceService`、`ConnectorService`、`ConnectorLinkService`、`ConnectorToolService`、`ConnectorScopeService`、`InboundWebhookService`、`AgentBotProviderService`、`SystemBotProviderService`、`MessengerInstallationService`、`MessengerAccountLinkService`、`AgentInboxService`、`PluginService`、`SkillService`、`AgentMailService`；`ConnectorToolService` 同时承载远程 MCP `tools/list` 同步与 `tools/call`（SSRF 校验、KeyVault 解密、HTTP/SSE 传输选择、结果与错误脱敏）；成员角色加载、权限判定、默认值、KeyVault 加解密端口接线与错误映射。 |
 | `api/` | ConnectRPC handler：`DeviceHandler`、`ConnectorHandler`、`ConnectorOAuthHandler`、`ConnectorToolHandler`、`ConnectorScopeHandler`、`InboundWebhookHandler`、`AgentBotProviderHandler`、`SystemBotProviderHandler`、`MessengerInstallationHandler`、`MessengerAccountLinkHandler`、`AgentInboxHandler`、`PluginHandler`、`SkillHandler`、`AgentMailHandler`；只从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
 | `ports.go` | 跨域端口：`integration.SecretCipher`、`integration.TokenGenerator`。 |
 | `mcp/`、`mcp/core/` | Go 原生 MCP Client 与 Elicitation：`Transport` 抽象与 `net/http` Streamable HTTP / SSE 实现、stdio 帧与 `DeviceStdioRelay` 接口预留；`server/discover`（2026-07-28）与 `initialize`（2025 世代）协商；`tools/list` / `tools/call` 结果映射；Elicitation 状态机、可注入存储与错误脱敏。 |
@@ -152,10 +169,12 @@
     `GetConnectorLink`、`ApplyConnectorAuthorization`、`UpdateConnectorLinkCredentials`、
     `UpdateConnectorLinkStatus`、`RenameConnectorLink`、`RemoveConnectorLink`、
     `RevokeConnectorOAuth`）。
-  - `connector_tool.proto`：`ConnectorToolService` 7 个 RPC（`ListConnectorTools`、
+  - `connector_tool.proto`：`ConnectorToolService` 9 个 RPC（`ListConnectorTools`、
     `QueryConnectorTools`、`GetConnectorTool`、`SyncConnectorTools`、
     `DeleteConnectorToolsNotIn`、`UpdateConnectorToolPermission`、
-    `ResetConnectorToolPermissions`）。
+    `ResetConnectorToolPermissions`，以及 LOBE-806 新增的 `SyncRemoteConnectorTools`、
+    `CallConnectorTool`；后两者复用 `SyncRemoteConnectorToolsResponse` /
+    `ConnectorToolCallResult` 等增量消息，不修改既有 RPC 语义）。
   - `connector_scope.proto`：`ConnectorScopeService` 9 个 RPC（`CountPrivateConnectorBindings`、
     `ListConnectorBaseHolders`、`MoveConnectorToBase`、`ChangeConnectorVisibility`、
     `ResolveConnectors`、`ResolveConnectorToolSets`、`ListConfigurableConnectors`、
@@ -213,6 +232,31 @@
   `auto` 普通工具、把带用户设置/审批标记的未列出工具标记为 `unavailable` tombstone，
   并同步 connector 状态为 `connected`。查询默认隐藏 unavailable；`QueryConnectorTools`
   默认隐藏 disabled。所有写操作在事务内锁 connector 行，失败回滚完整目录。
+- **Connector MCP 远程同步/调用（LOBE-806）**：`SyncRemoteConnectorTools` 与
+  `CallConnectorTool` 复用 `ConnectorToolService`。同步属于维护写操作：要求活跃
+  workspace 非 viewer 成员（personal 仅创建者）且有 connector 维护权限，并在无 agent
+  上下文时校验 agent-owned 行的归属 agent 可用；调用属于写侧执行：workspace viewer
+  拒绝，按运行期作用域解析（无 agent 仅共享 base 行；带 `agent_id`/`topic_id` 时
+  私有 agent 仅 owner 在 own direct topic 可达），agent-owned 行需匹配可用 agent。
+  远程连接仅支持 `mcp_server_url` 指向的 HTTP/SSE 端点（`/sse` 走旧版 HTTP+SSE，
+  其余走 Streamable HTTP 并自动协商 `server/discover` / `initialize`）；`stdio` /
+  `cloud` 在服务端运行时拒绝。URL 经 `core.ValidateConnectorMCPURL` 与
+  `platform/ssrf` 预检并以 SSRF-safe HTTP client 发出全部请求（DNS pin、逐跳重定向
+  校验、拒绝 loopback/private/link-local/metadata 与 URL userinfo）。凭据只在服务
+  端经 `integration.SecretCipher` 解密：支持 bearer / apikey / header、legacy oauth2
+  与 `{type:'oauth2', accounts:[...]}`（可选 `link_id`，默认首个 connected 账户），
+  合并 `metadata.customHeaders`；OAuth 缺失/过期/`reconnect_required`/账户 error 与
+  需加密但 cipher 未注入一律 fail closed；无 OAuth 配置且无凭据的公开 MCP 允许
+  无认证连接。同步把 MCP 工具映射为 `connector_tools`（工具名、description、
+  input/output schema、`InferConnectorToolCRUDType`、保留 `mandatoryApproval`），
+  保留用户 permission/审批标记并按 `replace_catalog` 删除普通 auto 工具或标记
+  unavailable tombstone；成功置 connector connected，远端失败置 error（调用方取消
+  除外）。`tools/call` 只允许已同步且可用、非 disabled 工具（`unattended` 拒绝
+  needs_approval/mandatory 工具），将 MCP content（text/image/audio/resource/
+  resource_link）、`structuredContent`、`isError` 原样映射为 proto；远端 JSON-RPC/
+  HTTP/网络错误统一脱敏，401/403 映射 `FailedPrecondition`（不映射 LobeHub
+  `Unauthenticated`），超时/取消映射 Connect `DeadlineExceeded`/`Canceled`；
+  Elicitation/`input_required` 返回 `FailedPrecondition`。
 - **ConnectorScope（域 D）**：`ResolveConnectorToolSets`/`ResolveConnectors` 实现
   personal/workspace/agent 运行期作用域：workspace 仅共享行为基线；私有 agent 的 owner
   在其 own direct topic（非 group/channel/bot/agent-share/share-visitor、无链路分享）才
@@ -345,7 +389,12 @@ make gen-check
 检查残留；不会触碰 `lobechat_test_hl`。
 
 MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与本地
-`httptest` HTTP/SSE 服务，不依赖外网或 PostgreSQL。
+`httptest` HTTP/SSE 服务，不依赖外网或 PostgreSQL。远程 MCP 接线测试
+（`internal/domain/integration/api/connector_mcp_handler_test.go` +
+`mcp_fake_test.go`）使用本地 fake Streamable HTTP / 旧版 SSE MCP server 与真实 PG
+临时库，覆盖 tools/list 同步、tools/call、静态与 OAuth 凭据解密、缺失/过期/无
+cipher、SSRF 拒绝、作用域/权限（personal/workspace/viewer/agent/topic/agent-owned）、
+远端错误脱敏、超时/取消、幂等与 `replace_catalog` 刷新、tombstone 与权限保留。
 
 ## 差异与缺口
 
@@ -354,14 +403,18 @@ MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与
   （store 提供 `Touch`）。
 - 不实现 inbound webhook HTTP receiver、gateway 投递、测试调用、维护调度、投递
   日志、清理任务与 workspace audit log；仅交付行生命周期与 secret 轮换。
-- 不实现 OAuth/OIDC 授权与回调 HTTP 路由、真实外部 token exchange/refresh 调度与
-  外部 MCP 工具列表拉取：域 D 只接收“已完成授权/刷新”的结果并持久化加密账户与工具
-  元数据，不做远端网络调用或后台同步 worker。
+- 不实现 OAuth/OIDC 授权与回调 HTTP 路由、真实外部 token exchange/refresh 调度：
+  域 D 只接收“已完成授权/刷新”的结果并持久化加密账户与工具元数据；LOBE-806 的
+  远程 MCP 同步/调用只按需同步调用 `tools/list`/`tools/call`，不实现并行多账户
+  汇总、后台工具刷新 worker 或 token 自动刷新（过期/断开账户 fail closed）。
 - MCP 包不实现真实 OAuth、真实 `lobe-gateway` 路由/设备隧道、远程设备 Stdio 进程
   管理、MCP Apps UI 渲染、Composio 或 Redis/PG 版 Elicitation 持久化；`DeviceStdioRelay`
   仅为预留接口，`ElicitationStore` 提供内存实现与清晰可注入接口。详见
   `mcp/README.md`。
-- 不实现 Composio 账号/工具执行、MCP 远程连接/工具调用；也不实现
+- 不实现 Composio 账号/工具执行、真实 OAuth 授权/refresh 调度、`lobe-gateway`
+  设备隧道/stdio/cloud MCP、MCP Apps UI 或 Redis/PG Elicitation 持久化；远程 MCP
+  仅覆盖配置了 `mcp_server_url` 的 HTTP/SSE connector（Elicitation/`input_required`
+  不交互执行）。也不实现
   `connectorEval`（数据集隔离与 eval tool 模型）与 agent 绑定/挂载写路径
   （`bindAgent` / `copyToAgent` / `mountToAgent` 的复制工具行、解绑与 agent 编辑权限）。
   agent-owned/mounted 行只参与只读运行期解析、私有绑定计数、move-to-base 与 metadata
@@ -384,8 +437,9 @@ MCP 包（`./internal/domain/integration/mcp/...`）只使用 fake transport 与
   edge/develop-center 补上管理员权限校验。
 - `PluginService` 不提供 marketplace 目录/标签查询：冻结 schema 无
   `plugins` / `plugins_tags` 表（历史迁移已删除），不新建表；也不实现真实插件安装执行、
-  MCP 远程连接/工具调用、Composio OAuth 连接、connector 迁移/镜像清理或其他成员
-  Composio 账户投影维护。
+  Composio OAuth 连接、connector 迁移/镜像清理或其他成员 Composio 账户投影维护。
+  MCP 远程工具同步/调用由 `ConnectorToolService` 的 LOBE-806 RPC 承担，不由
+  `PluginService` 承担。
 - `SkillService` 不实现 `userSkill.ts` 的 `documents`/`files` 用户技能库、ZIP 打包/上传/
   CAS、资源文件读取、GitHub Marketplace 导入/更新、脚本执行或模型注入；不镜像
   `AgentSkillRegistryModel` 的“同一 operation 内原地修订同一版本”优化（每次发布追加

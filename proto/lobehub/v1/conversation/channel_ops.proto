@@ -1,0 +1,667 @@
+syntax = "proto3";
+
+package lobehub.v1.conversation;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hardy-one/lobehub-native/gen/go/lobehub/v1/conversation;conversationv1";
+
+// ChannelOpsService is the ConnectRPC contract for the conversation Channel
+// persistence surface beyond the core Channel/Member/Message/Thread/Reaction/
+// Pin/Favorite operations delivered by ChannelService. It persists
+// public.channel_sections, public.channel_message_files,
+// public.channel_member_grants, public.channel_agent_grants,
+// public.channel_credential_grants, public.channel_jobs and public.channel_audit.
+//
+// Actor and workspace scope are derived exclusively from the verified
+// kernel.ActorContext injected by the edge authn layer; request messages never
+// carry a caller user id or workspace id. Channel-scoped operations require
+// the caller's active user membership in the target channel; non-members and
+// cross-scope rows surface as NotFound to avoid existence leaks.
+service ChannelOpsService {
+  // Creates one personal sidebar section for the caller in caller scope. The
+  // section name is unique per (user_id, workspace_id).
+  rpc CreateChannelSection(CreateChannelSectionRequest) returns (CreateChannelSectionResponse);
+
+  // Returns one section owned by the caller.
+  rpc GetChannelSection(GetChannelSectionRequest) returns (GetChannelSectionResponse);
+
+  // Lists sections owned by the caller ordered by sort ASC then created_at.
+  rpc ListChannelSections(ListChannelSectionsRequest) returns (ListChannelSectionsResponse);
+
+  // Applies a partial update (name/sort/collapsed) to a caller-owned section.
+  rpc UpdateChannelSection(UpdateChannelSectionRequest) returns (UpdateChannelSectionResponse);
+
+  // Deletes a caller-owned section; channel_members.section_id references
+  // are cleared by the foreign key.
+  rpc DeleteChannelSection(DeleteChannelSectionRequest) returns (DeleteChannelSectionResponse);
+
+  // Reorders caller-owned sections by assigning sort = index for every id in
+  // the provided complete ordering.
+  rpc ReorderChannelSections(ReorderChannelSectionsRequest) returns (ReorderChannelSectionsResponse);
+
+  // Attaches one files row to a channel message. Requires channel membership
+  // and message authorship or owner/admin role.
+  rpc AttachChannelMessageFile(AttachChannelMessageFileRequest) returns (AttachChannelMessageFileResponse);
+
+  // Detaches one file from a channel message.
+  rpc DetachChannelMessageFile(DetachChannelMessageFileRequest) returns (DetachChannelMessageFileResponse);
+
+  // Lists the files attached to one message with resolved file metadata.
+  rpc ListChannelMessageFiles(ListChannelMessageFilesRequest) returns (ListChannelMessageFilesResponse);
+
+  // Creates a pending device execution approval for an Agent member.
+  rpc CreateChannelMemberGrant(CreateChannelMemberGrantRequest) returns (CreateChannelMemberGrantResponse);
+
+  // Returns one member grant visible to an active channel member.
+  rpc GetChannelMemberGrant(GetChannelMemberGrantRequest) returns (GetChannelMemberGrantResponse);
+
+  // Lists member grants of a visible channel with optional status filter.
+  rpc ListChannelMemberGrants(ListChannelMemberGrantsRequest) returns (ListChannelMemberGrantsResponse);
+
+  // Approves or rejects a pending member grant. Only its device owner may decide.
+  rpc DecideChannelMemberGrant(DecideChannelMemberGrantRequest) returns (DecideChannelMemberGrantResponse);
+
+  // Revokes an approved or pending member grant. Only its device owner may revoke.
+  rpc RevokeChannelMemberGrant(RevokeChannelMemberGrantRequest) returns (RevokeChannelMemberGrantResponse);
+
+  // Creates a pending owner-consent grant for an Agent member's execution.
+  rpc CreateChannelAgentGrant(CreateChannelAgentGrantRequest) returns (CreateChannelAgentGrantResponse);
+
+  // Returns one agent grant visible to an active channel member.
+  rpc GetChannelAgentGrant(GetChannelAgentGrantRequest) returns (GetChannelAgentGrantResponse);
+
+  // Lists agent grants of a visible channel with optional status filter.
+  rpc ListChannelAgentGrants(ListChannelAgentGrantsRequest) returns (ListChannelAgentGrantsResponse);
+
+  // Approves or rejects a pending agent grant. Only the agent owner may decide.
+  rpc DecideChannelAgentGrant(DecideChannelAgentGrantRequest) returns (DecideChannelAgentGrantResponse);
+
+  // Revokes an approved or pending agent grant. Only the agent owner may revoke.
+  rpc RevokeChannelAgentGrant(RevokeChannelAgentGrantRequest) returns (RevokeChannelAgentGrantResponse);
+
+  // Creates a credential grant for an Agent with scope and optional expiry. The
+  // grantor is the caller and owns the grant's scope boundary.
+  rpc CreateChannelCredentialGrant(CreateChannelCredentialGrantRequest) returns (CreateChannelCredentialGrantResponse);
+
+  // Returns one credential grant owned by the caller with a computed expiry flag.
+  rpc GetChannelCredentialGrant(GetChannelCredentialGrantRequest) returns (GetChannelCredentialGrantResponse);
+
+  // Lists credential grants owned by the caller in caller workspace scope.
+  rpc ListChannelCredentialGrants(ListChannelCredentialGrantsRequest) returns (ListChannelCredentialGrantsResponse);
+
+  // Revokes a credential grant owned by the caller.
+  rpc RevokeChannelCredentialGrant(RevokeChannelCredentialGrantRequest) returns (RevokeChannelCredentialGrantResponse);
+
+  // Resolves a credential grant for use, rejecting revoked or expired grants
+  // and bumping its use counter and last-used metadata on success.
+  rpc ResolveChannelCredentialGrant(ResolveChannelCredentialGrantRequest) returns (ResolveChannelCredentialGrantResponse);
+
+  // Creates a queued delivery job for one Agent member and one message without
+  // executing it. Delivery (message_id, member_id) and operation_id are unique.
+  rpc CreateChannelJob(CreateChannelJobRequest) returns (CreateChannelJobResponse);
+
+  // Returns one job of a visible channel.
+  rpc GetChannelJob(GetChannelJobRequest) returns (GetChannelJobResponse);
+
+  // Lists jobs of a visible channel with optional status/member/requester filters.
+  rpc ListChannelJobs(ListChannelJobsRequest) returns (ListChannelJobsResponse);
+
+  // Advances a non-terminal job status; terminal jobs cannot transition.
+  rpc UpdateChannelJobStatus(UpdateChannelJobStatusRequest) returns (UpdateChannelJobStatusResponse);
+
+  // Cancels a queued or running job, revoking publication. Requires owner/admin
+  // or the requester member's user.
+  rpc CancelChannelJob(CancelChannelJobRequest) returns (CancelChannelJobResponse);
+
+  // Appends one immutable channel audit event. Requires channel owner/admin.
+  rpc AppendChannelAudit(AppendChannelAuditRequest) returns (AppendChannelAuditResponse);
+
+  // Lists channel audit events newest-first with optional event/target filters.
+  rpc ListChannelAudit(ListChannelAuditRequest) returns (ListChannelAuditResponse);
+}
+
+// ChannelGrantStatus mirrors ChannelMemberGrantStatus / ChannelAgentGrantStatus.
+enum ChannelGrantStatus {
+  CHANNEL_GRANT_STATUS_UNSPECIFIED = 0;
+  CHANNEL_GRANT_STATUS_PENDING = 1;
+  CHANNEL_GRANT_STATUS_APPROVED = 2;
+  CHANNEL_GRANT_STATUS_REJECTED = 3;
+  CHANNEL_GRANT_STATUS_REVOKED = 4;
+}
+
+// ChannelMemberGrantRevokeReason mirrors ChannelMemberGrantRevokeReason.
+enum ChannelMemberGrantRevokeReason {
+  CHANNEL_MEMBER_GRANT_REVOKE_REASON_UNSPECIFIED = 0;
+  CHANNEL_MEMBER_GRANT_REVOKE_REASON_DEVICE_OWNER_LEFT = 1;
+  CHANNEL_MEMBER_GRANT_REVOKE_REASON_REVOKED_BY_OWNER = 2;
+}
+
+// ChannelAgentGrantRevokeReason mirrors ChannelAgentGrantRevokeReason.
+enum ChannelAgentGrantRevokeReason {
+  CHANNEL_AGENT_GRANT_REVOKE_REASON_UNSPECIFIED = 0;
+  CHANNEL_AGENT_GRANT_REVOKE_REASON_AGENT_REMOVED = 1;
+  CHANNEL_AGENT_GRANT_REVOKE_REASON_GRANTEE_LEFT = 2;
+  CHANNEL_AGENT_GRANT_REVOKE_REASON_OWNER_LEFT = 3;
+  CHANNEL_AGENT_GRANT_REVOKE_REASON_REVOKED_BY_OWNER = 4;
+}
+
+// ChannelCredentialGrantScope mirrors ChannelCredentialGrantScope.
+enum ChannelCredentialGrantScope {
+  CHANNEL_CREDENTIAL_GRANT_SCOPE_UNSPECIFIED = 0;
+  CHANNEL_CREDENTIAL_GRANT_SCOPE_ONCE = 1;
+  CHANNEL_CREDENTIAL_GRANT_SCOPE_THREAD = 2;
+  CHANNEL_CREDENTIAL_GRANT_SCOPE_CHANNEL = 3;
+  CHANNEL_CREDENTIAL_GRANT_SCOPE_AGENT = 4;
+}
+
+// ChannelCredentialGrantRevokeReason mirrors ChannelCredentialGrantRevokeReason.
+enum ChannelCredentialGrantRevokeReason {
+  CHANNEL_CREDENTIAL_GRANT_REVOKE_REASON_UNSPECIFIED = 0;
+  CHANNEL_CREDENTIAL_GRANT_REVOKE_REASON_AGENT_DELETED = 1;
+  CHANNEL_CREDENTIAL_GRANT_REVOKE_REASON_AGENT_REMOVED = 2;
+  CHANNEL_CREDENTIAL_GRANT_REVOKE_REASON_CREDENTIAL_DELETED = 3;
+  CHANNEL_CREDENTIAL_GRANT_REVOKE_REASON_CREDENTIAL_ROTATED = 4;
+  CHANNEL_CREDENTIAL_GRANT_REVOKE_REASON_GRANTOR = 5;
+}
+
+// ChannelJobStatus mirrors ChannelJobStatus.
+enum ChannelJobStatus {
+  CHANNEL_JOB_STATUS_UNSPECIFIED = 0;
+  CHANNEL_JOB_STATUS_QUEUED = 1;
+  CHANNEL_JOB_STATUS_RUNNING = 2;
+  CHANNEL_JOB_STATUS_COMPLETED = 3;
+  CHANNEL_JOB_STATUS_FAILED = 4;
+  CHANNEL_JOB_STATUS_CANCELLED = 5;
+  CHANNEL_JOB_STATUS_SILENT = 6;
+  CHANNEL_JOB_STATUS_MERGED = 7;
+}
+
+// ChannelJobBlockCode mirrors ChannelJobBlockCode.
+enum ChannelJobBlockCode {
+  CHANNEL_JOB_BLOCK_CODE_UNSPECIFIED = 0;
+  CHANNEL_JOB_BLOCK_CODE_ACCESS_DENIED = 1;
+  CHANNEL_JOB_BLOCK_CODE_ACCESS_REQUEST_PENDING = 2;
+  CHANNEL_JOB_BLOCK_CODE_AWAITING_PRIMARY = 3;
+  CHANNEL_JOB_BLOCK_CODE_DEVICE_APPROVAL_PENDING = 4;
+  CHANNEL_JOB_BLOCK_CODE_DEVICE_OFFLINE = 5;
+  CHANNEL_JOB_BLOCK_CODE_DEVICE_REQUIRED = 6;
+  CHANNEL_JOB_BLOCK_CODE_DIRECTORY_LOCKED = 7;
+  CHANNEL_JOB_BLOCK_CODE_INBOX_PENDING = 8;
+  CHANNEL_JOB_BLOCK_CODE_INBOX_SEEN = 9;
+  CHANNEL_JOB_BLOCK_CODE_MEMBER_BUSY = 10;
+  CHANNEL_JOB_BLOCK_CODE_TOPIC_AWAITING_HUMAN = 11;
+  CHANNEL_JOB_BLOCK_CODE_TOPIC_BUSY = 12;
+  CHANNEL_JOB_BLOCK_CODE_UNAVAILABLE = 13;
+  CHANNEL_JOB_BLOCK_CODE_WORKSPACE_CHANGED = 14;
+}
+
+// ChannelSection mirrors one public.channel_sections row.
+message ChannelSection {
+  string id = 1;
+  string user_id = 2;
+  optional string workspace_id = 3;
+  string name = 4;
+  optional int32 sort = 5;
+  bool collapsed = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message CreateChannelSectionRequest {
+  string name = 1;
+  optional int32 sort = 2;
+  optional bool collapsed = 3;
+}
+
+message CreateChannelSectionResponse {
+  ChannelSection section = 1;
+}
+
+message GetChannelSectionRequest {
+  string id = 1;
+}
+
+message GetChannelSectionResponse {
+  ChannelSection section = 1;
+}
+
+message ListChannelSectionsRequest {}
+
+message ListChannelSectionsResponse {
+  repeated ChannelSection items = 1;
+  int64 total = 2;
+}
+
+message UpdateChannelSectionRequest {
+  string id = 1;
+  optional string name = 2;
+  optional int32 sort = 3;
+  optional bool collapsed = 4;
+}
+
+message UpdateChannelSectionResponse {
+  ChannelSection section = 1;
+}
+
+message DeleteChannelSectionRequest {
+  string id = 1;
+}
+
+message DeleteChannelSectionResponse {
+  int64 deleted = 1;
+}
+
+message ReorderChannelSectionsRequest {
+  repeated string ids = 1;
+}
+
+message ReorderChannelSectionsResponse {
+  repeated ChannelSection items = 1;
+  int64 total = 2;
+}
+
+// ChannelMessageFile mirrors one public.channel_message_files row joined with
+// the referenced files row metadata.
+message ChannelMessageFile {
+  string id = 1;
+  string message_id = 2;
+  string file_id = 3;
+  int32 sort_order = 4;
+  string file_name = 5;
+  string file_type = 6;
+  int32 file_size = 7;
+  string file_url = 8;
+  google.protobuf.Struct file_metadata = 9;
+}
+
+message AttachChannelMessageFileRequest {
+  string channel_id = 1;
+  string message_id = 2;
+  string file_id = 3;
+  optional int32 sort_order = 4;
+}
+
+message AttachChannelMessageFileResponse {
+  ChannelMessageFile file = 1;
+}
+
+message DetachChannelMessageFileRequest {
+  string channel_id = 1;
+  string message_id = 2;
+  string file_id = 3;
+}
+
+message DetachChannelMessageFileResponse {
+  int64 deleted = 1;
+}
+
+message ListChannelMessageFilesRequest {
+  string channel_id = 1;
+  string message_id = 2;
+}
+
+message ListChannelMessageFilesResponse {
+  repeated ChannelMessageFile items = 1;
+}
+
+// ChannelMemberGrant mirrors one public.channel_member_grants row.
+message ChannelMemberGrant {
+  string id = 1;
+  string channel_id = 2;
+  string member_id = 3;
+  string device_owner_id = 4;
+  string device_id = 5;
+  string working_directory = 6;
+  string requested_by_member_id = 7;
+  ChannelGrantStatus status = 8;
+  google.protobuf.Timestamp decided_at = 9;
+  google.protobuf.Timestamp revoked_at = 10;
+  optional ChannelMemberGrantRevokeReason revoke_reason = 11;
+  google.protobuf.Struct metadata = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message CreateChannelMemberGrantRequest {
+  string channel_id = 1;
+  string member_id = 2;
+  string device_owner_id = 3;
+  string device_id = 4;
+  string working_directory = 5;
+  google.protobuf.Struct metadata = 6;
+}
+
+message CreateChannelMemberGrantResponse {
+  ChannelMemberGrant grant = 1;
+}
+
+message GetChannelMemberGrantRequest {
+  string channel_id = 1;
+  string id = 2;
+}
+
+message GetChannelMemberGrantResponse {
+  ChannelMemberGrant grant = 1;
+}
+
+message ListChannelMemberGrantsRequest {
+  string channel_id = 1;
+  optional ChannelGrantStatus status = 2;
+  optional int32 current = 3;
+  optional int32 page_size = 4;
+}
+
+message ListChannelMemberGrantsResponse {
+  repeated ChannelMemberGrant items = 1;
+  int64 total = 2;
+}
+
+message DecideChannelMemberGrantRequest {
+  string channel_id = 1;
+  string id = 2;
+  bool approved = 3;
+}
+
+message DecideChannelMemberGrantResponse {
+  ChannelMemberGrant grant = 1;
+}
+
+message RevokeChannelMemberGrantRequest {
+  string channel_id = 1;
+  string id = 2;
+  optional ChannelMemberGrantRevokeReason reason = 3;
+}
+
+message RevokeChannelMemberGrantResponse {
+  ChannelMemberGrant grant = 1;
+}
+
+// ChannelAgentGrant mirrors one public.channel_agent_grants row.
+message ChannelAgentGrant {
+  string id = 1;
+  string channel_id = 2;
+  string member_id = 3;
+  string owner_id = 4;
+  optional string grantee_member_id = 5;
+  optional string thread_id = 6;
+  optional string requested_by_member_id = 7;
+  ChannelGrantStatus status = 8;
+  google.protobuf.Timestamp decided_at = 9;
+  google.protobuf.Timestamp revoked_at = 10;
+  optional ChannelAgentGrantRevokeReason revoke_reason = 11;
+  google.protobuf.Struct metadata = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message CreateChannelAgentGrantRequest {
+  string channel_id = 1;
+  string member_id = 2;
+  optional string grantee_member_id = 3;
+  optional string thread_id = 4;
+  google.protobuf.Struct metadata = 5;
+}
+
+message CreateChannelAgentGrantResponse {
+  ChannelAgentGrant grant = 1;
+}
+
+message GetChannelAgentGrantRequest {
+  string channel_id = 1;
+  string id = 2;
+}
+
+message GetChannelAgentGrantResponse {
+  ChannelAgentGrant grant = 1;
+}
+
+message ListChannelAgentGrantsRequest {
+  string channel_id = 1;
+  optional ChannelGrantStatus status = 2;
+  optional int32 current = 3;
+  optional int32 page_size = 4;
+}
+
+message ListChannelAgentGrantsResponse {
+  repeated ChannelAgentGrant items = 1;
+  int64 total = 2;
+}
+
+message DecideChannelAgentGrantRequest {
+  string channel_id = 1;
+  string id = 2;
+  bool approved = 3;
+}
+
+message DecideChannelAgentGrantResponse {
+  ChannelAgentGrant grant = 1;
+}
+
+message RevokeChannelAgentGrantRequest {
+  string channel_id = 1;
+  string id = 2;
+  optional ChannelAgentGrantRevokeReason reason = 3;
+}
+
+message RevokeChannelAgentGrantResponse {
+  ChannelAgentGrant grant = 1;
+}
+
+// ChannelCredentialGrant mirrors one public.channel_credential_grants row.
+message ChannelCredentialGrant {
+  string id = 1;
+  string grantor_id = 2;
+  optional string workspace_id = 3;
+  string agent_id = 4;
+  string key = 5;
+  int32 credential_id = 6;
+  ChannelCredentialGrantScope scope = 7;
+  optional string channel_id = 8;
+  optional string thread_id = 9;
+  optional string source_message_id = 10;
+  optional string requester_id = 11;
+  optional string continue_message_id = 12;
+  google.protobuf.Timestamp expires_at = 13;
+  google.protobuf.Timestamp revoked_at = 14;
+  optional ChannelCredentialGrantRevokeReason revoke_reason = 15;
+  google.protobuf.Timestamp last_used_at = 16;
+  optional string last_used_by = 17;
+  optional string last_operation_id = 18;
+  int32 use_count = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  bool expired = 22;
+}
+
+message CreateChannelCredentialGrantRequest {
+  string agent_id = 1;
+  string key = 2;
+  int32 credential_id = 3;
+  ChannelCredentialGrantScope scope = 4;
+  optional string channel_id = 5;
+  optional string thread_id = 6;
+  optional string source_message_id = 7;
+  optional string requester_id = 8;
+  optional string continue_message_id = 9;
+  optional google.protobuf.Timestamp expires_at = 10;
+}
+
+message CreateChannelCredentialGrantResponse {
+  ChannelCredentialGrant grant = 1;
+}
+
+message GetChannelCredentialGrantRequest {
+  string id = 1;
+}
+
+message GetChannelCredentialGrantResponse {
+  ChannelCredentialGrant grant = 1;
+}
+
+message ListChannelCredentialGrantsRequest {
+  optional string agent_id = 1;
+  optional string key = 2;
+  optional ChannelCredentialGrantScope scope = 3;
+  optional string channel_id = 4;
+  optional bool include_revoked = 5;
+  optional bool include_expired = 6;
+  optional int32 current = 7;
+  optional int32 page_size = 8;
+}
+
+message ListChannelCredentialGrantsResponse {
+  repeated ChannelCredentialGrant items = 1;
+  int64 total = 2;
+}
+
+message RevokeChannelCredentialGrantRequest {
+  string id = 1;
+  optional ChannelCredentialGrantRevokeReason reason = 2;
+}
+
+message RevokeChannelCredentialGrantResponse {
+  ChannelCredentialGrant grant = 1;
+}
+
+message ResolveChannelCredentialGrantRequest {
+  string id = 1;
+  optional string operation_id = 2;
+}
+
+message ResolveChannelCredentialGrantResponse {
+  ChannelCredentialGrant grant = 1;
+}
+
+// ChannelJob mirrors one public.channel_jobs row.
+message ChannelJob {
+  string id = 1;
+  string channel_id = 2;
+  string member_id = 3;
+  string message_id = 4;
+  optional string thread_id = 5;
+  string requester_member_id = 6;
+  string delivery_key = 7;
+  ChannelJobStatus status = 8;
+  optional string blocked_reason = 9;
+  optional ChannelJobBlockCode blocked_code = 10;
+  google.protobuf.Timestamp claimed_at = 11;
+  optional string topic_id = 12;
+  optional string operation_id = 13;
+  google.protobuf.Struct manifest = 14;
+  google.protobuf.Struct execution_config = 15;
+  optional string device_id = 16;
+  optional string working_directory = 17;
+  google.protobuf.Timestamp accepted_at = 18;
+  optional string lease_owner = 19;
+  google.protobuf.Timestamp lease_expires_at = 20;
+  bool writer_held = 21;
+  google.protobuf.Timestamp isolated_at = 22;
+  optional string draft = 23;
+  bool publication_revoked = 24;
+  optional string published_message_id = 25;
+  google.protobuf.Struct wake = 26;
+  google.protobuf.Struct ask = 27;
+  int64 version = 28;
+  google.protobuf.Timestamp created_at = 29;
+  google.protobuf.Timestamp updated_at = 30;
+}
+
+message CreateChannelJobRequest {
+  string channel_id = 1;
+  string member_id = 2;
+  string message_id = 3;
+  optional string thread_id = 4;
+  optional string requester_member_id = 5;
+  optional string topic_id = 6;
+  optional string operation_id = 7;
+  optional string device_id = 8;
+  optional string working_directory = 9;
+  google.protobuf.Struct manifest = 10;
+  google.protobuf.Struct execution_config = 11;
+  google.protobuf.Struct wake = 12;
+  google.protobuf.Struct ask = 13;
+}
+
+message CreateChannelJobResponse {
+  ChannelJob job = 1;
+}
+
+message GetChannelJobRequest {
+  string channel_id = 1;
+  string id = 2;
+}
+
+message GetChannelJobResponse {
+  ChannelJob job = 1;
+}
+
+message ListChannelJobsRequest {
+  string channel_id = 1;
+  optional ChannelJobStatus status = 2;
+  optional string member_id = 3;
+  optional string requester_member_id = 4;
+  optional int32 current = 5;
+  optional int32 page_size = 6;
+}
+
+message ListChannelJobsResponse {
+  repeated ChannelJob items = 1;
+  int64 total = 2;
+}
+
+message UpdateChannelJobStatusRequest {
+  string channel_id = 1;
+  string id = 2;
+  ChannelJobStatus status = 3;
+  optional string blocked_reason = 4;
+  optional ChannelJobBlockCode blocked_code = 5;
+}
+
+message UpdateChannelJobStatusResponse {
+  ChannelJob job = 1;
+}
+
+message CancelChannelJobRequest {
+  string channel_id = 1;
+  string id = 2;
+}
+
+message CancelChannelJobResponse {
+  ChannelJob job = 1;
+}
+
+// ChannelAudit mirrors one immutable public.channel_audit row.
+message ChannelAudit {
+  string id = 1;
+  string channel_id = 2;
+  string event = 3;
+  string target_id = 4;
+  google.protobuf.Struct details = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message AppendChannelAuditRequest {
+  string channel_id = 1;
+  string event = 2;
+  string target_id = 3;
+  google.protobuf.Struct details = 4;
+}
+
+message AppendChannelAuditResponse {
+  ChannelAudit audit = 1;
+}
+
+message ListChannelAuditRequest {
+  string channel_id = 1;
+  optional string event = 2;
+  optional string target_id = 3;
+  optional int32 current = 4;
+  optional int32 page_size = 5;
+}
+
+message ListChannelAuditResponse {
+  repeated ChannelAudit items = 1;
+  int64 total = 2;
+}

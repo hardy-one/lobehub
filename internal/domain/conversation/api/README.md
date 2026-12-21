@@ -522,3 +522,60 @@ topicDocument `topicId/documentId/userId/workspaceId/createdAt`）。
   `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
   AgentRuntime；未实现 Agent 身份发消息/回复、workspace 成员/RBAC 校验、统一跨域
   TrashService 的 channel 注册。
+
+## 12. ChannelOpsService ConnectRPC（L3 conversation 域 G，LOBE-783）
+
+### 12.1 文件与挂载
+
+- `proto/lobehub/v1/conversation/channel_ops.proto` 定义独立 `ChannelOpsService` 31 个
+  unary RPC 及 Section/MessageFile/MemberGrant/AgentGrant/CredentialGrant/Job/Audit 消息与
+  枚举；Go/Rust/TS 生成物随提交，`make gen-check` 零差异。既有 `ConversationService`、
+  `TrashService` 与 `ChannelService` 契约与行为不变。
+- `channel_ops_handler.go`：`ChannelOpsHandler` 实现生成的 `ChannelOpsServiceHandler`，
+  `NewChannelOpsHandler(db)`、`Handler`/`Mount` 挂载
+  `/lobehub.v1.conversation.ChannelOpsService/*`；每请求从 `kernel.ActorContext` 构造
+  scoped `store.ChannelStore` 并经 `app.ChannelOpsService` 调用。
+- `channel_ops_mapping.go`：proto ↔ store 全字段映射（7 张表所有列、Struct/metadata、
+  可选 timestamp、枚举双向转换、expiry 计算、分页/limit 校验）。
+- `channel_ops_errors.go`：store sentinel 与错误分类 → 固定安全 Connect 码（NotFound /
+  AlreadyExists / PermissionDenied / FailedPrecondition / InvalidArgument / Canceled /
+  DeadlineExceeded / Internal），不转发 SQL/cause/绑定值。
+
+| RPC 组 | RPC | 行为 / 说明 |
+| --- | --- | --- |
+| section | `CreateChannelSection`/`GetChannelSection`/`ListChannelSections`/`UpdateChannelSection`/`DeleteChannelSection`/`ReorderChannelSections` | 仅本人 personal/workspace 边界；名称 scope 内唯一（AlreadyExists）；重排需完整唯一 id 集合并按 index 写 sort；缺失/越界 NotFound；删除清 member.section_id |
+| file | `AttachChannelMessageFile`/`DetachChannelMessageFile`/`ListChannelMessageFiles` | 消息作者或 owner/admin 才可挂/解（否则 PermissionDenied）；files 需 caller scope 未软删（否则 NotFound）；重复挂载 AlreadyExists；列表返回 files 名称/类型/大小/URL/metadata |
+| member grant | `CreateChannelMemberGrant`/`GetChannelMemberGrant`/`ListChannelMemberGrants`/`DecideChannelMemberGrant`/`RevokeChannelMemberGrant` | 活跃成员可发起；device owner（同频道活跃 user）决定/撤销；member 唯一冲突 AlreadyExists；非 pending 决定/不可撤销 FailedPrecondition；已撤销撤销幂等；列表状态过滤+分页(1..100) |
+| agent grant | `CreateChannelAgentGrant`/`GetChannelAgentGrant`/`ListChannelAgentGrants`/`DecideChannelAgentGrant`/`RevokeChannelAgentGrant` | 目标必须 agent 成员，owner 从 agent 派生；仅 owner 决定/撤销；live scope 冲突 AlreadyExists；revoked 释放 scope；grantee/thread 越域 NotFound |
+| credential grant | `CreateChannelCredentialGrant`/`GetChannelCredentialGrant`/`ListChannelCredentialGrants`/`RevokeChannelCredentialGrant`/`ResolveChannelCredentialGrant` | grantor=caller；scope 约束与未来 expiresAt 校验；live scope 冲突 AlreadyExists；grantor 专属读写撤销，resolve 允许 grantor 或绑定频道活跃成员；revoked/expired FailedPrecondition；使用计数/最后使用元数据；列表 key/agent/scope/channel/includeRevoked/includeExpired 过滤分页 |
+| job | `CreateChannelJob`/`GetChannelJob`/`ListChannelJobs`/`UpdateChannelJobStatus`/`CancelChannelJob` | 仅持久化 queued 不执行；目标 agent 成员与 message/thread/requester 同频道；delivery 冲突 AlreadyExists；状态机不足 InvalidArgument、终态 FailedPrecondition；取消设置 publicationRevoked；requester 或 owner/admin 可管理；列表状态/member/requester 过滤分页 |
+| audit | `AppendChannelAudit`/`ListChannelAudit` | 仅 owner/admin 追加（否则 PermissionDenied），空 event/targetId InvalidArgument；活跃成员按 event/targetId 过滤分页查询；无更新/删除 RPC |
+
+### 12.2 Actor、作用域与错误码
+
+- 31 个 RPC 先 `resolveActor`：缺失 actor、anonymous、无 UserID 或非法 principal →
+  Unauthenticated `"authentication required"`；nil DB → 通用 Internal `"internal error"`，
+  请求体无 caller user/workspace 字段，伪造头无效。
+- personal/workspace 边界与频道成员守卫同 ChannelService：非成员/跨域 NotFound；
+  角色或所有权不足 PermissionDenied；唯一约束 AlreadyExists；终态/不可决定/撤销或过期
+  resolve/归档 FailedPrecondition；参数/枚举/分页越界/空必填 InvalidArgument。
+- 分页 `current>=0`、`page_size` 显式时 1..100（缺省 50）；sections/files 列表按基数
+  全量返回；jobs/audit/grants 列表均支持分页与对应过滤。
+
+### 12.3 真实 PG 测试与缺口
+
+- `channel_ops_handler_auth_test.go`：31 RPC 缺失 actor/匿名 → Unauthenticated；nil DB →
+  通用 Internal；非法参数矩阵（空名称/id、负分页、0/101 pageSize、无效枚举/理由、非法
+  timestamp、空必填）→ InvalidArgument 且不泄露 SQL/store cause。
+- `channel_ops_sections_files_grants_pg_test.go`：真实 PG 驱动 sections CRUD/重排/唯一/
+  workspace 隔离；message files 挂载/元数据/权限/重复/软删引用/解除/级联；member grant
+  创建/冲突/decide/revoke/权限/过滤；agent grant 创建/冲突/owner 守卫/revoke 后重建；
+  credential grant scope 约束、resolve 计数、频道成员 resolve、撤销后拒绝与重建、
+  过期 Get/Resolve/列表过滤、workspace 隔离。
+- `channel_ops_jobs_audit_pg_test.go`：真实 PG 驱动 job 创建/引用校验/delivery 冲突/
+  列表过滤分页/状态迁移与终态/权限/取消幂等；audit 追加权限/默认 details/过滤分页/
+  非成员隔离。
+- 缺口（不在本轮范围）：未在 edge/`cmd/lobe-core` 挂载 `ChannelOpsService`；无 job 真实
+  执行/worker/claim 调度、实时推送、文件对象存储/解析、Webhook 回调、审计外部导出、
+  AgentRuntime；sections/message files 列表无分页；member/agent grant schema 无 expiry；
+  未接入统一跨域 TrashService。

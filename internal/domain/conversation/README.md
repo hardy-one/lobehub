@@ -192,3 +192,46 @@ make gen-check
 - 未在范围：实时 WebSocket/SSE 推送、gateway 连接、`channel_jobs`/`channel_sections`/
   `channel_message_files`/`channel_*_grants`/`channel_audit`、消息附件/mentions 通知、
   AgentRuntime、edge/cmd 装配、统一跨域 TrashService 注册。
+
+## ChannelOpsService 交付（L3 conversation 域 G，LOBE-783）
+
+- 基线 `42dfcf782aae5b4d39f55f1675f9d02fd8ecd52b`；新增独立
+  `proto/lobehub/v1/conversation/channel_ops.proto`（不改既有 `channel.proto`），定义
+  `ChannelOpsService` 31 个 unary RPC，覆盖 `channel_sections`、
+  `channel_message_files`、`channel_member_grants`、`channel_agent_grants`、
+  `channel_credential_grants`、`channel_jobs`、`channel_audit` 七张冻结 schema 表；
+  Go/Rust/TS 生成物随提交，`make gen-check` 零差异。既有 `ConversationService`（65 RPC）、
+  `TrashService`（6 RPC）与 `ChannelService`（31 RPC）行为不变（仅内部 `Purge` 增加清理
+  新子表以修复 `channel_jobs_thread_fk` 等 FK 顺序）。
+- 新增 `core/channel_ops.go`（grant 状态/撤销理由、credential grant scope/失败原因、
+  job 状态/阻塞码枚举、终态与合法状态迁移）；`store/channel_section_store.go`、
+  `store/channel_file_store.go`、`store/channel_grant_store.go`、
+  `store/channel_credential_grant_store.go`、`store/channel_job_store.go`、
+  `store/channel_audit_store.go`、`store/channel_ops_records.go` 实现真实 PG 持久化；
+  `app/channel_ops_{ports,service}.go` 提供 `ChannelOpsRepository` 端口与
+  `ChannelOpsService`；`api/channel_ops_{handler,mapping,errors}.go` 实现全部 ConnectRPC
+  适配、参数校验、actor→scoped store 构造与 Connect 错误映射。
+- 权限/作用域：actor 仅来自已验证 `kernel.ActorContext`，personal/workspace 边界沿用
+  `ChannelStore`（`workspace_id IS NULL` / `workspace_id = actor.workspace_id`）；频道内
+  操作要求 active user 成员，非成员/跨域统一 NotFound。sections 仅本人 scope 可见且
+  `(user_id, workspace_id)` 内名称唯一，重排要求提交完整且无重复 id 集合并事务赋 `sort=index`；
+  message files 仅消息作者或 owner/admin 可挂解，文件必须属于 caller scope 且未软删，列表
+  联 `files` 返回类型/大小/URL/metadata；member grants 由活跃成员发起、仅 device owner
+  审批/撤销且 device owner 必须是同频道活跃 user 成员；agent grants 从 agent 归属派生
+  owner、仅 owner 审批/撤销，live `(member,grantee,thread)` 租约唯一；credential grants
+  由 caller 作为 grantor 创建，按 scope 校验 channel/thread/agent 约束与过期时间，仅 grantor
+  或频道活跃成员可 resolve，撤销/过期拒绝 resolve，live scope 唯一（排除 revoked/once）；
+  jobs 目标必须是同频道 agent 成员，创建/状态变更/取消不执行 worker，requester 或
+  owner/admin 可管理，终态不可迁移且取消设置 `publication_revoked`；audit 仅 owner/admin
+  追加、活跃成员可查，只追加无更新/删除入口。
+- 真实 PG 测试（`lobe_native_conversation_store_*` / `..._api_*`，结束 DROP 并查残留，
+  不触碰 `lobechat_test_hl`，`-p 1`）位于 `store/channel_section_file_store_test.go`、
+  `store/channel_grant_job_audit_store_test.go`、`api/channel_ops_handler_auth_test.go`、
+  `api/channel_ops_sections_files_grants_pg_test.go`、
+  `api/channel_ops_jobs_audit_pg_test.go`。
+- 差异与缺口：sections/message files 列表按用户/单消息基数全量返回（无分页参数；其余
+  grants/jobs/audit 列表均分页过滤）；未实现 job 真实执行/worker/claim 租约或 AgentRuntime，
+  无实时 WebSocket/SSE 推送、gateway 连接、文件对象存储/解析、Webhook 回调、审计外部导出；
+  member/agent grant schema 本身不带过期列（过期语义只在 credential grants），
+  `once` grant 依 schema check 不允许 `expires_at`；未接入 `cmd/lobe-core`/edge 装配与统一
+  跨域 TrashService；详情见 `store/README.md` §11 与 `api/README.md` §12。

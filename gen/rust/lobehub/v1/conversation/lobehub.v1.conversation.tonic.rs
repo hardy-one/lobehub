@@ -9271,3 +9271,2900 @@ pub mod channel_service_server {
         const NAME: &'static str = SERVICE_NAME;
     }
 }
+/// Generated client implementations.
+pub mod channel_ops_service_client {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    use tonic::codegen::http::Uri;
+    #[derive(Debug, Clone)]
+    pub struct ChannelOpsServiceClient<T> {
+        inner: tonic::client::Grpc<T>,
+    }
+    impl ChannelOpsServiceClient<tonic::transport::Channel> {
+        /// Attempt to create a new client by connecting to a given endpoint.
+        pub async fn connect<D>(dst: D) -> Result<Self, tonic::transport::Error>
+        where
+            D: TryInto<tonic::transport::Endpoint>,
+            D::Error: Into<StdError>,
+        {
+            let conn = tonic::transport::Endpoint::new(dst)?.connect().await?;
+            Ok(Self::new(conn))
+        }
+    }
+    impl<T> ChannelOpsServiceClient<T>
+    where
+        T: tonic::client::GrpcService<tonic::body::Body>,
+        T::Error: Into<StdError>,
+        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
+        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
+    {
+        pub fn new(inner: T) -> Self {
+            let inner = tonic::client::Grpc::new(inner);
+            Self { inner }
+        }
+        pub fn with_origin(inner: T, origin: Uri) -> Self {
+            let inner = tonic::client::Grpc::with_origin(inner, origin);
+            Self { inner }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> ChannelOpsServiceClient<InterceptedService<T, F>>
+        where
+            F: tonic::service::Interceptor,
+            T::ResponseBody: Default,
+            T: tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+                Response = http::Response<
+                    <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
+                >,
+            >,
+            <T as tonic::codegen::Service<
+                http::Request<tonic::body::Body>,
+            >>::Error: Into<StdError> + std::marker::Send + std::marker::Sync,
+        {
+            ChannelOpsServiceClient::new(InterceptedService::new(inner, interceptor))
+        }
+        /// Compress requests with the given encoding.
+        ///
+        /// This requires the server to support it otherwise it might respond with an
+        /// error.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.send_compressed(encoding);
+            self
+        }
+        /// Enable decompressing responses.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.accept_compressed(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_decoding_message_size(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_encoding_message_size(limit);
+            self
+        }
+        pub async fn create_channel_section(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelSectionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelSection",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "CreateChannelSection",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_channel_section(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelSectionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelSection",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "GetChannelSection",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_sections(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelSectionsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelSectionsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelSections",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelSections",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_channel_section(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateChannelSectionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/UpdateChannelSection",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "UpdateChannelSection",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn delete_channel_section(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DeleteChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteChannelSectionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/DeleteChannelSection",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "DeleteChannelSection",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn reorder_channel_sections(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ReorderChannelSectionsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderChannelSectionsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ReorderChannelSections",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ReorderChannelSections",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn attach_channel_message_file(
+            &mut self,
+            request: impl tonic::IntoRequest<super::AttachChannelMessageFileRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::AttachChannelMessageFileResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/AttachChannelMessageFile",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "AttachChannelMessageFile",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn detach_channel_message_file(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DetachChannelMessageFileRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DetachChannelMessageFileResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/DetachChannelMessageFile",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "DetachChannelMessageFile",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_message_files(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelMessageFilesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelMessageFilesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelMessageFiles",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelMessageFiles",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_channel_member_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelMemberGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelMemberGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "CreateChannelMemberGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_channel_member_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelMemberGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelMemberGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "GetChannelMemberGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_member_grants(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelMemberGrantsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelMemberGrantsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelMemberGrants",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelMemberGrants",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn decide_channel_member_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DecideChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DecideChannelMemberGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/DecideChannelMemberGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "DecideChannelMemberGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn revoke_channel_member_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RevokeChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeChannelMemberGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/RevokeChannelMemberGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "RevokeChannelMemberGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_channel_agent_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelAgentGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelAgentGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "CreateChannelAgentGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_channel_agent_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelAgentGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelAgentGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "GetChannelAgentGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_agent_grants(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelAgentGrantsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelAgentGrantsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelAgentGrants",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelAgentGrants",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn decide_channel_agent_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DecideChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DecideChannelAgentGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/DecideChannelAgentGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "DecideChannelAgentGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn revoke_channel_agent_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RevokeChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeChannelAgentGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/RevokeChannelAgentGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "RevokeChannelAgentGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_channel_credential_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelCredentialGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelCredentialGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "CreateChannelCredentialGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_channel_credential_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelCredentialGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelCredentialGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "GetChannelCredentialGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_credential_grants(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelCredentialGrantsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelCredentialGrantsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelCredentialGrants",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelCredentialGrants",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn revoke_channel_credential_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RevokeChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeChannelCredentialGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/RevokeChannelCredentialGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "RevokeChannelCredentialGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn resolve_channel_credential_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ResolveChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveChannelCredentialGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ResolveChannelCredentialGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ResolveChannelCredentialGrant",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn create_channel_job(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CreateChannelJobRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelJobResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelJob",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "CreateChannelJob",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn get_channel_job(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetChannelJobRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelJobResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelJob",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "GetChannelJob",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_jobs(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelJobsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelJobsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelJobs",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelJobs",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_channel_job_status(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateChannelJobStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateChannelJobStatusResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/UpdateChannelJobStatus",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "UpdateChannelJobStatus",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn cancel_channel_job(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CancelChannelJobRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CancelChannelJobResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/CancelChannelJob",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "CancelChannelJob",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn append_channel_audit(
+            &mut self,
+            request: impl tonic::IntoRequest<super::AppendChannelAuditRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::AppendChannelAuditResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/AppendChannelAudit",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "AppendChannelAudit",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn list_channel_audit(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListChannelAuditRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelAuditResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelAudit",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "lobehub.v1.conversation.ChannelOpsService",
+                        "ListChannelAudit",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+    }
+}
+/// Generated server implementations.
+pub mod channel_ops_service_server {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value,
+    )]
+    use tonic::codegen::*;
+    /// Generated trait containing gRPC methods that should be implemented for use with ChannelOpsServiceServer.
+    #[async_trait]
+    pub trait ChannelOpsService: std::marker::Send + std::marker::Sync + 'static {
+        async fn create_channel_section(
+            &self,
+            request: tonic::Request<super::CreateChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelSectionResponse>,
+            tonic::Status,
+        >;
+        async fn get_channel_section(
+            &self,
+            request: tonic::Request<super::GetChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelSectionResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_sections(
+            &self,
+            request: tonic::Request<super::ListChannelSectionsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelSectionsResponse>,
+            tonic::Status,
+        >;
+        async fn update_channel_section(
+            &self,
+            request: tonic::Request<super::UpdateChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateChannelSectionResponse>,
+            tonic::Status,
+        >;
+        async fn delete_channel_section(
+            &self,
+            request: tonic::Request<super::DeleteChannelSectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DeleteChannelSectionResponse>,
+            tonic::Status,
+        >;
+        async fn reorder_channel_sections(
+            &self,
+            request: tonic::Request<super::ReorderChannelSectionsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ReorderChannelSectionsResponse>,
+            tonic::Status,
+        >;
+        async fn attach_channel_message_file(
+            &self,
+            request: tonic::Request<super::AttachChannelMessageFileRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::AttachChannelMessageFileResponse>,
+            tonic::Status,
+        >;
+        async fn detach_channel_message_file(
+            &self,
+            request: tonic::Request<super::DetachChannelMessageFileRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DetachChannelMessageFileResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_message_files(
+            &self,
+            request: tonic::Request<super::ListChannelMessageFilesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelMessageFilesResponse>,
+            tonic::Status,
+        >;
+        async fn create_channel_member_grant(
+            &self,
+            request: tonic::Request<super::CreateChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelMemberGrantResponse>,
+            tonic::Status,
+        >;
+        async fn get_channel_member_grant(
+            &self,
+            request: tonic::Request<super::GetChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelMemberGrantResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_member_grants(
+            &self,
+            request: tonic::Request<super::ListChannelMemberGrantsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelMemberGrantsResponse>,
+            tonic::Status,
+        >;
+        async fn decide_channel_member_grant(
+            &self,
+            request: tonic::Request<super::DecideChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DecideChannelMemberGrantResponse>,
+            tonic::Status,
+        >;
+        async fn revoke_channel_member_grant(
+            &self,
+            request: tonic::Request<super::RevokeChannelMemberGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeChannelMemberGrantResponse>,
+            tonic::Status,
+        >;
+        async fn create_channel_agent_grant(
+            &self,
+            request: tonic::Request<super::CreateChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelAgentGrantResponse>,
+            tonic::Status,
+        >;
+        async fn get_channel_agent_grant(
+            &self,
+            request: tonic::Request<super::GetChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelAgentGrantResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_agent_grants(
+            &self,
+            request: tonic::Request<super::ListChannelAgentGrantsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelAgentGrantsResponse>,
+            tonic::Status,
+        >;
+        async fn decide_channel_agent_grant(
+            &self,
+            request: tonic::Request<super::DecideChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DecideChannelAgentGrantResponse>,
+            tonic::Status,
+        >;
+        async fn revoke_channel_agent_grant(
+            &self,
+            request: tonic::Request<super::RevokeChannelAgentGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeChannelAgentGrantResponse>,
+            tonic::Status,
+        >;
+        async fn create_channel_credential_grant(
+            &self,
+            request: tonic::Request<super::CreateChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelCredentialGrantResponse>,
+            tonic::Status,
+        >;
+        async fn get_channel_credential_grant(
+            &self,
+            request: tonic::Request<super::GetChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelCredentialGrantResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_credential_grants(
+            &self,
+            request: tonic::Request<super::ListChannelCredentialGrantsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelCredentialGrantsResponse>,
+            tonic::Status,
+        >;
+        async fn revoke_channel_credential_grant(
+            &self,
+            request: tonic::Request<super::RevokeChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeChannelCredentialGrantResponse>,
+            tonic::Status,
+        >;
+        async fn resolve_channel_credential_grant(
+            &self,
+            request: tonic::Request<super::ResolveChannelCredentialGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ResolveChannelCredentialGrantResponse>,
+            tonic::Status,
+        >;
+        async fn create_channel_job(
+            &self,
+            request: tonic::Request<super::CreateChannelJobRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CreateChannelJobResponse>,
+            tonic::Status,
+        >;
+        async fn get_channel_job(
+            &self,
+            request: tonic::Request<super::GetChannelJobRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetChannelJobResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_jobs(
+            &self,
+            request: tonic::Request<super::ListChannelJobsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelJobsResponse>,
+            tonic::Status,
+        >;
+        async fn update_channel_job_status(
+            &self,
+            request: tonic::Request<super::UpdateChannelJobStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::UpdateChannelJobStatusResponse>,
+            tonic::Status,
+        >;
+        async fn cancel_channel_job(
+            &self,
+            request: tonic::Request<super::CancelChannelJobRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CancelChannelJobResponse>,
+            tonic::Status,
+        >;
+        async fn append_channel_audit(
+            &self,
+            request: tonic::Request<super::AppendChannelAuditRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::AppendChannelAuditResponse>,
+            tonic::Status,
+        >;
+        async fn list_channel_audit(
+            &self,
+            request: tonic::Request<super::ListChannelAuditRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListChannelAuditResponse>,
+            tonic::Status,
+        >;
+    }
+    #[derive(Debug)]
+    pub struct ChannelOpsServiceServer<T> {
+        inner: Arc<T>,
+        accept_compression_encodings: EnabledCompressionEncodings,
+        send_compression_encodings: EnabledCompressionEncodings,
+        max_decoding_message_size: Option<usize>,
+        max_encoding_message_size: Option<usize>,
+    }
+    impl<T> ChannelOpsServiceServer<T> {
+        pub fn new(inner: T) -> Self {
+            Self::from_arc(Arc::new(inner))
+        }
+        pub fn from_arc(inner: Arc<T>) -> Self {
+            Self {
+                inner,
+                accept_compression_encodings: Default::default(),
+                send_compression_encodings: Default::default(),
+                max_decoding_message_size: None,
+                max_encoding_message_size: None,
+            }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> InterceptedService<Self, F>
+        where
+            F: tonic::service::Interceptor,
+        {
+            InterceptedService::new(Self::new(inner), interceptor)
+        }
+        /// Enable decompressing requests with the given encoding.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.accept_compression_encodings.enable(encoding);
+            self
+        }
+        /// Compress responses with the given encoding, if the client supports it.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.send_compression_encodings.enable(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.max_decoding_message_size = Some(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.max_encoding_message_size = Some(limit);
+            self
+        }
+    }
+    impl<T, B> tonic::codegen::Service<http::Request<B>> for ChannelOpsServiceServer<T>
+    where
+        T: ChannelOpsService,
+        B: Body + std::marker::Send + 'static,
+        B::Error: Into<StdError> + std::marker::Send + 'static,
+    {
+        type Response = http::Response<tonic::body::Body>;
+        type Error = std::convert::Infallible;
+        type Future = BoxFuture<Self::Response, Self::Error>;
+        fn poll_ready(
+            &mut self,
+            _cx: &mut Context<'_>,
+        ) -> Poll<std::result::Result<(), Self::Error>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, req: http::Request<B>) -> Self::Future {
+            match req.uri().path() {
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelSection" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateChannelSectionSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::CreateChannelSectionRequest>
+                    for CreateChannelSectionSvc<T> {
+                        type Response = super::CreateChannelSectionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CreateChannelSectionRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::create_channel_section(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateChannelSectionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelSection" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetChannelSectionSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::GetChannelSectionRequest>
+                    for GetChannelSectionSvc<T> {
+                        type Response = super::GetChannelSectionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetChannelSectionRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::get_channel_section(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetChannelSectionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelSections" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelSectionsSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ListChannelSectionsRequest>
+                    for ListChannelSectionsSvc<T> {
+                        type Response = super::ListChannelSectionsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListChannelSectionsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_sections(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelSectionsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/UpdateChannelSection" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateChannelSectionSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::UpdateChannelSectionRequest>
+                    for UpdateChannelSectionSvc<T> {
+                        type Response = super::UpdateChannelSectionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UpdateChannelSectionRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::update_channel_section(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateChannelSectionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/DeleteChannelSection" => {
+                    #[allow(non_camel_case_types)]
+                    struct DeleteChannelSectionSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::DeleteChannelSectionRequest>
+                    for DeleteChannelSectionSvc<T> {
+                        type Response = super::DeleteChannelSectionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DeleteChannelSectionRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::delete_channel_section(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DeleteChannelSectionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ReorderChannelSections" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReorderChannelSectionsSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ReorderChannelSectionsRequest>
+                    for ReorderChannelSectionsSvc<T> {
+                        type Response = super::ReorderChannelSectionsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ReorderChannelSectionsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::reorder_channel_sections(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReorderChannelSectionsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/AttachChannelMessageFile" => {
+                    #[allow(non_camel_case_types)]
+                    struct AttachChannelMessageFileSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::AttachChannelMessageFileRequest>
+                    for AttachChannelMessageFileSvc<T> {
+                        type Response = super::AttachChannelMessageFileResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::AttachChannelMessageFileRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::attach_channel_message_file(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = AttachChannelMessageFileSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/DetachChannelMessageFile" => {
+                    #[allow(non_camel_case_types)]
+                    struct DetachChannelMessageFileSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::DetachChannelMessageFileRequest>
+                    for DetachChannelMessageFileSvc<T> {
+                        type Response = super::DetachChannelMessageFileResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DetachChannelMessageFileRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::detach_channel_message_file(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DetachChannelMessageFileSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelMessageFiles" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelMessageFilesSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ListChannelMessageFilesRequest>
+                    for ListChannelMessageFilesSvc<T> {
+                        type Response = super::ListChannelMessageFilesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListChannelMessageFilesRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_message_files(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelMessageFilesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelMemberGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateChannelMemberGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::CreateChannelMemberGrantRequest>
+                    for CreateChannelMemberGrantSvc<T> {
+                        type Response = super::CreateChannelMemberGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CreateChannelMemberGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::create_channel_member_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateChannelMemberGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelMemberGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetChannelMemberGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::GetChannelMemberGrantRequest>
+                    for GetChannelMemberGrantSvc<T> {
+                        type Response = super::GetChannelMemberGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetChannelMemberGrantRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::get_channel_member_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetChannelMemberGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelMemberGrants" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelMemberGrantsSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ListChannelMemberGrantsRequest>
+                    for ListChannelMemberGrantsSvc<T> {
+                        type Response = super::ListChannelMemberGrantsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListChannelMemberGrantsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_member_grants(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelMemberGrantsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/DecideChannelMemberGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct DecideChannelMemberGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::DecideChannelMemberGrantRequest>
+                    for DecideChannelMemberGrantSvc<T> {
+                        type Response = super::DecideChannelMemberGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DecideChannelMemberGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::decide_channel_member_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DecideChannelMemberGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/RevokeChannelMemberGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct RevokeChannelMemberGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::RevokeChannelMemberGrantRequest>
+                    for RevokeChannelMemberGrantSvc<T> {
+                        type Response = super::RevokeChannelMemberGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RevokeChannelMemberGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::revoke_channel_member_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RevokeChannelMemberGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelAgentGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateChannelAgentGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::CreateChannelAgentGrantRequest>
+                    for CreateChannelAgentGrantSvc<T> {
+                        type Response = super::CreateChannelAgentGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CreateChannelAgentGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::create_channel_agent_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateChannelAgentGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelAgentGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetChannelAgentGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::GetChannelAgentGrantRequest>
+                    for GetChannelAgentGrantSvc<T> {
+                        type Response = super::GetChannelAgentGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetChannelAgentGrantRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::get_channel_agent_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetChannelAgentGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelAgentGrants" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelAgentGrantsSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ListChannelAgentGrantsRequest>
+                    for ListChannelAgentGrantsSvc<T> {
+                        type Response = super::ListChannelAgentGrantsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListChannelAgentGrantsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_agent_grants(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelAgentGrantsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/DecideChannelAgentGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct DecideChannelAgentGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::DecideChannelAgentGrantRequest>
+                    for DecideChannelAgentGrantSvc<T> {
+                        type Response = super::DecideChannelAgentGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::DecideChannelAgentGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::decide_channel_agent_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DecideChannelAgentGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/RevokeChannelAgentGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct RevokeChannelAgentGrantSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::RevokeChannelAgentGrantRequest>
+                    for RevokeChannelAgentGrantSvc<T> {
+                        type Response = super::RevokeChannelAgentGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RevokeChannelAgentGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::revoke_channel_agent_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RevokeChannelAgentGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelCredentialGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateChannelCredentialGrantSvc<T: ChannelOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<
+                        super::CreateChannelCredentialGrantRequest,
+                    > for CreateChannelCredentialGrantSvc<T> {
+                        type Response = super::CreateChannelCredentialGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CreateChannelCredentialGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::create_channel_credential_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateChannelCredentialGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelCredentialGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetChannelCredentialGrantSvc<T: ChannelOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<
+                        super::GetChannelCredentialGrantRequest,
+                    > for GetChannelCredentialGrantSvc<T> {
+                        type Response = super::GetChannelCredentialGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::GetChannelCredentialGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::get_channel_credential_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetChannelCredentialGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelCredentialGrants" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelCredentialGrantsSvc<T: ChannelOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<
+                        super::ListChannelCredentialGrantsRequest,
+                    > for ListChannelCredentialGrantsSvc<T> {
+                        type Response = super::ListChannelCredentialGrantsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ListChannelCredentialGrantsRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_credential_grants(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelCredentialGrantsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/RevokeChannelCredentialGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct RevokeChannelCredentialGrantSvc<T: ChannelOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<
+                        super::RevokeChannelCredentialGrantRequest,
+                    > for RevokeChannelCredentialGrantSvc<T> {
+                        type Response = super::RevokeChannelCredentialGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RevokeChannelCredentialGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::revoke_channel_credential_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RevokeChannelCredentialGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ResolveChannelCredentialGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct ResolveChannelCredentialGrantSvc<T: ChannelOpsService>(
+                        pub Arc<T>,
+                    );
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<
+                        super::ResolveChannelCredentialGrantRequest,
+                    > for ResolveChannelCredentialGrantSvc<T> {
+                        type Response = super::ResolveChannelCredentialGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ResolveChannelCredentialGrantRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::resolve_channel_credential_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ResolveChannelCredentialGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/CreateChannelJob" => {
+                    #[allow(non_camel_case_types)]
+                    struct CreateChannelJobSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::CreateChannelJobRequest>
+                    for CreateChannelJobSvc<T> {
+                        type Response = super::CreateChannelJobResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CreateChannelJobRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::create_channel_job(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CreateChannelJobSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/GetChannelJob" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetChannelJobSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::GetChannelJobRequest>
+                    for GetChannelJobSvc<T> {
+                        type Response = super::GetChannelJobResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetChannelJobRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::get_channel_job(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetChannelJobSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelJobs" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelJobsSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ListChannelJobsRequest>
+                    for ListChannelJobsSvc<T> {
+                        type Response = super::ListChannelJobsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListChannelJobsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_jobs(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelJobsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/UpdateChannelJobStatus" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateChannelJobStatusSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::UpdateChannelJobStatusRequest>
+                    for UpdateChannelJobStatusSvc<T> {
+                        type Response = super::UpdateChannelJobStatusResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UpdateChannelJobStatusRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::update_channel_job_status(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateChannelJobStatusSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/CancelChannelJob" => {
+                    #[allow(non_camel_case_types)]
+                    struct CancelChannelJobSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::CancelChannelJobRequest>
+                    for CancelChannelJobSvc<T> {
+                        type Response = super::CancelChannelJobResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CancelChannelJobRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::cancel_channel_job(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CancelChannelJobSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/AppendChannelAudit" => {
+                    #[allow(non_camel_case_types)]
+                    struct AppendChannelAuditSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::AppendChannelAuditRequest>
+                    for AppendChannelAuditSvc<T> {
+                        type Response = super::AppendChannelAuditResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::AppendChannelAuditRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::append_channel_audit(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = AppendChannelAuditSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/lobehub.v1.conversation.ChannelOpsService/ListChannelAudit" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListChannelAuditSvc<T: ChannelOpsService>(pub Arc<T>);
+                    impl<
+                        T: ChannelOpsService,
+                    > tonic::server::UnaryService<super::ListChannelAuditRequest>
+                    for ListChannelAuditSvc<T> {
+                        type Response = super::ListChannelAuditResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListChannelAuditRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ChannelOpsService>::list_channel_audit(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListChannelAuditSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                _ => {
+                    Box::pin(async move {
+                        let mut response = http::Response::new(
+                            tonic::body::Body::default(),
+                        );
+                        let headers = response.headers_mut();
+                        headers
+                            .insert(
+                                tonic::Status::GRPC_STATUS,
+                                (tonic::Code::Unimplemented as i32).into(),
+                            );
+                        headers
+                            .insert(
+                                http::header::CONTENT_TYPE,
+                                tonic::metadata::GRPC_CONTENT_TYPE,
+                            );
+                        Ok(response)
+                    })
+                }
+            }
+        }
+    }
+    impl<T> Clone for ChannelOpsServiceServer<T> {
+        fn clone(&self) -> Self {
+            let inner = self.inner.clone();
+            Self {
+                inner,
+                accept_compression_encodings: self.accept_compression_encodings,
+                send_compression_encodings: self.send_compression_encodings,
+                max_decoding_message_size: self.max_decoding_message_size,
+                max_encoding_message_size: self.max_encoding_message_size,
+            }
+        }
+    }
+    /// Generated gRPC service name
+    pub const SERVICE_NAME: &str = "lobehub.v1.conversation.ChannelOpsService";
+    impl<T> tonic::server::NamedService for ChannelOpsServiceServer<T> {
+        const NAME: &'static str = SERVICE_NAME;
+    }
+}

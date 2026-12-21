@@ -41,6 +41,9 @@ const (
 	// ConversationServiceGetTopicsProcedure is the fully-qualified name of the ConversationService's
 	// GetTopics RPC.
 	ConversationServiceGetTopicsProcedure = "/lobehub.v1.conversation.ConversationService/GetTopics"
+	// ConversationServiceQueryTopicsProcedure is the fully-qualified name of the ConversationService's
+	// QueryTopics RPC.
+	ConversationServiceQueryTopicsProcedure = "/lobehub.v1.conversation.ConversationService/QueryTopics"
 	// ConversationServiceGetTopicsByIdsProcedure is the fully-qualified name of the
 	// ConversationService's GetTopicsByIds RPC.
 	ConversationServiceGetTopicsByIdsProcedure = "/lobehub.v1.conversation.ConversationService/GetTopicsByIds"
@@ -331,6 +334,10 @@ type ConversationServiceClient interface {
 	// Lists topics visible in caller scope through the baseline TopicModel.query
 	// filters, ordering and pagination (baseline topic.getTopics).
 	GetTopics(context.Context, *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error)
+	// Lists the caller's visible live topics as the baseline management feed
+	// (baseline topic.queryTopics / TopicModel.queryTopics), optionally carrying
+	// each topic's truncated last non-empty assistant reply.
+	QueryTopics(context.Context, *connect.Request[conversation.QueryTopicsRequest]) (*connect.Response[conversation.QueryTopicsResponse], error)
 	// Returns the visible live topics among ids, preserving first-seen input
 	// order and deduplicating ids (TopicStore.FindByIDs native extension).
 	GetTopicsByIds(context.Context, *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error)
@@ -645,6 +652,12 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+ConversationServiceGetTopicsProcedure,
 			connect.WithSchema(conversationServiceMethods.ByName("GetTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		queryTopics: connect.NewClient[conversation.QueryTopicsRequest, conversation.QueryTopicsResponse](
+			httpClient,
+			baseURL+ConversationServiceQueryTopicsProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("QueryTopics")),
 			connect.WithClientOptions(opts...),
 		),
 		getTopicsByIds: connect.NewClient[conversation.GetTopicsByIdsRequest, conversation.GetTopicsByIdsResponse](
@@ -1176,6 +1189,7 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 type conversationServiceClient struct {
 	getTopicDetail               *connect.Client[conversation.GetTopicDetailRequest, conversation.GetTopicDetailResponse]
 	getTopics                    *connect.Client[conversation.GetTopicsRequest, conversation.GetTopicsResponse]
+	queryTopics                  *connect.Client[conversation.QueryTopicsRequest, conversation.QueryTopicsResponse]
 	getTopicsByIds               *connect.Client[conversation.GetTopicsByIdsRequest, conversation.GetTopicsByIdsResponse]
 	createTopic                  *connect.Client[conversation.CreateTopicRequest, conversation.CreateTopicResponse]
 	batchCreateTopics            *connect.Client[conversation.BatchCreateTopicsRequest, conversation.BatchCreateTopicsResponse]
@@ -1273,6 +1287,11 @@ func (c *conversationServiceClient) GetTopicDetail(ctx context.Context, req *con
 // GetTopics calls lobehub.v1.conversation.ConversationService.GetTopics.
 func (c *conversationServiceClient) GetTopics(ctx context.Context, req *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error) {
 	return c.getTopics.CallUnary(ctx, req)
+}
+
+// QueryTopics calls lobehub.v1.conversation.ConversationService.QueryTopics.
+func (c *conversationServiceClient) QueryTopics(ctx context.Context, req *connect.Request[conversation.QueryTopicsRequest]) (*connect.Response[conversation.QueryTopicsResponse], error) {
+	return c.queryTopics.CallUnary(ctx, req)
 }
 
 // GetTopicsByIds calls lobehub.v1.conversation.ConversationService.GetTopicsByIds.
@@ -1733,6 +1752,10 @@ type ConversationServiceHandler interface {
 	// Lists topics visible in caller scope through the baseline TopicModel.query
 	// filters, ordering and pagination (baseline topic.getTopics).
 	GetTopics(context.Context, *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error)
+	// Lists the caller's visible live topics as the baseline management feed
+	// (baseline topic.queryTopics / TopicModel.queryTopics), optionally carrying
+	// each topic's truncated last non-empty assistant reply.
+	QueryTopics(context.Context, *connect.Request[conversation.QueryTopicsRequest]) (*connect.Response[conversation.QueryTopicsResponse], error)
 	// Returns the visible live topics among ids, preserving first-seen input
 	// order and deduplicating ids (TopicStore.FindByIDs native extension).
 	GetTopicsByIds(context.Context, *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error)
@@ -2042,6 +2065,12 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		ConversationServiceGetTopicsProcedure,
 		svc.GetTopics,
 		connect.WithSchema(conversationServiceMethods.ByName("GetTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceQueryTopicsHandler := connect.NewUnaryHandler(
+		ConversationServiceQueryTopicsProcedure,
+		svc.QueryTopics,
+		connect.WithSchema(conversationServiceMethods.ByName("QueryTopics")),
 		connect.WithHandlerOptions(opts...),
 	)
 	conversationServiceGetTopicsByIdsHandler := connect.NewUnaryHandler(
@@ -2572,6 +2601,8 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceGetTopicDetailHandler.ServeHTTP(w, r)
 		case ConversationServiceGetTopicsProcedure:
 			conversationServiceGetTopicsHandler.ServeHTTP(w, r)
+		case ConversationServiceQueryTopicsProcedure:
+			conversationServiceQueryTopicsHandler.ServeHTTP(w, r)
 		case ConversationServiceGetTopicsByIdsProcedure:
 			conversationServiceGetTopicsByIdsHandler.ServeHTTP(w, r)
 		case ConversationServiceCreateTopicProcedure:
@@ -2761,6 +2792,10 @@ func (UnimplementedConversationServiceHandler) GetTopicDetail(context.Context, *
 
 func (UnimplementedConversationServiceHandler) GetTopics(context.Context, *connect.Request[conversation.GetTopicsRequest]) (*connect.Response[conversation.GetTopicsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.GetTopics is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) QueryTopics(context.Context, *connect.Request[conversation.QueryTopicsRequest]) (*connect.Response[conversation.QueryTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.v1.conversation.ConversationService.QueryTopics is not implemented"))
 }
 
 func (UnimplementedConversationServiceHandler) GetTopicsByIds(context.Context, *connect.Request[conversation.GetTopicsByIdsRequest]) (*connect.Response[conversation.GetTopicsByIdsResponse], error) {

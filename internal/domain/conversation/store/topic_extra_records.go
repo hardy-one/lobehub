@@ -119,6 +119,13 @@ type AgentOperationRecord struct {
 	Provider    *string
 }
 
+// BatchMoveTopicsResult mirrors the baseline topic.batchMoveTopics response:
+// moved topic ids plus the goal ids whose handoff followed the moved topics.
+type BatchMoveTopicsResult struct {
+	MovedTopicIDs []string
+	MovedGoalIDs  []string
+}
+
 // UpdateModelPinInput mirrors topic.updateTopicModel input.
 type UpdateModelPinInput struct {
 	Model        string

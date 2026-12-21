@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	ConversationService_GetTopicDetail_FullMethodName               = "/lobehub.v1.conversation.ConversationService/GetTopicDetail"
 	ConversationService_GetTopics_FullMethodName                    = "/lobehub.v1.conversation.ConversationService/GetTopics"
+	ConversationService_QueryTopics_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/QueryTopics"
 	ConversationService_GetTopicsByIds_FullMethodName               = "/lobehub.v1.conversation.ConversationService/GetTopicsByIds"
 	ConversationService_CreateTopic_FullMethodName                  = "/lobehub.v1.conversation.ConversationService/CreateTopic"
 	ConversationService_BatchCreateTopics_FullMethodName            = "/lobehub.v1.conversation.ConversationService/BatchCreateTopics"
@@ -131,6 +132,10 @@ type ConversationServiceClient interface {
 	// Lists topics visible in caller scope through the baseline TopicModel.query
 	// filters, ordering and pagination (baseline topic.getTopics).
 	GetTopics(ctx context.Context, in *GetTopicsRequest, opts ...grpc.CallOption) (*GetTopicsResponse, error)
+	// Lists the caller's visible live topics as the baseline management feed
+	// (baseline topic.queryTopics / TopicModel.queryTopics), optionally carrying
+	// each topic's truncated last non-empty assistant reply.
+	QueryTopics(ctx context.Context, in *QueryTopicsRequest, opts ...grpc.CallOption) (*QueryTopicsResponse, error)
 	// Returns the visible live topics among ids, preserving first-seen input
 	// order and deduplicating ids (TopicStore.FindByIDs native extension).
 	GetTopicsByIds(ctx context.Context, in *GetTopicsByIdsRequest, opts ...grpc.CallOption) (*GetTopicsByIdsResponse, error)
@@ -445,6 +450,16 @@ func (c *conversationServiceClient) GetTopics(ctx context.Context, in *GetTopics
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetTopicsResponse)
 	err := c.cc.Invoke(ctx, ConversationService_GetTopics_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *conversationServiceClient) QueryTopics(ctx context.Context, in *QueryTopicsRequest, opts ...grpc.CallOption) (*QueryTopicsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryTopicsResponse)
+	err := c.cc.Invoke(ctx, ConversationService_QueryTopics_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1342,6 +1357,10 @@ type ConversationServiceServer interface {
 	// Lists topics visible in caller scope through the baseline TopicModel.query
 	// filters, ordering and pagination (baseline topic.getTopics).
 	GetTopics(context.Context, *GetTopicsRequest) (*GetTopicsResponse, error)
+	// Lists the caller's visible live topics as the baseline management feed
+	// (baseline topic.queryTopics / TopicModel.queryTopics), optionally carrying
+	// each topic's truncated last non-empty assistant reply.
+	QueryTopics(context.Context, *QueryTopicsRequest) (*QueryTopicsResponse, error)
 	// Returns the visible live topics among ids, preserving first-seen input
 	// order and deduplicating ids (TopicStore.FindByIDs native extension).
 	GetTopicsByIds(context.Context, *GetTopicsByIdsRequest) (*GetTopicsByIdsResponse, error)
@@ -1647,6 +1666,9 @@ func (UnimplementedConversationServiceServer) GetTopicDetail(context.Context, *G
 }
 func (UnimplementedConversationServiceServer) GetTopics(context.Context, *GetTopicsRequest) (*GetTopicsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTopics not implemented")
+}
+func (UnimplementedConversationServiceServer) QueryTopics(context.Context, *QueryTopicsRequest) (*QueryTopicsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method QueryTopics not implemented")
 }
 func (UnimplementedConversationServiceServer) GetTopicsByIds(context.Context, *GetTopicsByIdsRequest) (*GetTopicsByIdsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTopicsByIds not implemented")
@@ -1962,6 +1984,24 @@ func _ConversationService_GetTopics_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConversationServiceServer).GetTopics(ctx, req.(*GetTopicsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConversationService_QueryTopics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTopicsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).QueryTopics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_QueryTopics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).QueryTopics(ctx, req.(*QueryTopicsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3546,6 +3586,10 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTopics",
 			Handler:    _ConversationService_GetTopics_Handler,
+		},
+		{
+			MethodName: "QueryTopics",
+			Handler:    _ConversationService_QueryTopics_Handler,
 		},
 		{
 			MethodName: "GetTopicsByIds",

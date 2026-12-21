@@ -103,48 +103,77 @@ func (s *TopicStore) UpdateModelPin(
 	return rec, nil
 }
 
-// BatchMoveToAgent mirrors TopicRepository.batchMoveToAgent /
-// topic.batchMoveTopics: verifies the target agent in caller scope and moves
-// topics, their messages and threads to it atomically, clearing sessionId so
-// rows detach from the previous agent's legacy session. Project membership
-// side effects are applied like joinTopicAgentsToProjects; the goal-domain
-// handoff is not part of the conversation domain.
+// BatchMoveToAgent preserves the original conversation-only signature: it
+// returns the moved topic ids while applying the same goal handoff as
+// BatchMoveTopics.
 func (s *TopicStore) BatchMoveToAgent(
 	ctx context.Context,
 	topicIDs []string,
 	targetAgentID string,
 ) ([]string, error) {
-	if s == nil || s.db == nil {
-		return nil, ErrNilDB
-	}
-	if err := contextError("batch move topics", ctx); err != nil {
+	result, err := s.BatchMoveTopics(ctx, topicIDs, targetAgentID)
+	if err != nil {
 		return nil, err
 	}
+	return result.MovedTopicIDs, nil
+}
+
+// BatchMoveTopics mirrors TopicRepository.batchMoveToAgent /
+// topic.batchMoveTopics: verifies the target agent in caller scope and moves
+// topics, their messages and threads to it atomically, clearing sessionId so
+// rows detach from the previous agent's legacy session. Project membership
+// side effects are applied like joinTopicAgentsToProjects, and goals bound to
+// the moved topics follow the target agent in the same transaction (planning
+// model override dropped, unfinished Tasks moved when the goal has no
+// dedicated executor, management conversation re-created on the target).
+func (s *TopicStore) BatchMoveTopics(
+	ctx context.Context,
+	topicIDs []string,
+	targetAgentID string,
+) (BatchMoveTopicsResult, error) {
+	if s == nil || s.db == nil {
+		return BatchMoveTopicsResult{}, ErrNilDB
+	}
+	if err := contextError("batch move topics", ctx); err != nil {
+		return BatchMoveTopicsResult{}, err
+	}
 	if strings.TrimSpace(targetAgentID) == "" {
-		return nil, referenceError("batch move topics", "target agent id is required")
+		return BatchMoveTopicsResult{}, referenceError("batch move topics", "target agent id is required")
 	}
 	if len(topicIDs) == 0 {
-		return []string{}, nil
+		return BatchMoveTopicsResult{MovedTopicIDs: []string{}, MovedGoalIDs: []string{}}, nil
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, mapDBError("begin batch move topics transaction", ctx, err)
+		return BatchMoveTopicsResult{}, mapDBError("begin batch move topics transaction", ctx, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	agentBuilder := &queryBuilder{}
 	agentIDPlaceholder := agentBuilder.add(targetAgentID)
 	agentScope := agentBuilder.agentScopeSQL(s.userID, s.workspaceID)
-	var targetAgent string
+	var (
+		targetAgentIDValue string
+		targetVisibility   sql.NullString
+		targetModel        sql.NullString
+		targetProvider     sql.NullString
+		targetWorkspace    sql.NullString
+		targetUserID       string
+	)
 	if err := tx.QueryRowContext(ctx, fmt.Sprintf(
-		`SELECT agents.id FROM agents WHERE agents.id = %s AND %s LIMIT 1`,
+		`SELECT agents.id, agents.visibility, agents.model, agents.provider,
+		        agents.workspace_id, agents.user_id
+		 FROM agents WHERE agents.id = %s AND %s LIMIT 1`,
 		agentIDPlaceholder, agentScope,
-	), agentBuilder.args...).Scan(&targetAgent); err != nil {
+	), agentBuilder.args...).Scan(
+		&targetAgentIDValue, &targetVisibility, &targetModel, &targetProvider,
+		&targetWorkspace, &targetUserID,
+	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, referenceError("batch move topics", "target agent not found or not accessible")
+			return BatchMoveTopicsResult{}, referenceError("batch move topics", "target agent not found or not accessible")
 		}
-		return nil, mapDBError("validate target agent", ctx, err)
+		return BatchMoveTopicsResult{}, mapDBError("validate target agent", ctx, err)
 	}
 
 	moveBuilder := &queryBuilder{}
@@ -162,26 +191,26 @@ func (s *TopicStore) BatchMoveToAgent(
 		agentPlaceholder, nowPlaceholder, strings.Join(placeholders, ", "), moveScope,
 	), moveBuilder.args...)
 	if err != nil {
-		return nil, mapDBError("move topics", ctx, err)
+		return BatchMoveTopicsResult{}, mapDBError("move topics", ctx, err)
 	}
 	moved := make([]string, 0, len(topicIDs))
 	for rows.Next() {
 		var id string
 		if scanErr := rows.Scan(&id); scanErr != nil {
 			_ = rows.Close()
-			return nil, mapDBError("scan moved topic", ctx, scanErr)
+			return BatchMoveTopicsResult{}, mapDBError("scan moved topic", ctx, scanErr)
 		}
 		moved = append(moved, id)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
-		return nil, mapDBError("iterate moved topics", ctx, err)
+		return BatchMoveTopicsResult{}, mapDBError("iterate moved topics", ctx, err)
 	}
 	_ = rows.Close()
 
 	if len(moved) > 0 {
 		if err := joinTopicAgentsToProjectsTx(ctx, tx, moved); err != nil {
-			return nil, err
+			return BatchMoveTopicsResult{}, err
 		}
 		messageBuilder := &queryBuilder{}
 		messagePlaceholders := make([]string, len(topicIDs))
@@ -201,7 +230,7 @@ func (s *TopicStore) BatchMoveToAgent(
 			WHERE topic_id IN (%s) AND %s`,
 			messageAgent, strings.Join(messagePlaceholders, ", "), messageScope,
 		), messageBuilder.args...); err != nil {
-			return nil, mapDBError("move topic messages", ctx, err)
+			return BatchMoveTopicsResult{}, mapDBError("move topic messages", ctx, err)
 		}
 
 		threadBuilder := &queryBuilder{}
@@ -216,14 +245,30 @@ func (s *TopicStore) BatchMoveToAgent(
 			WHERE topic_id IN (%s) AND %s`,
 			threadAgent, strings.Join(threadPlaceholders, ", "), threadScope,
 		), threadBuilder.args...); err != nil {
-			return nil, mapDBError("move topic threads", ctx, err)
+			return BatchMoveTopicsResult{}, mapDBError("move topic threads", ctx, err)
 		}
 	}
 
-	if err := tx.Commit(); err != nil {
-		return nil, mapDBError("commit batch move topics", ctx, err)
+	movedGoals := []string{}
+	if len(moved) > 0 {
+		handoff, handoffErr := s.handOverGoalsTx(ctx, tx, moved, batchMoveTargetAgent{
+			ID:          targetAgentIDValue,
+			UserID:      targetUserID,
+			WorkspaceID: nullableString(targetWorkspace),
+			Visibility:  nullableString(targetVisibility),
+			Model:       nullableString(targetModel),
+			Provider:    nullableString(targetProvider),
+		}, s.now())
+		if handoffErr != nil {
+			return BatchMoveTopicsResult{}, handoffErr
+		}
+		movedGoals = handoff
 	}
-	return moved, nil
+
+	if err := tx.Commit(); err != nil {
+		return BatchMoveTopicsResult{}, mapDBError("commit batch move topics", ctx, err)
+	}
+	return BatchMoveTopicsResult{MovedTopicIDs: moved, MovedGoalIDs: movedGoals}, nil
 }
 
 func joinTopicAgentsToProjectsTx(ctx context.Context, tx *sql.Tx, topicIDs []string) error {

@@ -24,6 +24,10 @@ func validTopicRPCCalls(t *testing.T, ctx context.Context, client conversationv1
 			_, err := client.GetTopics(ctx, connect.NewRequest(&conversationv1.GetTopicsRequest{}))
 			return err
 		},
+		"QueryTopics": func() error {
+			_, err := client.QueryTopics(ctx, connect.NewRequest(&conversationv1.QueryTopicsRequest{}))
+			return err
+		},
 		"GetTopicsByIds": func() error {
 			_, err := client.GetTopicsByIds(ctx, connect.NewRequest(&conversationv1.GetTopicsByIdsRequest{Ids: []string{"tpc_x"}}))
 			return err

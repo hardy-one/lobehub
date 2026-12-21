@@ -211,6 +211,26 @@ func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBase(
 	return assertContentsNotInRestrictedKB(ctx, a.db, a.now, actor, ids)
 }
 
+// AssertContentsNotInRestrictedKnowledgeBaseForScope is the primitive-argument
+// bridge used by other bounded contexts (which may only import this wiring
+// package, not knowledge/app) to reuse the restricted knowledge-base guard.
+func (a *KnowledgeBaseAccess) AssertContentsNotInRestrictedKnowledgeBaseForScope(
+	ctx context.Context,
+	userID string,
+	workspaceID string,
+	ids []string,
+) error {
+	return a.AssertContentsNotInRestrictedKnowledgeBase(
+		ctx, app.Actor{UserID: userID, WorkspaceID: workspaceID}, ids,
+	)
+}
+
+// IsForbiddenError reports whether err is the knowledge app FORBIDDEN refusal
+// returned by the restricted knowledge-base guard.
+func IsForbiddenError(err error) bool {
+	return app.IsForbidden(err)
+}
+
 // RestrictedKnowledgeBaseIDs mirrors getRestrictedKnowledgeBaseIds: it returns
 // the workspace's public knowledge bases carrying a workspace-wide `use` row
 // that the caller may not browse, minus the caller's own libraries,

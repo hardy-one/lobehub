@@ -21,6 +21,9 @@ const (
 	// ErrorKindReference marks foreign-key violations and missing or
 	// out-of-scope referenced rows.
 	ErrorKindReference ErrorKind = "missing reference"
+	// ErrorKindPermission marks an operation refused by workspace row
+	// management rules.
+	ErrorKindPermission ErrorKind = "permission denied"
 	// ErrorKindDatabase marks any other database failure.
 	ErrorKindDatabase ErrorKind = "database failure"
 )
@@ -83,6 +86,9 @@ var (
 	// ErrImportNoValidMessages marks an import payload with no importable
 	// non-system messages or an unrecognized JSON shape.
 	ErrImportNoValidMessages = errors.New("conversation/store: import has no valid messages")
+	// ErrPermissionDenied marks an operation refused by workspace row
+	// management rules (for example a non-admin moving another member's goal).
+	ErrPermissionDenied = errors.New("conversation/store: permission denied")
 	// ErrDatabase matches unclassified database errors.
 	ErrDatabase = errors.New("conversation/store: database error")
 )
@@ -217,6 +223,15 @@ func conflictSentinels(constraint string) []error {
 		sentinels = append(sentinels, ErrTopicShareTopicConflict)
 	}
 	return sentinels
+}
+
+func permissionDeniedError(op, detail string) error {
+	return &Error{
+		Op:        op,
+		Kind:      ErrorKindPermission,
+		Sentinels: []error{ErrPermissionDenied},
+		cause:     fmt.Errorf("%s", detail),
+	}
 }
 
 func invalidInputError(op, detail string) error {

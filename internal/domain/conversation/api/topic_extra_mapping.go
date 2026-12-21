@@ -12,6 +12,42 @@ import (
 	"github.com/hardy-one/lobehub-native/internal/domain/conversation/store"
 )
 
+func queryTopicFeedItemToProto(
+	item store.QueryTopicFeedItem,
+) (*conversationv1.QueryTopicsItem, error) {
+	topic, err := topicRecordToProto(item.Topic)
+	if err != nil {
+		return nil, err
+	}
+	out := &conversationv1.QueryTopicsItem{
+		Topic:                topic,
+		LastAssistantMessage: copyString(item.LastAssistantMessage),
+		ParentVisibility:     copyString(item.ParentVisibility),
+	}
+	if item.RunStartedAt != nil {
+		ts := timestamppb.New(*item.RunStartedAt)
+		if err := ts.CheckValid(); err != nil {
+			return nil, fmt.Errorf("invalid run started timestamp: %w", err)
+		}
+		out.RunStartedAt = ts
+	}
+	return out, nil
+}
+
+func queryTopicFeedItemsToProto(
+	items []store.QueryTopicFeedItem,
+) ([]*conversationv1.QueryTopicsItem, error) {
+	out := make([]*conversationv1.QueryTopicsItem, 0, len(items))
+	for _, item := range items {
+		mapped, err := queryTopicFeedItemToProto(item)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, mapped)
+	}
+	return out, nil
+}
+
 func topicRankItemToProto(item store.TopicRankItem) *conversationv1.TopicRankItem {
 	return &conversationv1.TopicRankItem{
 		Id:      item.ID,

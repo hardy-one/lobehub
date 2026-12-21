@@ -736,15 +736,15 @@ InvalidArgument；nil DB/未知错误 → 固定 Internal `"internal error"`；�
 | `GetMaxTaskDuration` | 返回一年内 caller scope 最长 completed operation 秒数 | 同上 |
 | `RankTopics` | `limit` 省略=10，允许 1..50；返回 `TopicRankItem{id,title,agent_id,count}` | 越界→InvalidArgument |
 | `RecentTopics` | `limit` 省略=12，允许 1..50；返回 agent/group 摘要与活动时间 | 越界→InvalidArgument；映射失败→Internal |
-| `SearchTopics` | `keywords` + 可选 `agent_id/group_id/session_id/only_mine`；用 `ResolveConversationContext`；legacy session 同时搜索 agent scope 与 container scope 并按 id 去重（只补 `agent_id IS NULL` 行）；boolean-only 查询拒绝 | agent/session 缺失→NotFound；group/multi-agent session→InvalidArgument；空 sanitized→InvalidArgument |
+| `SearchTopics` | `keywords` + 可选 `agent_id/group_id/session_id/only_mine`；用 `ResolveConversationContext`；legacy session 同时搜索 agent scope 与 container scope 并按 id 去重（只补 `agent_id IS NULL` 行）；boolean-only 查询拒绝；pg_search 缺失时回退 pg_like | agent/session 缺失→NotFound；group/multi-agent session→InvalidArgument；空 sanitized→InvalidArgument |
 | `GetTopicTranscript` | `topic_id` + 可选 `include_messages`(默认 true)/`limit`(默认 50，1..500)/`offset`(>=0)；返回 topic、items、total（无消息时 total 空） | 空 topicId/非法分页→InvalidArgument；不可见→NotFound |
-| `GetTopicContext` | 返回 `{content, success}`；空 topicId 与不可见 topic 按基线返回内容字符串（非错误）；summary 优先，否则最近 30 条非空消息 | 仅 DB/映射错误 |
+| `GetTopicContext` | 返回 `{content, success}`；空 topicId 与不可见 topic 按基线返回内容字符串（非错误）；summary 优先，否则最近 30 条非空消息；workspace 资源权限（canViewTopic）与 restricted KB 守卫（LOBE-813） | 不可见→`Topic not found`（success=false）；受限 KB 内容→PermissionDenied |
 | `GetTopicTranscriptOperation` | 需 `PrincipalInternal` + `HeteroOperationID` + `hetero:ingest`；operation 必须 running 且 user/workspace 匹配；仅操作所属会话或 user 主消息提及的 topic 可达 | 缺 actor/token→Unauthenticated；缺 capability/未达→PermissionDenied；op 缺失→NotFound；非 owner→PermissionDenied；inactive→FailedPrecondition |
 | `CloneTopic`/`ForkTopic` | `id` + 可选 `new_title`；fork 需 `message_id` | topic/消息缺失/越权→NotFound；空 id/messageId→InvalidArgument |
 | `BranchTopicAtMessage` | `topic_id/message_id/content` + 可选 `editor_data/title`；仅 user 边界 | 非 user/缺失→NotFound；空必填→InvalidArgument |
 | `ImportTopic` | `agent_id/data/group_id?`；JSON 数组或 ExportedTopic；无有效非 system 消息拒绝 | agent/group 越权→NotFound；非法 JSON/无有效消息→InvalidArgument |
 | `UpdateTopicModel` | `id/model/provider` + 可选 `metadata{heteroEffort,heteroSpeed,reasoningConfig}`；类型错误/缺字段→InvalidArgument | 不可见/缺失→NotFound |
-| `BatchMoveTopics` | `target_agent_id/topic_ids`；目标 agent 必须在 caller scope | 越权/缺失目标→NotFound；空 target→InvalidArgument；`moved_goal_ids` 恒空（goal handoff 延后） |
+| `BatchMoveTopics` | `target_agent_id/topic_ids`；目标 agent 必须在 caller scope；同事务执行 goal handoff 并返回 `moved_goal_ids`（LOBE-813） | 越权/缺失目标→NotFound；空 target/非法 goal→InvalidArgument；goal 行权限/owner 不可用→PermissionDenied |
 | `CancelRateLimitContinuation` | `id`；cancelled 返回 metadata，unchanged 返回 `cancelled=false`，busy→FailedPrecondition | busy 文案与基线一致 |
 | `SettleRunningOperation` | `id/operation_id/status?`；返回 `outcome`（missing/settled/corrected/conflict/in_flight/not_owner）与 assistant/thread/orchestration/hooks | 非法 status→InvalidArgument；缺字段→InvalidArgument |
 | `IssueWorktreeReceipt` | 返回 HMAC receipt；无 `KEY_VAULTS_SECRET` 时 receipt 为空 | nil DB→Internal |
@@ -780,3 +780,61 @@ NotFound；`ErrConversationContextInvalid`/`ErrImportNoValidMessages` → Invali
 - 缺口：未挂载 edge/`cmd/lobe-core`；`GetTopicTranscriptOperation` 的 internal token
   认证链由 edge middleware 装配；workspace RBAC/agent 可见性/restricted KB 守卫未加；
   worktree 设备 gateway 执行未接入（同 store §14.3）；`topic_analyses` 无 ConnectRPC。
+
+
+## 16. Topic 收尾：QueryTopics、Context 权限守卫与 Goal Handoff（LOBE-813）
+
+### 16.1 文件与 RPC
+
+- `topic_extra_handler.go`：新增 `QueryTopics`（`store.QueryTopicFeed`），支持
+  `page_size`（默认 200，上限 500）、`statuses`、`with_last_message`；返回
+  `QueryTopicsItem{topic,last_assistant_message,parent_visibility,run_started_at}`。
+  `SearchTopics` 增加 pg_search 不可用时的 `QueryByKeywordLike` 回退。
+- `topic_extra_mapping.go`：`QueryTopicsItem` 映射（含 run_started_at 校验）。
+- `topic_extra_handler.go` 的 `readService` 为 `GetTopicContext` 注入
+  `conversation/wiring.TopicAccessGuard`：workspace topic 资源权限（identity
+  PermissionEvaluator + 成员/RBAC/General Access/协作者授权）与 topic 引用
+  document/file 的 restricted KB 守卫（复用 knowledge/wiring）。
+- `topic_derivation_handler.go`：`BatchMoveTopics` 改用 `TopicStore.BatchMoveTopics`，
+  返回真实 `moved_goal_ids`。
+- `topic_handler_auth_test.go`：`validTopicRPCCalls` 增加 `QueryTopics` 的未认证/匿名/
+  nil DB 矩阵。
+
+### 16.2 语义与错误
+
+- `QueryTopics`：按 `topics.updated_at DESC, topics.id ASC` 排序；排除 channel、
+  share visitor、软删行与不可见父级（group/agent workspace 可见性）；`withLastMessage`
+  取最近一条非空 assistant 消息（跳过 tool/空 content），`left(content, 2001)` 后按
+  2000 字符截断并追加 `…`；`parentVisibility` 为 `COALESCE(chat_groups.visibility,
+  agents.visibility)`；`runStartedAt` 对齐基线 running operation / metadata.runStartedAt /
+  active live marker 规则；`bot` metadata 附加 `botCreator`。
+- `GetTopicContext`：workspace topic 的 private 可见性仅创建者；public 可见性放行；
+  未设置可见性时按 agent/agentGroup（及虚拟 agent 父组、legacy session→agent）执行
+  `view` 权限判定；被拒绝与不存在同样返回 `{content:"Topic not found: <id>",
+  success:false}`。topic 关联文档或消息附件落在 caller 的 restricted KB 时返回
+  PermissionDenied（消息保留 knowledge 守卫的 caller-safe 文案）。personal topic 与
+  personal scope 行为不变。
+- `BatchMoveTopics`：事务内更新 topics/messages/threads/project_agents 后处理 goals：
+  锁定 `subject_type='topic'` 且非终态 goals；workspace 中非 creator 需要 owner/admin；
+  goal owner 必须能使用目标 agent；public goal 不能交给 private agent；更新
+  `goals.agent_id`，删除失效 `model/provider`（无 dedicated `taskAgentId` 时同时删除
+  `taskModel/taskProvider`），未完成 goal task 跟随并写入目标 agent model 快照，已消费
+  `managerState` 在目标 agent 重建 `goal_supervision` 管理会话并记录旧 topic id；
+  `moved_goal_ids` 只含实际随迁 goal。
+- 错误映射：`store.ErrPermissionDenied` → PermissionDenied；
+  `app.ErrTopicContentForbidden`（携带 knowledge 守卫文案）→ PermissionDenied。
+
+### 16.3 真实 PG 测试
+
+- `api/topic_closure_handler_pg_test.go`：
+  `TestQueryTopicsFeedRPCWithRealPG`（默认分页/排序、parent visibility、withLastMessage
+  取最后非空与截断、状态过滤、pageSize 0/越界/非法状态）；
+  `TestGetTopicContextWorkspacePermissionGuardsWithRealPG`（私有 agent 隐藏、public
+  topic 放行、public agent 成员可读、非成员拒绝）；
+  `TestGetTopicContextRestrictedKnowledgeBaseGuardWithRealPG`（restricted document 与
+  file 引用均 PermissionDenied，creator 可读）；
+  `TestBatchMoveTopicsGoalHandoffRPCWithRealPG`（moved_goal_ids 与 goal agent 更新）。
+- store 测试见 `store/README.md` §15.4。
+- 缺口：未挂载 edge/`cmd/lobe-core` 新 RPC 之外的统一权限中间件；`GetTopicTranscript`
+  仍保持既有 scoped-store 行为（本轮只对 `GetTopicContext` 增加守卫）；FTS candidate
+  prefilter 依赖非 pg_search provider 外部仓储，仍延后。

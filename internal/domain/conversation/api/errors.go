@@ -67,6 +67,14 @@ func mapTopicStoreError(err error) error {
 		return newConnectError(connect.CodeFailedPrecondition, "operation has already ended")
 	case errors.Is(err, app.ErrOperationNotOwner), errors.Is(err, app.ErrOperationForbidden):
 		return permissionDeniedError("operation token cannot read this topic")
+	case errors.Is(err, store.ErrPermissionDenied):
+		return permissionDeniedError("you do not have permission to perform this action")
+	case errors.Is(err, app.ErrTopicContentForbidden):
+		var forbidden *app.TopicContentForbiddenError
+		if errors.As(err, &forbidden) {
+			return permissionDeniedError(forbidden.Message())
+		}
+		return permissionDeniedError("only knowledge base managers can view this content")
 	case errors.Is(err, store.ErrConversationContextNotFound):
 		return notFoundError("agent context not found")
 	case errors.Is(err, store.ErrConversationContextInvalid):

@@ -21,6 +21,10 @@ const (
 type TopicReadOptions struct {
 	UserID      string
 	WorkspaceID *string
+	// AccessGuard applies workspace resource permissions and restricted
+	// knowledge base guards. Nil keeps the legacy scoped-store-only behavior
+	// (used by unit tests and personal-only callers).
+	AccessGuard TopicAccessGuard
 }
 
 // TopicTranscriptInput mirrors topicTranscriptInput in the baseline router.
@@ -49,6 +53,7 @@ type TopicReadService struct {
 	repo        TopicReadRepository
 	userID      string
 	workspaceID string
+	accessGuard TopicAccessGuard
 }
 
 // NewTopicReadService builds a service over the injected repository.
@@ -61,6 +66,7 @@ func NewTopicReadService(repo TopicReadRepository, opts TopicReadOptions) *Topic
 		repo:        repo,
 		userID:      opts.UserID,
 		workspaceID: workspaceID,
+		accessGuard: opts.AccessGuard,
 	}
 }
 
@@ -143,11 +149,33 @@ func (s *TopicReadService) GetTopicContext(
 	if err != nil {
 		return TopicContextResult{}, err
 	}
+	if topic != nil && s.accessGuard != nil {
+		allowed, guardErr := s.accessGuard.CanViewTopic(ctx, topic)
+		if guardErr != nil {
+			return TopicContextResult{}, guardErr
+		}
+		if !allowed {
+			topic = nil
+		}
+	}
 	if topic == nil {
 		return TopicContextResult{
 			Content: "Topic not found: " + topicID,
 			Success: false,
 		}, nil
+	}
+	if s.accessGuard != nil {
+		if reader, ok := repo.(TopicContentIDReader); ok {
+			ids, idsErr := reader.QueryTopicContentIDs(ctx, topicID)
+			if idsErr != nil {
+				return TopicContextResult{}, idsErr
+			}
+			if len(ids) > 0 {
+				if contentErr := s.accessGuard.AssertContentsAllowed(ctx, ids); contentErr != nil {
+					return TopicContextResult{}, contentErr
+				}
+			}
+		}
 	}
 	title := "Untitled"
 	if topic.Title != nil && *topic.Title != "" {

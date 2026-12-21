@@ -1810,6 +1810,161 @@ export class GetTopicsResponse extends Message$1<GetTopicsResponse> {
 }
 
 /**
+ * QueryTopicsItem is one row of the baseline TopicModel.queryTopics feed: the
+ * full topic row plus optional last-assistant preview, parent visibility and
+ * live run start time.
+ *
+ * @generated from message lobehub.v1.conversation.QueryTopicsItem
+ */
+export class QueryTopicsItem extends Message$1<QueryTopicsItem> {
+  /**
+   * @generated from field: lobehub.v1.conversation.Topic topic = 1;
+   */
+  topic?: Topic;
+
+  /**
+   * Last non-empty assistant reply, truncated to 2000 characters plus a
+   * trailing ellipsis when cut. Only set when with_last_message is true.
+   *
+   * @generated from field: optional string last_assistant_message = 2;
+   */
+  lastAssistantMessage?: string;
+
+  /**
+   * Visibility of the owning agent/group ("private" or "public"); unset for
+   * legacy rows with no resolvable parent.
+   *
+   * @generated from field: optional string parent_visibility = 3;
+   */
+  parentVisibility?: string;
+
+  /**
+   * Start of the topic's current run when it is running; unset otherwise.
+   *
+   * @generated from field: google.protobuf.Timestamp run_started_at = 4;
+   */
+  runStartedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<QueryTopicsItem>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.QueryTopicsItem";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "topic", kind: "message", T: Topic },
+    { no: 2, name: "last_assistant_message", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 3, name: "parent_visibility", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+    { no: 4, name: "run_started_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryTopicsItem {
+    return new QueryTopicsItem().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryTopicsItem {
+    return new QueryTopicsItem().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryTopicsItem {
+    return new QueryTopicsItem().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryTopicsItem | PlainMessage<QueryTopicsItem> | undefined, b: QueryTopicsItem | PlainMessage<QueryTopicsItem> | undefined): boolean {
+    return proto3.util.equals(QueryTopicsItem, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.QueryTopicsRequest
+ */
+export class QueryTopicsRequest extends Message$1<QueryTopicsRequest> {
+  /**
+   * Page size (baseline default 200, API cap 500).
+   *
+   * @generated from field: optional int32 page_size = 1;
+   */
+  pageSize?: number;
+
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.TopicStatus statuses = 2;
+   */
+  statuses: TopicStatus[] = [];
+
+  /**
+   * @generated from field: optional bool with_last_message = 3;
+   */
+  withLastMessage?: boolean;
+
+  constructor(data?: PartialMessage<QueryTopicsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.QueryTopicsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "page_size", kind: "scalar", T: 5 /* ScalarType.INT32 */, opt: true },
+    { no: 2, name: "statuses", kind: "enum", T: proto3.getEnumType(TopicStatus), repeated: true },
+    { no: 3, name: "with_last_message", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryTopicsRequest {
+    return new QueryTopicsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryTopicsRequest {
+    return new QueryTopicsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryTopicsRequest {
+    return new QueryTopicsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryTopicsRequest | PlainMessage<QueryTopicsRequest> | undefined, b: QueryTopicsRequest | PlainMessage<QueryTopicsRequest> | undefined): boolean {
+    return proto3.util.equals(QueryTopicsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message lobehub.v1.conversation.QueryTopicsResponse
+ */
+export class QueryTopicsResponse extends Message$1<QueryTopicsResponse> {
+  /**
+   * @generated from field: repeated lobehub.v1.conversation.QueryTopicsItem items = 1;
+   */
+  items: QueryTopicsItem[] = [];
+
+  constructor(data?: PartialMessage<QueryTopicsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.v1.conversation.QueryTopicsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "items", kind: "message", T: QueryTopicsItem, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): QueryTopicsResponse {
+    return new QueryTopicsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): QueryTopicsResponse {
+    return new QueryTopicsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): QueryTopicsResponse {
+    return new QueryTopicsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: QueryTopicsResponse | PlainMessage<QueryTopicsResponse> | undefined, b: QueryTopicsResponse | PlainMessage<QueryTopicsResponse> | undefined): boolean {
+    return proto3.util.equals(QueryTopicsResponse, a, b);
+  }
+}
+
+/**
  * @generated from message lobehub.v1.conversation.CreateTopicRequest
  */
 export class CreateTopicRequest extends Message$1<CreateTopicRequest> {

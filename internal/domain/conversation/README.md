@@ -364,3 +364,50 @@ make gen-check
   基线映射与门禁见 [`LOBE-798-delivery-report.md`](./LOBE-798-delivery-report.md)，
   store 细节见 [`store/README.md`](./store/README.md) §14，
   API 细节见 [`api/README.md`](./api/README.md) §15。
+
+
+## Topic 收尾：查询缺口与权限守卫（L3 conversation Topic 收尾，LOBE-813）
+
+- 基线 `c00222018c004d63433e8b76f6635ab235ab3723`（`refactor/native-backend`）；
+  `conversation.proto` 的 `ConversationService` 新增 `QueryTopics` RPC 与
+  `QueryTopicsRequest`/`QueryTopicsResponse`/`QueryTopicsItem` 消息（Go/Rust/TS 生成物
+  随提交，`make gen-check` 零差异；既有 RPC 行为不变）。
+- `QueryTopics` / `store.QueryTopicFeed`：补齐基线 `topic.queryTopics` /
+  `TopicModel.queryTopics` 的 `withLastMessage` 子查询缺口（`left(content, 2001)`，
+  跳过空 assistant/tool 消息，超过 2000 字符截断并追加 `…`），同时返回
+  `parentVisibility`（agent/group visibility，隐藏不可见父级）、`runStartedAt`
+  （running 状态 operation/stamp 与 active live marker）、`botCreator` 元数据投影、
+  状态过滤、分页（默认 200，API 上限 500）与软删/visitor/channel 排除。
+- `GetTopicContext` 权限守卫：`app.TopicAccessGuard` 端口由
+  `conversation/wiring.TopicAccessGuard` 实现。workspace topic 按基线 `canViewTopic`
+  语义判定（topic private/public 可见性，否则 agent/agentGroup 资源 `view` 权限；
+  agent 虚拟父组与 legacy session→agent 解析；复用 `identity.PermissionEvaluator` +
+  成员/RBAC/General Access/协作者授权数据，活跃成员与私有资源不绕过）；被拒绝时按基线
+  返回 `Topic not found`。同时收集 `topic_documents` 与 `messages_files` 引用的
+  document/file id，复用 `knowledge/wiring.KnowledgeBaseAccess` 的 restricted KB
+  守卫（`AssertContentsNotInRestrictedKnowledgeBaseForScope`），受限内容返回
+  PermissionDenied。
+- `SearchTopics` 评估与回退：基线 topic 搜索直接依赖 ParadeDB `pg_search` `@@@`，
+  没有 `pg_like` 回退；可选 `FtsSearchCandidateSource` 仅在非 pg_search FTS provider
+  注入时启用。原生保留 BM25 直查并在 `pg_search` 缺失（SQLSTATE 42883/42704/58P01
+  或 `@@@` 不可用）时回退到 `TopicStore.QueryByKeywordLike`（ILIKE、多词 AND、通配符
+  转义、相同 scope/onlyMine/排序语义）；candidate prefilter 仍延后（依赖外部 FTS
+  仓储/ES）。
+- `BatchMoveTopics` goal handoff：在同一事务内锁定绑定到已移动 topic 的未终态 goals，
+  校验 owner/admin 行管理权限（`ErrPermissionDenied` → PermissionDenied）、goal owner
+  对目标 agent 的可用性与 public goal/private agent 兼容性，更新 goal agent、丢弃失效的
+  planning/task model override、将无 dedicated executor 的未完成 goal task 迁移到目标
+  agent 并写入目标 agent model 快照，并在 managerState 已消费时在目标 agent 重建
+  `goal_supervision` 管理会话、记录 `previousTopicIds`；`moved_goal_ids` 返回随迁 goal。
+- 真实 PG 测试：`store/topic_closure_store_test.go`（feed/last message/truncate/
+  parentVisibility/runStartedAt/botCreator、pg_like 回退、content ids、goal handoff
+  及 workspace 守卫）与 `api/topic_closure_handler_pg_test.go`（QueryTopics 往返、
+  GetTopicContext workspace 权限与 restricted KB 拒绝、BatchMoveTopics moved_goal_ids）；
+  沿用 `lobe_native_conversation_{store,api}_*` 临时库，结束 DROP 查残留，不触碰
+  `lobechat_test_hl`，`-p 1`。
+- 未实现/延后：hetero session importer、真实设备 worktree gateway 执行、
+  AgentStateManager Redis 兜底、LLM 摘要/AgentRuntime、FTS candidate prefilter
+  （非 pg_search provider 外部仓储）、`UpdateTopicModel` legacy reasoning key 迁移、
+  `Clone/Fork/Branch` 其余 message 子表复制、branch id 哈希口径差异。详见
+  [`LOBE-813-delivery-report.md`](./LOBE-813-delivery-report.md)、
+  [`store/README.md`](./store/README.md) §15 与 [`api/README.md`](./api/README.md) §16。

@@ -418,21 +418,24 @@ make gen-check
 
 ### 14.3 差异与缺口
 
-- `SearchTopics` 直接依赖 `pg_search` 扩展与基线 BM25 索引（0093 迁移）；未实现
-  `FtsSearchCandidateSource` 预筛与 `pg_like` 回退（本域按基线 `@@@` 直查）。
+- `SearchTopics` 默认依赖 `pg_search` 扩展与基线 BM25 索引（0093 迁移）；LOBE-813
+  新增 `pg_search` 不可用时的 `QueryByKeywordLike` 回退，`FtsSearchCandidateSource`
+  预筛仍延后（依赖非 pg_search provider 外部仓储）。
 - `RecentTopics` 未执行运行期 `AgentMigrationRepo.migrateAgentId`（after-response）与
   未持久化 operation 的 runtime 元数据读取；`Recent` 与 `Rank` 的 tie-break 增加
   `topics.id` 确定性排序。
-- 查询/读取沿用既有 conversation 域作用域：未叠加 workspace member 活跃性、agent/group
-  的 `canViewTopic` 资源权限与 restricted knowledge base 守卫；`GetTopicContext` 的
-  workspace→personal 回退已实现。
+- 查询/读取沿用既有 conversation 域作用域；LOBE-813 在 `GetTopicContext` 叠加了
+  workspace member 活跃性、agent/group 的 `canViewTopic` 资源权限与 restricted
+  knowledge base 守卫（其余读取 RPC 保持既有 scoped-store 行为）；workspace→personal
+  回退已实现。
 - `CloneTopic`/`ForkTopic` 复制 `messages` 与 `message_plugins`（与基线 duplicate 一致）；
   `BranchAtMessage` 额外复制 `message_groups` 与 `messages_files`，未复制
   `message_translates`/`message_tts`/`message_queries`/`message_query_chunks`/
   `message_chunks`（基线通用 `copyMessagesInDatabase` 会复制）；分支 tool id/group id
   使用 sha256 确定性前缀（基线 md5），tool_call_id 的跨行借用种子做了简化。
 - `UpdateModelPin` 未移植 `translateLegacyReasoningConfig` 的 per-model legacy
-  reasoning key 迁移；`BatchMoveToAgent` 未做 goal handoff；`SettleRunningOperation`
+  reasoning key 迁移；`BatchMoveToAgent` 已在 LOBE-813 补齐 goal handoff（见 §15）；
+  `SettleRunningOperation`
   未实现 `AgentStateManager`（Redis/runtime）未持久化标记兜底与 `settleWaitingForHuman`
   （router 固定 false）；`GetTopicTranscriptOperation` 只做 DB operation 行校验，
   未复验 OIDC user active、workspace membership 与 `AI_MODEL_INVOKE` RBAC，也未在本域
@@ -1349,3 +1352,96 @@ go build ./...
 CGO_ENABLED=0 go build ./...
 make gen-check
 ```
+
+
+## 15. Topic 收尾：Feed / pg_like / Goal Handoff（LOBE-813）
+
+### 15.1 导出 API
+
+```go
+type QueryTopicFeedParams struct {
+    PageSize        int
+    PageSizeSet     bool // false=默认 200；true 时 0 返回空（基线 limit(0)）
+    Statuses        []string
+    WithLastMessage bool
+}
+type QueryTopicFeedItem struct {
+    Topic                *TopicRecord
+    LastAssistantMessage *string
+    ParentVisibility     *string
+    RunStartedAt         *time.Time
+}
+func (s *TopicStore) QueryTopicFeed(ctx context.Context, params QueryTopicFeedParams) ([]QueryTopicFeedItem, error)
+func (s *TopicStore) QueryByKeywordLike(ctx context.Context, keyword string, scope TopicKeywordScope) ([]*TopicRecord, error)
+func IsPgSearchUnavailable(err error) bool
+func (s *TopicStore) QueryTopicContentIDs(ctx context.Context, topicID string) ([]string, error)
+type BatchMoveTopicsResult struct { MovedTopicIDs, MovedGoalIDs []string }
+func (s *TopicStore) BatchMoveTopics(ctx context.Context, topicIDs []string, targetAgentID string) (BatchMoveTopicsResult, error)
+func (s *TopicStore) BatchMoveToAgent(ctx context.Context, topicIDs []string, targetAgentID string) ([]string, error)
+```
+
+### 15.2 Feed（queryTopics / withLastMessage）
+
+- `QueryTopicFeed` 镜像基线 `TopicModel.queryTopics`：caller ownership（personal
+  `user_id + workspace_id IS NULL`；workspace `workspace_id` + public/own private
+  visibility）+ notShareVisitor + notChannel + visibleParentWhere（无父级通过；
+  group/agent 父级须在 caller scope 可见且未软删）+ 可选 status 过滤；按
+  `topics.updated_at DESC, topics.id ASC` 排序。
+- `withLastMessage` 相关子查询取每个 topic 最近一条 `role='assistant'` 且
+  `content <> ''` 的消息（跳过空 content/tool 消息），`left(content, 2001)` 后按 2000
+  字符截断并追加 `…`；消息子查询使用 caller message scope（workspace/user + live）。
+- `parentVisibility` = `COALESCE(chat_groups.visibility, agents.visibility)`；
+  `runStartedAt` 对齐基线：`status='running'` 取最近 top-level running operation
+  `started_at`，否则 `metadata.runStartedAt`（安全正则校验）；`active`/NULL 状态读取
+  `metadata.runningOperation` 指向的 live operation（unbounded 或 6h 内 created）或新鲜
+  孤儿 marker stamp；其它为 NULL。
+- `bot` metadata 行通过一次批量查询附带 `metadata.botCreator`（首个 user 消息
+  `metadata->'botSender'`，缺失为 null）。
+
+### 15.3 Search 回退与 Goal Handoff
+
+- `QueryByKeywordLike`：`sanitizeKeywordTerms` 去 boolean 词/连字符/48 词上限；每个词
+  必须命中 title 或同一条 message content（ILIKE，大小写不敏感，转义 `% _ \`），
+  保持 group>agent>container scope、onlyMine、channel/visitor 排除与排序合并语义。
+  `IsPgSearchUnavailable` 识别 SQLSTATE 42883/42704/58P01 及 `@@@`/pg_search 缺失；
+  API 在 BM25 失败时自动回退。
+- `BatchMoveTopics`：在原 topics/messages/threads/project_agents 事务内追加 goal
+  handoff：锁定绑定已移动 topic 的非终态 goals（ownership：personal `user_id +
+  workspace_id IS NULL`；workspace `workspace_id` + public/own private，`is_deleted IS NOT TRUE`）；
+  workspace 非 creator 需 owner/admin（否则 `ErrPermissionDenied`）；goal owner 必须能用
+  目标 agent（跨用户时 workspace 匹配 + public 或 owner 自己）；public workspace goal
+  不能交给 private agent（`ErrInvalidInput`）；更新 `goals.agent_id` 并删除失效
+  `model/provider`（无 `config.taskAgentId` 时同时删除 `taskModel/taskProvider`）；
+  无 dedicated executor 时把通过 `goal_nodes.task_id` 绑定的未完成 tasks 迁移到目标
+  agent（`assignee_agent_id`，config 写入目标 agent 的 model/provider 快照或清除旧
+  override）；`managerState.consumed` 且旧管理 topic 不属于目标 agent 时新建
+  `trigger='goal_supervision'` 的 `Goal management: <title>` topic，更新
+  `managerState.topicId` 并把旧 id 追加到 `previousTopicIds`；返回随迁 goal ids。
+- `QueryTopicContentIDs`：合并 `topic_documents.document_id` 与
+  `messages_files.file_id`（按 topic 消息 join），去重排序，供 GetTopicContext 的
+  restricted KB 守卫使用。
+
+### 15.4 真实 PG 测试
+
+`lobe_native_conversation_store_*` 临时库（Goose 全量迁移，结束 DROP 查残留，不触碰
+`lobechat_test_hl`，`-p 1`）：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `TestTopicFeedLastMessageParentVisibilityAndRunStart` | personal/workspace feed；最后非空 assistant 选择、2000 截断与恰好 2000 不截断、空/tool 跳过；parentVisibility public/private；channel/visitor/软删/不可见父级排除；botCreator；running operation 与 metadata.runStartedAt；status 过滤；pageSize 默认/0/2 |
+| `TestQueryByKeywordLikeFallbackWithRealPG` | 大小写不敏感 title/content 匹配、agent/group scope、通配符转义、多词同条 AND、boolean-only 拒绝、跨用户隔离 |
+| `TestQueryTopicContentIDs` | topic_documents 与 messages_files 合并去重 |
+| `TestBatchMoveTopicsGoalHandoffWithRealPG` | goal agent 迁移、planning/task override 清理、未完成 task 跟随与目标 model 快照、completed task 不动、dedicated executor task 不动、终态/已在目标 goal 不动、managerState 管理会话重建与 previousTopicIds |
+| `TestBatchMoveTopicsGoalHandoffWorkspaceGuards` | workspace 普通成员移动他人 goal→ErrPermissionDenied；public goal→private agent→ErrInvalidInput；owner 成功并迁移 goal |
+
+### 15.5 差异与缺口
+
+- `QueryTopics` 新增 RPC 覆盖基线管理 feed；`GetTopics` 既有行为不变（未加 withDetails/
+  activity 排序/agent_operations live marker status rank）。
+- FTS candidate prefilter 仍延后（非 pg_search provider 的外部仓储）。
+- Goal handoff 未复制 baseline `assertGoalModelRunnable` 的模型可用性校验（目标 agent
+  model/provider 直接作为 task 快照）；未写 goal event / task activity 审计事件；
+  `moveConversationTo` 仅在 `managerState.consumed` 时重建管理会话，未在未消费/在途 turn
+  时做 `settleInFlight` 阻断（本层无 AgentRuntime 状态）。
+- 其余 LOBE-798 报告缺口（hetero importer、设备 worktree gateway、Redis 兜底、LLM
+  摘要、legacy reasoning key 迁移、branch 其它子表复制）保持延后，见交付报告映射表。

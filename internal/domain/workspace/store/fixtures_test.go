@@ -12,14 +12,19 @@ import (
 func resetWorkspaceTables(t *testing.T) {
 	t.Helper()
 	_, err := testDB.ExecContext(context.Background(), `
+		DELETE FROM project_environments;
+		DELETE FROM project_working_directories;
+		DELETE FROM project_members;
+		DELETE FROM environment_instances;
+		DELETE FROM environments;
+		DELETE FROM projects;
+		DELETE FROM agents;
 		DELETE FROM workspace_team_members;
 		DELETE FROM workspace_teams;
 		DELETE FROM workspace_user_settings;
 		DELETE FROM workspace_invitations;
 		DELETE FROM workspace_members;
 		DELETE FROM workspace_audit_logs;
-		DELETE FROM project_members;
-		DELETE FROM projects;
 		DELETE FROM tasks;
 		DELETE FROM resource_permissions;
 		DELETE FROM devices;

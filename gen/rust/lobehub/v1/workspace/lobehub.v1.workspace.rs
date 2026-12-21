@@ -862,5 +862,628 @@ impl WorkspaceInvitationStatus {
         }
     }
 }
+/// Project mirrors one public.projects row. Nullable columns use proto3
+/// optional; timestamps are unset when the SQL column is NULL.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Project {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ProjectStatus", tag="7")]
+    pub status: i32,
+    #[prost(int32, optional, tag="8")]
+    pub sort_order: ::core::option::Option<i32>,
+    #[prost(string, tag="9")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="10")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ProjectVisibility", tag="11")]
+    pub visibility: i32,
+    #[prost(string, optional, tag="12")]
+    pub coordinator_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="13")]
+    pub completed_review_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="14")]
+    pub started_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="15")]
+    pub completed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="16")]
+    pub archived_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="17")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="18")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="19")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="20")]
+    pub deleted_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(bool, optional, tag="21")]
+    pub is_deleted: ::core::option::Option<bool>,
+}
+/// ProjectWorkingDirectory mirrors one public.project_working_directories row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectWorkingDirectory {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub device_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(enumeration="ProjectWorkingDirectoryPermission", tag="8")]
+    pub permission: i32,
+    #[prost(bool, tag="9")]
+    pub is_primary: bool,
+    #[prost(int32, tag="10")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="11")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="13")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// ProjectMember mirrors one public.project_members row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectMember {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub workspace_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="5")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ProjectMemberRole", tag="6")]
+    pub role: i32,
+    #[prost(message, optional, tag="7")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="8")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="9")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+/// ProjectEnvironment mirrors one public.project_environments row.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectEnvironment {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub environment_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="4")]
+    pub workspace_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub added_by_user_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="6")]
+    pub default_instance_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, tag="7")]
+    pub enabled: bool,
+    #[prost(bool, tag="8")]
+    pub is_default: bool,
+    #[prost(int32, tag="9")]
+    pub sort_order: i32,
+    #[prost(message, optional, tag="10")]
+    pub accessed_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="11")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(message, optional, tag="12")]
+    pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckProjectIdentifierAvailableRequest {
+    #[prost(string, tag="1")]
+    pub identifier: ::prost::alloc::string::String,
+    /// Optional project id excluded from the check for update flows.
+    #[prost(string, tag="2")]
+    pub exclude_project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckProjectIdentifierAvailableResponse {
+    #[prost(bool, tag="1")]
+    pub available: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateProjectRequest {
+    /// Optional caller-reserved id matching the prj_ shape. Generated when unset.
+    #[prost(string, optional, tag="1")]
+    pub id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    /// Generated slug when unset; validated with the project slug rules when set.
+    #[prost(string, optional, tag="3")]
+    pub slug: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="4")]
+    pub description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub avatar: ::core::option::Option<::prost::alloc::string::String>,
+    /// Normalized to upper case and validated as a 3-6 character identifier.
+    #[prost(string, optional, tag="6")]
+    pub identifier: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to PUBLIC when unspecified.
+    #[prost(enumeration="ProjectVisibility", tag="7")]
+    pub visibility: i32,
+    /// Optional agent id visible in the actor's scope; validated against agents.
+    #[prost(string, optional, tag="8")]
+    pub coordinator_agent_id: ::core::option::Option<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateProjectResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectRequest {
+    /// Project id, slug or case-insensitive identifier.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectsRequest {
+    /// Defaults to 50 when zero; values above 100 are rejected.
+    #[prost(int32, tag="1")]
+    pub limit: i32,
+    #[prost(int32, tag="2")]
+    pub offset: i32,
+    /// Empty returns every status.
+    #[prost(enumeration="ProjectStatus", repeated, tag="3")]
+    pub statuses: ::prost::alloc::vec::Vec<i32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    /// Absent leaves slug unchanged; present without value clears it to NULL.
+    #[prost(message, optional, tag="3")]
+    pub slug: ::core::option::Option<NullableString>,
+    /// Absent leaves description unchanged; present without value clears it.
+    #[prost(message, optional, tag="4")]
+    pub description: ::core::option::Option<NullableString>,
+    /// Absent leaves avatar unchanged; present without value clears it.
+    #[prost(message, optional, tag="5")]
+    pub avatar: ::core::option::Option<NullableString>,
+    /// Only the project creator may provide a visibility change.
+    #[prost(enumeration="ProjectVisibility", optional, tag="6")]
+    pub visibility: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectStatusRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Must be BACKLOG, ACTIVE, PAUSED, CANCELED or ARCHIVED.
+    #[prost(enumeration="ProjectStatus", tag="2")]
+    pub status: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub project: ::core::option::Option<Project>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteProjectRequest {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteProjectResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectMemberRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectMemberResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<ProjectMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectMembersRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectMembersResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectMemberRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    /// Defaults to MEMBER when unspecified.
+    #[prost(enumeration="ProjectMemberRole", tag="3")]
+    pub role: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectMemberResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<ProjectMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectMemberRoleRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+    /// Must be VIEWER, MEMBER or ADMIN.
+    #[prost(enumeration="ProjectMemberRole", tag="3")]
+    pub role: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectMemberRoleResponse {
+    #[prost(message, optional, tag="1")]
+    pub member: ::core::option::Option<ProjectMember>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectMemberRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectMemberResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub user_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectEnvironmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub environment: ::core::option::Option<ProjectEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectEnvironmentsRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectEnvironmentsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub environment_id: ::prost::alloc::string::String,
+    /// Optional instance belonging to environment_id.
+    #[prost(string, optional, tag="3")]
+    pub default_instance_id: ::core::option::Option<::prost::alloc::string::String>,
+    /// Defaults to true when unset.
+    #[prost(bool, optional, tag="4")]
+    pub enabled: ::core::option::Option<bool>,
+    /// Defaults to false when unset; setting it clears the project's previous default.
+    #[prost(bool, optional, tag="5")]
+    pub is_default: ::core::option::Option<bool>,
+    /// Defaults to 0 when unset.
+    #[prost(int32, optional, tag="6")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AddProjectEnvironmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub environment: ::core::option::Option<ProjectEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    /// Absent leaves default_instance_id unchanged; present without value clears it.
+    #[prost(message, optional, tag="3")]
+    pub default_instance_id: ::core::option::Option<NullableString>,
+    #[prost(bool, optional, tag="4")]
+    pub enabled: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="5")]
+    pub is_default: ::core::option::Option<bool>,
+    #[prost(int32, optional, tag="6")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectEnvironmentResponse {
+    #[prost(message, optional, tag="1")]
+    pub environment: ::core::option::Option<ProjectEnvironment>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectEnvironmentRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveProjectEnvironmentResponse {
+    #[prost(bool, tag="1")]
+    pub removed: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectWorkingDirectoriesRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectWorkingDirectoriesResponse {
+    #[prost(message, repeated, tag="1")]
+    pub items: ::prost::alloc::vec::Vec<ProjectWorkingDirectory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectWorkingDirectoryRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetProjectWorkingDirectoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub directory: ::core::option::Option<ProjectWorkingDirectory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateProjectWorkingDirectoryRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub device_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub name: ::prost::alloc::string::String,
+    /// Defaults to READ_WRITE when unspecified.
+    #[prost(enumeration="ProjectWorkingDirectoryPermission", tag="5")]
+    pub permission: i32,
+    /// Defaults to false when unset; setting it clears the project's previous primary.
+    #[prost(bool, optional, tag="6")]
+    pub is_primary: ::core::option::Option<bool>,
+    /// Defaults to 0 when unset.
+    #[prost(int32, optional, tag="7")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateProjectWorkingDirectoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub directory: ::core::option::Option<ProjectWorkingDirectory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectWorkingDirectoryRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+    /// Absent leaves device_id unchanged; present without value clears it.
+    #[prost(message, optional, tag="3")]
+    pub device_id: ::core::option::Option<NullableString>,
+    #[prost(string, optional, tag="4")]
+    pub path: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, optional, tag="5")]
+    pub name: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(enumeration="ProjectWorkingDirectoryPermission", optional, tag="6")]
+    pub permission: ::core::option::Option<i32>,
+    #[prost(bool, optional, tag="7")]
+    pub is_primary: ::core::option::Option<bool>,
+    #[prost(int32, optional, tag="8")]
+    pub sort_order: ::core::option::Option<i32>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UpdateProjectWorkingDirectoryResponse {
+    #[prost(message, optional, tag="1")]
+    pub directory: ::core::option::Option<ProjectWorkingDirectory>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteProjectWorkingDirectoryRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeleteProjectWorkingDirectoryResponse {
+    #[prost(bool, tag="1")]
+    pub deleted: bool,
+    #[prost(string, tag="2")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+}
+/// ProjectStatus mirrors public.projects.status values from the frozen schema.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ProjectStatus {
+    Unspecified = 0,
+    Backlog = 1,
+    Active = 2,
+    Paused = 3,
+    Reviewing = 4,
+    Completed = 5,
+    Canceled = 6,
+    Archived = 7,
+}
+impl ProjectStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PROJECT_STATUS_UNSPECIFIED",
+            Self::Backlog => "PROJECT_STATUS_BACKLOG",
+            Self::Active => "PROJECT_STATUS_ACTIVE",
+            Self::Paused => "PROJECT_STATUS_PAUSED",
+            Self::Reviewing => "PROJECT_STATUS_REVIEWING",
+            Self::Completed => "PROJECT_STATUS_COMPLETED",
+            Self::Canceled => "PROJECT_STATUS_CANCELED",
+            Self::Archived => "PROJECT_STATUS_ARCHIVED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PROJECT_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "PROJECT_STATUS_BACKLOG" => Some(Self::Backlog),
+            "PROJECT_STATUS_ACTIVE" => Some(Self::Active),
+            "PROJECT_STATUS_PAUSED" => Some(Self::Paused),
+            "PROJECT_STATUS_REVIEWING" => Some(Self::Reviewing),
+            "PROJECT_STATUS_COMPLETED" => Some(Self::Completed),
+            "PROJECT_STATUS_CANCELED" => Some(Self::Canceled),
+            "PROJECT_STATUS_ARCHIVED" => Some(Self::Archived),
+            _ => None,
+        }
+    }
+}
+/// ProjectVisibility mirrors public.projects.visibility values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ProjectVisibility {
+    Unspecified = 0,
+    Private = 1,
+    Public = 2,
+}
+impl ProjectVisibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PROJECT_VISIBILITY_UNSPECIFIED",
+            Self::Private => "PROJECT_VISIBILITY_PRIVATE",
+            Self::Public => "PROJECT_VISIBILITY_PUBLIC",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PROJECT_VISIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "PROJECT_VISIBILITY_PRIVATE" => Some(Self::Private),
+            "PROJECT_VISIBILITY_PUBLIC" => Some(Self::Public),
+            _ => None,
+        }
+    }
+}
+/// ProjectMemberRole mirrors public.project_members.role values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ProjectMemberRole {
+    Unspecified = 0,
+    Viewer = 1,
+    Member = 2,
+    Admin = 3,
+}
+impl ProjectMemberRole {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PROJECT_MEMBER_ROLE_UNSPECIFIED",
+            Self::Viewer => "PROJECT_MEMBER_ROLE_VIEWER",
+            Self::Member => "PROJECT_MEMBER_ROLE_MEMBER",
+            Self::Admin => "PROJECT_MEMBER_ROLE_ADMIN",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PROJECT_MEMBER_ROLE_UNSPECIFIED" => Some(Self::Unspecified),
+            "PROJECT_MEMBER_ROLE_VIEWER" => Some(Self::Viewer),
+            "PROJECT_MEMBER_ROLE_MEMBER" => Some(Self::Member),
+            "PROJECT_MEMBER_ROLE_ADMIN" => Some(Self::Admin),
+            _ => None,
+        }
+    }
+}
+/// ProjectWorkingDirectoryPermission mirrors
+/// public.project_working_directories.permission values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ProjectWorkingDirectoryPermission {
+    Unspecified = 0,
+    ReadOnly = 1,
+    ReadWrite = 2,
+}
+impl ProjectWorkingDirectoryPermission {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PROJECT_WORKING_DIRECTORY_PERMISSION_UNSPECIFIED",
+            Self::ReadOnly => "PROJECT_WORKING_DIRECTORY_PERMISSION_READ_ONLY",
+            Self::ReadWrite => "PROJECT_WORKING_DIRECTORY_PERMISSION_READ_WRITE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PROJECT_WORKING_DIRECTORY_PERMISSION_UNSPECIFIED" => Some(Self::Unspecified),
+            "PROJECT_WORKING_DIRECTORY_PERMISSION_READ_ONLY" => Some(Self::ReadOnly),
+            "PROJECT_WORKING_DIRECTORY_PERMISSION_READ_WRITE" => Some(Self::ReadWrite),
+            _ => None,
+        }
+    }
+}
 include!("lobehub.v1.workspace.tonic.rs");
 // @@protoc_insertion_point(module)

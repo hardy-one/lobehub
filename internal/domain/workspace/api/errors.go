@@ -107,6 +107,34 @@ func mapWorkspaceStoreError(err error) error {
 		return invalidArgument("invalid workspace invitation status")
 	case errors.Is(err, store.ErrPendingAgentTransfer):
 		return newConnectError(connect.CodeFailedPrecondition, "workspace has a pending agent transfer")
+	case errors.Is(err, store.ErrProjectIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project id already exists")
+	case errors.Is(err, store.ErrProjectSlugConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project slug already exists")
+	case errors.Is(err, store.ErrProjectIdentifierConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project identifier already exists")
+	case errors.Is(err, store.ErrProjectMemberConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project member already exists")
+	case errors.Is(err, store.ErrProjectMemberIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project member id already exists")
+	case errors.Is(err, store.ErrProjectWorkingDirectoryIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project working directory id already exists")
+	case errors.Is(err, store.ErrProjectWorkingDirectoryConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project working directory already exists")
+	case errors.Is(err, store.ErrProjectWorkingDirectoryPrimaryConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project already has a primary working directory")
+	case errors.Is(err, store.ErrProjectEnvironmentIDConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project environment id already exists")
+	case errors.Is(err, store.ErrProjectEnvironmentConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project environment already linked")
+	case errors.Is(err, store.ErrProjectEnvironmentDefaultConflict):
+		return newConnectError(connect.CodeAlreadyExists, "project already has a default environment")
+	case errors.Is(err, store.ErrInvalidProjectStatus):
+		return invalidArgument("invalid project status")
+	case errors.Is(err, store.ErrProjectStatusTransition):
+		return newConnectError(connect.CodeFailedPrecondition, "project status transition not allowed")
+	case errors.Is(err, store.ErrProjectMemberRequiresWorkspace):
+		return newConnectError(connect.CodeFailedPrecondition, "project members require a workspace project")
 	case errors.Is(err, store.ErrNotFound):
 		return notFoundError("resource not found")
 	case errors.Is(err, store.ErrPermissionDenied):

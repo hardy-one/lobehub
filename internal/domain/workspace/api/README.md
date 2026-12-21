@@ -219,3 +219,91 @@ make gen-check
 - 仅暴露 store 支撑的 `GetWorkspaceMember` / `ListWorkspaceMembers` 等核心成员操作；
   `GetRolesInWorkspaces`、`GetNicknames`、`HasOwnerAccess` 等内部 helper 未单独开 RPC。
 - 本服务已由 `internal/edge/assembly` 挂载到 Connect 路由；仍未实现 API key scope/限流/tracing 中间件。
+
+## 7. L3 workspace 域 E：ProjectService / ProjectWorkingDirectoryService（LOBE-759）
+
+新增 `proto/lobehub/v1/workspace/project.proto`（独立文件，导入 `workspace.proto` 复用
+`NullableString`），定义两个 ConnectRPC 服务：
+
+- `lobehub.v1.workspace.ProjectService`（17 个 unary RPC）：
+  `CheckProjectIdentifierAvailable`、`CreateProject`、`GetProject`、`ListProjects`、
+  `UpdateProject`、`UpdateProjectStatus`、`DeleteProject`、`GetProjectMember`、
+  `ListProjectMembers`、`AddProjectMember`、`UpdateProjectMemberRole`、
+  `RemoveProjectMember`、`GetProjectEnvironment`、`ListProjectEnvironments`、
+  `AddProjectEnvironment`、`UpdateProjectEnvironment`、`RemoveProjectEnvironment`。
+- `lobehub.v1.workspace.ProjectWorkingDirectoryService`（5 个 unary RPC）：
+  `ListProjectWorkingDirectories`、`GetProjectWorkingDirectory`、
+  `CreateProjectWorkingDirectory`、`UpdateProjectWorkingDirectory`、
+  `DeleteProjectWorkingDirectory`。
+
+实现文件：`project_handler.go`（`ProjectHandler` 同时实现两个生成接口；`NewProjectHandler(db,
+opts...)`；`Handler` / `WorkingDirectoryHandler` / `Mount` 注册 `/lobehub.v1.workspace.ProjectService/`
+与 `/lobehub.v1.workspace.ProjectWorkingDirectoryService/`）、`project_mapping.go`（记录 →
+proto、状态/可见性/角色/权限枚举与可空字段）、`app/project_service.go`（按 actor 构造
+四个 store 的应用层门面）。
+
+### 7.1 RPC → store 映射与行为
+
+| RPC | 请求 → store | 权限 / 行为 |
+| --- | --- | --- |
+| `CheckProjectIdentifierAvailable` | identifier + exclude_project_id → `ProjectStore.CheckIdentifierAvailable` | 活跃成员/personal owner；identifier 需合法格式；包含软删行（唯一索引口径）；返回 `available` |
+| `CreateProject` | id/name/slug/description/avatar/identifier/visibility/coordinator_agent_id → `Create` | workspace 写者（owner/admin/member）；personal owner；校验 id `prj_` 12 位、slug、identifier、visibility；slug/id/identifier 冲突 `AlreadyExists`；coordinator 缺失/不可见 `NotFound` |
+| `GetProject` | reference(id/slug/identifier) → `FindByReference` | 活跃成员/personal owner；private 他人/跨 scope/软删/缺失 `NotFound` |
+| `ListProjects` | limit/offset/statuses → `List` | 默认 50，limit 1–100；状态过滤；`updated_at DESC, id ASC`；隐藏 private 他人与软删 |
+| `UpdateProject` | id + patch(name/slug/description/avatar/visibility) → `Update` | 项目写者；visibility 仅创作者可改；`NullableString` 清 NULL；slug 冲突 `AlreadyExists`；不可见/缺失 `NotFound` |
+| `UpdateProjectStatus` | id + status → `UpdateStatus` | 写者；仅 backlog/active/paused/canceled/archived；reviewing/completed/unspecified `InvalidArgument`；completed→非 archived 或带 review 的归档→非 archived `FailedPrecondition` |
+| `DeleteProject` | id → `Delete` | 写者；硬删+项目级联；自有环境按规则删除/释放；缺失 `NotFound` |
+| `GetProjectMember` | project_id + user_id → `GetActive` | 可见项目活跃成员；仅活跃 workspace 成员覆盖；缺失/private 他人/跨 scope `NotFound` |
+| `ListProjectMembers` | project_id → `List` | 同上；按 `created_at ASC, id ASC`；Personal 项目返回空列表（非 nil） |
+| `AddProjectMember` | project_id + user_id + role(缺省 member) → `Add` | 创作者或 workspace owner/admin；目标须活跃 workspace 成员；personal 项目 `FailedPrecondition`；非法 role `InvalidArgument`；upsert 保留 id/created/added_by |
+| `UpdateProjectMemberRole` | project_id + user_id + role → `UpdateRole` | 同上；role 必填 viewer/member/admin；缺失 `NotFound` |
+| `RemoveProjectMember` | project_id + user_id → `Remove` | 同上；删覆盖行，缺失 `NotFound` |
+| `GetProjectEnvironment` / `ListProjectEnvironments` | project_id (+ id) → `Get`/`List` | 可见项目活跃成员；按 `sort_order ASC, created_at ASC, id ASC`；missing/跨 scope/private 他人 `NotFound` |
+| `AddProjectEnvironment` | project_id + environment_id + optional default_instance_id/enabled/is_default/sort_order → `Add` | 写者；environment 必须可见且同 scope/非他项目自有；default_instance 属于该 environment；`is_default && !enabled` `InvalidArgument`；`(project,environment)` upsert / 清旧默认 |
+| `UpdateProjectEnvironment` | project_id + id + NullableString default_instance_id/optional enabled/is_default/sort_order → `Update` | 写者；清/设默认实例、默认与启用约束；缺失 `NotFound` |
+| `RemoveProjectEnvironment` | project_id + id → `Remove` | 写者；只删链接，保留 environment 行；缺失 `NotFound` |
+| `ListProjectWorkingDirectories` / `GetProjectWorkingDirectory` | project_id (+ id) → `List`/`Get` | 可见项目活跃成员；按 `sort_order ASC, created_at ASC, id ASC`；缺失/private 他人/跨 scope `NotFound` |
+| `CreateProjectWorkingDirectory` | project_id + device_id + path/name/permission/is_primary/sort_order → `Create` | 项目写者；device 需在 scope 可见，否则 `NotFound`；非法 path/name/permission/device uuid `InvalidArgument`；重复 `(project,device,path)` `AlreadyExists`；primary 切换 |
+| `UpdateProjectWorkingDirectory` | project_id + id + patch → `Update` | 项目写者；NullableString 清 device；同上校验；缺失 `NotFound` |
+| `DeleteProjectWorkingDirectory` | project_id + id → `Delete` | 项目写者；缺失/跨 scope `NotFound` |
+
+枚举：`ProjectStatus`、`ProjectVisibility`、`ProjectMemberRole`、`ProjectWorkingDirectoryPermission`；
+空值/未知值在 API 校验为 `InvalidArgument`（创建时 visibility UNSPECIFIED 取 schema 默认
+public、角色 UNSPECIFIED 取默认 member、目录 permission UNSPECIFIED 取默认 readWrite）。
+
+### 7.2 Scope、错误映射与测试
+
+- scope 来自 `kernel.ActorContext`：空 `WorkspaceID` 为 personal，非空 pin 到该 workspace；
+  请求不带 workspace/user 覆盖字段，伪造 `X-User-Id` / `X-Workspace-Id` 不影响结果。
+- `errors.go` 扩展映射：`ErrProjectSlugConflict` / `ErrProjectIdentifierConflict` /
+  `ErrProjectIDConflict` / `ErrProjectMemberConflict` / `ErrProjectMemberIDConflict` /
+  `ErrProjectWorkingDirectoryIDConflict` / `ErrProjectWorkingDirectoryConflict` /
+  `ErrProjectWorkingDirectoryPrimaryConflict` / `ErrProjectEnvironmentIDConflict` /
+  `ErrProjectEnvironmentConflict` / `ErrProjectEnvironmentDefaultConflict` → `AlreadyExists`；
+  `ErrInvalidProjectStatus` → `InvalidArgument`；`ErrProjectStatusTransition` /
+  `ErrProjectMemberRequiresWorkspace` → `FailedPrecondition`；`ErrInvalidRole` →
+  `InvalidArgument`；`ErrTargetNotMember`/`ErrReferenceViolation`/`ErrNotFound`/隐藏项目 →
+  `NotFound`；`ErrPermissionDenied` → `PermissionDenied`；nil DB/未知错误固定 `Internal
+  "internal error"`，不泄露 SQL/绑定值；context cancel/deadline 原样传播。
+- 真实 PG 测试：`project_handler_pg_test.go`（项目 CRUD/列表分页过滤/引用解析/更新/状态/
+  删除/软删隐藏/scope 隔离）、`project_relation_handler_pg_test.go`（项目成员 upsert/角色/
+  离开成员/权限/跨 workspace，环境链接 scope/默认切换/实例校验/清理）、
+  `project_working_directory_handler_pg_test.go`（目录 CRUD/设备 scope/primary 切换/唯一冲突/
+  级联/隔离）、`project_handler_auth_test.go`（两服务全部 22 个 RPC 缺失 actor / anonymous →
+  `Unauthenticated`，nil DB → 通用 `Internal`）。测试使用临时库
+  `lobe_native_workspace_api_*`，结束时 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰
+  `lobechat_test_hl`。
+
+### 7.3 差异与缺口
+
+- 未挂载到 `internal/edge/assembly` / `cmd/lobe-core`（超出本任务范围，装配由后续任务完成；
+  当前 `ProjectHandler.Mount` 可供挂载）。
+- 契约映射中的 24 + 20 个基线 procedure 只实现上述可落地 22 个 RPC；`AcceptCompletion` /
+  `RejectCompletion` / `RequestCompletion` / `Reopen` / `ListCompletionReviews` / `Move` /
+  `MoveTask` / `Add/Update/RemoveAgent` / `Add/Update/RemoveKnowledgeBase` / `Add/RemoveWork` /
+  `ReplaceCoordinator` / `ListOverviews`，以及 working-directory 的 topic/agent/repository/
+  device-gateway/environment-auto-ensure 流程（`AssociateTopic`、`Bind`、`StartTopic` 等）均
+  按任务范围排除。
+- API/Store 尚未实现项目 slug 随机词生成、`project_agents`/`chat_groups`/`knowledge_bases`/
+  `works`/`sites`/`completion_reviews` 关联、工作目录路径平台归一化、topics 绑定与设备
+  gateway 校验、环境仓库配置合并/实例创建、审计日志与回收站（TrashService）。

@@ -630,3 +630,191 @@ make gen-check
   member policy、`downgradeToFree`、`setGracePeriod`）；本层已完整读映射 `settings` 并在创建时
   支持可选初始 JSON。
 - ownership 转移后的跨域资源处理（订阅 / 支付 / 资源归属）不在 store 范围。
+
+## 7. L3 workspace 域 E：Project / WorkingDirectory / Environment / Member（LOBE-759）
+
+新增四个 PostgreSQL store，作用于冻结 schema 的 `projects`、`project_members`、
+`project_working_directories`、`project_environments`（并只读校验其直接引用
+`agents`/`devices`/`environments`/`environment_instances` 的 scope）。所有 store 构造后
+不可变、按请求注入 actor 与 clock；`WorkspaceID` 非空选中 workspace scope（要求活跃
+workspace 成员），为空/空白选中 personal scope（`workspace_id IS NULL AND user_id = actor`）。
+
+### 7.1 导出 API
+
+```go
+// project_store.go
+type ProjectStoreOptions struct { UserID string; WorkspaceID *string; Clock func() time.Time }
+type ProjectRecord struct {
+    ID string; Slug *string; Name string; Description, Avatar *string
+    Status string; SortOrder *int32; UserID string; WorkspaceID *string
+    Visibility string; CoordinatorAgentID *string; CompletedReviewID *string
+    StartedAt, CompletedAt, ArchivedAt *time.Time
+    AccessedAt, CreatedAt, UpdatedAt time.Time
+    DeletedAt *time.Time; IsDeleted *bool; Identifier *string
+}
+type CreateProjectInput struct {
+    ID string; Slug *string; Name string; Description, Avatar *string
+    Identifier *string; Visibility string; CoordinatorAgentID *string
+}
+type ProjectUpdate struct {
+    Name Optional[string]; Slug Optional[*string]; Description Optional[*string]
+    Avatar Optional[*string]; Visibility Optional[string]
+}
+type ListProjectsOptions struct { Limit, Offset int32; Statuses []string }
+type ProjectDeleteResult struct { Deleted bool; ProjectID string }
+
+func NewProjectStore(db *sql.DB, opts ProjectStoreOptions) *ProjectStore
+func (s *ProjectStore) CheckIdentifierAvailable(ctx, identifier, excludeProjectID string) (bool, error)
+func (s *ProjectStore) Create(ctx, input CreateProjectInput) (*ProjectRecord, error)
+func (s *ProjectStore) FindByReference(ctx, reference string) (*ProjectRecord, error)
+func (s *ProjectStore) List(ctx, options ListProjectsOptions) ([]ProjectRecord, error)
+func (s *ProjectStore) Update(ctx, id string, patch ProjectUpdate) (*ProjectRecord, error)
+func (s *ProjectStore) UpdateStatus(ctx, id, status string) (*ProjectRecord, error)
+func (s *ProjectStore) Delete(ctx, id string) (ProjectDeleteResult, error)
+
+// project_member_store.go
+type ProjectMemberStoreOptions struct { UserID string; WorkspaceID *string; Clock func() time.Time }
+type ProjectMemberRecord struct {
+    ID, ProjectID, WorkspaceID, UserID string; AddedByUserID *string
+    Role string; AccessedAt, CreatedAt, UpdatedAt time.Time
+}
+type AddProjectMemberInput struct { ID, ProjectID, UserID, Role string }
+func NewProjectMemberStore(db *sql.DB, opts ProjectMemberStoreOptions) *ProjectMemberStore
+func (s *ProjectMemberStore) GetActive(ctx, projectID, userID string) (*ProjectMemberRecord, error)
+func (s *ProjectMemberStore) List(ctx, projectID string) ([]ProjectMemberRecord, error)
+func (s *ProjectMemberStore) Add(ctx, input AddProjectMemberInput) (*ProjectMemberRecord, error)
+func (s *ProjectMemberStore) UpdateRole(ctx, projectID, userID, role string) (*ProjectMemberRecord, error)
+func (s *ProjectMemberStore) Remove(ctx, projectID, userID string) (bool, error)
+
+// project_working_directory_store.go
+type ProjectWorkingDirectoryStoreOptions struct { UserID string; WorkspaceID *string; Clock func() time.Time }
+type ProjectWorkingDirectoryRecord struct {
+    ID, ProjectID string; DeviceID *string; WorkspaceID, AddedByUserID *string
+    Path, Name, Permission string; IsPrimary bool; SortOrder int32
+    AccessedAt, CreatedAt, UpdatedAt time.Time
+}
+type CreateProjectWorkingDirectoryInput struct {
+    ID, ProjectID string; DeviceID *string; Path, Name, Permission string
+    IsPrimary bool; SortOrder int32
+}
+type ProjectWorkingDirectoryUpdate struct {
+    DeviceID Optional[*string]; Path, Name, Permission Optional[string]
+    IsPrimary Optional[bool]; SortOrder Optional[int32]
+}
+func NewProjectWorkingDirectoryStore(...) *ProjectWorkingDirectoryStore
+func (s *ProjectWorkingDirectoryStore) List(ctx, projectID string) ([]ProjectWorkingDirectoryRecord, error)
+func (s *ProjectWorkingDirectoryStore) Get(ctx, projectID, directoryID string) (*ProjectWorkingDirectoryRecord, error)
+func (s *ProjectWorkingDirectoryStore) Create(ctx, input CreateProjectWorkingDirectoryInput) (*ProjectWorkingDirectoryRecord, error)
+func (s *ProjectWorkingDirectoryStore) Update(ctx, projectID, directoryID string, patch ProjectWorkingDirectoryUpdate) (*ProjectWorkingDirectoryRecord, error)
+func (s *ProjectWorkingDirectoryStore) Delete(ctx, projectID, directoryID string) (bool, error)
+
+// project_environment_store.go
+type ProjectEnvironmentStoreOptions struct { UserID string; WorkspaceID *string; Clock func() time.Time }
+type ProjectEnvironmentRecord struct {
+    ID, ProjectID, EnvironmentID string; WorkspaceID, AddedByUserID *string
+    DefaultInstanceID *string; Enabled, IsDefault bool; SortOrder int32
+    AccessedAt, CreatedAt, UpdatedAt time.Time
+}
+type AddProjectEnvironmentInput struct {
+    ID, ProjectID, EnvironmentID string; DefaultInstanceID *string
+    Enabled, IsDefault *bool; SortOrder *int32
+}
+type UpdateProjectEnvironmentInput struct {
+    DefaultInstanceID Optional[*string]; Enabled, IsDefault Optional[bool]; SortOrder Optional[int32]
+}
+func NewProjectEnvironmentStore(...) *ProjectEnvironmentStore
+func (s *ProjectEnvironmentStore) List(ctx, projectID string) ([]ProjectEnvironmentRecord, error)
+func (s *ProjectEnvironmentStore) Get(ctx, projectID, linkID string) (*ProjectEnvironmentRecord, error)
+func (s *ProjectEnvironmentStore) Add(ctx, input AddProjectEnvironmentInput) (*ProjectEnvironmentRecord, error)
+func (s *ProjectEnvironmentStore) Update(ctx, projectID, linkID string, patch UpdateProjectEnvironmentInput) (*ProjectEnvironmentRecord, error)
+func (s *ProjectEnvironmentStore) Remove(ctx, projectID, linkID string) (bool, error)
+```
+
+### 7.2 行为与基线映射
+
+- **Scope / 权限前移**：`ProjectStore` 读取要求 workspace 活跃成员或 personal owner；写
+  操作额外要求归一化 workspace 角色非 viewer（`core.CanEditProjects`），与
+  `projectWriteProcedure` 的 `agent:update` 门禁对齐。`private` 项目仅创作者可读；其他成员
+  的 private 项目在 `Find/List/Update/...` 中按不存在处理（不泄露存在性）。跨 workspace /
+  personal 与 workspace 互不可见。更新 `visibility` 仅创作者允许（基线 router 检查）。
+- **创建**：空 ID 生成 `prj_` + 12 位 `kernel.NewNanoID`；缺省 slug 生成 12 位小写
+  NanoID；identifier trim + 大写，空转 NULL；visibility 缺省 `public`；status 缺省
+  `backlog`；`coordinator_agent_id` 可选但需 visibility/workspace scope 内可见的活跃 agent
+  （否则 `ErrReferenceViolation`）。不自动创建 agent/频道/环境。
+- **查找 / 列表**：`FindByReference` 支持精确 id、slug、大小写不敏感 identifier，优先级
+  id > slug > identifier；`List` 默认 limit 50、最大 100，按 `updated_at DESC, id ASC`，
+  可按已知状态过滤；读取排除 `deleted_at IS NOT NULL` 或 `is_deleted IS TRUE`（`IS NOT TRUE`
+  语义允许 NULL 活跃行）。
+- **状态**：`UpdateStatus` 只接受直接状态集；`reviewing` 拒绝全部直接更新；`completed`
+  只能转 `archived`；有 `completed_review_id` 的归档项目只能维持/转 `archived`；进入
+  `active` 时 `started_at = COALESCE(started_at, clock)`，进入 `archived` 写 `archived_at`，
+  非归档清空 `archived_at`。
+- **删除与级联**：硬删 `projects`，FK 级联清理 `project_members`/
+  `project_working_directories`/`project_environments` 等；删除前处理项目自有环境
+  （`environments.project_id` 为 RESTRICT）：无 `environment_instances` 时先删其
+  `project_environments` 与 `environments` 行，有实例时改名 `<name> (<id 前 8 位>)` 并置
+  `project_id = NULL` 释放为 standalone。环境释放匹配 `utils/projectEnvironmentCleanup.ts`。
+- **项目成员覆盖**：仅 workspace 项目支持；写入要求项目创作者或活跃 workspace
+  owner/admin；目标必须是活跃 workspace 成员（锁定 `workspace_members` 行 `FOR SHARE`）。
+  `(project_id, user_id)` upsert 只更新 role/updated_at，保留 id/workspace_id/
+  added_by/created_at；`List`/`GetActive` join 活跃 `workspace_members`，离开成员不可见；
+  角色仅 viewer/member/admin。`Remove` 硬删覆盖行。
+- **工作目录**：读写要求项目可见/可编辑（viewer 拒绝）。`device_id` 非 NULL 时校验
+  设备在项目 scope 可见（workspace 项目：同 workspace 且 `visibility='public'` 或 actor
+  自有；personal 项目：`workspace_id IS NULL` 且 actor 自有）。空 ID 生成 UUID；唯一
+  `(project_id, device_id, path)` 冲突映射 `ErrProjectWorkingDirectoryConflict`（NULL
+  device 按 Postgres NULL distinct 允许重复）；设置 `is_primary=true` 会先同事务清除项目
+  既有 primary；列表按 `sort_order ASC, created_at ASC, id ASC`。
+- **项目环境链接**：读写要求项目可见/可编辑。`environment_id` 必须可见于项目 scope
+  （workspace 同 workspace 且 public/own private；personal 同 owner；且 `environments.project_id`
+  为 NULL 或等于当前项目），否则 `ErrReferenceViolation`；`default_instance_id` 必须属于
+  该 environment（复合 FK 语义）；`is_default && !enabled` 在写入前拒绝（匹配 CHECK）。
+  `Add` 对 `(project_id, environment_id)` upsert，保留 id/workspace_id/added_by/created_at；
+  `is_default=true` 同事务清除旧默认；`Update` 支持清空 `default_instance_id`、状态校验
+  与默认切换；`Remove` 只删链接，不删 `environments` 行。
+- **错误哨兵**：新增 `ErrProjectIDConflict`、`ErrProjectSlugConflict`、
+  `ErrProjectIdentifierConflict`、`ErrProjectMemberConflict`、`ErrProjectMemberIDConflict`、
+  `ErrProjectWorkingDirectoryIDConflict`、`ErrProjectWorkingDirectoryConflict`、
+  `ErrProjectWorkingDirectoryPrimaryConflict`、`ErrProjectEnvironmentIDConflict`、
+  `ErrProjectEnvironmentConflict`、`ErrProjectEnvironmentDefaultConflict`、
+  `ErrInvalidProjectStatus`、`ErrProjectStatusTransition`、
+  `ErrProjectMemberRequiresWorkspace`；`conflictSentinels` 映射 projects/project_members/
+  project_working_directories/project_environments 的唯一索引；CHECK/FK 继续经
+  `ErrInvalidInput`/`ErrReferenceViolation` 映射，错误消息不含 SQL/绑定值。
+
+### 7.3 真实 PG 测试
+
+`project_store_test.go`、`project_member_store_test.go`、`project_directory_store_test.go`、
+`project_environment_store_test.go` 使用同一临时库 harness（`lobe_native_workspace_store_*`，
+测试后 `DROP DATABASE ... WITH (FORCE)` 并检查残留，不触碰 `lobechat_test_hl`），覆盖：
+项目 CRUD/默认值与显式字段、scope 隔离（workspace/personal/跨 workspace/private）、
+列表分页与状态过滤、唯一冲突（id/slug/identifier/路径/链接 id）、更新清 NULL、状态
+转移与 completed/reviewing 守卫、软删隐藏、删除级联及自有环境释放（无实例删除/有实例
+释放）、项目成员 upsert/角色/离开成员隐藏/权限与级联、工作目录设备 scope/primary 切换/
+唯一冲突/清设备、环境链接可见性 scope/default 切换/default_instance 校验/upsert 保留字段/
+删除保留环境行、以及全部导出方法 nil DB 与 context cancel 传播。
+
+### 7.4 与基线的差异 / 缺口
+
+- **未自动创建环境 / agent / 团队 / 频道**：`CreateProject` 只写 `projects` 行（可绑定
+  已存在可见 `coordinator_agent_id`），不创建主 agent、默认频道、项目自有环境或
+  `project_agents` 关联；对应仓库能力见后续任务。
+- **store 对格式较宽松**：项目 slug 格式、identifier API 正则、保留 ID 正则由 API 层
+  校验；store 仅强制非空/长度（identifier 3–6、name/slug varchar）与 schema 约束，便于
+  历史数据与直接 store 调用，对齐既有 workspace store 风格。
+- **项目自有环境清理有副作用**：`Delete` 在项目事务内按基线清理策略删除或释放
+  `environments`（无实例删除；有实例改名 standalone），但不清理 `environment_instances`
+  本身（保留实例行指向释放后的环境，符合 baseline release 语义）。
+- **目录路径归一化/仓库流程**：不实现 `nodePath.normalize`/绝对路径平台校验、设备
+  gateway `statPath`、topics 绑定/迁移/`ProjectDirectoryRepository.bind/remove/relocate`、
+  执行顺序等仓库编排；只提供目录 row CRUD 与 primary 切换。
+- **关联表不在本层**：`project_agents`、`project_chat_groups`、`project_knowledge_bases`、
+  `project_works`、`project_sites`、`project_completion_reviews` 及 task/goal/dashboard/
+  acceptance/scm/linear 未实现；`ProjectMemberModel.listWithDepartures` 未开 store 方法（`List`
+  仅活跃成员覆盖，离开成员行不可见）。
+- **软删/回收站**：项目读取过滤软删标记；`Delete` 为硬删，不写 trash stamp，
+  trash/restore/purge 归 LOBE-764/TrashService。`is_deleted=true` 单独存在时同样隐藏；
+  删除前不处理 `projects.status` 的 pending agent-transfer 等 workspace 级守卫（项目无该列）。
+- **并发/触发器**：`project_working_directories` / `project_environments` 的 primary/default
+  切换在事务内先清后写，不依赖数据库唯一冲突控制并发；并发写入同一项目仍由行锁
+  `projects FOR UPDATE` 串行化。

@@ -3,13 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentRuntimeHost } from '../transport';
 import type { AgentInstructionCompressContext, AgentState } from '../types';
+import { buildDeterministicHistory } from '../utils/compressionHistory';
 import { compressContext } from './compressContext';
 
-const history = [
+const shortHistory = [
   { content: 'build the report', id: 'u1', role: 'user' },
   { content: 'reading files', id: 'a1', role: 'assistant' },
   { content: 'now add charts', id: 'u2', role: 'user' },
 ];
+
+const hugeHistory = Array.from({ length: 10 }, (_, index) => ({
+  content: `chunk-${index} ` + 'lorem ipsum '.repeat(4000),
+  id: `msg-huge-${index}`,
+  role: 'user',
+}));
+
+const mediumHistory = hugeHistory.slice(0, 5);
 
 const createState = (overrides?: Partial<AgentState>): AgentState =>
   ({
@@ -23,7 +32,7 @@ const createState = (overrides?: Partial<AgentState>): AgentState =>
     createdAt: new Date().toISOString(),
     lastModified: new Date().toISOString(),
     maxSteps: 100,
-    messages: history,
+    messages: shortHistory,
     modelRuntimeConfig: { model: 'claude-opus', provider: 'anthropic' },
     operationId: 'op-1',
     origin: { agentId: 'agent-1', topicId: 'topic-1' },
@@ -42,183 +51,101 @@ const createState = (overrides?: Partial<AgentState>): AgentState =>
     ...overrides,
   }) as AgentState;
 
-const warmInstruction = (): AgentInstructionCompressContext => ({
+const instruction = (
+  messages: any[],
+  payload: Partial<AgentInstructionCompressContext['payload']> = {},
+): AgentInstructionCompressContext => ({
   payload: {
-    cache: { gapMs: 30_000, ttlMs: 300_000, warm: true },
     currentTokenCount: 150_000,
-    messages: history,
-    prefix: {
-      assistantMessageId: 'pending-assistant',
-      model: 'claude-opus',
-      payload: { model: 'claude-opus', provider: 'anthropic', tools: [{ name: 'readFile' }] },
-      provider: 'anthropic',
-    },
-  },
-  type: 'compress_context',
-});
-
-const coldInstruction = (): AgentInstructionCompressContext => ({
-  payload: {
-    cache: { gapMs: 900_000, ttlMs: 300_000, warm: false },
-    currentTokenCount: 150_000,
-    messages: history,
+    messages,
+    ...payload,
   },
   type: 'compress_context',
 });
 
 const completeEvent = (events: any[]) => events.find((e) => e.type === 'compression_complete');
 
-describe('compressContext summary strategy', () => {
+describe('compressContext deterministic history strategy', () => {
   let host: AgentRuntimeHost;
   let llmStream: Mock;
-  let streamWithContext: Mock;
-  let contextBuild: Mock;
+  let buildPrompt: Mock;
+  let createGroup: Mock;
   let resolveModel: Mock;
-  let findById: Mock;
-  const builtContext = {
-    messages: [{ content: 'system', role: 'system' }, ...history],
-    replayAssistantReasoning: false,
-  };
+  let messagesQuery: Mock;
 
   beforeEach(() => {
     llmStream = vi.fn().mockResolvedValue({ content: 'cold summary' });
-    streamWithContext = vi.fn().mockResolvedValue({
-      content: 'warm summary',
-      usage: { inputCachedTokens: 140_000, totalInputTokens: 150_000, totalOutputTokens: 800 },
+    buildPrompt = vi.fn().mockResolvedValue({
+      messages: [{ content: 'rewrite', role: 'user' }],
     });
-    contextBuild = vi.fn().mockResolvedValue(builtContext);
+    messagesQuery = vi.fn().mockResolvedValue(shortHistory);
+    createGroup = vi.fn().mockImplementation(async ({ messageIds = [] }) => {
+      const rows = await messagesQuery();
+      return {
+        messageGroupId: 'group-1',
+        messagesToSummarize: rows.filter((row: any) => messageIds.includes(row.id)),
+      };
+    });
     resolveModel = vi.fn().mockResolvedValue({ model: 'gemini-flash', provider: 'google' });
-    findById = vi.fn().mockResolvedValue({
-      id: 'pending-assistant',
-      metadata: { contextReplay: { snapshot: 'committed' } },
-    });
 
     host = {
       operation: { operationId: 'op-1', stepIndex: 4, topicId: 'topic-1', userId: 'user-1' },
       transports: {
         compression: {
-          buildPrefixInstruction: ({
-            hasPreservedUserMessage,
-            keptRecentMessageCount,
-            keptTailStart,
-          }) =>
-            `SUMMARIZE${hasPreservedUserMessage ? ' (latest kept)' : ''}${keptRecentMessageCount ? ` (tail ${keptRecentMessageCount} from ${keptTailStart?.role}: ${keptTailStart?.content})` : ''}`,
-          buildPrompt: vi
-            .fn()
-            .mockResolvedValue({ messages: [{ content: 'rewrite', role: 'user' }] }),
-          createGroup: vi.fn().mockResolvedValue({
-            messageGroupId: 'group-1',
-            messagesToSummarize: history.slice(0, 2),
-          }),
+          buildPrompt,
+          createGroup,
           finalizeGroup: vi.fn().mockResolvedValue({}),
           resolveModel,
           rollbackGroup: vi.fn().mockResolvedValue({}),
           updateGroup: vi.fn(),
         },
-        context: { build: contextBuild },
-        llm: { stream: llmStream, streamWithContext },
-        messages: {
-          findById,
-          query: vi.fn().mockResolvedValue(history),
-        } as any,
+        llm: { stream: llmStream },
+        messages: { query: messagesQuery } as any,
         stream: { publishChunk: vi.fn(), publishEvent: vi.fn() } as any,
       },
     };
   });
 
-  it('summarizes on top of the rebuilt request prefix with the run model while the cache is warm', async () => {
-    const state = createState();
-    const result = await compressContext(host)(warmInstruction(), state);
+  it('does not call a summary model when deterministic history fits the cap', async () => {
+    const result = await compressContext(host)(instruction(shortHistory), createState());
 
-    // Rebuilt from the interrupted request and its committed replay snapshot.
-    expect(contextBuild).toHaveBeenCalledWith({
-      contextReplay: {
-        committedSnapshot: { snapshot: 'committed' },
-        invocationId: 'pending-assistant',
-      },
-      model: 'claude-opus',
-      payload: {
-        messages: history,
-        model: 'claude-opus',
-        provider: 'anthropic',
-        tools: [{ name: 'readFile' }],
-      },
-      provider: 'anthropic',
-      state,
-    });
-    // The prefix is sent untouched; only the summary instruction follows it.
-    expect(streamWithContext).toHaveBeenCalledWith(
-      {
-        appendMessages: [{ content: 'SUMMARIZE (latest kept)', role: 'user' }],
-        context: builtContext,
-        model: 'claude-opus',
-        provider: 'anthropic',
-        state,
-      },
-      expect.objectContaining({ onText: expect.any(Function) }),
-      undefined,
-    );
     expect(llmStream).not.toHaveBeenCalled();
-    // The cold-model lookup is skipped entirely when the warm path succeeds.
-    expect(resolveModel).not.toHaveBeenCalled();
+    expect(buildPrompt).not.toHaveBeenCalled();
     expect(host.transports.compression!.finalizeGroup).toHaveBeenCalledWith(
-      expect.objectContaining({ content: 'warm summary' }),
+      expect.objectContaining({
+        content: '[User]\nbuild the report\n[Assistant]\nreading files',
+      }),
     );
     expect(completeEvent(result.events)).toMatchObject({
-      cache: { warm: true },
-      model: 'claude-opus',
-      provider: 'anthropic',
-      strategy: 'warm_prefix',
-      usage: { inputCachedTokens: 140_000 },
+      strategy: 'deterministic_history',
+      type: 'compression_complete',
     });
   });
 
-  it('tells the warm summary where the verbatim tail starts, without repeating the latest user message', async () => {
-    const instruction = warmInstruction();
-    // Room for the last two short messages, which stay verbatim as the tail. The
-    // latest user message is part of that tail, so it gets no separate mention.
-    instruction.payload.keepRecentTokens = 6;
+  it('summarizes deterministic history with a cheaper model over the cap', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
+    const result = await compressContext(host)(
+      instruction(hugeHistory),
+      createState({ messages: hugeHistory }),
+    );
 
-    await compressContext(host)(instruction, createState());
-
-    expect(streamWithContext.mock.calls[0][0].appendMessages).toEqual([
-      { content: 'SUMMARIZE (tail 2 from assistant: reading files)', role: 'user' },
-    ]);
-  });
-
-  it('still mentions the latest user message when the verbatim tail starts after it', async () => {
-    // An agent run: the user asked once, then the assistant took two more steps.
-    const runHistory = [
-      ...history,
-      { content: 'charts drafted', id: 'a2', role: 'assistant' },
-      { content: 'exporting pdf', id: 'a3', role: 'assistant' },
-    ];
-    (host.transports.messages!.query as Mock).mockResolvedValue(runHistory);
-    const instruction = warmInstruction();
-    instruction.payload.messages = runHistory;
-    // Room for the two assistant steps only, so the latest user message sits before the cut.
-    instruction.payload.keepRecentTokens = 6;
-
-    await compressContext(host)(instruction, createState({ messages: runHistory }));
-
-    expect(streamWithContext.mock.calls[0][0].appendMessages).toEqual([
-      { content: 'SUMMARIZE (latest kept) (tail 2 from assistant: charts drafted)', role: 'user' },
-    ]);
-  });
-
-  it('rewrites history with the cheaper model when the cache is cold', async () => {
-    const result = await compressContext(host)(coldInstruction(), createState());
-
-    expect(streamWithContext).not.toHaveBeenCalled();
-    expect(contextBuild).not.toHaveBeenCalled();
+    expect(buildPrompt).toHaveBeenCalledWith({
+      existingSummary: undefined,
+      hasKeptRecentHistory: true,
+      history: expect.stringContaining('chunk-0'),
+    });
     expect(llmStream).toHaveBeenCalledTimes(1);
     expect(llmStream.mock.calls[0][0]).toMatchObject({
       messages: [{ content: 'rewrite', role: 'user' }],
       model: 'gemini-flash',
       provider: 'google',
     });
+    expect(host.transports.compression!.finalizeGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.stringMatching(/^cold summary\n\n\[User\]\nchunk-/),
+      }),
+    );
     expect(completeEvent(result.events)).toMatchObject({
-      cache: { warm: false },
       model: 'gemini-flash',
       provider: 'google',
       strategy: 'cold_cheap_model',
@@ -226,15 +153,60 @@ describe('compressContext summary strategy', () => {
     expect(completeEvent(result.events).fallbackFrom).toBeUndefined();
   });
 
+  it('keeps the full summary and recent blocks when the summary exceeds the budget', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
+    const oversizedSummary = 'oversized summary '.repeat(20_000).trim();
+    llmStream.mockResolvedValue({ content: oversizedSummary });
+
+    await compressContext(host)(instruction(hugeHistory), createState({ messages: hugeHistory }));
+
+    const content = (host.transports.compression!.finalizeGroup as Mock).mock.calls[0][0].content;
+    expect(content.startsWith(`${oversizedSummary}\n\n[User]\nchunk-`)).toBe(true);
+  });
+
+  it('passes an existing summary to the summary prompt when recompressing over the cap', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
+    createGroup.mockResolvedValue({
+      existingSummary: 'Prior summary',
+      messageGroupId: 'group-1',
+      messagesToSummarize: hugeHistory,
+    });
+
+    await compressContext(host)(instruction(hugeHistory), createState({ messages: hugeHistory }));
+
+    expect(buildPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ existingSummary: 'Prior summary' }),
+    );
+  });
+
+  it('counts an existing summary toward the cap when deciding whether to summarize', async () => {
+    const priorSummary = 'prior work '.repeat(60_000).trim();
+    createGroup.mockResolvedValue({
+      existingSummary: priorSummary,
+      messageGroupId: 'group-1',
+      messagesToSummarize: shortHistory.slice(0, 2),
+    });
+
+    await compressContext(host)(instruction(shortHistory), createState());
+
+    expect(buildPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ existingSummary: priorSummary }),
+    );
+    expect(llmStream).toHaveBeenCalledTimes(1);
+  });
+
   it('prefers the run’s explicit compression model over the host default', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
     const state = createState({
+      messages: hugeHistory,
       modelRuntimeConfig: {
         compressionModel: { model: 'claude-haiku', provider: 'anthropic' },
         model: 'claude-opus',
         provider: 'anthropic',
       },
     });
-    const result = await compressContext(host)(coldInstruction(), state);
+
+    const result = await compressContext(host)(instruction(hugeHistory), state);
 
     expect(resolveModel).not.toHaveBeenCalled();
     expect(llmStream.mock.calls[0][0]).toMatchObject({
@@ -245,10 +217,15 @@ describe('compressContext summary strategy', () => {
   });
 
   it('falls back to the run model when the cheaper model fails', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
     llmStream
       .mockRejectedValueOnce(new Error('model not enabled'))
       .mockResolvedValueOnce({ content: 'main summary' });
-    const result = await compressContext(host)(coldInstruction(), createState());
+
+    const result = await compressContext(host)(
+      instruction(hugeHistory),
+      createState({ messages: hugeHistory }),
+    );
 
     expect(llmStream).toHaveBeenCalledTimes(2);
     expect(llmStream.mock.calls[1][0]).toMatchObject({
@@ -262,24 +239,14 @@ describe('compressContext summary strategy', () => {
     });
   });
 
-  it('falls back to the cold path when the warm summary fails or comes back empty', async () => {
-    streamWithContext.mockResolvedValueOnce({ content: '' });
-    const result = await compressContext(host)(warmInstruction(), createState());
-
-    expect(llmStream).toHaveBeenCalledTimes(1);
-    expect(llmStream.mock.calls[0][0]).toMatchObject({ model: 'gemini-flash' });
-    expect(completeEvent(result.events)).toMatchObject({
-      fallbackFrom: ['warm_prefix'],
-      strategy: 'cold_cheap_model',
-    });
-  });
-
-  it('sends the request uncompressed when an early cold-cache compression fails on the cheaper model', async () => {
+  it('never summarizes with the run model for an early cold-cache compression', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
     llmStream.mockRejectedValueOnce(new Error('model not enabled'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const instruction = coldInstruction();
-    instruction.payload.cheapModelOnly = true;
-    const result = await compressContext(host)(instruction, createState());
+    const result = await compressContext(host)(
+      instruction(hugeHistory, { cheapModelOnly: true }),
+      createState({ messages: hugeHistory }),
+    );
     warn.mockRestore();
 
     expect(llmStream).toHaveBeenCalledTimes(1);
@@ -288,12 +255,14 @@ describe('compressContext summary strategy', () => {
     expect(host.transports.compression!.rollbackGroup).toHaveBeenCalled();
   });
 
-  it('never summarizes with the run model for an early cold-cache compression', async () => {
+  it('skips an early compression when no cheaper model resolves', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
     resolveModel.mockResolvedValue(undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const instruction = coldInstruction();
-    instruction.payload.cheapModelOnly = true;
-    const result = await compressContext(host)(instruction, createState());
+    const result = await compressContext(host)(
+      instruction(hugeHistory, { cheapModelOnly: true }),
+      createState({ messages: hugeHistory }),
+    );
     warn.mockRestore();
 
     expect(llmStream).not.toHaveBeenCalled();
@@ -301,66 +270,96 @@ describe('compressContext summary strategy', () => {
   });
 
   it('keeps the run model when the host resolves no cheaper one', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
     resolveModel.mockResolvedValue(undefined);
-    const result = await compressContext(host)(coldInstruction(), createState());
+
+    const result = await compressContext(host)(
+      instruction(hugeHistory),
+      createState({ messages: hugeHistory }),
+    );
 
     expect(llmStream).toHaveBeenCalledTimes(1);
     expect(llmStream.mock.calls[0][0]).toMatchObject({ model: 'claude-opus' });
     expect(completeEvent(result.events).strategy).toBe('cold_main_model');
   });
 
-  it('rewrites history when the host cannot reuse a prefix even though the cache is warm', async () => {
-    host.transports.llm = { stream: llmStream };
-    const result = await compressContext(host)(warmInstruction(), createState());
-
-    expect(contextBuild).not.toHaveBeenCalled();
-    expect(completeEvent(result.events).strategy).toBe('cold_cheap_model');
-  });
-
   it('stops without trying another model once compression is cancelled', async () => {
+    messagesQuery.mockResolvedValue(hugeHistory);
     const controller = new AbortController();
-    (host.transports.compression!.createGroup as Mock).mockResolvedValue({
+    createGroup.mockResolvedValue({
       messageGroupId: 'group-1',
-      messagesToSummarize: history.slice(0, 2),
+      messagesToSummarize: hugeHistory,
       signal: controller.signal,
     });
-    streamWithContext.mockImplementation(async () => {
+    llmStream.mockImplementation(async () => {
       controller.abort();
       throw Object.assign(new Error('aborted'), { name: 'AbortError' });
     });
-    const result = await compressContext(host)(warmInstruction(), createState());
 
-    expect(llmStream).not.toHaveBeenCalled();
+    const result = await compressContext(host)(
+      instruction(hugeHistory),
+      createState({ messages: hugeHistory }),
+    );
+
+    expect(llmStream).toHaveBeenCalledTimes(1);
     expect(result.events).toEqual([expect.objectContaining({ type: 'compression_error' })]);
     expect(host.transports.compression!.rollbackGroup).toHaveBeenCalled();
   });
 
-  it('rewrites history instead of reusing the prefix when the run forces a tool call', async () => {
-    const result = await compressContext(host)(
-      warmInstruction(),
-      createState({ toolChoice: 'required' }),
-    );
+  it('treats the deterministic cap as an inclusive boundary', async () => {
+    const history = buildDeterministicHistory({ messages: shortHistory.slice(0, 2) as any });
 
-    expect(streamWithContext).not.toHaveBeenCalled();
+    await compressContext(host)(
+      instruction(shortHistory, { maxWindowToken: history.tokens * 2 }),
+      createState(),
+    );
+    expect(llmStream).not.toHaveBeenCalled();
+
+    await compressContext(host)(
+      instruction(shortHistory, { maxWindowToken: (history.tokens - 1) * 2 }),
+      createState(),
+    );
     expect(llmStream).toHaveBeenCalledTimes(1);
-    expect(completeEvent(result.events).strategy).toBe('cold_cheap_model');
   });
 
-  it('keeps the transport as the receiver of its prefix stream method', async () => {
-    // The server transport is a class whose method reads `this`; a detached call
-    // used to throw and silently drop every warm attempt to the cold path.
-    class ClassTransport {
-      private readonly summary = 'class summary';
-      stream = llmStream;
-      async streamWithContext() {
-        return { content: this.summary };
-      }
-    }
-    host.transports.llm = new ClassTransport();
-    const result = await compressContext(host)(warmInstruction(), createState());
+  it('scales the deterministic cap to a smaller model window', async () => {
+    messagesQuery.mockResolvedValue(mediumHistory);
 
+    await compressContext(host)(
+      instruction(mediumHistory, { maxWindowToken: 32_000 }),
+      createState({ messages: mediumHistory }),
+    );
+
+    expect(buildPrompt).toHaveBeenCalled();
+    expect(llmStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps deterministic history under the 50k cap for a 128k window', async () => {
+    messagesQuery.mockResolvedValue(mediumHistory);
+
+    const result = await compressContext(host)(
+      instruction(mediumHistory, { maxWindowToken: 128_000 }),
+      createState({ messages: mediumHistory }),
+    );
+
+    expect(buildPrompt).not.toHaveBeenCalled();
     expect(llmStream).not.toHaveBeenCalled();
-    expect(completeEvent(result.events)).toMatchObject({ strategy: 'warm_prefix' });
-    expect(completeEvent(result.events).fallbackFrom).toBeUndefined();
+    expect(completeEvent(result.events).strategy).toBe('deterministic_history');
+  });
+
+  it('rolls back deterministic compression when the host operation signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    host.operation.abortSignal = controller.signal;
+    createGroup.mockResolvedValue({
+      messageGroupId: 'group-1',
+      messagesToSummarize: shortHistory.slice(0, 2),
+    });
+
+    const result = await compressContext(host)(instruction(shortHistory), createState());
+
+    expect(host.transports.compression!.finalizeGroup).not.toHaveBeenCalled();
+    expect(host.transports.compression!.rollbackGroup).toHaveBeenCalled();
+    expect(result.events).toEqual([expect.objectContaining({ type: 'compression_error' })]);
   });
 });

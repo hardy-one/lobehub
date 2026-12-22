@@ -1,3 +1,7 @@
+import {
+  composeCompressionSummary,
+  planCompressionSummary,
+} from '@lobechat/agent-runtime';
 import { contextReplayMessageIds } from '@lobechat/context-engine';
 import { chainCompressContext } from '@lobechat/prompts';
 import { RequestTrigger } from '@lobechat/types';
@@ -9,6 +13,8 @@ import { chatService } from '@/services/chat';
 import { messageService } from '@/services/message';
 import { getAgentStoreState } from '@/store/agent';
 import { agentByIdSelectors, agentSelectors } from '@/store/agent/selectors';
+import { aiModelSelectors } from '@/store/aiInfra/selectors';
+import { getAiInfraStoreState } from '@/store/aiInfra/store';
 import { dbMessageSelectors, topicSelectors } from '@/store/chat/selectors';
 import { scheduleQueuedFollowUp } from '@/store/chat/slices/agentRun/actions/lifecycle/queuedFollowUp';
 import { type ChatStore } from '@/store/chat/store';
@@ -141,8 +147,8 @@ export const executeContextCompression = async (
     get().associateMessageWithOperation(messageGroupId, operationId);
     if (abortController.signal.aborted) throw createAbortError();
 
-    // 2. Generate summary via LLM. Match the runtime's auto-compression model resolution: a model
-    // pinned to the topic wins over the agent default (see streamingExecutor).
+    // 2. Generate the compression content. Match the runtime's auto-compression model
+    // resolution: a model pinned to the topic wins over the agent default.
     // The summary goes through the regular chat endpoint, so only an API pin is usable:
     // heterogeneous topics pin the CLI runtime (e.g. `cursor/default`), and a model-only legacy
     // pin has no provider to route to. Both keep the agent default.
@@ -153,37 +159,69 @@ export const executeContextCompression = async (
     const { model, provider } = topicModel?.provider
       ? topicModel
       : agentSelectors.getAgentConfigById(agentId)(agentState);
-    // `beforeMessageId` keeps that message and everything after it verbatim.
-    const compressionPayload = chainCompressContext(messagesToSummarize, result.existingSummary, {
-      hasKeptRecentHistory: Boolean(options.beforeMessageId),
+    const contextWindowTokens = provider
+      ? aiModelSelectors.modelContextWindowTokens(model, provider)(getAiInfraStoreState())
+      : undefined;
+    const summaryPlan = planCompressionSummary({
+      existingSummary: result.existingSummary,
+      maxWindowToken: contextWindowTokens ?? undefined,
+      messages: messagesToSummarize,
     });
+    if (!summaryPlan.hasContent) {
+      throw new Error(t('compression.emptySummary', { ns: 'chat' }));
+    }
+
     let summaryContent = '';
     let summaryError: Error | undefined;
+    const updateSummaryContent = (content: string) => {
+      summaryContent = content;
+      get().internal_dispatchMessage(
+        { id: groupId, type: 'updateMessage', value: { content } },
+        { operationId },
+      );
+    };
 
-    // fetchPresetTaskResult reports request failures (e.g. a chat-security 403 or a provider
-    // timeout) through onError instead of rejecting, so capture them explicitly.
-    await chatService.fetchPresetTaskResult({
-      abortController,
-      onError: (error) => {
-        summaryError = error;
-      },
-      onMessageHandle: (chunk) => {
-        if (chunk.type === 'text') {
-          summaryContent += chunk.text || '';
-          get().internal_dispatchMessage(
-            { id: groupId, type: 'updateMessage', value: { content: summaryContent } },
-            { operationId },
-          );
-        }
-      },
-      params: { ...compressionPayload, model, provider },
-      trigger: RequestTrigger.ContextCompression,
-    });
+    if (!summaryPlan.needsSummary) {
+      updateSummaryContent(summaryPlan.deterministicContent ?? '');
+    } else {
+      const compressionPayload = chainCompressContext(
+        summaryPlan.olderHistoryText,
+        summaryPlan.existingSummary,
+        {
+          hasKeptRecentHistory:
+            Boolean(options.beforeMessageId) || Boolean(summaryPlan.recentHistoryText),
+        },
+      );
+
+      // fetchPresetTaskResult reports request failures (e.g. a chat-security 403 or a provider
+      // timeout) through onError instead of rejecting, so capture them explicitly.
+      await chatService.fetchPresetTaskResult({
+        abortController,
+        onError: (error) => {
+          summaryError = error;
+        },
+        onMessageHandle: (chunk) => {
+          if (chunk.type === 'text') {
+            summaryContent += chunk.text || '';
+            updateSummaryContent(summaryContent);
+          }
+        },
+        params: { ...compressionPayload, model, provider },
+        trigger: RequestTrigger.ContextCompression,
+      });
+
+      if (abortController.signal.aborted) throw createAbortError();
+      if (summaryError) throw summaryError;
+      const summaryText = summaryContent.trim();
+      // Finalizing an empty summary would fold the history into a blank group and lose it.
+      if (!summaryText) throw new Error(t('compression.emptySummary', { ns: 'chat' }));
+
+      updateSummaryContent(
+        composeCompressionSummary(summaryContent, summaryPlan.recentHistoryText),
+      );
+    }
 
     if (abortController.signal.aborted) throw createAbortError();
-    if (summaryError) throw summaryError;
-    // Finalizing an empty summary would fold the history into a blank group and lose it.
-    if (!summaryContent.trim()) throw new Error(t('compression.emptySummary', { ns: 'chat' }));
 
     // 3. Finalize compression
     const finalResult = await messageService.finalizeCompression({

@@ -23,6 +23,19 @@ describe('ServerCompressionTransport', () => {
 
   const createTransport = () => new ServerCompressionTransport({} as any, 'user-1');
 
+  it('passes pre-serialized deterministic history into the prompt', async () => {
+    const transport = createTransport();
+
+    const result = await transport.buildPrompt({
+      history: '[User]\nRename the CLI flag to --dry',
+    });
+
+    expect(result.messages[0].content).toContain('arguments and outputs may be cut short');
+    expect(result.messages[1].content).toContain(
+      '<chat_history>\n[User]\nRename the CLI flag to --dry\n</chat_history>',
+    );
+  });
+
   it('compresses a cold cache with the user’s Flash service model', async () => {
     getUserSettingsMock.mockResolvedValue({
       systemAgent: { tiers: { flash: { model: 'deepseek-chat', provider: 'deepseek' } } },
@@ -94,48 +107,5 @@ describe('ServerCompressionTransport', () => {
     });
   });
 
-  it('tells the model to summarize instead of continuing, and which recent messages are kept', () => {
-    const transport = createTransport();
-    const kept = transport.buildPrefixInstruction({
-      hasPreservedUserMessage: true,
-      keptRecentMessageCount: 4,
-      keptTailStart: {
-        content:
-          'Now   run the migration\nagainst staging and report back with the row counts per table',
-        role: 'user',
-      },
-    });
-    const toolOnlyStart = transport.buildPrefixInstruction({
-      hasPreservedUserMessage: false,
-      keptRecentMessageCount: 3,
-      keptTailStart: { content: '', role: 'assistant', toolNames: ['readFile', 'grep'] },
-    });
-    const noAnchor = transport.buildPrefixInstruction({
-      hasPreservedUserMessage: false,
-      keptRecentMessageCount: 2,
-    });
-    const notKept = transport.buildPrefixInstruction({
-      hasPreservedUserMessage: false,
-      keptRecentMessageCount: 0,
-    });
 
-    expect(kept).toContain('Do NOT call any tools');
-    expect(kept).toContain('### Key Facts & Decisions');
-    expect(kept).toContain('Write the context snapshot of the conversation above');
-    expect(kept).not.toContain('You write the context snapshot');
-    expect(kept).toContain('repeated verbatim after your snapshot');
-    expect(notKept).not.toContain('repeated verbatim after your snapshot');
-    // The boundary is quoted, not only counted: persisted rows and wire messages
-    // can differ when parallel tool results merge into one message.
-    expect(kept).toContain(
-      'Everything from the user message containing "Now run the migration against staging and report back with t…" onward (roughly the last 4 messages above) will also be kept verbatim',
-    );
-    expect(toolOnlyStart).toContain(
-      'Everything from the assistant message calling `readFile`, `grep` onward (roughly the last 3 messages above)',
-    );
-    expect(noAnchor).toContain('The last 2 messages above will also be kept verbatim');
-    expect(notKept).not.toContain('kept verbatim after your snapshot, so record that part');
-    // The transcript-tag note applies only to the rewritten cold-path history.
-    expect(kept).not.toContain('<tool_call>');
-  });
 });

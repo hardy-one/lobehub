@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyModelExtendParams,
   resolveDefaultEnableAdaptiveThinkingForModel,
+  resolveDisabledThinkingExtendParams,
+  resolveDisabledThinkingParams,
   resolveEffectiveReasoningChatConfig,
 } from './modelExtendParams';
 
@@ -326,5 +328,57 @@ describe('resolveEffectiveReasoningChatConfig', () => {
     });
 
     expect(params.reasoning_effort).toBe('max');
+  });
+});
+
+describe('resolveDisabledThinkingExtendParams', () => {
+  it('turns off OpenAI reasoning effort models', () => {
+    expect(
+      resolveDisabledThinkingExtendParams({
+        model: 'gpt-6-luna',
+        reasoningEffort: GPT_EFFORT,
+      }),
+    ).toEqual({ reasoning_effort: 'none' });
+  });
+
+  it('turns off thinking for adaptive and budget-controlled models', () => {
+    expect(
+      resolveDisabledThinkingExtendParams({
+        extendParams: ['enableReasoning'],
+        model: 'deepseek-v4',
+        reasoningEffort: DEEPSEEK_EFFORT,
+      }),
+    ).toEqual({ thinking: { budget_tokens: 0, type: 'disabled' } });
+
+    expect(
+      resolveDisabledThinkingExtendParams({
+        extendParams: ['enableAdaptiveThinking'],
+        model: 'claude-haiku-5-5',
+        reasoningEffort: { default: 'medium', levels: ['low', 'medium', 'high'] },
+      }),
+    ).toEqual({ thinking: { type: 'disabled' } });
+
+    expect(
+      resolveDisabledThinkingExtendParams({
+        extendParams: ['thinkingBudget'],
+        model: 'gemini-2.5-flash',
+      }),
+    ).toEqual({ thinkingBudget: 0 });
+  });
+
+  it('returns nothing when the card offers no way to disable thinking', () => {
+    expect(
+      resolveDisabledThinkingExtendParams({
+        extendParams: ['disableContextCaching'],
+        model: 'claude-sonnet-5-5',
+        reasoningEffort: { default: 'high', levels: ['low', 'medium', 'high'] },
+      }),
+    ).toEqual({});
+  });
+
+  it('resolves a magpie-prefixed model id from the catalog', async () => {
+    await expect(
+      resolveDisabledThinkingParams({ model: 'auto/gpt-6-luna', provider: 'magpie' }),
+    ).resolves.toEqual({ reasoning_effort: 'none' });
   });
 });

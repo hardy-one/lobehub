@@ -7,6 +7,7 @@ export * from './messagePersistence';
 export * from './messageSelectors';
 export * from './normalizeAgentState';
 export * from './operationToolSet';
+export * from './reasoningCompression';
 export * from './redactResultForEvents';
 export * from './replay';
 export * from './runtimeRetry';

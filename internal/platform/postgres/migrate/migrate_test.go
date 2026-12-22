@@ -22,21 +22,25 @@ const (
 	riverMigrationVersion             int64 = 20
 	workspaceAuditMigrationVersion    int64 = 21
 	workflowSchedulerMigrationVersion int64 = 22
+	agentRuntimeMigrationVersion      int64 = 23
 	riverTableCount                         = 5
 	workflowTableCount                      = 3
-	expectedPublicTables                    = baselinePublicTables + riverTableCount + workflowTableCount
+	agentRuntimeTableCount                  = 3
+	expectedPublicTables                    = baselinePublicTables + riverTableCount + workflowTableCount + agentRuntimeTableCount
 	expectedHardyTables                     = baselineHardyTables
 )
 
 // expectedMigrationVersions is the full migration chain: the squashed baseline
 // versions plus later Goose migrations (00020 River queue, 00021 workspace
-// audit append-only trigger, 00022 workflow scheduler state).
+// audit append-only trigger, 00022 workflow scheduler state, 00023 agent
+// runtime execution state).
 func expectedMigrationVersions() []int64 {
 	versions := slices.Clone(migrate.BaselineVersions)
 	return append(versions,
 		riverMigrationVersion,
 		workspaceAuditMigrationVersion,
 		workflowSchedulerMigrationVersion,
+		agentRuntimeMigrationVersion,
 	)
 }
 
@@ -164,7 +168,7 @@ func TestUpLegacyDrizzleBridge(t *testing.T) {
 	if !slices.Equal(res.Stamped, migrate.BaselineVersions) {
 		t.Fatalf("Stamped = %v, want %v", res.Stamped, migrate.BaselineVersions)
 	}
-	wantApplied := []int64{riverMigrationVersion, workspaceAuditMigrationVersion, workflowSchedulerMigrationVersion}
+	wantApplied := []int64{riverMigrationVersion, workspaceAuditMigrationVersion, workflowSchedulerMigrationVersion, agentRuntimeMigrationVersion}
 	if !slices.Equal(res.Applied, wantApplied) {
 		t.Fatalf("Applied = %v, want %v (baseline is stamped, pending post-baseline migrations apply)",
 			res.Applied, wantApplied)
@@ -583,8 +587,10 @@ func assertBridgePreservedBaselineRelations(t *testing.T, before, after map[stri
 		if _, ok := before[name]; ok {
 			continue
 		}
-		if !strings.HasPrefix(name, "public.river_") && !strings.HasPrefix(name, "public.workflow_") {
-			t.Errorf("bridge added unexpected non-River/non-workflow relation %s", name)
+		if !strings.HasPrefix(name, "public.river_") &&
+			!strings.HasPrefix(name, "public.workflow_") &&
+			!strings.HasPrefix(name, "public.operation_") {
+			t.Errorf("bridge added unexpected non-River/non-workflow/non-agent-runtime relation %s", name)
 		}
 	}
 }

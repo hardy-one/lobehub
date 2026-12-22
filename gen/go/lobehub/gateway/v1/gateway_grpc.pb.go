@@ -127,3 +127,265 @@ var DeviceGatewayService_ServiceDesc = grpc.ServiceDesc{
 	},
 	Metadata: "lobehub/gateway/v1/gateway.proto",
 }
+
+const (
+	BotGatewayService_SendReply_FullMethodName    = "/lobehub.gateway.v1.BotGatewayService/SendReply"
+	BotGatewayService_StreamUpdate_FullMethodName = "/lobehub.gateway.v1.BotGatewayService/StreamUpdate"
+)
+
+// BotGatewayServiceClient is the client API for BotGatewayService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// BotGatewayService is implemented by lobe-gateway. lobe-core calls it to
+// route bot replies and streaming updates back through the platform adapter
+// that owns the bot connection.
+type BotGatewayServiceClient interface {
+	// SendReply sends one outbound reply through the platform adapter.
+	SendReply(ctx context.Context, in *SendReplyRequest, opts ...grpc.CallOption) (*SendReplyResponse, error)
+	// StreamUpdate edits or extends a previously sent reply for streaming output.
+	StreamUpdate(ctx context.Context, in *StreamUpdateRequest, opts ...grpc.CallOption) (*StreamUpdateResponse, error)
+}
+
+type botGatewayServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewBotGatewayServiceClient(cc grpc.ClientConnInterface) BotGatewayServiceClient {
+	return &botGatewayServiceClient{cc}
+}
+
+func (c *botGatewayServiceClient) SendReply(ctx context.Context, in *SendReplyRequest, opts ...grpc.CallOption) (*SendReplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendReplyResponse)
+	err := c.cc.Invoke(ctx, BotGatewayService_SendReply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *botGatewayServiceClient) StreamUpdate(ctx context.Context, in *StreamUpdateRequest, opts ...grpc.CallOption) (*StreamUpdateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StreamUpdateResponse)
+	err := c.cc.Invoke(ctx, BotGatewayService_StreamUpdate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// BotGatewayServiceServer is the server API for BotGatewayService service.
+// All implementations must embed UnimplementedBotGatewayServiceServer
+// for forward compatibility.
+//
+// BotGatewayService is implemented by lobe-gateway. lobe-core calls it to
+// route bot replies and streaming updates back through the platform adapter
+// that owns the bot connection.
+type BotGatewayServiceServer interface {
+	// SendReply sends one outbound reply through the platform adapter.
+	SendReply(context.Context, *SendReplyRequest) (*SendReplyResponse, error)
+	// StreamUpdate edits or extends a previously sent reply for streaming output.
+	StreamUpdate(context.Context, *StreamUpdateRequest) (*StreamUpdateResponse, error)
+	mustEmbedUnimplementedBotGatewayServiceServer()
+}
+
+// UnimplementedBotGatewayServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedBotGatewayServiceServer struct{}
+
+func (UnimplementedBotGatewayServiceServer) SendReply(context.Context, *SendReplyRequest) (*SendReplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendReply not implemented")
+}
+func (UnimplementedBotGatewayServiceServer) StreamUpdate(context.Context, *StreamUpdateRequest) (*StreamUpdateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StreamUpdate not implemented")
+}
+func (UnimplementedBotGatewayServiceServer) mustEmbedUnimplementedBotGatewayServiceServer() {}
+func (UnimplementedBotGatewayServiceServer) testEmbeddedByValue()                           {}
+
+// UnsafeBotGatewayServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to BotGatewayServiceServer will
+// result in compilation errors.
+type UnsafeBotGatewayServiceServer interface {
+	mustEmbedUnimplementedBotGatewayServiceServer()
+}
+
+func RegisterBotGatewayServiceServer(s grpc.ServiceRegistrar, srv BotGatewayServiceServer) {
+	// If the following call panics, it indicates UnimplementedBotGatewayServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&BotGatewayService_ServiceDesc, srv)
+}
+
+func _BotGatewayService_SendReply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendReplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotGatewayServiceServer).SendReply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotGatewayService_SendReply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotGatewayServiceServer).SendReply(ctx, req.(*SendReplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BotGatewayService_StreamUpdate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StreamUpdateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotGatewayServiceServer).StreamUpdate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotGatewayService_StreamUpdate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotGatewayServiceServer).StreamUpdate(ctx, req.(*StreamUpdateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// BotGatewayService_ServiceDesc is the grpc.ServiceDesc for BotGatewayService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var BotGatewayService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "lobehub.gateway.v1.BotGatewayService",
+	HandlerType: (*BotGatewayServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "SendReply",
+			Handler:    _BotGatewayService_SendReply_Handler,
+		},
+		{
+			MethodName: "StreamUpdate",
+			Handler:    _BotGatewayService_StreamUpdate_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/gateway/v1/gateway.proto",
+}
+
+const (
+	BotInboundService_DeliverInbound_FullMethodName = "/lobehub.gateway.v1.BotInboundService/DeliverInbound"
+)
+
+// BotInboundServiceClient is the client API for BotInboundService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// BotInboundService is implemented by lobe-core. lobe-gateway calls it after a
+// platform webhook or long-lived connection delivers an inbound message.
+type BotInboundServiceClient interface {
+	// DeliverInbound passes one parsed inbound bot message to lobe-core.
+	DeliverInbound(ctx context.Context, in *DeliverInboundRequest, opts ...grpc.CallOption) (*DeliverInboundResponse, error)
+}
+
+type botInboundServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewBotInboundServiceClient(cc grpc.ClientConnInterface) BotInboundServiceClient {
+	return &botInboundServiceClient{cc}
+}
+
+func (c *botInboundServiceClient) DeliverInbound(ctx context.Context, in *DeliverInboundRequest, opts ...grpc.CallOption) (*DeliverInboundResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeliverInboundResponse)
+	err := c.cc.Invoke(ctx, BotInboundService_DeliverInbound_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// BotInboundServiceServer is the server API for BotInboundService service.
+// All implementations must embed UnimplementedBotInboundServiceServer
+// for forward compatibility.
+//
+// BotInboundService is implemented by lobe-core. lobe-gateway calls it after a
+// platform webhook or long-lived connection delivers an inbound message.
+type BotInboundServiceServer interface {
+	// DeliverInbound passes one parsed inbound bot message to lobe-core.
+	DeliverInbound(context.Context, *DeliverInboundRequest) (*DeliverInboundResponse, error)
+	mustEmbedUnimplementedBotInboundServiceServer()
+}
+
+// UnimplementedBotInboundServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedBotInboundServiceServer struct{}
+
+func (UnimplementedBotInboundServiceServer) DeliverInbound(context.Context, *DeliverInboundRequest) (*DeliverInboundResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeliverInbound not implemented")
+}
+func (UnimplementedBotInboundServiceServer) mustEmbedUnimplementedBotInboundServiceServer() {}
+func (UnimplementedBotInboundServiceServer) testEmbeddedByValue()                           {}
+
+// UnsafeBotInboundServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to BotInboundServiceServer will
+// result in compilation errors.
+type UnsafeBotInboundServiceServer interface {
+	mustEmbedUnimplementedBotInboundServiceServer()
+}
+
+func RegisterBotInboundServiceServer(s grpc.ServiceRegistrar, srv BotInboundServiceServer) {
+	// If the following call panics, it indicates UnimplementedBotInboundServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&BotInboundService_ServiceDesc, srv)
+}
+
+func _BotInboundService_DeliverInbound_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeliverInboundRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotInboundServiceServer).DeliverInbound(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotInboundService_DeliverInbound_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotInboundServiceServer).DeliverInbound(ctx, req.(*DeliverInboundRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// BotInboundService_ServiceDesc is the grpc.ServiceDesc for BotInboundService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var BotInboundService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "lobehub.gateway.v1.BotInboundService",
+	HandlerType: (*BotInboundServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "DeliverInbound",
+			Handler:    _BotInboundService_DeliverInbound_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "lobehub/gateway/v1/gateway.proto",
+}

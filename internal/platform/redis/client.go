@@ -594,11 +594,20 @@ func (c *ScopedClient) XAdd(
 	return id, nil
 }
 
-// XRange reads a bounded, inclusive range from a stream.
+// XRange reads a bounded, inclusive range from a stream. A count <= 0 reads
+// the whole range.
 func (c *ScopedClient) XRange(ctx context.Context, key, start, stop string, count int64) ([]StreamEntry, error) {
 	ctx, cancel := c.withTimeout(ctx)
 	defer cancel()
-	entries, err := c.raw.XRangeN(ctx, c.FullKey(key), start, stop, count).Result()
+	var (
+		entries []goredis.XMessage
+		err     error
+	)
+	if count <= 0 {
+		entries, err = c.raw.XRange(ctx, c.FullKey(key), start, stop).Result()
+	} else {
+		entries, err = c.raw.XRangeN(ctx, c.FullKey(key), start, stop, count).Result()
+	}
 	if err != nil {
 		return nil, c.observe(err)
 	}
@@ -826,44 +835,6 @@ func (p *ScopedPipeline) Exec(ctx context.Context) ([]goredis.Cmder, error) {
 		return cmds, p.client.observe(err)
 	}
 	return cmds, nil
-}
-
-// StreamEntry is one Redis Streams entry.
-type StreamEntry struct {
-	ID     string
-	Values map[string]any
-}
-
-// XAdd appends one entry to a Redis stream and returns its generated id.
-func (c *ScopedClient) XAdd(ctx context.Context, key string, values map[string]any) (string, error) {
-	ctx, cancel := c.withTimeout(ctx)
-	defer cancel()
-	id, err := c.raw.XAdd(ctx, &goredis.XAddArgs{
-		Stream: c.FullKey(key),
-		Values: values,
-	}).Result()
-	if err != nil {
-		return "", c.observe(err)
-	}
-	return id, nil
-}
-
-// XRange reads entries in [start, stop] order.
-func (c *ScopedClient) XRange(ctx context.Context, key, start, stop string) ([]StreamEntry, error) {
-	ctx, cancel := c.withTimeout(ctx)
-	defer cancel()
-	rows, err := c.raw.XRange(ctx, c.FullKey(key), start, stop).Result()
-	if err != nil {
-		if errors.Is(err, goredis.Nil) {
-			return nil, nil
-		}
-		return nil, c.observe(err)
-	}
-	entries := make([]StreamEntry, 0, len(rows))
-	for _, row := range rows {
-		entries = append(entries, StreamEntry{ID: row.ID, Values: row.Values})
-	}
-	return entries, nil
 }
 
 // XLen returns the current length of a Redis stream.

@@ -227,3 +227,11 @@ delivery/run-started/status-guarded 维护写入与 `UpdateInboundWebhook.expect
 wait-consumed；`MessengerAccountLinkService` 的 link token issue/peek/consume/consumed
 查询。`HandlerOption` 新增 `WithMCPElicitationService`、`WithMCPElicitationTimeout` 与
 `WithMessengerLinkTokenStore`，edge assembly 在 Redis 启用时注入持久化实现。
+
+## 第十八批残余查询说明（LOBE-842）
+
+AgentMail/Messenger/BotProvider 的 server-only runtime 查询（`FindByTenant`、`ListExpiringSoon`、`FindByPlatformUser*`、
+`FindAllByPlatformWithCredentials`、`FindTextFromOtherSender`、`ListCodesFromOtherSenders`、`FindSecretRepeatedFromOtherSender`、
+`HasSentInThreadTo`、`FindEnabledByPlatformAndApplication` 等）已在 `store/` 落地并经真实 PG 测试覆盖，
+按基线安全边界**不新增 ConnectRPC RPC**（这些查询面向 gateway/入站边运行期，不暴露给外部客户端）。
+公开 API 仍保持既有 7 个 AgentMail RPC 与 Messenger/BotProvider 契约不变。

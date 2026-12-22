@@ -27,6 +27,10 @@ const (
 	opTranscodeMedia = "TranscodeMedia"
 	opFtsSyncDrain   = "FtsSyncDrain"
 	opFtsSyncStatus  = "FtsSyncStatus"
+
+	opCreateCollabDocument  = "CreateCollabDocument"
+	opApplyCollabUpdates    = "ApplyCollabUpdates"
+	opCompressCollabUpdates = "CompressCollabUpdates"
 )
 
 // Client is a gRPC client for lobe-worker's WorkerService. It is safe for
@@ -390,5 +394,44 @@ func (c *Client) FtsSyncStatus(ctx context.Context, req *internalv1.FtsSyncStatu
 			return nil, closedError(opFtsSyncStatus)
 		}
 		return c.rpc.FtsSyncStatus(callCtx, req)
+	})
+}
+
+// CreateCollabDocument materializes Markdown or Block JSON into a fresh Y.Doc.
+func (c *Client) CreateCollabDocument(ctx context.Context, req *internalv1.CreateCollabDocumentRequest, opts ...CallOption) (*internalv1.CreateCollabDocumentResponse, error) {
+	if req == nil {
+		return nil, invalidArgumentError(opCreateCollabDocument, "request must not be nil")
+	}
+	return invoke(c, ctx, opCreateCollabDocument, opts, func(callCtx context.Context) (*internalv1.CreateCollabDocumentResponse, error) {
+		if c == nil || c.rpc == nil {
+			return nil, closedError(opCreateCollabDocument)
+		}
+		return c.rpc.CreateCollabDocument(callCtx, req)
+	})
+}
+
+// ApplyCollabUpdates applies Yjs v1 updates to a base collaboration document.
+func (c *Client) ApplyCollabUpdates(ctx context.Context, req *internalv1.ApplyCollabUpdatesRequest, opts ...CallOption) (*internalv1.ApplyCollabUpdatesResponse, error) {
+	if req == nil {
+		return nil, invalidArgumentError(opApplyCollabUpdates, "request must not be nil")
+	}
+	return invoke(c, ctx, opApplyCollabUpdates, opts, func(callCtx context.Context) (*internalv1.ApplyCollabUpdatesResponse, error) {
+		if c == nil || c.rpc == nil {
+			return nil, closedError(opApplyCollabUpdates)
+		}
+		return c.rpc.ApplyCollabUpdates(callCtx, req)
+	})
+}
+
+// CompressCollabUpdates compresses Yjs v1 updates into one deterministic snapshot.
+func (c *Client) CompressCollabUpdates(ctx context.Context, req *internalv1.CompressCollabUpdatesRequest, opts ...CallOption) (*internalv1.CompressCollabUpdatesResponse, error) {
+	if req == nil {
+		return nil, invalidArgumentError(opCompressCollabUpdates, "request must not be nil")
+	}
+	return invoke(c, ctx, opCompressCollabUpdates, opts, func(callCtx context.Context) (*internalv1.CompressCollabUpdatesResponse, error) {
+		if c == nil || c.rpc == nil {
+			return nil, closedError(opCompressCollabUpdates)
+		}
+		return c.rpc.CompressCollabUpdates(callCtx, req)
 	})
 }

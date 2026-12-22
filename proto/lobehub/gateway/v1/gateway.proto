@@ -25,3 +25,100 @@ message TunnelResponse {
   string type = 1;
   bytes payload = 2;
 }
+
+// BotGatewayService is implemented by lobe-gateway. lobe-core calls it to
+// route bot replies and streaming updates back through the platform adapter
+// that owns the bot connection.
+service BotGatewayService {
+  // SendReply sends one outbound reply through the platform adapter.
+  rpc SendReply(SendReplyRequest) returns (SendReplyResponse);
+  // StreamUpdate edits or extends a previously sent reply for streaming output.
+  rpc StreamUpdate(StreamUpdateRequest) returns (StreamUpdateResponse);
+}
+
+// BotInboundService is implemented by lobe-core. lobe-gateway calls it after a
+// platform webhook or long-lived connection delivers an inbound message.
+service BotInboundService {
+  // DeliverInbound passes one parsed inbound bot message to lobe-core.
+  rpc DeliverInbound(DeliverInboundRequest) returns (DeliverInboundResponse);
+}
+
+// BotAttachment describes an inbound or outbound bot attachment.
+message BotAttachment {
+  string type = 1;
+  string name = 2;
+  string mime_type = 3;
+  string data_base64 = 4;
+  string fetch_url = 5;
+  int64 size = 6;
+}
+
+// BotReplyTarget identifies the conversation and message a reply targets.
+message BotReplyTarget {
+  string chat_id = 1;
+  string thread_id = 2;
+  string message_id = 3;
+  string session_webhook = 4;
+}
+
+// SendReplyRequest carries one bot reply.
+message SendReplyRequest {
+  string platform = 1;
+  string application_id = 2;
+  string tenant_id = 3;
+  BotReplyTarget target = 4;
+  string content = 5;
+  repeated BotAttachment attachments = 6;
+}
+
+// SendReplyResponse reports the sent message reference.
+message SendReplyResponse {
+  string message_id = 1;
+  string chat_id = 2;
+  string thread_id = 3;
+  bool updated = 4;
+  string raw_json = 5;
+}
+
+// StreamUpdateRequest carries one streaming edit for an existing reply.
+message StreamUpdateRequest {
+  string platform = 1;
+  string application_id = 2;
+  string tenant_id = 3;
+  BotReplyTarget target = 4;
+  string message_id = 5;
+  string content = 6;
+  string delta = 7;
+  bool final = 8;
+}
+
+// StreamUpdateResponse reports whether the platform message was updated.
+message StreamUpdateResponse {
+  string message_id = 1;
+  bool updated = 2;
+  string raw_json = 3;
+}
+
+// DeliverInboundRequest carries one parsed inbound bot message to lobe-core.
+message DeliverInboundRequest {
+  string platform = 1;
+  string application_id = 2;
+  string tenant_id = 3;
+  string message_id = 4;
+  string chat_id = 5;
+  string thread_id = 6;
+  string user_id = 7;
+  string user_name = 8;
+  string text = 9;
+  bool is_direct = 10;
+  bool mentions_bot = 11;
+  repeated BotAttachment attachments = 12;
+  string raw_json = 13;
+  int64 timestamp_unix_ms = 14;
+}
+
+// DeliverInboundResponse reports whether lobe-core accepted the message.
+message DeliverInboundResponse {
+  string operation_id = 1;
+  bool accepted = 2;
+}

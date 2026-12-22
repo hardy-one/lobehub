@@ -46,3 +46,15 @@ LOBE_GATEWAY_GRPC_ADDR=127.0.0.1:8789 \
   `LOBE_GATEWAY_SHUTDOWN_TIMEOUT` 内停止 HTTP 与 gRPC，最后释放 PostgreSQL/Redis。
 
 完整协议、路由、Redis key 与权限规则见 `internal/gateway/README.md`。
+
+
+## L4B-2 新增能力
+
+`lobe-gateway` 现同时装配：
+
+- Bot Gateway：`/api/agent/webhooks/{platform}/{appID}`（兼容无 appID）、10 平台 `BotAdapter`、Manager goroutine 托管与优雅停机、
+  `BotGatewayService` / `BotInboundService` gRPC 契约（`BotInboundService` 地址由 `LOBE_GATEWAY_CORE_GRPC_ADDR` 配置）；
+- Collab Room WS：`/api/collab/ws/{documentID}`、`/ws/collab/{documentID}`、`/api/collab/rooms`；增量更新经
+  `WorkerService.ApplyCollabUpdates` gRPC 交 lobe-collab，Awareness/在线用户由 hub 广播；
+- MCP 设备 stdio relay 与远程工具握手（`internal/gateway/mcpbridge`）；
+- Tier 2/3 真实工具端口（HTTP runner 默认可由 `LOBE_GATEWAY_RUNNER_URL` 配置、device relay、HTTP+SSRF、动态审批与 parked ticket）。

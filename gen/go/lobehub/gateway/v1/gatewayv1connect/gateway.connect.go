@@ -23,6 +23,10 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// DeviceGatewayServiceName is the fully-qualified name of the DeviceGatewayService service.
 	DeviceGatewayServiceName = "lobehub.gateway.v1.DeviceGatewayService"
+	// BotGatewayServiceName is the fully-qualified name of the BotGatewayService service.
+	BotGatewayServiceName = "lobehub.gateway.v1.BotGatewayService"
+	// BotInboundServiceName is the fully-qualified name of the BotInboundService service.
+	BotInboundServiceName = "lobehub.gateway.v1.BotInboundService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -36,6 +40,15 @@ const (
 	// DeviceGatewayServiceTunnelProcedure is the fully-qualified name of the DeviceGatewayService's
 	// Tunnel RPC.
 	DeviceGatewayServiceTunnelProcedure = "/lobehub.gateway.v1.DeviceGatewayService/Tunnel"
+	// BotGatewayServiceSendReplyProcedure is the fully-qualified name of the BotGatewayService's
+	// SendReply RPC.
+	BotGatewayServiceSendReplyProcedure = "/lobehub.gateway.v1.BotGatewayService/SendReply"
+	// BotGatewayServiceStreamUpdateProcedure is the fully-qualified name of the BotGatewayService's
+	// StreamUpdate RPC.
+	BotGatewayServiceStreamUpdateProcedure = "/lobehub.gateway.v1.BotGatewayService/StreamUpdate"
+	// BotInboundServiceDeliverInboundProcedure is the fully-qualified name of the BotInboundService's
+	// DeliverInbound RPC.
+	BotInboundServiceDeliverInboundProcedure = "/lobehub.gateway.v1.BotInboundService/DeliverInbound"
 )
 
 // DeviceGatewayServiceClient is a client for the lobehub.gateway.v1.DeviceGatewayService service.
@@ -113,4 +126,178 @@ type UnimplementedDeviceGatewayServiceHandler struct{}
 
 func (UnimplementedDeviceGatewayServiceHandler) Tunnel(context.Context, *connect.BidiStream[v1.TunnelRequest, v1.TunnelResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.gateway.v1.DeviceGatewayService.Tunnel is not implemented"))
+}
+
+// BotGatewayServiceClient is a client for the lobehub.gateway.v1.BotGatewayService service.
+type BotGatewayServiceClient interface {
+	// SendReply sends one outbound reply through the platform adapter.
+	SendReply(context.Context, *connect.Request[v1.SendReplyRequest]) (*connect.Response[v1.SendReplyResponse], error)
+	// StreamUpdate edits or extends a previously sent reply for streaming output.
+	StreamUpdate(context.Context, *connect.Request[v1.StreamUpdateRequest]) (*connect.Response[v1.StreamUpdateResponse], error)
+}
+
+// NewBotGatewayServiceClient constructs a client for the lobehub.gateway.v1.BotGatewayService
+// service. By default, it uses the Connect protocol with the binary Protobuf Codec, asks for
+// gzipped responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply
+// the connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewBotGatewayServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) BotGatewayServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	botGatewayServiceMethods := v1.File_lobehub_gateway_v1_gateway_proto.Services().ByName("BotGatewayService").Methods()
+	return &botGatewayServiceClient{
+		sendReply: connect.NewClient[v1.SendReplyRequest, v1.SendReplyResponse](
+			httpClient,
+			baseURL+BotGatewayServiceSendReplyProcedure,
+			connect.WithSchema(botGatewayServiceMethods.ByName("SendReply")),
+			connect.WithClientOptions(opts...),
+		),
+		streamUpdate: connect.NewClient[v1.StreamUpdateRequest, v1.StreamUpdateResponse](
+			httpClient,
+			baseURL+BotGatewayServiceStreamUpdateProcedure,
+			connect.WithSchema(botGatewayServiceMethods.ByName("StreamUpdate")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// botGatewayServiceClient implements BotGatewayServiceClient.
+type botGatewayServiceClient struct {
+	sendReply    *connect.Client[v1.SendReplyRequest, v1.SendReplyResponse]
+	streamUpdate *connect.Client[v1.StreamUpdateRequest, v1.StreamUpdateResponse]
+}
+
+// SendReply calls lobehub.gateway.v1.BotGatewayService.SendReply.
+func (c *botGatewayServiceClient) SendReply(ctx context.Context, req *connect.Request[v1.SendReplyRequest]) (*connect.Response[v1.SendReplyResponse], error) {
+	return c.sendReply.CallUnary(ctx, req)
+}
+
+// StreamUpdate calls lobehub.gateway.v1.BotGatewayService.StreamUpdate.
+func (c *botGatewayServiceClient) StreamUpdate(ctx context.Context, req *connect.Request[v1.StreamUpdateRequest]) (*connect.Response[v1.StreamUpdateResponse], error) {
+	return c.streamUpdate.CallUnary(ctx, req)
+}
+
+// BotGatewayServiceHandler is an implementation of the lobehub.gateway.v1.BotGatewayService
+// service.
+type BotGatewayServiceHandler interface {
+	// SendReply sends one outbound reply through the platform adapter.
+	SendReply(context.Context, *connect.Request[v1.SendReplyRequest]) (*connect.Response[v1.SendReplyResponse], error)
+	// StreamUpdate edits or extends a previously sent reply for streaming output.
+	StreamUpdate(context.Context, *connect.Request[v1.StreamUpdateRequest]) (*connect.Response[v1.StreamUpdateResponse], error)
+}
+
+// NewBotGatewayServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewBotGatewayServiceHandler(svc BotGatewayServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	botGatewayServiceMethods := v1.File_lobehub_gateway_v1_gateway_proto.Services().ByName("BotGatewayService").Methods()
+	botGatewayServiceSendReplyHandler := connect.NewUnaryHandler(
+		BotGatewayServiceSendReplyProcedure,
+		svc.SendReply,
+		connect.WithSchema(botGatewayServiceMethods.ByName("SendReply")),
+		connect.WithHandlerOptions(opts...),
+	)
+	botGatewayServiceStreamUpdateHandler := connect.NewUnaryHandler(
+		BotGatewayServiceStreamUpdateProcedure,
+		svc.StreamUpdate,
+		connect.WithSchema(botGatewayServiceMethods.ByName("StreamUpdate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/lobehub.gateway.v1.BotGatewayService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case BotGatewayServiceSendReplyProcedure:
+			botGatewayServiceSendReplyHandler.ServeHTTP(w, r)
+		case BotGatewayServiceStreamUpdateProcedure:
+			botGatewayServiceStreamUpdateHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedBotGatewayServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedBotGatewayServiceHandler struct{}
+
+func (UnimplementedBotGatewayServiceHandler) SendReply(context.Context, *connect.Request[v1.SendReplyRequest]) (*connect.Response[v1.SendReplyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.gateway.v1.BotGatewayService.SendReply is not implemented"))
+}
+
+func (UnimplementedBotGatewayServiceHandler) StreamUpdate(context.Context, *connect.Request[v1.StreamUpdateRequest]) (*connect.Response[v1.StreamUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.gateway.v1.BotGatewayService.StreamUpdate is not implemented"))
+}
+
+// BotInboundServiceClient is a client for the lobehub.gateway.v1.BotInboundService service.
+type BotInboundServiceClient interface {
+	// DeliverInbound passes one parsed inbound bot message to lobe-core.
+	DeliverInbound(context.Context, *connect.Request[v1.DeliverInboundRequest]) (*connect.Response[v1.DeliverInboundResponse], error)
+}
+
+// NewBotInboundServiceClient constructs a client for the lobehub.gateway.v1.BotInboundService
+// service. By default, it uses the Connect protocol with the binary Protobuf Codec, asks for
+// gzipped responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply
+// the connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewBotInboundServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) BotInboundServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	botInboundServiceMethods := v1.File_lobehub_gateway_v1_gateway_proto.Services().ByName("BotInboundService").Methods()
+	return &botInboundServiceClient{
+		deliverInbound: connect.NewClient[v1.DeliverInboundRequest, v1.DeliverInboundResponse](
+			httpClient,
+			baseURL+BotInboundServiceDeliverInboundProcedure,
+			connect.WithSchema(botInboundServiceMethods.ByName("DeliverInbound")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// botInboundServiceClient implements BotInboundServiceClient.
+type botInboundServiceClient struct {
+	deliverInbound *connect.Client[v1.DeliverInboundRequest, v1.DeliverInboundResponse]
+}
+
+// DeliverInbound calls lobehub.gateway.v1.BotInboundService.DeliverInbound.
+func (c *botInboundServiceClient) DeliverInbound(ctx context.Context, req *connect.Request[v1.DeliverInboundRequest]) (*connect.Response[v1.DeliverInboundResponse], error) {
+	return c.deliverInbound.CallUnary(ctx, req)
+}
+
+// BotInboundServiceHandler is an implementation of the lobehub.gateway.v1.BotInboundService
+// service.
+type BotInboundServiceHandler interface {
+	// DeliverInbound passes one parsed inbound bot message to lobe-core.
+	DeliverInbound(context.Context, *connect.Request[v1.DeliverInboundRequest]) (*connect.Response[v1.DeliverInboundResponse], error)
+}
+
+// NewBotInboundServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewBotInboundServiceHandler(svc BotInboundServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	botInboundServiceMethods := v1.File_lobehub_gateway_v1_gateway_proto.Services().ByName("BotInboundService").Methods()
+	botInboundServiceDeliverInboundHandler := connect.NewUnaryHandler(
+		BotInboundServiceDeliverInboundProcedure,
+		svc.DeliverInbound,
+		connect.WithSchema(botInboundServiceMethods.ByName("DeliverInbound")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/lobehub.gateway.v1.BotInboundService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case BotInboundServiceDeliverInboundProcedure:
+			botInboundServiceDeliverInboundHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedBotInboundServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedBotInboundServiceHandler struct{}
+
+func (UnimplementedBotInboundServiceHandler) DeliverInbound(context.Context, *connect.Request[v1.DeliverInboundRequest]) (*connect.Response[v1.DeliverInboundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lobehub.gateway.v1.BotInboundService.DeliverInbound is not implemented"))
 }

@@ -328,3 +328,14 @@
 - skill agent-owned 写权限只做作用域与 agent 可用性校验，未实现 agent `edit`
   resource-permission 矩阵；`syncOwnedVisibility` / `promoteToLibrary` / `deleteOwned`
   的跨域级联未暴露。
+
+## 第十八批残余查询（LOBE-842）
+
+- `bot_provider_store.go::FindEnabledByPlatformAndApplication/FindEnabledRuntimeByPlatformAndApplication/ListEnabledByPlatform`、
+  `SystemBotProviderStore::FindEnabledByPlatform/FindEnabledRuntimeByPlatform`：server-wide runtime lookup，runtime 方法返回密文凭证供 gateway 解密，safe 方法永不返回凭证。
+- `messenger_installation_store.go::FindByTenant/FindRuntimeByTenant/ListExpiringSoon`：全局 active（未撤销）安装查询与 30m 提前刷新窗口查询。
+- `messenger_account_link_store.go::FindByPlatformUser/FindByPlatformUserWithCredentials/FindAllByPlatformWithCredentials/FindByUserIDs`：
+  按平台身份与用户集合查询；safe projection 不含凭证，runtime 方法返回密文。
+- `agent_mail_store.go::HasSentInThreadTo/FindTextFromOtherSender/ListCodesFromOtherSenders/FindSecretRepeatedFromOtherSender`：
+  复刻 `packages/database/src/models/agentMail.ts` 的 SQL 语义（`jsonb_array_elements_text`、`regexp_replace`、`regexp_matches`），
+  scoped 方法沿用 `scopeConditions`（personal/workspace + agent 可用性），`HasSentInThreadTo` 按基线保持 unscoped。

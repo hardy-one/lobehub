@@ -35,6 +35,8 @@ const (
 	EnvHeartbeat               = "LOBE_GATEWAY_HEARTBEAT_INTERVAL"
 	EnvSubscriberQueue         = "LOBE_GATEWAY_SUBSCRIBER_QUEUE"
 	EnvWSReadLimit             = "LOBE_GATEWAY_WS_READ_LIMIT"
+	EnvCoreGRPCAddr            = "LOBE_GATEWAY_CORE_GRPC_ADDR"
+	EnvRunnerURL               = "LOBE_GATEWAY_RUNNER_URL"
 
 	EnvStandardWebhookSecret   = "LOBE_GATEWAY_WEBHOOK_STANDARD_SECRET"
 	EnvLobeHubWebhookSecret    = "LOBE_GATEWAY_WEBHOOK_LOBEHUB_SECRET"
@@ -87,6 +89,8 @@ type Config struct {
 	HeartbeatInterval time.Duration
 	SubscriberQueue   int
 	WSReadLimit       int64
+	CoreGRPCAddr      string
+	RunnerURL         string
 	TrustedProxies    []string
 	EnableOIDC        bool
 	OIDCIssuer        string
@@ -183,6 +187,8 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if value := strings.TrimSpace(getenv(EnvAddr)); value != "" {
 		cfg.Addr = value
 	}
+	cfg.CoreGRPCAddr = strings.TrimSpace(getenv(EnvCoreGRPCAddr))
+	cfg.RunnerURL = strings.TrimSpace(getenv(EnvRunnerURL))
 	if value := strings.TrimSpace(getenv(EnvGRPCAddr)); value != "" {
 		cfg.GRPCAddr = value
 	}

@@ -127,6 +127,686 @@ func (x *TunnelResponse) GetPayload() []byte {
 	return nil
 }
 
+// BotAttachment describes an inbound or outbound bot attachment.
+type BotAttachment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	MimeType      string                 `protobuf:"bytes,3,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	DataBase64    string                 `protobuf:"bytes,4,opt,name=data_base64,json=dataBase64,proto3" json:"data_base64,omitempty"`
+	FetchUrl      string                 `protobuf:"bytes,5,opt,name=fetch_url,json=fetchUrl,proto3" json:"fetch_url,omitempty"`
+	Size          int64                  `protobuf:"varint,6,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotAttachment) Reset() {
+	*x = BotAttachment{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotAttachment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotAttachment) ProtoMessage() {}
+
+func (x *BotAttachment) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotAttachment.ProtoReflect.Descriptor instead.
+func (*BotAttachment) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BotAttachment) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *BotAttachment) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BotAttachment) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *BotAttachment) GetDataBase64() string {
+	if x != nil {
+		return x.DataBase64
+	}
+	return ""
+}
+
+func (x *BotAttachment) GetFetchUrl() string {
+	if x != nil {
+		return x.FetchUrl
+	}
+	return ""
+}
+
+func (x *BotAttachment) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+// BotReplyTarget identifies the conversation and message a reply targets.
+type BotReplyTarget struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ChatId         string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	ThreadId       string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	MessageId      string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	SessionWebhook string                 `protobuf:"bytes,4,opt,name=session_webhook,json=sessionWebhook,proto3" json:"session_webhook,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *BotReplyTarget) Reset() {
+	*x = BotReplyTarget{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotReplyTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotReplyTarget) ProtoMessage() {}
+
+func (x *BotReplyTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotReplyTarget.ProtoReflect.Descriptor instead.
+func (*BotReplyTarget) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BotReplyTarget) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+func (x *BotReplyTarget) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *BotReplyTarget) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *BotReplyTarget) GetSessionWebhook() string {
+	if x != nil {
+		return x.SessionWebhook
+	}
+	return ""
+}
+
+// SendReplyRequest carries one bot reply.
+type SendReplyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Platform      string                 `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	ApplicationId string                 `protobuf:"bytes,2,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
+	TenantId      string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Target        *BotReplyTarget        `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
+	Content       string                 `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
+	Attachments   []*BotAttachment       `protobuf:"bytes,6,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendReplyRequest) Reset() {
+	*x = SendReplyRequest{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendReplyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendReplyRequest) ProtoMessage() {}
+
+func (x *SendReplyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendReplyRequest.ProtoReflect.Descriptor instead.
+func (*SendReplyRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SendReplyRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *SendReplyRequest) GetApplicationId() string {
+	if x != nil {
+		return x.ApplicationId
+	}
+	return ""
+}
+
+func (x *SendReplyRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *SendReplyRequest) GetTarget() *BotReplyTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *SendReplyRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *SendReplyRequest) GetAttachments() []*BotAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+// SendReplyResponse reports the sent message reference.
+type SendReplyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MessageId     string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	ChatId        string                 `protobuf:"bytes,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	ThreadId      string                 `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	Updated       bool                   `protobuf:"varint,4,opt,name=updated,proto3" json:"updated,omitempty"`
+	RawJson       string                 `protobuf:"bytes,5,opt,name=raw_json,json=rawJson,proto3" json:"raw_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendReplyResponse) Reset() {
+	*x = SendReplyResponse{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendReplyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendReplyResponse) ProtoMessage() {}
+
+func (x *SendReplyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendReplyResponse.ProtoReflect.Descriptor instead.
+func (*SendReplyResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SendReplyResponse) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *SendReplyResponse) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+func (x *SendReplyResponse) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *SendReplyResponse) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
+func (x *SendReplyResponse) GetRawJson() string {
+	if x != nil {
+		return x.RawJson
+	}
+	return ""
+}
+
+// StreamUpdateRequest carries one streaming edit for an existing reply.
+type StreamUpdateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Platform      string                 `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	ApplicationId string                 `protobuf:"bytes,2,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
+	TenantId      string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Target        *BotReplyTarget        `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
+	MessageId     string                 `protobuf:"bytes,5,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Content       string                 `protobuf:"bytes,6,opt,name=content,proto3" json:"content,omitempty"`
+	Delta         string                 `protobuf:"bytes,7,opt,name=delta,proto3" json:"delta,omitempty"`
+	Final         bool                   `protobuf:"varint,8,opt,name=final,proto3" json:"final,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamUpdateRequest) Reset() {
+	*x = StreamUpdateRequest{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamUpdateRequest) ProtoMessage() {}
+
+func (x *StreamUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamUpdateRequest.ProtoReflect.Descriptor instead.
+func (*StreamUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *StreamUpdateRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *StreamUpdateRequest) GetApplicationId() string {
+	if x != nil {
+		return x.ApplicationId
+	}
+	return ""
+}
+
+func (x *StreamUpdateRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *StreamUpdateRequest) GetTarget() *BotReplyTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *StreamUpdateRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *StreamUpdateRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *StreamUpdateRequest) GetDelta() string {
+	if x != nil {
+		return x.Delta
+	}
+	return ""
+}
+
+func (x *StreamUpdateRequest) GetFinal() bool {
+	if x != nil {
+		return x.Final
+	}
+	return false
+}
+
+// StreamUpdateResponse reports whether the platform message was updated.
+type StreamUpdateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MessageId     string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Updated       bool                   `protobuf:"varint,2,opt,name=updated,proto3" json:"updated,omitempty"`
+	RawJson       string                 `protobuf:"bytes,3,opt,name=raw_json,json=rawJson,proto3" json:"raw_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamUpdateResponse) Reset() {
+	*x = StreamUpdateResponse{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamUpdateResponse) ProtoMessage() {}
+
+func (x *StreamUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamUpdateResponse.ProtoReflect.Descriptor instead.
+func (*StreamUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *StreamUpdateResponse) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *StreamUpdateResponse) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
+func (x *StreamUpdateResponse) GetRawJson() string {
+	if x != nil {
+		return x.RawJson
+	}
+	return ""
+}
+
+// DeliverInboundRequest carries one parsed inbound bot message to lobe-core.
+type DeliverInboundRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Platform        string                 `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
+	ApplicationId   string                 `protobuf:"bytes,2,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
+	TenantId        string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	MessageId       string                 `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	ChatId          string                 `protobuf:"bytes,5,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	ThreadId        string                 `protobuf:"bytes,6,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	UserId          string                 `protobuf:"bytes,7,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserName        string                 `protobuf:"bytes,8,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
+	Text            string                 `protobuf:"bytes,9,opt,name=text,proto3" json:"text,omitempty"`
+	IsDirect        bool                   `protobuf:"varint,10,opt,name=is_direct,json=isDirect,proto3" json:"is_direct,omitempty"`
+	MentionsBot     bool                   `protobuf:"varint,11,opt,name=mentions_bot,json=mentionsBot,proto3" json:"mentions_bot,omitempty"`
+	Attachments     []*BotAttachment       `protobuf:"bytes,12,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	RawJson         string                 `protobuf:"bytes,13,opt,name=raw_json,json=rawJson,proto3" json:"raw_json,omitempty"`
+	TimestampUnixMs int64                  `protobuf:"varint,14,opt,name=timestamp_unix_ms,json=timestampUnixMs,proto3" json:"timestamp_unix_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DeliverInboundRequest) Reset() {
+	*x = DeliverInboundRequest{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeliverInboundRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeliverInboundRequest) ProtoMessage() {}
+
+func (x *DeliverInboundRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeliverInboundRequest.ProtoReflect.Descriptor instead.
+func (*DeliverInboundRequest) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DeliverInboundRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetApplicationId() string {
+	if x != nil {
+		return x.ApplicationId
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetUserName() string {
+	if x != nil {
+		return x.UserName
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetIsDirect() bool {
+	if x != nil {
+		return x.IsDirect
+	}
+	return false
+}
+
+func (x *DeliverInboundRequest) GetMentionsBot() bool {
+	if x != nil {
+		return x.MentionsBot
+	}
+	return false
+}
+
+func (x *DeliverInboundRequest) GetAttachments() []*BotAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+func (x *DeliverInboundRequest) GetRawJson() string {
+	if x != nil {
+		return x.RawJson
+	}
+	return ""
+}
+
+func (x *DeliverInboundRequest) GetTimestampUnixMs() int64 {
+	if x != nil {
+		return x.TimestampUnixMs
+	}
+	return 0
+}
+
+// DeliverInboundResponse reports whether lobe-core accepted the message.
+type DeliverInboundResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	Accepted      bool                   `protobuf:"varint,2,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeliverInboundResponse) Reset() {
+	*x = DeliverInboundResponse{}
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeliverInboundResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeliverInboundResponse) ProtoMessage() {}
+
+func (x *DeliverInboundResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_gateway_v1_gateway_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeliverInboundResponse.ProtoReflect.Descriptor instead.
+func (*DeliverInboundResponse) Descriptor() ([]byte, []int) {
+	return file_lobehub_gateway_v1_gateway_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DeliverInboundResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *DeliverInboundResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
 var File_lobehub_gateway_v1_gateway_proto protoreflect.FileDescriptor
 
 const file_lobehub_gateway_v1_gateway_proto_rawDesc = "" +
@@ -137,9 +817,77 @@ const file_lobehub_gateway_v1_gateway_proto_rawDesc = "" +
 	"\apayload\x18\x02 \x01(\fR\apayload\">\n" +
 	"\x0eTunnelResponse\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x18\n" +
-	"\apayload\x18\x02 \x01(\fR\apayload2k\n" +
+	"\apayload\x18\x02 \x01(\fR\apayload\"\xa6\x01\n" +
+	"\rBotAttachment\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\tmime_type\x18\x03 \x01(\tR\bmimeType\x12\x1f\n" +
+	"\vdata_base64\x18\x04 \x01(\tR\n" +
+	"dataBase64\x12\x1b\n" +
+	"\tfetch_url\x18\x05 \x01(\tR\bfetchUrl\x12\x12\n" +
+	"\x04size\x18\x06 \x01(\x03R\x04size\"\x8e\x01\n" +
+	"\x0eBotReplyTarget\x12\x17\n" +
+	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x1b\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\x12'\n" +
+	"\x0fsession_webhook\x18\x04 \x01(\tR\x0esessionWebhook\"\x8d\x02\n" +
+	"\x10SendReplyRequest\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12%\n" +
+	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\x12\x1b\n" +
+	"\ttenant_id\x18\x03 \x01(\tR\btenantId\x12:\n" +
+	"\x06target\x18\x04 \x01(\v2\".lobehub.gateway.v1.BotReplyTargetR\x06target\x12\x18\n" +
+	"\acontent\x18\x05 \x01(\tR\acontent\x12C\n" +
+	"\vattachments\x18\x06 \x03(\v2!.lobehub.gateway.v1.BotAttachmentR\vattachments\"\x9d\x01\n" +
+	"\x11SendReplyResponse\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x17\n" +
+	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x1b\n" +
+	"\tthread_id\x18\x03 \x01(\tR\bthreadId\x12\x18\n" +
+	"\aupdated\x18\x04 \x01(\bR\aupdated\x12\x19\n" +
+	"\braw_json\x18\x05 \x01(\tR\arawJson\"\x96\x02\n" +
+	"\x13StreamUpdateRequest\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12%\n" +
+	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\x12\x1b\n" +
+	"\ttenant_id\x18\x03 \x01(\tR\btenantId\x12:\n" +
+	"\x06target\x18\x04 \x01(\v2\".lobehub.gateway.v1.BotReplyTargetR\x06target\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x05 \x01(\tR\tmessageId\x12\x18\n" +
+	"\acontent\x18\x06 \x01(\tR\acontent\x12\x14\n" +
+	"\x05delta\x18\a \x01(\tR\x05delta\x12\x14\n" +
+	"\x05final\x18\b \x01(\bR\x05final\"j\n" +
+	"\x14StreamUpdateResponse\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x18\n" +
+	"\aupdated\x18\x02 \x01(\bR\aupdated\x12\x19\n" +
+	"\braw_json\x18\x03 \x01(\tR\arawJson\"\xe2\x03\n" +
+	"\x15DeliverInboundRequest\x12\x1a\n" +
+	"\bplatform\x18\x01 \x01(\tR\bplatform\x12%\n" +
+	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\x12\x1b\n" +
+	"\ttenant_id\x18\x03 \x01(\tR\btenantId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x04 \x01(\tR\tmessageId\x12\x17\n" +
+	"\achat_id\x18\x05 \x01(\tR\x06chatId\x12\x1b\n" +
+	"\tthread_id\x18\x06 \x01(\tR\bthreadId\x12\x17\n" +
+	"\auser_id\x18\a \x01(\tR\x06userId\x12\x1b\n" +
+	"\tuser_name\x18\b \x01(\tR\buserName\x12\x12\n" +
+	"\x04text\x18\t \x01(\tR\x04text\x12\x1b\n" +
+	"\tis_direct\x18\n" +
+	" \x01(\bR\bisDirect\x12!\n" +
+	"\fmentions_bot\x18\v \x01(\bR\vmentionsBot\x12C\n" +
+	"\vattachments\x18\f \x03(\v2!.lobehub.gateway.v1.BotAttachmentR\vattachments\x12\x19\n" +
+	"\braw_json\x18\r \x01(\tR\arawJson\x12*\n" +
+	"\x11timestamp_unix_ms\x18\x0e \x01(\x03R\x0ftimestampUnixMs\"W\n" +
+	"\x16DeliverInboundResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1a\n" +
+	"\baccepted\x18\x02 \x01(\bR\baccepted2k\n" +
 	"\x14DeviceGatewayService\x12S\n" +
-	"\x06Tunnel\x12!.lobehub.gateway.v1.TunnelRequest\x1a\".lobehub.gateway.v1.TunnelResponse(\x010\x01BIZGgithub.com/hardy-one/lobehub-native/gen/go/lobehub/gateway/v1;gatewayv1b\x06proto3"
+	"\x06Tunnel\x12!.lobehub.gateway.v1.TunnelRequest\x1a\".lobehub.gateway.v1.TunnelResponse(\x010\x012\xd0\x01\n" +
+	"\x11BotGatewayService\x12X\n" +
+	"\tSendReply\x12$.lobehub.gateway.v1.SendReplyRequest\x1a%.lobehub.gateway.v1.SendReplyResponse\x12a\n" +
+	"\fStreamUpdate\x12'.lobehub.gateway.v1.StreamUpdateRequest\x1a(.lobehub.gateway.v1.StreamUpdateResponse2|\n" +
+	"\x11BotInboundService\x12g\n" +
+	"\x0eDeliverInbound\x12).lobehub.gateway.v1.DeliverInboundRequest\x1a*.lobehub.gateway.v1.DeliverInboundResponseBIZGgithub.com/hardy-one/lobehub-native/gen/go/lobehub/gateway/v1;gatewayv1b\x06proto3"
 
 var (
 	file_lobehub_gateway_v1_gateway_proto_rawDescOnce sync.Once
@@ -153,19 +901,37 @@ func file_lobehub_gateway_v1_gateway_proto_rawDescGZIP() []byte {
 	return file_lobehub_gateway_v1_gateway_proto_rawDescData
 }
 
-var file_lobehub_gateway_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_lobehub_gateway_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_lobehub_gateway_v1_gateway_proto_goTypes = []any{
-	(*TunnelRequest)(nil),  // 0: lobehub.gateway.v1.TunnelRequest
-	(*TunnelResponse)(nil), // 1: lobehub.gateway.v1.TunnelResponse
+	(*TunnelRequest)(nil),          // 0: lobehub.gateway.v1.TunnelRequest
+	(*TunnelResponse)(nil),         // 1: lobehub.gateway.v1.TunnelResponse
+	(*BotAttachment)(nil),          // 2: lobehub.gateway.v1.BotAttachment
+	(*BotReplyTarget)(nil),         // 3: lobehub.gateway.v1.BotReplyTarget
+	(*SendReplyRequest)(nil),       // 4: lobehub.gateway.v1.SendReplyRequest
+	(*SendReplyResponse)(nil),      // 5: lobehub.gateway.v1.SendReplyResponse
+	(*StreamUpdateRequest)(nil),    // 6: lobehub.gateway.v1.StreamUpdateRequest
+	(*StreamUpdateResponse)(nil),   // 7: lobehub.gateway.v1.StreamUpdateResponse
+	(*DeliverInboundRequest)(nil),  // 8: lobehub.gateway.v1.DeliverInboundRequest
+	(*DeliverInboundResponse)(nil), // 9: lobehub.gateway.v1.DeliverInboundResponse
 }
 var file_lobehub_gateway_v1_gateway_proto_depIdxs = []int32{
-	0, // 0: lobehub.gateway.v1.DeviceGatewayService.Tunnel:input_type -> lobehub.gateway.v1.TunnelRequest
-	1, // 1: lobehub.gateway.v1.DeviceGatewayService.Tunnel:output_type -> lobehub.gateway.v1.TunnelResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	3, // 0: lobehub.gateway.v1.SendReplyRequest.target:type_name -> lobehub.gateway.v1.BotReplyTarget
+	2, // 1: lobehub.gateway.v1.SendReplyRequest.attachments:type_name -> lobehub.gateway.v1.BotAttachment
+	3, // 2: lobehub.gateway.v1.StreamUpdateRequest.target:type_name -> lobehub.gateway.v1.BotReplyTarget
+	2, // 3: lobehub.gateway.v1.DeliverInboundRequest.attachments:type_name -> lobehub.gateway.v1.BotAttachment
+	0, // 4: lobehub.gateway.v1.DeviceGatewayService.Tunnel:input_type -> lobehub.gateway.v1.TunnelRequest
+	4, // 5: lobehub.gateway.v1.BotGatewayService.SendReply:input_type -> lobehub.gateway.v1.SendReplyRequest
+	6, // 6: lobehub.gateway.v1.BotGatewayService.StreamUpdate:input_type -> lobehub.gateway.v1.StreamUpdateRequest
+	8, // 7: lobehub.gateway.v1.BotInboundService.DeliverInbound:input_type -> lobehub.gateway.v1.DeliverInboundRequest
+	1, // 8: lobehub.gateway.v1.DeviceGatewayService.Tunnel:output_type -> lobehub.gateway.v1.TunnelResponse
+	5, // 9: lobehub.gateway.v1.BotGatewayService.SendReply:output_type -> lobehub.gateway.v1.SendReplyResponse
+	7, // 10: lobehub.gateway.v1.BotGatewayService.StreamUpdate:output_type -> lobehub.gateway.v1.StreamUpdateResponse
+	9, // 11: lobehub.gateway.v1.BotInboundService.DeliverInbound:output_type -> lobehub.gateway.v1.DeliverInboundResponse
+	8, // [8:12] is the sub-list for method output_type
+	4, // [4:8] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_gateway_v1_gateway_proto_init() }
@@ -179,9 +945,9 @@ func file_lobehub_gateway_v1_gateway_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_gateway_v1_gateway_proto_rawDesc), len(file_lobehub_gateway_v1_gateway_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   10,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   3,
 		},
 		GoTypes:           file_lobehub_gateway_v1_gateway_proto_goTypes,
 		DependencyIndexes: file_lobehub_gateway_v1_gateway_proto_depIdxs,

@@ -246,3 +246,38 @@ type AgentInboxMessageRecord struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
+
+// AgentBotProviderRuntimeRecord carries the safe provider projection plus the
+// encrypted credentials blob for post-authorization gateway runtime use.
+type AgentBotProviderRuntimeRecord struct {
+	AgentBotProviderRecord
+	CredentialsCiphertext string
+}
+
+// SystemBotProviderRuntimeRecord carries the safe system provider projection
+// plus the encrypted credentials blob for gateway runtime use.
+type SystemBotProviderRuntimeRecord struct {
+	SystemBotProviderRecord
+	CredentialsCiphertext string
+}
+
+// MessengerInstallationRuntimeRecord carries the safe installation projection
+// plus the encrypted credentials blob for gateway runtime use.
+type MessengerInstallationRuntimeRecord struct {
+	MessengerInstallationRecord
+	CredentialsCiphertext string
+}
+
+// MessengerAccountLinkRuntimeRecord carries the safe link projection plus the
+// encrypted credentials blob for server-only runtime use.
+type MessengerAccountLinkRuntimeRecord struct {
+	MessengerAccountLinkRecord
+	CredentialsCiphertext string
+}
+
+// AgentMailCodeSender is one distinct verification code extracted from an
+// inbound mail and its sender address.
+type AgentMailCodeSender struct {
+	Code string
+	From string
+}

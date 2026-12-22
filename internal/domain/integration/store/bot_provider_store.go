@@ -695,3 +695,158 @@ func (s *SystemBotProviderStore) Delete(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
+// FindEnabledByPlatformAndApplication is the server-wide runtime lookup for an
+// enabled agent bot provider. (platform, application_id) is globally unique.
+func (s *AgentBotProviderStore) FindEnabledByPlatformAndApplication(
+	ctx context.Context,
+	platform, applicationID string,
+) (*AgentBotProviderRecord, error) {
+	const op = "find enabled agent bot provider by platform application"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(platform) == "" || strings.TrimSpace(applicationID) == "" {
+		return nil, invalidInputError(op, "platform and application id are required")
+	}
+	rec, err := scanAgentBotProvider(s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM agent_bot_providers
+		WHERE platform = $1 AND application_id = $2 AND enabled = TRUE
+		LIMIT 1`, agentBotProviderColumns), platform, applicationID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return rec, nil
+}
+
+// ListEnabledByPlatform lists every enabled provider for platform.
+func (s *AgentBotProviderStore) ListEnabledByPlatform(
+	ctx context.Context,
+	platform string,
+) ([]*AgentBotProviderRecord, error) {
+	const op = "list enabled agent bot providers by platform"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM agent_bot_providers
+		WHERE platform = $1 AND enabled = TRUE
+		ORDER BY created_at ASC, id ASC`, agentBotProviderColumns), platform)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	defer rows.Close()
+	items := make([]*AgentBotProviderRecord, 0)
+	for rows.Next() {
+		rec, scanErr := scanAgentBotProvider(rows)
+		if scanErr != nil {
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		items = append(items, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return items, nil
+}
+
+// FindEnabledRuntimeByPlatformAndApplication returns the enabled provider with
+// its encrypted credentials for post-authorization runtime callers.
+func (s *AgentBotProviderStore) FindEnabledRuntimeByPlatformAndApplication(
+	ctx context.Context,
+	platform, applicationID string,
+) (*AgentBotProviderRuntimeRecord, error) {
+	const op = "find enabled runtime agent bot provider"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(platform) == "" || strings.TrimSpace(applicationID) == "" {
+		return nil, invalidInputError(op, "platform and application id are required")
+	}
+	rec, err := scanAgentBotProvider(s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM agent_bot_providers
+		WHERE platform = $1 AND application_id = $2 AND enabled = TRUE
+		LIMIT 1`, agentBotProviderColumns), platform, applicationID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	var ciphertext sql.NullString
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT credentials FROM agent_bot_providers WHERE id = $1::uuid`,
+		rec.ID).Scan(&ciphertext); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return &AgentBotProviderRuntimeRecord{
+		AgentBotProviderRecord: *rec,
+		CredentialsCiphertext:  ciphertext.String,
+	}, nil
+}
+
+// FindEnabledByPlatform is the legacy per-platform system provider lookup.
+func (s *SystemBotProviderStore) FindEnabledByPlatform(
+	ctx context.Context,
+	platform string,
+) (*SystemBotProviderRecord, error) {
+	const op = "find enabled system bot provider by platform"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	rec, err := scanSystemBotProvider(s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM system_bot_providers
+		WHERE platform = $1 AND enabled = TRUE LIMIT 1`,
+		systemBotProviderColumns), platform))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return rec, nil
+}
+
+// FindEnabledRuntimeByPlatform returns the enabled system provider with its
+// encrypted credentials for post-authorization runtime callers.
+func (s *SystemBotProviderStore) FindEnabledRuntimeByPlatform(
+	ctx context.Context,
+	platform string,
+) (*SystemBotProviderRuntimeRecord, error) {
+	const op = "find enabled runtime system bot provider"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	rec, err := s.FindEnabledByPlatform(ctx, platform)
+	if err != nil {
+		return nil, err
+	}
+	var ciphertext sql.NullString
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT credentials FROM system_bot_providers WHERE id = $1::uuid`,
+		rec.ID).Scan(&ciphertext); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return &SystemBotProviderRuntimeRecord{
+		SystemBotProviderRecord: *rec,
+		CredentialsCiphertext:   ciphertext.String,
+	}, nil
+}

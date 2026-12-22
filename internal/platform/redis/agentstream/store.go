@@ -234,7 +234,7 @@ func (s *Store) Replay(
 	if client == nil {
 		return nil, ErrUnavailable
 	}
-	entries, err := client.XRange(ctx, StreamKey(streamID), "-", "+")
+	entries, err := client.XRange(ctx, StreamKey(streamID), "-", "+", 0)
 	if err != nil {
 		return nil, err
 	}
@@ -291,20 +291,13 @@ func (s *Store) Delete(ctx context.Context, streamID string) error {
 	return err
 }
 
-func decodeEntry(streamID, redisID string, values map[string]any) (StoredEvent, error) {
+func decodeEntry(streamID, redisID string, values map[string]string) (StoredEvent, error) {
 	get := func(key string) string {
 		value, ok := values[key]
-		if !ok || value == nil {
+		if !ok {
 			return ""
 		}
-		switch typed := value.(type) {
-		case string:
-			return typed
-		case []byte:
-			return string(typed)
-		default:
-			return fmt.Sprint(typed)
-		}
+		return value
 	}
 	event := StoredEvent{
 		RedisID:     redisID,

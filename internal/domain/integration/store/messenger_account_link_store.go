@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -557,4 +558,181 @@ func (s *MessengerAccountLinkStore) GetCredentialsCiphertext(
 		return "", false, nil
 	}
 	return ciphertext.String, true, nil
+}
+
+// FindByPlatformUser is the server-wide safe lookup by platform identity.
+func (s *MessengerAccountLinkStore) FindByPlatformUser(
+	ctx context.Context,
+	platform, platformUserID, tenantID string,
+) (*MessengerAccountLinkRecord, error) {
+	const op = "find messenger account link by platform user"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(platform) == "" || strings.TrimSpace(platformUserID) == "" {
+		return nil, invalidInputError(op, "platform and platform user id are required")
+	}
+	rec, err := findMessengerLinkByPlatformUser(ctx, s.db, platform, tenantID, platformUserID)
+	if err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
+// FindByPlatformUserWithCredentials returns the server-only link record with
+// its encrypted credentials blob; applicationID optionally narrows the match.
+func (s *MessengerAccountLinkStore) FindByPlatformUserWithCredentials(
+	ctx context.Context,
+	platform, platformUserID, tenantID, applicationID string,
+) (*MessengerAccountLinkRuntimeRecord, error) {
+	const op = "find messenger account link with credentials"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	b := &queryBuilder{}
+	conditions := []string{
+		"platform = " + b.add(platform),
+		"tenant_id = " + b.add(tenantID),
+		"platform_user_id = " + b.add(platformUserID),
+	}
+	if strings.TrimSpace(applicationID) != "" {
+		conditions = append(conditions, "application_id = "+b.add(applicationID))
+	}
+	rec, err := scanMessengerAccountLink(s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM messenger_account_links
+		WHERE %s LIMIT 1`, messengerAccountLinkColumns, strings.Join(conditions, " AND ")),
+		b.args...))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	ciphertext, err := s.credentialsByID(ctx, rec.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &MessengerAccountLinkRuntimeRecord{
+		MessengerAccountLinkRecord: *rec,
+		CredentialsCiphertext:      ciphertext,
+	}, nil
+}
+
+// FindAllByPlatformWithCredentials returns every link for platform plus its
+// encrypted credentials. It is server-only (polling reconcile / migrations).
+func (s *MessengerAccountLinkStore) FindAllByPlatformWithCredentials(
+	ctx context.Context,
+	platform string,
+) ([]*MessengerAccountLinkRuntimeRecord, error) {
+	const op = "find all platform account links with credentials"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM messenger_account_links
+		WHERE platform = $1
+		ORDER BY created_at ASC, id ASC`, messengerAccountLinkColumns), platform)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	var records []*MessengerAccountLinkRecord
+	for rows.Next() {
+		rec, scanErr := scanMessengerAccountLink(rows)
+		if scanErr != nil {
+			rows.Close()
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		records = append(records, rec)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, mapDBError(op, ctx, err)
+	}
+	rows.Close()
+	items := make([]*MessengerAccountLinkRuntimeRecord, 0, len(records))
+	for _, rec := range records {
+		ciphertext, cipherErr := s.credentialsByID(ctx, rec.ID)
+		if cipherErr != nil {
+			return nil, cipherErr
+		}
+		items = append(items, &MessengerAccountLinkRuntimeRecord{
+			MessengerAccountLinkRecord: *rec,
+			CredentialsCiphertext:      ciphertext,
+		})
+	}
+	return items, nil
+}
+
+// FindByUserIDs resolves the safe links of userIDs inside the given scope
+// (workspaceID nil means personal scope).
+func (s *MessengerAccountLinkStore) FindByUserIDs(
+	ctx context.Context,
+	userIDs []string,
+	workspaceID *string,
+) ([]*MessengerAccountLinkRecord, error) {
+	const op = "find messenger account links by user ids"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if len(userIDs) == 0 {
+		return []*MessengerAccountLinkRecord{}, nil
+	}
+	encoded, err := json.Marshal(userIDs)
+	if err != nil {
+		return nil, invalidInputError(op, "invalid user ids")
+	}
+	conditions := []string{"user_id = ANY(ARRAY(SELECT jsonb_array_elements_text($1::jsonb)))"}
+	args := []any{string(encoded)}
+	if workspaceID != nil && strings.TrimSpace(*workspaceID) != "" {
+		conditions = append(conditions, "workspace_id = $2")
+		args = append(args, strings.TrimSpace(*workspaceID))
+	} else {
+		conditions = append(conditions, "workspace_id IS NULL")
+	}
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM messenger_account_links
+		WHERE %s
+		ORDER BY created_at ASC, id ASC`,
+		messengerAccountLinkColumns, strings.Join(conditions, " AND ")), args...)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	defer rows.Close()
+	items := make([]*MessengerAccountLinkRecord, 0)
+	for rows.Next() {
+		rec, scanErr := scanMessengerAccountLink(rows)
+		if scanErr != nil {
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		items = append(items, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return items, nil
+}
+
+func (s *MessengerAccountLinkStore) credentialsByID(ctx context.Context, id string) (string, error) {
+	var ciphertext sql.NullString
+	err := s.db.QueryRowContext(ctx, `
+		SELECT credentials FROM messenger_account_links WHERE id = $1::uuid`, id).Scan(&ciphertext)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", mapDBError("read messenger account link credentials", ctx, err)
+	}
+	return ciphertext.String, nil
 }

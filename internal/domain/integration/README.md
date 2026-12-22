@@ -729,3 +729,21 @@ CAS（缺失 vs null）、channel/thread 作用域与权限、MCP 仅改名、�
   留待后续批次；详见 `tools/README.md`、`BUILTIN_TOOLS_AGENT_N_DELIVERY.md` 与
   `CONTENT_INTERACTION_TOOLS_O_DELIVERY.md`、`BUILTIN_TOOLS_UI_DELIVERY.md` 与
   `BUILTIN_TOOLS_RUNNER_Q_DELIVERY.md` 与 `BUILTIN_TOOLS_WIRING_DELIVERY.md`。
+
+## 第十八批：L3.x 残余运行时查询（LOBE-842）
+
+按 integration README/审计 G-8 的映射补齐了不依赖外部服务的 server-only runtime 查询（保留在 store 层，
+不经由公开 ConnectRPC 暴露，避免泄露跨用户/未认证数据）：
+
+- `AgentBotProviderStore`：`FindEnabledByPlatformAndApplication`、`FindEnabledRuntimeByPlatformAndApplication`（含密文凭证）、
+  `ListEnabledByPlatform`；`SystemBotProviderStore`：`FindEnabledByPlatform`、`FindEnabledRuntimeByPlatform`。
+- `MessengerInstallationStore`：`FindByTenant`（活跃、可选 applicationID）、`FindRuntimeByTenant`（含密文凭证）、
+  `ListExpiringSoon(within)`（排除已撤销与 >24h 过期旧行）。
+- `MessengerAccountLinkStore`：`FindByPlatformUser`（safe projection）、`FindByPlatformUserWithCredentials`、
+  `FindAllByPlatformWithCredentials`（server-only 轮询/迁移）、`FindByUserIDs(userIDs, workspaceScope)`。
+- `AgentMailStore`：`HasSentInThreadTo`（unscoped，入站边回复判定）、`FindTextFromOtherSender`、
+  `ListCodesFromOtherSenders`、`FindSecretRepeatedFromOtherSender`（均按 personal/workspace + agent 可用性作用域，按入站/非本人/时间窗过滤，
+  subject+text 去除非字母数字后匹配，secret 支持 URL/长 token/混合字母数字串）。
+
+真实 PG 测试见 `internal/domain/integration/store/runtime_queries_store_test.go`。
+仍未实现：`Starred`/`archived`/read 列（冻结 schema 无列）、真实 SMTP/IMAP/OAuth、真实 IM 平台 binder/通知、部署管理员 RBAC 与跨进程审批存储。

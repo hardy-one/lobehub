@@ -1034,3 +1034,16 @@ invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`to
 - assembly：`WithAgentInvoker` + `WithMarketCatalog` + `WithLocalBlobDir` 后
   `callAgent`、`searchMarketTools`、`readCanvasGuide` + `createCanvas` 通过
   `Runtime.ToolRegistry()` 端到端成功。
+
+## L4B-2 gateway 真实端口（LOBE-842）
+
+Tier 2/3 11 个工具的端口契约保持不变；真实组合根移至 `internal/gateway/tools`（`Bundle`/`Service`）：
+
+- `HTTPRunner`（`RunnerPort`）：外部 runner HTTP `/run` `/resume` `/cancel` 客户端，parked/waiting 自动生成/更新 Ticket，
+  未配置 endpoint fail-closed `unavailable`；
+- `DeviceRelay`（`DeviceRelayPort`）：经 L4B-1 device 隧道 `DeviceCaller`/`RegistryDeviceCaller` 路由 remote-device/local-system/browser，
+  离线/断连返回 parked ticket，支持 Resume/Cancel；
+- `NewHTTPDeps`（`HTTPPort` + `SSRFGuard`）：`platform/ssrf` + `NewHTTPClientPortWithLimit`，crawl 前先验证 URL；
+- `Service`：动态审批（`ApprovalResolver` -> approved/denied/pending）与 `MemoryTicketStore` parked ticket 生命周期；
+  `DecisionApproval` 批准后执行原调用，拒绝/取消返回 canceled，过期返回 timed_out。
+- 测试见 `internal/gateway/tools/bundle_test.go`，全部使用本地 fake HTTP/device，不访问外网。

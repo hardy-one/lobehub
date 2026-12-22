@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { TunnelRequest, TunnelResponse } from "./gateway_pb.js";
+import { DeliverInboundRequest, DeliverInboundResponse, SendReplyRequest, SendReplyResponse, StreamUpdateRequest, StreamUpdateResponse, TunnelRequest, TunnelResponse } from "./gateway_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -28,6 +28,64 @@ export const DeviceGatewayService = {
       I: TunnelRequest,
       O: TunnelResponse,
       kind: MethodKind.BiDiStreaming,
+    },
+  }
+} as const;
+
+/**
+ * BotGatewayService is implemented by lobe-gateway. lobe-core calls it to
+ * route bot replies and streaming updates back through the platform adapter
+ * that owns the bot connection.
+ *
+ * @generated from service lobehub.gateway.v1.BotGatewayService
+ */
+export const BotGatewayService = {
+  typeName: "lobehub.gateway.v1.BotGatewayService",
+  methods: {
+    /**
+     * SendReply sends one outbound reply through the platform adapter.
+     *
+     * @generated from rpc lobehub.gateway.v1.BotGatewayService.SendReply
+     */
+    sendReply: {
+      name: "SendReply",
+      I: SendReplyRequest,
+      O: SendReplyResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * StreamUpdate edits or extends a previously sent reply for streaming output.
+     *
+     * @generated from rpc lobehub.gateway.v1.BotGatewayService.StreamUpdate
+     */
+    streamUpdate: {
+      name: "StreamUpdate",
+      I: StreamUpdateRequest,
+      O: StreamUpdateResponse,
+      kind: MethodKind.Unary,
+    },
+  }
+} as const;
+
+/**
+ * BotInboundService is implemented by lobe-core. lobe-gateway calls it after a
+ * platform webhook or long-lived connection delivers an inbound message.
+ *
+ * @generated from service lobehub.gateway.v1.BotInboundService
+ */
+export const BotInboundService = {
+  typeName: "lobehub.gateway.v1.BotInboundService",
+  methods: {
+    /**
+     * DeliverInbound passes one parsed inbound bot message to lobe-core.
+     *
+     * @generated from rpc lobehub.gateway.v1.BotInboundService.DeliverInbound
+     */
+    deliverInbound: {
+      name: "DeliverInbound",
+      I: DeliverInboundRequest,
+      O: DeliverInboundResponse,
+      kind: MethodKind.Unary,
     },
   }
 } as const;

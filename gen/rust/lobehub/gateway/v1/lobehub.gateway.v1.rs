@@ -16,5 +16,133 @@ pub struct TunnelResponse {
     #[prost(bytes="vec", tag="2")]
     pub payload: ::prost::alloc::vec::Vec<u8>,
 }
+/// BotAttachment describes an inbound or outbound bot attachment.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BotAttachment {
+    #[prost(string, tag="1")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub mime_type: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub data_base64: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub fetch_url: ::prost::alloc::string::String,
+    #[prost(int64, tag="6")]
+    pub size: i64,
+}
+/// BotReplyTarget identifies the conversation and message a reply targets.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BotReplyTarget {
+    #[prost(string, tag="1")]
+    pub chat_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub thread_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub session_webhook: ::prost::alloc::string::String,
+}
+/// SendReplyRequest carries one bot reply.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SendReplyRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub application_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub tenant_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub target: ::core::option::Option<BotReplyTarget>,
+    #[prost(string, tag="5")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="6")]
+    pub attachments: ::prost::alloc::vec::Vec<BotAttachment>,
+}
+/// SendReplyResponse reports the sent message reference.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SendReplyResponse {
+    #[prost(string, tag="1")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub chat_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub thread_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub updated: bool,
+    #[prost(string, tag="5")]
+    pub raw_json: ::prost::alloc::string::String,
+}
+/// StreamUpdateRequest carries one streaming edit for an existing reply.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StreamUpdateRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub application_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub tenant_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub target: ::core::option::Option<BotReplyTarget>,
+    #[prost(string, tag="5")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub content: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub delta: ::prost::alloc::string::String,
+    #[prost(bool, tag="8")]
+    pub r#final: bool,
+}
+/// StreamUpdateResponse reports whether the platform message was updated.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StreamUpdateResponse {
+    #[prost(string, tag="1")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub updated: bool,
+    #[prost(string, tag="3")]
+    pub raw_json: ::prost::alloc::string::String,
+}
+/// DeliverInboundRequest carries one parsed inbound bot message to lobe-core.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DeliverInboundRequest {
+    #[prost(string, tag="1")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub application_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub tenant_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub message_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub chat_id: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub thread_id: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub user_id: ::prost::alloc::string::String,
+    #[prost(string, tag="8")]
+    pub user_name: ::prost::alloc::string::String,
+    #[prost(string, tag="9")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(bool, tag="10")]
+    pub is_direct: bool,
+    #[prost(bool, tag="11")]
+    pub mentions_bot: bool,
+    #[prost(message, repeated, tag="12")]
+    pub attachments: ::prost::alloc::vec::Vec<BotAttachment>,
+    #[prost(string, tag="13")]
+    pub raw_json: ::prost::alloc::string::String,
+    #[prost(int64, tag="14")]
+    pub timestamp_unix_ms: i64,
+}
+/// DeliverInboundResponse reports whether lobe-core accepted the message.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeliverInboundResponse {
+    #[prost(string, tag="1")]
+    pub operation_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub accepted: bool,
+}
 include!("lobehub.gateway.v1.tonic.rs");
 // @@protoc_insertion_point(module)

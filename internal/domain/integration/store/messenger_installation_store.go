@@ -377,3 +377,101 @@ func (s *MessengerInstallationStore) GetCredentialsCiphertext(
 	}
 	return ciphertext.String, true, nil
 }
+
+// FindByTenant is the server-wide active installation lookup (revoked rows
+// excluded). An empty applicationID matches any application for the tenant.
+func (s *MessengerInstallationStore) FindByTenant(
+	ctx context.Context,
+	platform, tenantID, applicationID string,
+) (*MessengerInstallationRecord, error) {
+	const op = "find messenger installation by tenant"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	conditions := []string{"platform = $1", "tenant_id = $2", "revoked_at IS NULL"}
+	args := []any{platform, tenantID}
+	if strings.TrimSpace(applicationID) != "" {
+		args = append(args, applicationID)
+		conditions = append(conditions, fmt.Sprintf("application_id = $%d", len(args)))
+	}
+	rec, err := scanMessengerInstallation(s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM messenger_installations
+		WHERE %s
+		ORDER BY created_at ASC, id ASC
+		LIMIT 1`, messengerInstallationColumns, strings.Join(conditions, " AND ")),
+		args...))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return rec, nil
+}
+
+// FindRuntimeByTenant returns the active installation and its encrypted
+// credentials for post-authorization gateway runtime use.
+func (s *MessengerInstallationStore) FindRuntimeByTenant(
+	ctx context.Context,
+	platform, tenantID, applicationID string,
+) (*MessengerInstallationRuntimeRecord, error) {
+	const op = "find runtime messenger installation by tenant"
+	rec, err := s.FindByTenant(ctx, platform, tenantID, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	var ciphertext sql.NullString
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT credentials FROM messenger_installations WHERE id = $1::uuid`,
+		rec.ID).Scan(&ciphertext); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return &MessengerInstallationRuntimeRecord{
+		MessengerInstallationRecord: *rec,
+		CredentialsCiphertext:       ciphertext.String,
+	}, nil
+}
+
+// ListExpiringSoon returns active installations whose token expires within
+// within from s.now(), excluding rows that already expired more than 24h ago.
+func (s *MessengerInstallationStore) ListExpiringSoon(
+	ctx context.Context,
+	within time.Duration,
+) ([]*MessengerInstallationRecord, error) {
+	const op = "list expiring messenger installations"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	now := s.now()
+	cutoff := now.Add(within)
+	floor := now.Add(-24 * time.Hour)
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT %s FROM messenger_installations
+		WHERE token_expires_at IS NOT NULL
+		  AND revoked_at IS NULL
+		  AND token_expires_at <= $1
+		  AND token_expires_at > $2
+		ORDER BY token_expires_at ASC, id ASC`, messengerInstallationColumns), cutoff, floor)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	defer rows.Close()
+	items := make([]*MessengerInstallationRecord, 0)
+	for rows.Next() {
+		rec, scanErr := scanMessengerInstallation(rows)
+		if scanErr != nil {
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		items = append(items, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return items, nil
+}

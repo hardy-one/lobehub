@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3 } from "@bufbuild/protobuf";
+import { Message, proto3, protoInt64 } from "@bufbuild/protobuf";
 
 /**
  * TunnelRequest is one device-to-gateway tunnel frame.
@@ -93,6 +93,558 @@ export class TunnelResponse extends Message<TunnelResponse> {
 
   static equals(a: TunnelResponse | PlainMessage<TunnelResponse> | undefined, b: TunnelResponse | PlainMessage<TunnelResponse> | undefined): boolean {
     return proto3.util.equals(TunnelResponse, a, b);
+  }
+}
+
+/**
+ * BotAttachment describes an inbound or outbound bot attachment.
+ *
+ * @generated from message lobehub.gateway.v1.BotAttachment
+ */
+export class BotAttachment extends Message<BotAttachment> {
+  /**
+   * @generated from field: string type = 1;
+   */
+  type = "";
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name = "";
+
+  /**
+   * @generated from field: string mime_type = 3;
+   */
+  mimeType = "";
+
+  /**
+   * @generated from field: string data_base64 = 4;
+   */
+  dataBase64 = "";
+
+  /**
+   * @generated from field: string fetch_url = 5;
+   */
+  fetchUrl = "";
+
+  /**
+   * @generated from field: int64 size = 6;
+   */
+  size = protoInt64.zero;
+
+  constructor(data?: PartialMessage<BotAttachment>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.BotAttachment";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "mime_type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "data_base64", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "fetch_url", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "size", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BotAttachment {
+    return new BotAttachment().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BotAttachment {
+    return new BotAttachment().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BotAttachment {
+    return new BotAttachment().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BotAttachment | PlainMessage<BotAttachment> | undefined, b: BotAttachment | PlainMessage<BotAttachment> | undefined): boolean {
+    return proto3.util.equals(BotAttachment, a, b);
+  }
+}
+
+/**
+ * BotReplyTarget identifies the conversation and message a reply targets.
+ *
+ * @generated from message lobehub.gateway.v1.BotReplyTarget
+ */
+export class BotReplyTarget extends Message<BotReplyTarget> {
+  /**
+   * @generated from field: string chat_id = 1;
+   */
+  chatId = "";
+
+  /**
+   * @generated from field: string thread_id = 2;
+   */
+  threadId = "";
+
+  /**
+   * @generated from field: string message_id = 3;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string session_webhook = 4;
+   */
+  sessionWebhook = "";
+
+  constructor(data?: PartialMessage<BotReplyTarget>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.BotReplyTarget";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "chat_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "session_webhook", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BotReplyTarget {
+    return new BotReplyTarget().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BotReplyTarget {
+    return new BotReplyTarget().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BotReplyTarget {
+    return new BotReplyTarget().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BotReplyTarget | PlainMessage<BotReplyTarget> | undefined, b: BotReplyTarget | PlainMessage<BotReplyTarget> | undefined): boolean {
+    return proto3.util.equals(BotReplyTarget, a, b);
+  }
+}
+
+/**
+ * SendReplyRequest carries one bot reply.
+ *
+ * @generated from message lobehub.gateway.v1.SendReplyRequest
+ */
+export class SendReplyRequest extends Message<SendReplyRequest> {
+  /**
+   * @generated from field: string platform = 1;
+   */
+  platform = "";
+
+  /**
+   * @generated from field: string application_id = 2;
+   */
+  applicationId = "";
+
+  /**
+   * @generated from field: string tenant_id = 3;
+   */
+  tenantId = "";
+
+  /**
+   * @generated from field: lobehub.gateway.v1.BotReplyTarget target = 4;
+   */
+  target?: BotReplyTarget;
+
+  /**
+   * @generated from field: string content = 5;
+   */
+  content = "";
+
+  /**
+   * @generated from field: repeated lobehub.gateway.v1.BotAttachment attachments = 6;
+   */
+  attachments: BotAttachment[] = [];
+
+  constructor(data?: PartialMessage<SendReplyRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.SendReplyRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "platform", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "application_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "tenant_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "target", kind: "message", T: BotReplyTarget },
+    { no: 5, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "attachments", kind: "message", T: BotAttachment, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SendReplyRequest {
+    return new SendReplyRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SendReplyRequest {
+    return new SendReplyRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SendReplyRequest {
+    return new SendReplyRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SendReplyRequest | PlainMessage<SendReplyRequest> | undefined, b: SendReplyRequest | PlainMessage<SendReplyRequest> | undefined): boolean {
+    return proto3.util.equals(SendReplyRequest, a, b);
+  }
+}
+
+/**
+ * SendReplyResponse reports the sent message reference.
+ *
+ * @generated from message lobehub.gateway.v1.SendReplyResponse
+ */
+export class SendReplyResponse extends Message<SendReplyResponse> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string chat_id = 2;
+   */
+  chatId = "";
+
+  /**
+   * @generated from field: string thread_id = 3;
+   */
+  threadId = "";
+
+  /**
+   * @generated from field: bool updated = 4;
+   */
+  updated = false;
+
+  /**
+   * @generated from field: string raw_json = 5;
+   */
+  rawJson = "";
+
+  constructor(data?: PartialMessage<SendReplyResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.SendReplyResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "chat_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "updated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "raw_json", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SendReplyResponse {
+    return new SendReplyResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SendReplyResponse {
+    return new SendReplyResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SendReplyResponse {
+    return new SendReplyResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SendReplyResponse | PlainMessage<SendReplyResponse> | undefined, b: SendReplyResponse | PlainMessage<SendReplyResponse> | undefined): boolean {
+    return proto3.util.equals(SendReplyResponse, a, b);
+  }
+}
+
+/**
+ * StreamUpdateRequest carries one streaming edit for an existing reply.
+ *
+ * @generated from message lobehub.gateway.v1.StreamUpdateRequest
+ */
+export class StreamUpdateRequest extends Message<StreamUpdateRequest> {
+  /**
+   * @generated from field: string platform = 1;
+   */
+  platform = "";
+
+  /**
+   * @generated from field: string application_id = 2;
+   */
+  applicationId = "";
+
+  /**
+   * @generated from field: string tenant_id = 3;
+   */
+  tenantId = "";
+
+  /**
+   * @generated from field: lobehub.gateway.v1.BotReplyTarget target = 4;
+   */
+  target?: BotReplyTarget;
+
+  /**
+   * @generated from field: string message_id = 5;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string content = 6;
+   */
+  content = "";
+
+  /**
+   * @generated from field: string delta = 7;
+   */
+  delta = "";
+
+  /**
+   * @generated from field: bool final = 8;
+   */
+  final = false;
+
+  constructor(data?: PartialMessage<StreamUpdateRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.StreamUpdateRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "platform", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "application_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "tenant_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "target", kind: "message", T: BotReplyTarget },
+    { no: 5, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "content", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "delta", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "final", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamUpdateRequest {
+    return new StreamUpdateRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamUpdateRequest {
+    return new StreamUpdateRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamUpdateRequest {
+    return new StreamUpdateRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamUpdateRequest | PlainMessage<StreamUpdateRequest> | undefined, b: StreamUpdateRequest | PlainMessage<StreamUpdateRequest> | undefined): boolean {
+    return proto3.util.equals(StreamUpdateRequest, a, b);
+  }
+}
+
+/**
+ * StreamUpdateResponse reports whether the platform message was updated.
+ *
+ * @generated from message lobehub.gateway.v1.StreamUpdateResponse
+ */
+export class StreamUpdateResponse extends Message<StreamUpdateResponse> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: bool updated = 2;
+   */
+  updated = false;
+
+  /**
+   * @generated from field: string raw_json = 3;
+   */
+  rawJson = "";
+
+  constructor(data?: PartialMessage<StreamUpdateResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.StreamUpdateResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "updated", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 3, name: "raw_json", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamUpdateResponse {
+    return new StreamUpdateResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamUpdateResponse {
+    return new StreamUpdateResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamUpdateResponse {
+    return new StreamUpdateResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamUpdateResponse | PlainMessage<StreamUpdateResponse> | undefined, b: StreamUpdateResponse | PlainMessage<StreamUpdateResponse> | undefined): boolean {
+    return proto3.util.equals(StreamUpdateResponse, a, b);
+  }
+}
+
+/**
+ * DeliverInboundRequest carries one parsed inbound bot message to lobe-core.
+ *
+ * @generated from message lobehub.gateway.v1.DeliverInboundRequest
+ */
+export class DeliverInboundRequest extends Message<DeliverInboundRequest> {
+  /**
+   * @generated from field: string platform = 1;
+   */
+  platform = "";
+
+  /**
+   * @generated from field: string application_id = 2;
+   */
+  applicationId = "";
+
+  /**
+   * @generated from field: string tenant_id = 3;
+   */
+  tenantId = "";
+
+  /**
+   * @generated from field: string message_id = 4;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string chat_id = 5;
+   */
+  chatId = "";
+
+  /**
+   * @generated from field: string thread_id = 6;
+   */
+  threadId = "";
+
+  /**
+   * @generated from field: string user_id = 7;
+   */
+  userId = "";
+
+  /**
+   * @generated from field: string user_name = 8;
+   */
+  userName = "";
+
+  /**
+   * @generated from field: string text = 9;
+   */
+  text = "";
+
+  /**
+   * @generated from field: bool is_direct = 10;
+   */
+  isDirect = false;
+
+  /**
+   * @generated from field: bool mentions_bot = 11;
+   */
+  mentionsBot = false;
+
+  /**
+   * @generated from field: repeated lobehub.gateway.v1.BotAttachment attachments = 12;
+   */
+  attachments: BotAttachment[] = [];
+
+  /**
+   * @generated from field: string raw_json = 13;
+   */
+  rawJson = "";
+
+  /**
+   * @generated from field: int64 timestamp_unix_ms = 14;
+   */
+  timestampUnixMs = protoInt64.zero;
+
+  constructor(data?: PartialMessage<DeliverInboundRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.DeliverInboundRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "platform", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "application_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "tenant_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "chat_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "thread_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "user_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 9, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "is_direct", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 11, name: "mentions_bot", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 12, name: "attachments", kind: "message", T: BotAttachment, repeated: true },
+    { no: 13, name: "raw_json", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 14, name: "timestamp_unix_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeliverInboundRequest {
+    return new DeliverInboundRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeliverInboundRequest {
+    return new DeliverInboundRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeliverInboundRequest {
+    return new DeliverInboundRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeliverInboundRequest | PlainMessage<DeliverInboundRequest> | undefined, b: DeliverInboundRequest | PlainMessage<DeliverInboundRequest> | undefined): boolean {
+    return proto3.util.equals(DeliverInboundRequest, a, b);
+  }
+}
+
+/**
+ * DeliverInboundResponse reports whether lobe-core accepted the message.
+ *
+ * @generated from message lobehub.gateway.v1.DeliverInboundResponse
+ */
+export class DeliverInboundResponse extends Message<DeliverInboundResponse> {
+  /**
+   * @generated from field: string operation_id = 1;
+   */
+  operationId = "";
+
+  /**
+   * @generated from field: bool accepted = 2;
+   */
+  accepted = false;
+
+  constructor(data?: PartialMessage<DeliverInboundResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.gateway.v1.DeliverInboundResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "operation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "accepted", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeliverInboundResponse {
+    return new DeliverInboundResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeliverInboundResponse {
+    return new DeliverInboundResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeliverInboundResponse {
+    return new DeliverInboundResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeliverInboundResponse | PlainMessage<DeliverInboundResponse> | undefined, b: DeliverInboundResponse | PlainMessage<DeliverInboundResponse> | undefined): boolean {
+    return proto3.util.equals(DeliverInboundResponse, a, b);
   }
 }
 

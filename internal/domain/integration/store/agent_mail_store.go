@@ -796,3 +796,232 @@ func (s *AgentMailStore) Delete(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
+func normalizeAgentMailCandidate(value string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(value) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// HasSentInThreadTo reports whether the agent sent mail in threadKey to
+// address (To or Cc). It is unscoped because the inbound edge asks before any
+// user/workspace is known.
+func (s *AgentMailStore) HasSentInThreadTo(
+	ctx context.Context,
+	accountID, address, threadKey string,
+) (bool, error) {
+	const op = "has sent in thread to"
+	if s == nil || s.db == nil {
+		return false, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(accountID) == "" || strings.TrimSpace(address) == "" ||
+		strings.TrimSpace(threadKey) == "" {
+		return false, nil
+	}
+	var found int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT 1 FROM agent_mails
+		WHERE account_id = $1::uuid
+		  AND thread_key = $2
+		  AND direction = 'outbound'
+		  AND EXISTS (
+			SELECT 1 FROM jsonb_array_elements("to" || cc) AS recipient
+			WHERE lower(recipient->>'address') = $3
+		  )
+		LIMIT 1`, accountID, threadKey, normalizeAgentMailAddress(address)).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, mapDBError(op, ctx, err)
+	}
+	return true, nil
+}
+
+// FindTextFromOtherSender returns the sender of the newest inbound mail from
+// someone other than recipient at/after since whose compacted subject+body
+// contains any already-normalized candidate.
+func (s *AgentMailStore) FindTextFromOtherSender(
+	ctx context.Context,
+	agentID string,
+	candidates []string,
+	recipient string,
+	since time.Time,
+) (string, bool, error) {
+	const op = "find text from other sender"
+	if s == nil || s.db == nil {
+		return "", false, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return "", false, err
+	}
+	if s.userID == "" {
+		return "", false, invalidInputError(op, "user id is required")
+	}
+	normalized := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		value := normalizeAgentMailCandidate(candidate)
+		if value != "" {
+			normalized = append(normalized, value)
+		}
+	}
+	if len(normalized) == 0 || strings.TrimSpace(agentID) == "" {
+		return "", false, nil
+	}
+	encoded, err := json.Marshal(normalized)
+	if err != nil {
+		return "", false, invalidInputError(op, "invalid candidates")
+	}
+	b := &queryBuilder{}
+	conditions := s.scopeConditions(b)
+	conditions = append(conditions,
+		"agent_mails.agent_id = "+b.add(agentID),
+		"agent_mails.direction = 'inbound'",
+		"agent_mails.delivered_at >= "+b.add(since),
+		"agent_mails.from_address <> "+b.add(normalizeAgentMailAddress(recipient)),
+		fmt.Sprintf(`EXISTS (
+			SELECT 1 FROM jsonb_array_elements_text(%s::jsonb) AS candidate
+			WHERE strpos(lower(regexp_replace(
+				coalesce(agent_mails.subject, '') || ' ' || agent_mails.text,
+				'[^0-9A-Za-z]', '', 'g')), candidate) > 0
+		)`, b.add(string(encoded))),
+	)
+	var from string
+	err = s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT agent_mails.from_address FROM agent_mails
+		WHERE %s
+		ORDER BY agent_mails.delivered_at DESC, agent_mails.id DESC
+		LIMIT 1`, strings.Join(conditions, " AND ")), b.args...).Scan(&from)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, mapDBError(op, ctx, err)
+	}
+	return from, true, nil
+}
+
+// ListCodesFromOtherSenders returns every distinct code extracted from inbound
+// mail sent by someone other than recipient at/after since.
+func (s *AgentMailStore) ListCodesFromOtherSenders(
+	ctx context.Context,
+	agentID, recipient string,
+	since time.Time,
+) ([]AgentMailCodeSender, error) {
+	const op = "list codes from other senders"
+	if s == nil || s.db == nil {
+		return nil, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return nil, err
+	}
+	if s.userID == "" {
+		return nil, invalidInputError(op, "user id is required")
+	}
+	if strings.TrimSpace(agentID) == "" {
+		return []AgentMailCodeSender{}, nil
+	}
+	b := &queryBuilder{}
+	conditions := s.scopeConditions(b)
+	conditions = append(conditions,
+		"agent_mails.agent_id = "+b.add(agentID),
+		"agent_mails.direction = 'inbound'",
+		"agent_mails.delivered_at >= "+b.add(since),
+		"agent_mails.from_address <> "+b.add(normalizeAgentMailAddress(recipient)),
+	)
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT DISTINCT code, agent_mails.from_address
+		FROM agent_mails
+		CROSS JOIN LATERAL jsonb_array_elements_text(agent_mails.codes) AS code
+		WHERE %s
+		ORDER BY 1, 2`, strings.Join(conditions, " AND ")), b.args...)
+	if err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	defer rows.Close()
+	items := make([]AgentMailCodeSender, 0)
+	for rows.Next() {
+		var item AgentMailCodeSender
+		if scanErr := rows.Scan(&item.Code, &item.From); scanErr != nil {
+			return nil, mapDBError(op, ctx, scanErr)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapDBError(op, ctx, err)
+	}
+	return items, nil
+}
+
+// FindSecretRepeatedFromOtherSender returns the sender of the newest inbound
+// mail from someone other than recipient at/after since carrying a secret
+// (link, long token, or mixed alnum run) that appears inside compactText after
+// stripping non-alphanumerics.
+func (s *AgentMailStore) FindSecretRepeatedFromOtherSender(
+	ctx context.Context,
+	agentID, compactText, recipient string,
+	since time.Time,
+) (string, bool, error) {
+	const op = "find secret repeated from other sender"
+	if s == nil || s.db == nil {
+		return "", false, ErrNilDB
+	}
+	if err := contextError(op, ctx); err != nil {
+		return "", false, err
+	}
+	if s.userID == "" {
+		return "", false, invalidInputError(op, "user id is required")
+	}
+	compact := normalizeAgentMailCandidate(compactText)
+	if compact == "" || strings.TrimSpace(agentID) == "" {
+		return "", false, nil
+	}
+	b := &queryBuilder{}
+	conditions := s.scopeConditions(b)
+	conditions = append(conditions,
+		"agent_mails.agent_id = "+b.add(agentID),
+		"agent_mails.direction = 'inbound'",
+		"agent_mails.delivered_at >= "+b.add(since),
+		"agent_mails.from_address <> "+b.add(normalizeAgentMailAddress(recipient)),
+	)
+	source := "coalesce(agent_mails.subject, '') || ' ' || agent_mails.text"
+	urlPattern := b.add(`(https?://[^]<>"')[:space:]]+)`)
+	longPattern := b.add(`([0-9A-Za-z_+./=-]{20,})`)
+	alnumPattern := b.add(`([0-9A-Za-z]{6,})`)
+	compactArg := b.add(compact)
+	secrets := fmt.Sprintf(`(
+		SELECT lower(regexp_replace(m[1], '[^0-9A-Za-z]', '', 'g')) AS secret
+		FROM regexp_matches(%s, %s, 'g') AS m
+		UNION ALL
+		SELECT lower(regexp_replace(m[1], '[^0-9A-Za-z]', '', 'g'))
+		FROM regexp_matches(%s, %s, 'g') AS m
+		UNION ALL
+		SELECT lower(m[1])
+		FROM regexp_matches(%s, %s, 'g') AS m
+		WHERE m[1] ~ '[0-9]' AND m[1] ~ '[A-Za-z]'
+	)`, source, urlPattern, source, longPattern, source, alnumPattern)
+	conditions = append(conditions, fmt.Sprintf(`EXISTS (
+		SELECT 1 FROM %s AS s
+		WHERE length(s.secret) >= 6 AND strpos(%s, s.secret) > 0
+	)`, secrets, compactArg))
+	var from string
+	err := s.db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT agent_mails.from_address FROM agent_mails
+		WHERE %s
+		ORDER BY agent_mails.delivered_at DESC, agent_mails.id DESC
+		LIMIT 1`, strings.Join(conditions, " AND ")), b.args...).Scan(&from)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, mapDBError(op, ctx, err)
+	}
+	return from, true, nil
+}

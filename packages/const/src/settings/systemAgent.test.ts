@@ -1,7 +1,11 @@
 import type * as BusinessDefaults from '@lobechat/business-const';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_SYSTEM_AGENT_CONFIG } from './systemAgent';
+import {
+  DEFAULT_MINI_SYSTEM_AGENT_ITEM,
+  DEFAULT_SYSTEM_AGENT_CONFIG,
+  resolveReasoningCompressionModel,
+} from './systemAgent';
 
 vi.mock('@lobechat/business-const', async (importOriginal) => ({
   ...(await importOriginal<typeof BusinessDefaults>()),
@@ -16,5 +20,26 @@ describe('channel decision defaults with an older distribution overlay', () => {
       model: 'jev-1.14.0',
       provider: 'typesafe',
     });
+  });
+});
+
+describe('resolveReasoningCompressionModel', () => {
+  it('prefers an explicit reasoning compression model', () => {
+    expect(
+      resolveReasoningCompressionModel({
+        reasoningCompression: { model: 'reasoning-model', provider: 'provider-a' },
+        tiers: { flash: { model: 'flash-model', provider: 'provider-b' } },
+      }),
+    ).toEqual({ model: 'reasoning-model', provider: 'provider-a' });
+  });
+
+  it('falls back to the Flash tier, then the system default', () => {
+    expect(
+      resolveReasoningCompressionModel({
+        tiers: { flash: { model: 'flash-model', provider: 'provider-b' } },
+      }),
+    ).toEqual({ model: 'flash-model', provider: 'provider-b' });
+
+    expect(resolveReasoningCompressionModel({})).toEqual(DEFAULT_MINI_SYSTEM_AGENT_ITEM);
   });
 });

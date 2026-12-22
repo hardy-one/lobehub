@@ -303,6 +303,10 @@ export class StreamingExecutorActionImpl {
       enabledToolIds,
       tools,
     };
+    const runAgentWorld = {
+      ...agentConfigData,
+      chatConfig: agentConfig.chatConfig,
+    };
 
     log(
       '[internal_createAgentState] toolManifestMap keys=%o, count=%d',
@@ -358,9 +362,13 @@ export class StreamingExecutorActionImpl {
         },
         // What this run may do — the approval mode its tool calls answer to.
         principal: { policy: { userIntervention: userInterventionConfig } },
+        world: { agent: runAgentWorld },
       });
     const state: AgentState = {
       ...baseState,
+      world: baseState.world?.agent
+        ? baseState.world
+        : { ...baseState.world, agent: runAgentWorld },
       binding: {
         ...baseState.binding,
         device: {

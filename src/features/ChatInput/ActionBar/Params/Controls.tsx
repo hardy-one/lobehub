@@ -336,6 +336,7 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
   const [, refreshFormValues] = useState(0);
 
   const enableContextCompression = form.getValue('chatConfig.enableContextCompression');
+  const enableReasoningCompression = form.getValue('chatConfig.enableReasoningCompression');
   const enableHistoryCount = form.getValue('chatConfig.enableHistoryCount');
   const historyCountValue = form.getValue('chatConfig.historyCount');
   const inputTemplateValue = form.getValue('chatConfig.inputTemplate');
@@ -520,6 +521,21 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
                   size={'small'}
                   onChange={(checked) => {
                     handleFieldChange('chatConfig.enableContextCompression', checked);
+                  }}
+                />
+              }
+            />
+            <ControlRow
+              tag="reasoningCompression"
+              title={t('settingModel.params.panel.reasoningCompression')}
+              tooltip={t('settingModel.enableReasoningCompression.desc')}
+              action={
+                <Switch
+                  checked={Boolean(enableReasoningCompression)}
+                  disabled={!canCreate}
+                  size={'small'}
+                  onChange={(checked) => {
+                    handleFieldChange('chatConfig.enableReasoningCompression', checked);
                   }}
                 />
               }

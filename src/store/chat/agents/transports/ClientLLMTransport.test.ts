@@ -119,6 +119,22 @@ const input = {
 } as any;
 
 describe('ClientLLMTransport.stream · conversation affinity', () => {
+  it('applies the model provider thinking-off params to compression requests', async () => {
+    const { transport } = createTransport();
+    vi.mocked(chatService.getChatCompletion).mockClear();
+
+    await transport.stream({
+      disableThinking: true,
+      messages: [],
+      model: 'gpt-6-luna',
+      provider: 'openai',
+    });
+
+    const [params] = vi.mocked(chatService.getChatCompletion).mock.calls[0];
+    expect(params).toMatchObject({ reasoning_effort: 'none' });
+    expect(params).not.toHaveProperty('disableThinking');
+  });
+
   it('keeps compression requests scoped to the operation when the active topic changes', async () => {
     const { store, transport } = createTransport();
     store.activeTopicId = 'other-topic';

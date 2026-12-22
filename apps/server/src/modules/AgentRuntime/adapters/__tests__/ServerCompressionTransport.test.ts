@@ -67,6 +67,33 @@ describe('ServerCompressionTransport', () => {
     });
   });
 
+  it('uses the reasoning compression pick, else the Flash tier for reasoning compression', async () => {
+    getUserSettingsMock.mockResolvedValue({
+      systemAgent: {
+        reasoningCompression: { model: 'reasoning-pick', provider: 'anthropic' },
+        tiers: { flash: { model: 'flash-pick', provider: 'google' } },
+      },
+    });
+    await expect(createTransport().resolveReasoningModel()).resolves.toEqual({
+      model: 'reasoning-pick',
+      provider: 'anthropic',
+    });
+
+    getUserSettingsMock.mockResolvedValue({
+      systemAgent: { tiers: { flash: { model: 'flash-pick', provider: 'google' } } },
+    });
+    await expect(createTransport().resolveReasoningModel()).resolves.toEqual({
+      model: 'flash-pick',
+      provider: 'google',
+    });
+
+    getUserSettingsMock.mockResolvedValue({ systemAgent: {} });
+    await expect(createTransport().resolveReasoningModel()).resolves.toEqual({
+      model: DEFAULT_MINI_SYSTEM_AGENT_ITEM.model,
+      provider: DEFAULT_MINI_SYSTEM_AGENT_ITEM.provider,
+    });
+  });
+
   it('tells the model to summarize instead of continuing, and which recent messages are kept', () => {
     const transport = createTransport();
     const kept = transport.buildPrefixInstruction({

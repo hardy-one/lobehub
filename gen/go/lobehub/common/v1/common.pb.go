@@ -147,6 +147,7 @@ type StreamEnvelope struct {
 	//
 	//	*StreamEnvelope_Heartbeat
 	//	*StreamEnvelope_Error
+	//	*StreamEnvelope_Event
 	Payload       isStreamEnvelope_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -228,6 +229,15 @@ func (x *StreamEnvelope) GetError() *ErrorDetail {
 	return nil
 }
 
+func (x *StreamEnvelope) GetEvent() *StreamEvent {
+	if x != nil {
+		if x, ok := x.Payload.(*StreamEnvelope_Event); ok {
+			return x.Event
+		}
+	}
+	return nil
+}
+
 type isStreamEnvelope_Payload interface {
 	isStreamEnvelope_Payload()
 }
@@ -240,9 +250,18 @@ type StreamEnvelope_Error struct {
 	Error *ErrorDetail `protobuf:"bytes,16,opt,name=error,proto3,oneof"`
 }
 
+type StreamEnvelope_Event struct {
+	// StreamEvent carries an opaque, already-serialized domain event. The
+	// gateway keeps the envelope generic so every domain can reuse the same
+	// resumable transport without coupling this package to its payload types.
+	Event *StreamEvent `protobuf:"bytes,18,opt,name=event,proto3,oneof"`
+}
+
 func (*StreamEnvelope_Heartbeat) isStreamEnvelope_Payload() {}
 
 func (*StreamEnvelope_Error) isStreamEnvelope_Payload() {}
+
+func (*StreamEnvelope_Event) isStreamEnvelope_Payload() {}
 
 type StreamHeartbeat struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -288,6 +307,60 @@ func (x *StreamHeartbeat) GetLastSeqId() uint64 {
 	return 0
 }
 
+// StreamEvent is the generic payload used by resumable SSE/WS subscriptions.
+// payload_json is JSON supplied by the producing domain service.
+type StreamEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	PayloadJson   string                 `protobuf:"bytes,2,opt,name=payload_json,json=payloadJson,proto3" json:"payload_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamEvent) Reset() {
+	*x = StreamEvent{}
+	mi := &file_lobehub_common_v1_common_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamEvent) ProtoMessage() {}
+
+func (x *StreamEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_lobehub_common_v1_common_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamEvent.ProtoReflect.Descriptor instead.
+func (*StreamEvent) Descriptor() ([]byte, []int) {
+	return file_lobehub_common_v1_common_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StreamEvent) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *StreamEvent) GetPayloadJson() string {
+	if x != nil {
+		return x.PayloadJson
+	}
+	return ""
+}
+
 type Empty struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -296,7 +369,7 @@ type Empty struct {
 
 func (x *Empty) Reset() {
 	*x = Empty{}
-	mi := &file_lobehub_common_v1_common_proto_msgTypes[4]
+	mi := &file_lobehub_common_v1_common_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -308,7 +381,7 @@ func (x *Empty) String() string {
 func (*Empty) ProtoMessage() {}
 
 func (x *Empty) ProtoReflect() protoreflect.Message {
-	mi := &file_lobehub_common_v1_common_proto_msgTypes[4]
+	mi := &file_lobehub_common_v1_common_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -321,7 +394,7 @@ func (x *Empty) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Empty.ProtoReflect.Descriptor instead.
 func (*Empty) Descriptor() ([]byte, []int) {
-	return file_lobehub_common_v1_common_proto_rawDescGZIP(), []int{4}
+	return file_lobehub_common_v1_common_proto_rawDescGZIP(), []int{5}
 }
 
 var File_lobehub_common_v1_common_proto protoreflect.FileDescriptor
@@ -336,7 +409,7 @@ const file_lobehub_common_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"PageCursor\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\rR\x05limit\"\x86\x02\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\"\xbe\x02\n" +
 	"\x0eStreamEnvelope\x12\x1b\n" +
 	"\tstream_id\x18\x01 \x01(\tR\bstreamId\x12\x15\n" +
 	"\x06seq_id\x18\x02 \x01(\x04R\x05seqId\x129\n" +
@@ -344,10 +417,14 @@ const file_lobehub_common_v1_common_proto_rawDesc = "" +
 	"emitted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\temittedAt\x12B\n" +
 	"\theartbeat\x18\n" +
 	" \x01(\v2\".lobehub.common.v1.StreamHeartbeatH\x00R\theartbeat\x126\n" +
-	"\x05error\x18\x10 \x01(\v2\x1e.lobehub.common.v1.ErrorDetailH\x00R\x05errorB\t\n" +
+	"\x05error\x18\x10 \x01(\v2\x1e.lobehub.common.v1.ErrorDetailH\x00R\x05error\x126\n" +
+	"\x05event\x18\x12 \x01(\v2\x1e.lobehub.common.v1.StreamEventH\x00R\x05eventB\t\n" +
 	"\apayload\"1\n" +
 	"\x0fStreamHeartbeat\x12\x1e\n" +
-	"\vlast_seq_id\x18\x01 \x01(\x04R\tlastSeqId\"\a\n" +
+	"\vlast_seq_id\x18\x01 \x01(\x04R\tlastSeqId\"D\n" +
+	"\vStreamEvent\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12!\n" +
+	"\fpayload_json\x18\x02 \x01(\tR\vpayloadJson\"\a\n" +
 	"\x05EmptyBGZEgithub.com/hardy-one/lobehub-native/gen/go/lobehub/common/v1;commonv1b\x06proto3"
 
 var (
@@ -362,24 +439,26 @@ func file_lobehub_common_v1_common_proto_rawDescGZIP() []byte {
 	return file_lobehub_common_v1_common_proto_rawDescData
 }
 
-var file_lobehub_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_lobehub_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_lobehub_common_v1_common_proto_goTypes = []any{
 	(*ErrorDetail)(nil),           // 0: lobehub.common.v1.ErrorDetail
 	(*PageCursor)(nil),            // 1: lobehub.common.v1.PageCursor
 	(*StreamEnvelope)(nil),        // 2: lobehub.common.v1.StreamEnvelope
 	(*StreamHeartbeat)(nil),       // 3: lobehub.common.v1.StreamHeartbeat
-	(*Empty)(nil),                 // 4: lobehub.common.v1.Empty
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*StreamEvent)(nil),           // 4: lobehub.common.v1.StreamEvent
+	(*Empty)(nil),                 // 5: lobehub.common.v1.Empty
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 }
 var file_lobehub_common_v1_common_proto_depIdxs = []int32{
-	5, // 0: lobehub.common.v1.StreamEnvelope.emitted_at:type_name -> google.protobuf.Timestamp
+	6, // 0: lobehub.common.v1.StreamEnvelope.emitted_at:type_name -> google.protobuf.Timestamp
 	3, // 1: lobehub.common.v1.StreamEnvelope.heartbeat:type_name -> lobehub.common.v1.StreamHeartbeat
 	0, // 2: lobehub.common.v1.StreamEnvelope.error:type_name -> lobehub.common.v1.ErrorDetail
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	4, // 3: lobehub.common.v1.StreamEnvelope.event:type_name -> lobehub.common.v1.StreamEvent
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_lobehub_common_v1_common_proto_init() }
@@ -390,6 +469,7 @@ func file_lobehub_common_v1_common_proto_init() {
 	file_lobehub_common_v1_common_proto_msgTypes[2].OneofWrappers = []any{
 		(*StreamEnvelope_Heartbeat)(nil),
 		(*StreamEnvelope_Error)(nil),
+		(*StreamEnvelope_Event)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -397,7 +477,7 @@ func file_lobehub_common_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lobehub_common_v1_common_proto_rawDesc), len(file_lobehub_common_v1_common_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

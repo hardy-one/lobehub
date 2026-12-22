@@ -28,7 +28,7 @@ pub struct StreamEnvelope {
     pub seq_id: u64,
     #[prost(message, optional, tag="3")]
     pub emitted_at: ::core::option::Option<::prost_types::Timestamp>,
-    #[prost(oneof="stream_envelope::Payload", tags="10, 16")]
+    #[prost(oneof="stream_envelope::Payload", tags="10, 16, 18")]
     pub payload: ::core::option::Option<stream_envelope::Payload>,
 }
 /// Nested message and enum types in `StreamEnvelope`.
@@ -39,12 +39,26 @@ pub mod stream_envelope {
         Heartbeat(super::StreamHeartbeat),
         #[prost(message, tag="16")]
         Error(super::ErrorDetail),
+        /// StreamEvent carries an opaque, already-serialized domain event. The
+        /// gateway keeps the envelope generic so every domain can reuse the same
+        /// resumable transport without coupling this package to its payload types.
+        #[prost(message, tag="18")]
+        Event(super::StreamEvent),
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct StreamHeartbeat {
     #[prost(uint64, tag="1")]
     pub last_seq_id: u64,
+}
+/// StreamEvent is the generic payload used by resumable SSE/WS subscriptions.
+/// payload_json is JSON supplied by the producing domain service.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StreamEvent {
+    #[prost(string, tag="1")]
+    pub r#type: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub payload_json: ::prost::alloc::string::String,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Empty {

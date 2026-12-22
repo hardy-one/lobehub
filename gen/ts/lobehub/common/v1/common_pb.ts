@@ -139,6 +139,16 @@ export class StreamEnvelope extends Message<StreamEnvelope> {
      */
     value: ErrorDetail;
     case: "error";
+  } | {
+    /**
+     * StreamEvent carries an opaque, already-serialized domain event. The
+     * gateway keeps the envelope generic so every domain can reuse the same
+     * resumable transport without coupling this package to its payload types.
+     *
+     * @generated from field: lobehub.common.v1.StreamEvent event = 18;
+     */
+    value: StreamEvent;
+    case: "event";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   constructor(data?: PartialMessage<StreamEnvelope>) {
@@ -154,6 +164,7 @@ export class StreamEnvelope extends Message<StreamEnvelope> {
     { no: 3, name: "emitted_at", kind: "message", T: Timestamp },
     { no: 10, name: "heartbeat", kind: "message", T: StreamHeartbeat, oneof: "payload" },
     { no: 16, name: "error", kind: "message", T: ErrorDetail, oneof: "payload" },
+    { no: 18, name: "event", kind: "message", T: StreamEvent, oneof: "payload" },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamEnvelope {
@@ -207,6 +218,52 @@ export class StreamHeartbeat extends Message<StreamHeartbeat> {
 
   static equals(a: StreamHeartbeat | PlainMessage<StreamHeartbeat> | undefined, b: StreamHeartbeat | PlainMessage<StreamHeartbeat> | undefined): boolean {
     return proto3.util.equals(StreamHeartbeat, a, b);
+  }
+}
+
+/**
+ * StreamEvent is the generic payload used by resumable SSE/WS subscriptions.
+ * payload_json is JSON supplied by the producing domain service.
+ *
+ * @generated from message lobehub.common.v1.StreamEvent
+ */
+export class StreamEvent extends Message<StreamEvent> {
+  /**
+   * @generated from field: string type = 1;
+   */
+  type = "";
+
+  /**
+   * @generated from field: string payload_json = 2;
+   */
+  payloadJson = "";
+
+  constructor(data?: PartialMessage<StreamEvent>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "lobehub.common.v1.StreamEvent";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "type", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "payload_json", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StreamEvent {
+    return new StreamEvent().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StreamEvent {
+    return new StreamEvent().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StreamEvent {
+    return new StreamEvent().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StreamEvent | PlainMessage<StreamEvent> | undefined, b: StreamEvent | PlainMessage<StreamEvent> | undefined): boolean {
+    return proto3.util.equals(StreamEvent, a, b);
   }
 }
 

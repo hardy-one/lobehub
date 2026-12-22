@@ -128,10 +128,18 @@ func buildUIDependencies(
 		ui.Dashboard = workspacewiring.NewDashboardAdapter(db, dashboardOptions...)
 	}
 	if ui.A2UI == nil {
-		ui.A2UI = NewDeferredA2UIPort(config.ui.a2uiReason)
+		if config.ui.a2uiReason != "" {
+			ui.A2UI = NewDeferredA2UIPort(config.ui.a2uiReason)
+		} else {
+			ui.A2UI = NewLocalA2UIPort(config.ui.a2uiSandbox)
+		}
 	}
 	if ui.AUV == nil {
-		ui.AUV = NewDeferredAUVPort(config.ui.auvReason)
+		if config.ui.auvDispatcher != nil {
+			ui.AUV = NewDeviceAUVPort(config.ui.auvDispatcher)
+		} else {
+			ui.AUV = NewDeferredAUVPort(config.ui.auvReason)
+		}
 	}
 	if err := validateUIOverrides(ui); err != nil {
 		return tools.BuiltinUIDependencies{}, err

@@ -543,14 +543,15 @@ func (e *StepExecutor) runInstructions(
 			outcome.nextInput = &next
 			if e.transports.Billing != nil {
 				_ = e.transports.Billing.RecordUsage(parentCtx, runtime.UsageRecord{
-					OperationID: state.OperationID,
-					WorkspaceID: state.WorkspaceID,
-					UserID:      state.UserID,
-					AgentID:     state.AgentID,
-					Provider:    state.Provider,
-					Model:       state.Model,
-					Usage:       response.Usage,
-					RecordedAt:  e.clock().UTC(),
+					OperationID:    state.OperationID,
+					WorkspaceID:    state.WorkspaceID,
+					UserID:         state.UserID,
+					AgentID:        state.AgentID,
+					Provider:       state.Provider,
+					Model:          state.Model,
+					Usage:          response.Usage,
+					RecordedAt:     e.clock().UTC(),
+					IdempotencyKey: fmt.Sprintf("%s:step:%d:llm", state.OperationID, state.StepCount),
 				})
 			}
 		case runtime.CallToolsBatch:
@@ -593,6 +594,7 @@ func (e *StepExecutor) runInstructions(
 						UserID: state.UserID, AgentID: state.AgentID,
 						Provider: state.Provider, Model: state.Model,
 						Usage: usage, RecordedAt: e.clock().UTC(),
+						IdempotencyKey: fmt.Sprintf("%s:step:%d:tools", state.OperationID, state.StepCount),
 					})
 				}
 			}
@@ -696,6 +698,7 @@ func (e *StepExecutor) runInstructions(
 						UserID: state.UserID, AgentID: state.AgentID,
 						Provider: state.Provider, Model: state.Model,
 						Usage: usage, RecordedAt: e.clock().UTC(),
+						IdempotencyKey: fmt.Sprintf("%s:step:%d:subagents", state.OperationID, state.StepCount),
 					})
 				}
 			}

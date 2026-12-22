@@ -24,6 +24,7 @@ const expectedTier1ToolCount = 36
 func buildToolRegistry(
 	db *sql.DB,
 	now func() time.Time,
+	runtimeOpts toolRuntimeOptions,
 ) (*tools.Registry, error) {
 	if db == nil {
 		return nil, errors.New("assembly: build tool registry: database is required")
@@ -31,18 +32,19 @@ func buildToolRegistry(
 	if now == nil {
 		now = time.Now
 	}
-	builtin, err := toolswiring.NewBuiltinDependencies(
-		db,
-		toolswiring.WithClock(now),
-		toolswiring.WithUI(),
-	)
+	builtinOpts, err := buildBuiltinToolOptions(db, now, runtimeOpts)
+	if err != nil {
+		return nil, fmt.Errorf("assembly: build builtin tool options: %w", err)
+	}
+	builtin, err := toolswiring.NewBuiltinDependencies(db, builtinOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("assembly: build builtin tool dependencies: %w", err)
 	}
-	second, err := toolswiring.NewSecondBatchDependencies(
-		db,
-		toolswiring.WithClock(now),
-	)
+	secondOpts, err := buildSecondBatchToolOptions(db, now, runtimeOpts)
+	if err != nil {
+		return nil, fmt.Errorf("assembly: build second-batch tool options: %w", err)
+	}
+	second, err := toolswiring.NewSecondBatchDependencies(db, secondOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("assembly: build second-batch tool dependencies: %w", err)
 	}

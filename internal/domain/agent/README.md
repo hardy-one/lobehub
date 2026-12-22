@@ -1,5 +1,11 @@
 # agent — Agent / AgentAccount / 资源 / 配额与调度 / 运行干预 / Eval（L3 agent 域 A+B+C+D+E+F+G）
 
+> **L4A-4 补充（LOBE-840）**：新增 `agent/eval`（Agent/RAG Eval 执行闭环：调度、评分、
+> 外部 fake、benchmark 导入、memory 抽取）、`agent/billing`（`runtime.BillingTransport`
+> 真实 PG quota/pricing/ledger 消费）与 `agent/runtimebridge`（`callAgent`、group
+> dispatch、`StepExecutorInvoker`、`EvalCaseExecutor`）。详见各子目录 README 与
+> `docs/development/native-layer4a-eval-tools-report.md`。
+
 本目录交付 native agent 限界上下文七批基础能力：
 
 - **A（LOBE-738）**：`public.agents` 与 `public.agent_accounts` 的 PostgreSQL store、

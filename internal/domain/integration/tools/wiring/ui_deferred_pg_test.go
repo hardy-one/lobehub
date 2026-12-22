@@ -3,6 +3,7 @@ package wiring_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/internal/pgtest"
@@ -20,6 +21,19 @@ func TestA2UIAndComputerUseFailClosed(t *testing.T) {
 		aliceID, wsOne, agentOneID, "",
 		tools.PermissionA2UIRead, tools.PermissionA2UIWrite,
 	)
+	validOperations := []any{
+		map[string]any{
+			"version":       "1.0",
+			"createSurface": map[string]any{"surfaceId": "s1"},
+		},
+		map[string]any{
+			"version": "1.0",
+			"updateComponents": map[string]any{
+				"surfaceId":  "s1",
+				"components": []any{map[string]any{"id": "root", "component": "Text", "text": "hi"}},
+			},
+		},
+	}
 	if code := executeToolErrCode(t, registry, tools.Call{
 		Identifier: tools.A2UIIdentifier,
 		Action:     "renderUI",
@@ -27,16 +41,43 @@ func TestA2UIAndComputerUseFailClosed(t *testing.T) {
 			"operations": []any{map[string]any{"version": "1.0"}},
 		}),
 		Scope: a2uiScope,
-	}); code.Code != tools.ErrorCodeUnavailable {
-		t.Fatalf("renderUI deferred code = %s, want unavailable", code.Code)
+	}); code.Code != tools.ErrorCodeInvalidArguments {
+		t.Fatalf("renderUI invalid operations code = %s, want invalid_arguments", code.Code)
 	}
-	if code := executeToolErrCode(t, registry, tools.Call{
+	rendered := executeToolOK(t, registry, tools.Call{
+		Identifier: tools.A2UIIdentifier,
+		Action:     "renderUI",
+		Arguments:  mustJSONArgs(t, map[string]any{"operations": validOperations}),
+		Scope:      a2uiScope,
+	})
+	if !strings.Contains(rendered.Content, "Card drawn") {
+		t.Fatalf("renderUI content = %q", rendered.Content)
+	}
+	docs := executeToolOK(t, registry, tools.Call{
 		Identifier: tools.A2UIIdentifier,
 		Action:     "readCardDocs",
 		Arguments:  mustJSONArgs(t, map[string]any{"components": []any{"Chart"}}),
 		Scope:      a2uiScope,
+	})
+	if !strings.Contains(docs.Content, "Chart") {
+		t.Fatalf("readCardDocs content = %q", docs.Content)
+	}
+	if code := executeToolErrCode(t, registry, tools.Call{
+		Identifier: tools.A2UIIdentifier,
+		Action:     "createLiveSurface",
+		Arguments: mustJSONArgs(t, map[string]any{
+			"title":        "Live",
+			"operations":   validOperations,
+			"outputSchema": map[string]any{"type": "object"},
+			"sandbox": map[string]any{
+				"entryFile": "fetch.mjs",
+				"command":   []any{"node", "fetch.mjs"},
+				"files":     map[string]any{"fetch.mjs": "console.log('hi')"},
+			},
+		}),
+		Scope: a2uiScope,
 	}); code.Code != tools.ErrorCodeUnavailable {
-		t.Fatalf("readCardDocs deferred code = %s, want unavailable", code.Code)
+		t.Fatalf("createLiveSurface without sandbox code = %s, want unavailable", code.Code)
 	}
 	if code := executeToolErrCode(t, registry, tools.Call{
 		Identifier: tools.A2UIIdentifier,

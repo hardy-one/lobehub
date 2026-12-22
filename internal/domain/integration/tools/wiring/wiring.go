@@ -34,6 +34,8 @@ type uiOptions struct {
 	widgetPresets          workspacewiring.WidgetPresetCatalog
 	a2uiReason             string
 	auvReason              string
+	a2uiSandbox            A2UISandbox
+	auvDispatcher          AUVDeviceDispatcher
 }
 
 type options struct {
@@ -47,10 +49,11 @@ type options struct {
 	skillMarket   integrationwiring.SkillMarket
 	lobeRuntime   LobeRuntimePorts
 	liteXMLEditor agentwiring.LiteXMLNodeEditor
+	credsOAuth    agentwiring.CredsOAuthConnector
 
-	includeUI          bool
-	uiPorts            *tools.BuiltinUIDependencies
-	ui                 uiOptions
+	includeUI bool
+	uiPorts   *tools.BuiltinUIDependencies
+	ui        uiOptions
 }
 
 // Option customizes the builtin tools composition root.
@@ -253,6 +256,30 @@ func WithAUVDeferredReason(reason string) Option {
 	}
 }
 
+// WithA2UISandbox injects the live-surface sandbox used by the local A2UI
+// port. Static card render and docs work without it.
+func WithA2UISandbox(sandbox A2UISandbox) Option {
+	return func(config *options) {
+		config.ui.a2uiSandbox = sandbox
+		config.includeUI = true
+	}
+}
+
+// WithAUVDispatcher injects the device dispatcher used by Computer Use.
+func WithAUVDispatcher(dispatcher AUVDeviceDispatcher) Option {
+	return func(config *options) {
+		config.ui.auvDispatcher = dispatcher
+		config.includeUI = true
+	}
+}
+
+// WithCredsOAuthConnector injects the provider OAuth connector used by Creds.
+func WithCredsOAuthConnector(connector agentwiring.CredsOAuthConnector) Option {
+	return func(config *options) {
+		config.credsOAuth = connector
+	}
+}
+
 // NewBuiltinDependencies builds real domain adapters over db. It returns an
 // error when db is nil so callers never receive partially wired tools.
 //
@@ -361,7 +388,10 @@ func buildContentInteractionDependencies(
 			agentwiring.WithSelfIterationClock(config.now),
 		),
 		Activator: activator,
-		Creds:     agentwiring.NewCredsAdapter(db),
+		Creds: agentwiring.NewCredsAdapter(
+			db,
+			agentwiring.WithCredsOAuthConnector(config.credsOAuth),
+		),
 		UserInteraction: agentwiring.NewUserInteractionAdapter(
 			db,
 			agentwiring.WithUserInteractionClock(config.now),

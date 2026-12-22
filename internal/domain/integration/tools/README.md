@@ -977,3 +977,60 @@ invalid arguments、端口错误分类、goal 审批门与 legacy alias）。`to
   增加跨 store 失败补偿（硬删新建 agent/group、删除文档及 topic/task 关联）。
 - `lobe-agent-documents` `currentTopic` 过滤下推到 SQL 避免分页后过滤；Work 删除引用检查
   覆盖 `agent_delivery_works`。`AgentDocuments` LiteXML/Lexical 快照编辑仍按原契约延后。
+
+## L4A-4 运行期动作补齐（LOBE-840）
+
+本批次把依赖 AgentRuntime / 本地市场 / 本地存储的 Tier 1 动作接线到可注入端口，
+能在无外部服务前提下落地的实现直接落地，其余保持 fail-closed：
+
+### 逐项映射
+
+| 工具 / 动作 | 本轮实现 | 未注入/外部依赖时 |
+| --- | --- | --- |
+| `lobe-agent-builder.searchMarketTools`、`lobe-agent-management.searchMarketTools`、`lobe-group-agent-builder.searchMarketTools` | `integration/wiring.LocalMarketCatalog`（本地 JSON/内存目录，无网络，按 query/category/pageSize 过滤）；经 `WithAgentMarketToolSearcher` 或 assembly `WithMarketCatalog` 注入 | `unavailable`（保持 fail-closed） |
+| `lobe-agent-management.callAgent` | `agent/runtimebridge.Dispatcher`：校验 agent 可见性、读取 model/provider、创建 topic；`runInBackground` 走 `Invoker.Start`，否则 `Invoker.Invoke` | 未注入 `Invoker` 时 `unavailable` |
+| `lobe-group-management.speak` / `broadcast` / `executeAgentTask` / `executeAgentTasks` | 同一 `Dispatcher`：复核群组成员与 enabled 状态、为成员创建带 `group_id` 的 topic 并启动 operation，返回 `started/deferred` receipt | 未注入 `Invoker` 时 `unavailable`；`vote` 保持既有 PG pending signal |
+| `lobe-skill-store.searchSkill` / `importFromMarket` / `importSkill` | `LocalMarketCatalog` 实现 `SkillMarket`：搜索本地目录；`importFromMarket` 将携带 `SKILL.md` 内容的条目写入真实 `agent_skills`（幂等，重复导入返回 `already_installed`）；`importSkill` 仅允许匹配本地目录 `sourceUrl` 的 http(s) URL | 未知 URL / 无内容 / 无 DB 时 `unavailable` 或 `failed_precondition`，不访问网络 |
+| `lobe-creds.initiateOAuthConnect` | `agent/wiring.LocalOAuthConnector`：从 `user_connectors` 读取连接状态（按 scope/visibility），按配置的 provider authorize URL + client id 生成带 `state` 的授权 URL | 未注入 `WithCredsOAuthConnector` 或 provider 未配置时 `unavailable`；Composio / `injectCredsToSandbox` / `ListCredKeys` / `CheckDeviceCredential` 仍 fail-closed |
+| `lobe-a2ui.renderUI` / `readCardDocs` | 默认 `NewLocalA2UIPort(nil)`：本地校验 A2UI 1.0 `createSurface`/`updateComponents`/`updateDataModel` 消息序列（未知 surface、缺组件、多个 message 等返回 `invalid_arguments`）并提供内置组件文档 | `createLiveSurface` / `repairLiveSurfaceScript` 需注入 `A2UISandbox`（`WithA2UISandbox`），否则 `unavailable`；显式 `WithA2UIDeferredReason` 仍整体 deferred |
+| `lobe-computer-use.runCommand` | 新增 `DeviceAUVPort`（`WithAUVDispatcher` / assembly `WithAUVDispatcher`）校验 `invoke` 前缀并转发设备 dispatcher；非零退出码携带 `AUVCommandError` | 默认仍为 deferred `unavailable`（无 device gateway） |
+| `builtin-canvas.readCanvasGuide` / `createCanvas` / `updateCanvas` | 默认装配 `BuiltinCanvasGuideSource`（内置 guide，`topics.metadata.canvasGuideRead` 记录已读）与 `BasicCanvasProjectValidator`（index.html、相对路径、体积、JSON、禁止远程资源/网络调用）；`WithLocalBlobDir` 提供本地文件系统 blob store | 未配置 blob store 时对象存储相关动作 `unavailable`；`fileRef` 解析仍 fail-closed |
+| `builtin-artboard` 文件读写 | 同一 `LocalFileBlobStore`（hash key，原子写）经 `WithLocalBlobDir` / `WithArtboardBlobStore` 接入 | 未配置 blob store 或 `fileRef` 解析器时 `unavailable` |
+| `builtin-dashboard.requestPublish` | 既有真实 PG 实现不变（审批 + dry-run + 首跑手动执行）；本轮补充回归覆盖 | 无 widget runner 时仍发布并跳过首跑（既有行为） |
+| `lobe-agent-documents.modifyNodes` | 保持注入 `LiteXMLNodeEditor`（assembly `WithLiteXMLNodeEditor`） | 未注入时 `unavailable` |
+| `lobe-agent.*` 运行期动作（`analyzeMedia` / `askUserQuestion` / `callSubAgent` / `cancelSubAgent` / `vent`） | 保持注入 `LobeRuntimePorts` | 未注入时 `unavailable` |
+| `builtin-skills.runCommand` / `getCommandOutput` / `execScript` / `exportFile` | 保持注入 `SkillRunner`（assembly `WithSkillRunner`） | 无 sandbox runner 时 `unavailable` |
+| Tier 2/3 11 工具 | 不变，仍不注册（`unknown_tool`） | L4B-2 处理 |
+
+### 装配扩展点（`internal/edge/assembly`）
+
+- `WithAgentInvoker(runtimebridge.Invoker)`：注入后自动为 `callAgent` 与 group dispatch
+  构造 `runtimebridge.Dispatcher`；`Runtime.AgentInvoker()` 可查询。
+- `WithMarketCatalog(catalog)` / `WithAgentMarketToolSearcher` / `WithSkillMarket`。
+- `WithSkillRunner`、`WithCredsOAuthConnector`、`WithA2UISandbox`、`WithAUVDispatcher`、
+  `WithLiteXMLNodeEditor`。
+- `WithLocalBlobDir(dir)`：为 artboard/canvas 同时配置 `LocalFileBlobStore`；
+  `WithArtboardBlobStore` / `WithCanvasBlobStore` / `WithCanvasGuideSource` /
+  `WithCanvasProjectValidator` 可逐项覆盖。
+- 默认（全部不注入）仍保持 callAgent/group/Skills 命令/Composio/live surface/AUV/
+  fileRef/modifyNodes 等动作 fail-closed（`unavailable`），不伪造成功。
+
+### L4A-4 测试覆盖
+
+位于 `internal/domain/integration/tools/wiring/runtime_tier1_pg_test.go`（真实 PG 17，
+沿用 `lobe_native_integration_tools_wiring_*` 临时库）与
+`internal/edge/assembly/runtime_tools_pg_test.go`：
+
+- 本地 A2UI：默认 `renderUI`/`readCardDocs` 成功、非法消息 `invalid_arguments`、
+  live surface 无 sandbox `unavailable`；注入 sandbox 后 live surface 成功；
+- `DeviceAUVPort`：注入 dispatcher 后成功转发、非零退出码失败、未注入 fail-closed；
+- `LocalMarketCatalog`：`searchMarketTools`、`searchSkill`、`importFromMarket`
+  持久化真实 `agent_skills` 并可重复导入、`importSkill` 命中本地目录 URL，
+  未命中 URL 返回 `unavailable`；
+- `LocalOAuthConnector`：authorize URL 参数完整；`user_connectors` private 连接仅对
+  所属用户返回 already connected，另一用户不可见；未配置 provider fail-closed；
+- 本地 canvas：先读 guide 才能创建（未读 `failed_precondition`）、内置 guide 落库
+  `canvasGuideRead`、本地 blob store 写入磁盘、远程资源/缺 index.html 拒绝；
+- assembly：`WithAgentInvoker` + `WithMarketCatalog` + `WithLocalBlobDir` 后
+  `callAgent`、`searchMarketTools`、`readCanvasGuide` + `createCanvas` 通过
+  `Runtime.ToolRegistry()` 端到端成功。

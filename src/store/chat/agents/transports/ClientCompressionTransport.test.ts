@@ -311,4 +311,50 @@ describe('ClientCompressionTransport', () => {
       useUserStore.setState({ defaultSettings, settings });
     }
   });
+
+  it('uses the reasoning compression pick, else the Flash tier for reasoning compression', async () => {
+    const { store } = createStore();
+    const transport = new ClientCompressionTransport(() => store, 'message-key', 'root-operation');
+    const { defaultSettings, settings } = useUserStore.getState();
+
+    try {
+      useUserStore.setState({
+        settings: {
+          systemAgent: {
+            reasoningCompression: { model: 'reasoning-pick', provider: 'anthropic' },
+            tiers: { flash: { model: 'flash-pick', provider: 'google' } },
+          },
+        },
+      } as any);
+      await expect(transport.resolveReasoningModel()).resolves.toEqual({
+        model: 'reasoning-pick',
+        provider: 'anthropic',
+      });
+
+      useUserStore.setState({
+        defaultSettings: {
+          ...defaultSettings,
+          systemAgent: {
+            ...defaultSettings.systemAgent,
+            reasoningCompression: { model: 'deploy-default', provider: 'lobehub' },
+          },
+        },
+        settings: {
+          systemAgent: { tiers: { flash: { model: 'flash-pick', provider: 'google' } } },
+        },
+      } as any);
+      await expect(transport.resolveReasoningModel()).resolves.toEqual({
+        model: 'flash-pick',
+        provider: 'google',
+      });
+
+      useUserStore.setState({ settings: {} } as any);
+      await expect(transport.resolveReasoningModel()).resolves.toEqual({
+        model: 'deploy-default',
+        provider: 'lobehub',
+      });
+    } finally {
+      useUserStore.setState({ defaultSettings, settings });
+    }
+  });
 });

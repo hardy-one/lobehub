@@ -26,6 +26,9 @@ export default {
   'systemAgent.contextCompression.modelDesc':
     'Model that summarizes long conversations when the prompt cache has expired',
   'systemAgent.contextCompression.title': 'Context compression',
+  'systemAgent.reasoningCompression.modelDesc':
+    'Model that compresses reasoning segments before they are saved to the conversation',
+  'systemAgent.reasoningCompression.title': 'Reasoning compression',
   'systemAgent.channelRouting.modelDesc':
     'Choose which agents reply to messages without @mentions. When off, all eligible agents reply.',
 
@@ -2182,6 +2185,8 @@ export default {
   'settingModel.enableContextCompression.desc':
     'Automatically compress historical messages into summaries when conversation exceeds 64,000 tokens, saving 60-80% token usage',
   'settingModel.enableContextCompression.title': 'Enable auto context compression',
+  'settingModel.enableReasoningCompression.desc':
+    'Compress reasoning content in segments with the configured service model before saving it to conversation history',
   'settingModel.enableMaxTokens.title': 'Enable max tokens limit',
   'settingModel.enableReasoningEffort.title': 'Enable reasoning effort adjustment',
   'settingModel.frequencyPenalty.desc':
@@ -2199,6 +2204,7 @@ export default {
   'settingModel.params.panel.creativity': 'Creativity',
   'settingModel.params.panel.historyLimit': 'Limit history messages',
   'settingModel.params.panel.openness': 'Openness',
+  'settingModel.params.panel.reasoningCompression': 'Auto-compress reasoning',
   'settingModel.params.panel.responseLength': 'Limit response length',
   'settingModel.params.panel.subAgentModel': 'Sub-agent model',
   'settingModel.params.panel.tab': 'Params',

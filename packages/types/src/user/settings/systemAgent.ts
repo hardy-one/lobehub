@@ -52,6 +52,11 @@ export interface UserSystemAgentConfig {
   /** Model used to synthesize connector evidence into the onboarding understanding. */
   onboardingUnderstanding: SystemAgentItem;
   promptRewrite: PromptRewriteSystemAgent;
+  /**
+   * Model that compresses reasoning segments before they are saved to the
+   * conversation. Follows the Flash tier by default.
+   */
+  reasoningCompression: SystemAgentItem;
   thread: SystemAgentItem;
   topic: SystemAgentItem;
   /** Background workflow that summarizes inactive topics into description/historySummary. */

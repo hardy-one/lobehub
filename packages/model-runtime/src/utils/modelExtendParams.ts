@@ -1,6 +1,7 @@
 import type { LobeAgentChatConfig } from '@lobechat/types';
 import type {
   AiModelReasoningConfig,
+  AiModelSettings,
   ExtendParamsType,
   ResolvedReasoningEffortSettings,
 } from 'model-bank/aiModel';
@@ -9,12 +10,14 @@ import {
   pickReasoningConfig,
   resolveChatImageResolutions,
   resolveReasoningEffortLevel,
+  resolveReasoningEffortSettings,
 } from 'model-bank/aiModel';
 
 import {
   isAdaptiveThinkingDefaultOnModel,
   isAlwaysThinkingClaudeModel,
 } from '../providers/anthropic/modelId';
+import { getModelPropertyWithFallback } from './getFallbackModelProperty';
 
 export interface ResolveEffectiveReasoningChatConfigContext {
   /**
@@ -306,4 +309,75 @@ export const applyModelExtendParams = (ctx: ApplyModelExtendParamsContext): Mode
   }
 
   return extendParams;
+};
+
+/**
+ * Request fields that turn thinking off for one model card. Only returns
+ * explicit off switches: a model whose card cannot disable thinking yields an
+ * empty object rather than an enabling payload.
+ */
+export const resolveDisabledThinkingExtendParams = ({
+  extendParams,
+  model,
+  reasoningEffort,
+}: {
+  extendParams?: ExtendParamsType[];
+  model: string;
+  reasoningEffort?: AiModelSettings['reasoningEffort'];
+}): Pick<ModelExtendParams, 'reasoning_effort' | 'thinking' | 'thinkingBudget'> => {
+  const resolvedReasoningEffort = resolveReasoningEffortSettings(reasoningEffort);
+  const params = applyModelExtendParams({
+    chatConfig: {
+      enableAdaptiveThinking: false,
+      enableReasoning: false,
+      ...(resolvedReasoningEffort?.levels.includes('none') && { reasoningEffort: 'none' }),
+      thinking: 'disabled',
+      thinkingBudget: 0,
+    },
+    extendParams,
+    model,
+    reasoningEffort: resolvedReasoningEffort,
+  });
+
+  return {
+    ...(params.reasoning_effort === 'none' && { reasoning_effort: 'none' }),
+    ...(params.thinking?.type === 'disabled' && { thinking: params.thinking }),
+    ...(params.thinkingBudget === 0 && { thinkingBudget: 0 }),
+  };
+};
+
+/**
+ * Resolves the off switch for a model from the catalog. Magpie-style ids prefix
+ * the known model name (`auto/gpt-6-luna`), so a miss retries on the last path
+ * segment before treating the model as unknown.
+ */
+export const resolveDisabledThinkingParams = async ({
+  model,
+  provider,
+}: {
+  model: string;
+  provider?: string;
+}): Promise<Pick<ModelExtendParams, 'reasoning_effort' | 'thinking' | 'thinkingBudget'>> => {
+  const readSettings = async (modelId: string) => {
+    try {
+      return await getModelPropertyWithFallback<AiModelSettings | undefined>(
+        modelId,
+        'settings',
+        provider,
+      );
+    } catch {
+      return undefined;
+    }
+  };
+
+  let settings = await readSettings(model);
+  if (!settings && model.includes('/')) {
+    settings = await readSettings(model.slice(model.lastIndexOf('/') + 1));
+  }
+
+  return resolveDisabledThinkingExtendParams({
+    extendParams: settings?.extendParams,
+    model,
+    reasoningEffort: settings?.reasoningEffort,
+  });
 };

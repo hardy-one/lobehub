@@ -84,9 +84,12 @@ describe('compressContext executor', () => {
 
   beforeEach(() => {
     messagesQuery = vi.fn().mockResolvedValue([]);
-    compressionCreateGroup = vi.fn().mockResolvedValue({
-      messageGroupId: 'group-123',
-      messagesToSummarize: [],
+    compressionCreateGroup = vi.fn().mockImplementation(async ({ messageIds = [] }) => {
+      const rows = await (messagesQuery as any)();
+      return {
+        messageGroupId: 'group-123',
+        messagesToSummarize: rows.filter((row: any) => messageIds.includes(row.id)),
+      };
     });
     compressionBuildPrompt = vi.fn().mockResolvedValue({
       messages: [{ content: 'summarize', role: 'user' }],
@@ -131,6 +134,13 @@ describe('compressContext executor', () => {
     };
   });
 
+  const hugeHistory = (count = 10) =>
+    Array.from({ length: count }, (_, index) => ({
+      content: `chunk-${index} ` + 'lorem ipsum '.repeat(4000),
+      id: `msg-huge-${index}`,
+      role: 'user',
+    }));
+
   it('does not compress hidden siblings or reuse summaries outside the active input', async () => {
     const visible = [
       { id: 'visible-user', role: 'user', content: 'visible' },
@@ -152,7 +162,10 @@ describe('compressContext executor', () => {
       'visible-user',
       'visible-answer',
     ]);
-    expect(compressionBuildPrompt.mock.calls[0][0].existingSummary).toBeUndefined();
+    expect(compressionBuildPrompt).not.toHaveBeenCalled();
+    expect(compressionFinalizeGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ content: '[User]\nvisible\n[Assistant]\nanswer' }),
+    );
     expect(compressionFinalizeGroup.mock.calls[0][0].sourceGroupIds).toEqual([]);
     expect(result.nextContext?.payload).toMatchObject({ parentMessageId: 'visible-answer' });
   });
@@ -176,7 +189,7 @@ describe('compressContext executor', () => {
 
   it('does not dispatch a summary request after cancellation during prompt preparation', async () => {
     const controller = new AbortController();
-    const history = [{ id: 'history', role: 'user', content: 'keep me' }];
+    const history = hugeHistory();
     messagesQuery.mockResolvedValue(history);
     compressionCreateGroup.mockResolvedValue({
       messageGroupId: 'group-123',
@@ -194,7 +207,7 @@ describe('compressContext executor', () => {
   });
 
   it('rolls back whitespace-only summaries without replacing the live history', async () => {
-    const history = [{ id: 'history', role: 'user', content: 'keep me' }];
+    const history = hugeHistory();
     messagesQuery.mockResolvedValue(history);
     compressionCreateGroup.mockResolvedValue({
       messageGroupId: 'group-123',
@@ -273,33 +286,11 @@ describe('compressContext executor', () => {
         workspaceId: 'workspace-123',
       }),
     );
-    expect(compressionBuildPrompt).toHaveBeenCalledWith({
-      existingSummary: undefined,
-      // The trailing user follow-up is re-injected after the summary.
-      hasKeptRecentHistory: true,
-      messages: [{ content: 'history', id: 'msg-history', role: 'user' }],
-    });
-    expect(llmStream).toHaveBeenCalledWith(
-      {
-        messages: [{ content: 'summarize', role: 'user' }],
-        model: 'gpt-4',
-        provider: 'openai',
-        stream: true,
-      },
-      expect.objectContaining({ onText: expect.any(Function) }),
-      undefined,
-    );
-    expect(compressionUpdateGroup).toHaveBeenNthCalledWith(1, {
-      content: 'sum',
-      messageGroupId: 'group-123',
-    });
-    expect(compressionUpdateGroup).toHaveBeenNthCalledWith(2, {
-      content: 'summary',
-      messageGroupId: 'group-123',
-    });
+    expect(compressionBuildPrompt).not.toHaveBeenCalled();
+    expect(llmStream).not.toHaveBeenCalled();
     expect(compressionFinalizeGroup).toHaveBeenCalledWith(
       expect.objectContaining({
-        content: 'summary',
+        content: '[User]\nhistory',
         messageGroupId: 'group-123',
         topicId: 'topic-123',
       }),
@@ -312,14 +303,11 @@ describe('compressContext executor', () => {
     expect((result.nextContext?.payload as any).parentMessageId).toBeUndefined();
     expect(result.events).toContainEqual({
       groupId: 'group-123',
-      model: 'gpt-4',
       parentMessageId: undefined,
-      provider: 'openai',
-      strategy: 'cold_main_model',
-      usage: { totalInputTokens: 10, totalOutputTokens: 5, totalTokens: 15 },
+      strategy: 'deterministic_history',
       type: 'compression_complete',
     });
-    expect(result.newState.usage.llm.tokens).toEqual({ input: 10, output: 5, total: 15 });
+    expect(result.newState.usage.llm.tokens).toEqual({ input: 0, output: 0, total: 0 });
     expect(lifecycleDispatch).toHaveBeenCalledWith(
       expect.objectContaining({
         event: expect.objectContaining({ tokenCount: 5000 }),
@@ -328,7 +316,7 @@ describe('compressContext executor', () => {
     );
     expect(lifecycleDispatch).toHaveBeenCalledWith(
       expect.objectContaining({
-        event: expect.objectContaining({ groupId: 'group-123', summary: 'summary' }),
+        event: expect.objectContaining({ groupId: 'group-123', summary: '[User]\nhistory' }),
         type: 'afterCompact',
       }),
     );
@@ -463,11 +451,7 @@ describe('compressContext executor', () => {
 
     const result = await compressContext(host)(createInstruction(state.messages), state);
 
-    expect(compressionBuildPrompt).toHaveBeenCalledWith({
-      existingSummary: 'First prior summary\n\nSecond prior summary',
-      hasKeptRecentHistory: true,
-      messages: [{ content: 'recent question', id: 'msg-recent', role: 'user' }],
-    });
+    expect(compressionBuildPrompt).not.toHaveBeenCalled();
     expect(compressionFinalizeGroup).toHaveBeenCalledWith(
       expect.objectContaining({
         messageGroupId: 'group-123',
@@ -535,11 +519,12 @@ describe('compressContext executor', () => {
         threadId: 'thread-123',
       }),
     );
-    expect(compressionBuildPrompt).toHaveBeenCalledWith(
-      expect.objectContaining({ existingSummary: 'thread summary' }),
-    );
+    expect(compressionBuildPrompt).not.toHaveBeenCalled();
     expect(compressionFinalizeGroup).toHaveBeenCalledWith(
-      expect.objectContaining({ sourceGroupIds: ['thread-group'] }),
+      expect.objectContaining({
+        content: 'thread summary',
+        sourceGroupIds: ['thread-group'],
+      }),
     );
   });
 
@@ -563,11 +548,12 @@ describe('compressContext executor', () => {
 
     await compressContext(host)(instruction, state);
 
-    expect(compressionBuildPrompt).toHaveBeenCalledWith(
-      expect.objectContaining({ existingSummary: undefined }),
-    );
+    expect(compressionBuildPrompt).not.toHaveBeenCalled();
     expect(compressionFinalizeGroup).toHaveBeenCalledWith(
-      expect.objectContaining({ sourceGroupIds: [] }),
+      expect.objectContaining({
+        content: expect.not.stringContaining('mixed summary'),
+        sourceGroupIds: [],
+      }),
     );
   });
 
@@ -597,9 +583,9 @@ describe('compressContext executor', () => {
     expect(compressionCreateGroup).toHaveBeenCalledWith(
       expect.objectContaining({ messageIds: [] }),
     );
-    // Nothing stays verbatim after the new summary, so it must not point at a tail.
-    expect(compressionBuildPrompt).toHaveBeenCalledWith(
-      expect.objectContaining({ hasKeptRecentHistory: false }),
+    expect(compressionBuildPrompt).not.toHaveBeenCalled();
+    expect(compressionFinalizeGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ content: 'Prior summary' }),
     );
     expect(compressionFinalizeGroup).toHaveBeenCalledWith(
       expect.objectContaining({ sourceGroupIds: ['source-group'] }),
@@ -607,23 +593,39 @@ describe('compressContext executor', () => {
     expect((result.nextContext?.payload as any).parentMessageId).toBe('assistant-in-source');
   });
 
-  it('skips before creating a group when model config is unavailable', async () => {
+  it('skips and rolls back when deterministic history needs a summary model but none is configured', async () => {
+    const history = hugeHistory();
     messagesQuery.mockResolvedValue([
-      { content: 'history', id: 'msg-history', role: 'user' },
+      ...history,
       { content: 'loading', id: 'assistant-existing', role: 'assistant' },
     ]);
     const state = createState({
-      messages: [{ content: 'history', id: 'msg-history', role: 'user' }],
+      messages: history,
       modelRuntimeConfig: undefined,
     });
 
     const result = await compressContext(host)(createInstruction(state.messages), state);
 
-    expect(compressionCreateGroup).not.toHaveBeenCalled();
-    expect(result.nextContext?.payload as any).toMatchObject({
-      parentMessageId: undefined,
-      skipped: true,
-    });
+    expect(compressionCreateGroup).toHaveBeenCalledTimes(1);
+    expect(compressionRollbackGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ messageGroupId: 'group-123' }),
+    );
+    expect(compressionFinalizeGroup).not.toHaveBeenCalled();
+    expect(result.nextContext?.payload as any).toMatchObject({ skipped: true });
+  });
+
+  it('compresses short history deterministically without a configured model', async () => {
+    const history = [{ content: 'history', id: 'msg-history', role: 'user' }];
+    messagesQuery.mockResolvedValue(history);
+    const state = createState({ messages: history, modelRuntimeConfig: undefined });
+
+    const result = await compressContext(host)(createInstruction(state.messages), state);
+
+    expect(compressionFinalizeGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ content: '[User]\nhistory' }),
+    );
+    expect(llmStream).not.toHaveBeenCalled();
+    expect(result.nextContext?.payload as any).not.toMatchObject({ skipped: true });
   });
 
   it('continues with skipped compression and dispatches onCompactError when compression fails', async () => {
@@ -646,6 +648,45 @@ describe('compressContext executor', () => {
     );
   });
 
+  it('summarizes deterministic history when it exceeds the cap', async () => {
+    const history = hugeHistory();
+    messagesQuery.mockResolvedValue(history);
+    compressionCreateGroup.mockResolvedValue({
+      messageGroupId: 'group-123',
+      messagesToSummarize: history,
+    });
+    llmStream.mockImplementation(async (_payload, handlers) => {
+      handlers?.onText?.('model summary');
+      return { content: 'model summary' };
+    });
+    const state = createState({ messages: history });
+
+    const result = await compressContext(host)(createInstruction(state.messages), state);
+
+    expect(compressionBuildPrompt).toHaveBeenCalledWith({
+      existingSummary: undefined,
+      hasKeptRecentHistory: true,
+      history: expect.stringContaining('chunk-0'),
+    });
+    expect(llmStream).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gpt-4', provider: 'openai', stream: true }),
+      expect.objectContaining({ onText: expect.any(Function) }),
+      undefined,
+    );
+    const finalizedContent = compressionFinalizeGroup.mock.calls[0][0].content;
+    expect(finalizedContent).toMatch(/^model summary\n\n\[User\]\nchunk-/);
+    expect(finalizedContent).not.toContain('chunk-0');
+    expect(result.events).toContainEqual(
+      expect.objectContaining({
+        groupId: 'group-123',
+        model: 'gpt-4',
+        provider: 'openai',
+        strategy: 'cold_main_model',
+        type: 'compression_complete',
+      }),
+    );
+  });
+
   it('rolls back a created group when summary generation fails', async () => {
     const sourceGroup = {
       content: 'Existing summary',
@@ -653,19 +694,15 @@ describe('compressContext executor', () => {
       role: 'compressedGroup',
       threadId: 'thread-123',
     };
-    messagesQuery.mockResolvedValue([
-      sourceGroup,
-      { content: 'history', id: 'msg-history', role: 'user' },
-    ]);
+    const history = hugeHistory();
+    messagesQuery.mockResolvedValue([sourceGroup, ...history]);
     compressionCreateGroup.mockResolvedValue({
       messageGroupId: 'group-123',
-      messagesToSummarize: [{ content: 'history', id: 'msg-history', role: 'user' }],
+      messagesToSummarize: history,
     });
     llmStream.mockRejectedValue(new Error('summary failed'));
 
-    const state = createState({
-      messages: [sourceGroup, { content: 'history', id: 'msg-history', role: 'user' }],
-    });
+    const state = createState({ messages: [sourceGroup, ...history] });
     const result = await compressContext(host)(createInstruction(state.messages), state);
 
     expect(compressionRollbackGroup).toHaveBeenCalledWith(
@@ -681,10 +718,11 @@ describe('compressContext executor', () => {
 
   it('rolls back instead of finalizing when the compression signal is aborted', async () => {
     const controller = new AbortController();
-    messagesQuery.mockResolvedValue([{ content: 'history', id: 'msg-history', role: 'user' }]);
+    const history = hugeHistory();
+    messagesQuery.mockResolvedValue(history);
     compressionCreateGroup.mockResolvedValue({
       messageGroupId: 'group-123',
-      messagesToSummarize: [{ content: 'history', id: 'msg-history', role: 'user' }],
+      messagesToSummarize: history,
       signal: controller.signal,
     });
     llmStream.mockImplementation(async () => {
@@ -692,9 +730,7 @@ describe('compressContext executor', () => {
       return { content: 'partial summary' };
     });
 
-    const state = createState({
-      messages: [{ content: 'history', id: 'msg-history', role: 'user' }],
-    });
+    const state = createState({ messages: history });
     const result = await compressContext(host)(createInstruction(state.messages), state);
 
     expect(compressionRollbackGroup).toHaveBeenCalledWith(
@@ -750,8 +786,11 @@ describe('compressContext executor', () => {
 
       // a2..t3 (~12k) fit in 15k; a1 would exceed it. The latest user stays out.
       expect(compressionCreateGroup.mock.calls[0][0].messageIds).toEqual(['a1', 't1']);
-      expect(compressionBuildPrompt).toHaveBeenCalledWith(
-        expect.objectContaining({ hasKeptRecentHistory: true }),
+      expect(compressionBuildPrompt).not.toHaveBeenCalled();
+      expect(compressionFinalizeGroup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: expect.stringContaining('[Tool] fs.readFile → [ok] src/app.ts:42'),
+        }),
       );
       expect(output.newState.messages.map((message: any) => message.id)).toEqual([
         'u1',

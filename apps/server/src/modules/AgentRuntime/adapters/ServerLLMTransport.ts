@@ -27,7 +27,9 @@ import {
   type ChatStreamPayload,
   consumeStreamUntilDone,
   ModelEmptyError,
+  type ModelExtendParams,
   type ModelRuntime,
+  resolveDisabledThinkingParams,
 } from '@lobechat/model-runtime';
 import {
   context as otelContext,
@@ -300,6 +302,8 @@ const tagRelayChunks = (streamManager: IStreamEventManager, callId: string): ISt
 export class ServerLLMTransport implements LLMTransport {
   readonly retryPolicy: LLMRetryPolicy;
 
+  private readonly disabledThinkingParams = new Map<string, Promise<ModelExtendParams>>();
+
   private readonly executionSitePromises = new Map<string, Promise<LlmExecutionSite>>();
 
   /**
@@ -432,9 +436,26 @@ export class ServerLLMTransport implements LLMTransport {
   async stream(
     payload: LLMStreamPayload,
     handlers?: Parameters<LLMTransport['stream']>[1],
+    signal?: AbortSignal,
   ): Promise<LLMStreamResult> {
-    const { runtime, state } = await this.createStreamRuntime(payload.provider);
-    // `stream()` only serves context compression. Deployment-catalog providers
+    let requestPayload = payload;
+
+    if (payload.disableThinking) {
+      const key = `${payload.provider}:${payload.model}`;
+      let params = this.disabledThinkingParams.get(key);
+      if (!params) {
+        params = resolveDisabledThinkingParams({
+          model: payload.model,
+          provider: payload.provider,
+        }).catch(() => ({}));
+        this.disabledThinkingParams.set(key, params);
+      }
+      const { disableThinking: _disableThinking, ...rest } = payload;
+      requestPayload = { ...rest, ...(await params) };
+    }
+
+    const { runtime, state } = await this.createStreamRuntime(requestPayload.provider);
+    // `stream()` only serves lightweight compression calls. Deployment-catalog providers
     // (Azure, Volcengine Ark, Spark) address the request model by the card's
     // `config.deploymentName` — the same mapping `runAttemptWithRuntime`
     // applies from the run's frozen cards. The snapshot is authoritative once
@@ -445,18 +466,18 @@ export class ServerLLMTransport implements LLMTransport {
     // deployment catalog live, and an unresolvable one keeps the bare id.
     const frozenCard = state?.modelRuntimeConfig?.modelFacts?.cards.find(
       (card) =>
-        card.providerId === payload.provider &&
-        (card.id === payload.model || card.deploymentName === payload.model),
+        card.providerId === requestPayload.provider &&
+        (card.id === requestPayload.model || card.deploymentName === requestPayload.model),
     );
-    const deploymentName = !DEPLOYMENT_NAME_PROVIDERS.has(payload.provider)
+    const deploymentName = !DEPLOYMENT_NAME_PROVIDERS.has(requestPayload.provider)
       ? undefined
       : frozenCard
         ? frozenCard.deploymentName
-        : await this.resolveStreamDeploymentName(payload.provider, payload.model);
-    const { provider: _provider, ...runtimePayload } = payload;
+        : await this.resolveStreamDeploymentName(requestPayload.provider, requestPayload.model);
+    const { provider: _provider, ...runtimePayload } = requestPayload;
     // Compression shares the run's provider, so it must share the same wire protocol:
     // the browser resolved `apiMode` from the provider switch, a server run has to as well.
-    const apiMode = await this.getResponseApiMode(payload.provider);
+    const apiMode = await this.getResponseApiMode(requestPayload.provider);
 
     return this.streamCompletion(
       runtime,
@@ -466,6 +487,7 @@ export class ServerLLMTransport implements LLMTransport {
         ...(apiMode && { apiMode }),
       },
       handlers,
+      signal,
     );
   }
 
@@ -478,6 +500,7 @@ export class ServerLLMTransport implements LLMTransport {
   async streamWithContext(
     input: LLMContextStreamInput,
     handlers?: LLMStreamHandlers,
+    signal?: AbortSignal,
   ): Promise<LLMStreamResult> {
     const { runtime } = await this.createStreamRuntime(input.provider);
     const chatPayload = await this.buildContextChatPayload({
@@ -498,6 +521,7 @@ export class ServerLLMTransport implements LLMTransport {
         stream: true,
       },
       handlers,
+      signal,
     );
   }
 
@@ -506,6 +530,7 @@ export class ServerLLMTransport implements LLMTransport {
     runtime: Pick<ModelRuntime, 'chat'>,
     payload: Record<string, unknown>,
     handlers?: LLMStreamHandlers,
+    signal?: AbortSignal,
   ): Promise<LLMStreamResult> {
     let content = '';
     let usage: LLMStreamResult['usage'];
@@ -541,6 +566,7 @@ export class ServerLLMTransport implements LLMTransport {
           : { billingAgentId: this.ctx.billingAgentId }),
       },
       user: this.ctx.userId,
+      ...(signal && { signal }),
     });
 
     await consumeStreamUntilDone(response);

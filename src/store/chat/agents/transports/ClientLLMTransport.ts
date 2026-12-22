@@ -22,6 +22,10 @@ import {
   isEmptyModelCompletion,
   ModelEmptyError,
 } from '@lobechat/model-runtime/errors';
+import {
+  type ModelExtendParams,
+  resolveDisabledThinkingParams,
+} from '@lobechat/model-runtime/utils/modelExtendParams';
 import type { ChatMessageError, MessageMetadata, ModelReasoning } from '@lobechat/types';
 import { ChatErrorType } from '@lobechat/types';
 import { t } from 'i18next';
@@ -214,6 +218,7 @@ interface ClientLLMTransportOptions {
 
 export class ClientLLMTransport implements LLMTransport {
   readonly retryPolicy: LLMRetryPolicy;
+  private readonly disabledThinkingParams = new Map<string, Promise<ModelExtendParams>>();
 
   constructor(private readonly context: ClientLLMTransportOptions) {
     this.retryPolicy = new ClientLLMRetryPolicy(context.get, context.operationId, context.session);
@@ -396,8 +401,23 @@ export class ClientLLMTransport implements LLMTransport {
     let reasoning = '';
     let usage: LLMStreamResult['usage'];
     let streamError: unknown;
+    let requestPayload = payload;
 
-    await chatService.getChatCompletion(payload as any, {
+    if (payload.disableThinking) {
+      const key = `${payload.provider}:${payload.model}`;
+      let params = this.disabledThinkingParams.get(key);
+      if (!params) {
+        params = resolveDisabledThinkingParams({
+          model: payload.model,
+          provider: payload.provider,
+        }).catch(() => ({}));
+        this.disabledThinkingParams.set(key, params);
+      }
+      const { disableThinking: _disableThinking, ...rest } = payload;
+      requestPayload = { ...rest, ...(await params) };
+    }
+
+    await chatService.getChatCompletion(requestPayload as any, {
       // Context-compression summaries bill under the run that triggered them.
       operationId: this.context.operationId,
       onErrorHandle: (error) => {

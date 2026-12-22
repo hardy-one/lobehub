@@ -79,6 +79,22 @@ describe('ServerLLMTransport.stream · conversation affinity', () => {
     expect(chat.mock.calls[0][1].metadata.trigger).toBe(RequestTrigger.ContextCompression);
   });
 
+  it('applies the model provider thinking-off params to compression requests', async () => {
+    const chat = vi.fn().mockImplementation(async () => new Response(''));
+    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+
+    const ctx = { topicId: 'topic-1', userId: 'user-1' } as RuntimeExecutorContext;
+    await new ServerLLMTransport(ctx).stream({
+      disableThinking: true,
+      messages: [],
+      model: 'gpt-6-luna',
+      provider: 'openai',
+    });
+
+    expect(chat.mock.calls[0][0]).toMatchObject({ reasoning_effort: 'none' });
+    expect(chat.mock.calls[0][0]).not.toHaveProperty('disableThinking');
+  });
+
   it("bills a run's compression to its root agent, and a share visitor's to the share", async () => {
     const chat = vi.fn().mockImplementation(async () => new Response(''));
     vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));

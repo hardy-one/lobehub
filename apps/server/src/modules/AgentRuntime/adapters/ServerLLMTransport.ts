@@ -7,7 +7,6 @@ import type {
   LLMAttemptInput,
   LLMAttemptOutput,
   LLMCallErrorInput,
-  LLMContextStreamInput,
   LLMRetryInput,
   LLMRetryPolicy,
   LLMStreamHandlers,
@@ -491,40 +490,6 @@ export class ServerLLMTransport implements LLMTransport {
     );
   }
 
-  /**
-   * Context compression on top of a built `call_llm` context: the request is
-   * assembled exactly like the run's attempts (same messages, tools, tool choice,
-   * model parameters, output cap) with the summary instruction appended, so the
-   * provider serves the unchanged prefix from its prompt cache.
-   */
-  async streamWithContext(
-    input: LLMContextStreamInput,
-    handlers?: LLMStreamHandlers,
-    signal?: AbortSignal,
-  ): Promise<LLMStreamResult> {
-    const { runtime } = await this.createStreamRuntime(input.provider);
-    const chatPayload = await this.buildContextChatPayload({
-      context: input.context,
-      model: input.model,
-      provider: input.provider,
-      state: input.state,
-    });
-
-    return this.streamCompletion(
-      runtime,
-      {
-        ...chatPayload,
-        messages: [
-          ...chatPayload.messages,
-          ...input.appendMessages,
-        ] as ChatStreamPayload['messages'],
-        stream: true,
-      },
-      handlers,
-      signal,
-    );
-  }
-
   /** Streams a compression request to completion and aggregates its text and usage. */
   private async streamCompletion(
     runtime: Pick<ModelRuntime, 'chat'>,
@@ -823,9 +788,8 @@ export class ServerLLMTransport implements LLMTransport {
   }
 
   /**
-   * The provider request for a built context, shared by the run's attempts and
-   * warm-prefix compression so both send byte-identical prefixes. `stream` is
-   * left to the caller.
+   * The provider request for a built context, shared by the run's attempts.
+   * `stream` is left to the caller.
    */
   private async buildContextChatPayload(
     input: Pick<LLMAttemptInput, 'context' | 'model' | 'provider' | 'state'>,

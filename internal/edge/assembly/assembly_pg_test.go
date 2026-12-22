@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/rsa"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -12,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -990,5 +992,23 @@ func TestRuntimeTracingDisabledWhenNotConfigured(t *testing.T) {
 	runtime, _ := newTestRuntime(t, cfg)
 	if runtime.TracingStoreMode() != assembly.TracingStoreDisabled {
 		t.Fatalf("TracingStoreMode = %q, want disabled", runtime.TracingStoreMode())
+	}
+}
+
+func TestRuntimeInternalOperationAuthAssembly(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("rsa.GenerateKey: %v", err)
+	}
+	n := base64.RawURLEncoding.EncodeToString(key.PublicKey.N.Bytes())
+	e := base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.PublicKey.E)).Bytes())
+	jwks := fmt.Sprintf(`{"keys":[{"kty":"RSA","alg":"RS256","kid":"edge-internal-kid","n":%q,"e":%q}]}`, n, e)
+	cfg := loadTestConfig(t, map[string]string{assembly.EnvInternalJWKS: jwks})
+	runtime, _ := newTestRuntime(t, cfg)
+	if runtime.InternalVerifier() == nil {
+		t.Fatal("Runtime.InternalVerifier() is nil with LOBE_INTERNAL_JWKS configured")
+	}
+	if runtime.OperationLiveness() == nil {
+		t.Fatal("Runtime.OperationLiveness() is nil")
 	}
 }

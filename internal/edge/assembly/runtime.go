@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 
 	agentapi "github.com/hardy-one/lobehub-native/internal/domain/agent/api"
+	"github.com/hardy-one/lobehub-native/internal/domain/agent/app"
 	agentwiring "github.com/hardy-one/lobehub-native/internal/domain/agent/wiring"
 	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
 	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
@@ -47,13 +48,15 @@ import (
 )
 
 type options struct {
-	logger        *slog.Logger
-	now           func() time.Time
-	extraRoutes   []edgeapp.Route
-	authenticator edgeserver.Authenticator
-	observer      middleware.Observer
-	rateLimit     edgeserver.RateLimitOptions
-	extraServices []edgeserver.ServiceFactory
+	logger                   *slog.Logger
+	now                      func() time.Time
+	extraRoutes              []edgeapp.Route
+	authenticator            edgeserver.Authenticator
+	observer                 middleware.Observer
+	rateLimit                edgeserver.RateLimitOptions
+	extraServices            []edgeserver.ServiceFactory
+	interventionResolvedHook app.InterventionResolvedHook
+	interventionCancelHook   app.InterventionCancelledHook
 }
 
 // Option customizes New.
@@ -127,6 +130,21 @@ func WithServices(factories ...edgeserver.ServiceFactory) Option {
 	}
 }
 
+// WithInterventionResolvedHook wires the AgentRuntime continuation hook fired
+// by InterventionService.ResolveInterventionBatch after commit.
+func WithInterventionResolvedHook(hook app.InterventionResolvedHook) Option {
+	return func(o *options) {
+		o.interventionResolvedHook = hook
+	}
+}
+
+// WithInterventionCancelledHook wires the cancellation continuation hook.
+func WithInterventionCancelledHook(hook app.InterventionCancelledHook) Option {
+	return func(o *options) {
+		o.interventionCancelHook = hook
+	}
+}
+
 // Runtime is an assembled lobe-core process. It owns the PostgreSQL pool and
 // database/sql handle created by New and is safe for concurrent HTTP use.
 type Runtime struct {
@@ -137,6 +155,8 @@ type Runtime struct {
 	pool         *postgres.Pool
 	redisManager *platformredis.Manager
 	toolRegistry *tools.Registry
+	internalAuth *authn.HeteroOperationVerifier
+	opLiveness   authn.OperationLivenessPort
 
 	closeOnce sync.Once
 	closeErr  error
@@ -233,6 +253,8 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		resolved.rateLimit,
 		resolved.extraServices,
 		redisManager,
+		resolved.interventionResolvedHook,
+		resolved.interventionCancelHook,
 	)
 	if err != nil {
 		_ = redisManager.Close()
@@ -269,7 +291,7 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 	resolved.logger.Info("lobe-core runtime assembled",
 		"addr", cfg.Addr,
 		"tracing_store", cfg.TracingStoreMode,
-		"authn", "api_key",
+		"authn", "api_key+internal_operation",
 		"browser_session", "disabled",
 		"oidc", "disabled",
 		"key_vaults", "enabled",
@@ -279,6 +301,11 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		"shutdown_timeout", cfg.ShutdownTimeout.String(),
 	)
 
+	var internalVerifier *authn.HeteroOperationVerifier
+	if cfg.internalJWKS != nil {
+		internalVerifier = &authn.HeteroOperationVerifier{Keys: cfg.internalJWKS, Now: resolved.now}
+	}
+	liveness, _ := authnstore.NewOperationLivenessStore(sqlDB)
 	return &Runtime{
 		cfg:          cfg,
 		handler:      edgeApp.Handler(),
@@ -287,6 +314,8 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		pool:         pool,
 		redisManager: redisManager,
 		toolRegistry: toolRegistry,
+		internalAuth: internalVerifier,
+		opLiveness:   liveness,
 	}, nil
 }
 
@@ -323,6 +352,24 @@ func (r *Runtime) ToolRegistry() *tools.Registry {
 		return nil
 	}
 	return r.toolRegistry
+}
+
+// InternalVerifier returns the assembled HeteroOperationVerifier when
+// LOBE_INTERNAL_JWKS is configured, or nil otherwise.
+func (r *Runtime) InternalVerifier() *authn.HeteroOperationVerifier {
+	if r == nil {
+		return nil
+	}
+	return r.internalAuth
+}
+
+// OperationLiveness returns the agent_operations-backed liveness port used by
+// operation-token route authorization.
+func (r *Runtime) OperationLiveness() authn.OperationLivenessPort {
+	if r == nil {
+		return nil
+	}
+	return r.opLiveness
 }
 
 // HTTPServer builds the edge HTTP server for addr with the app timeouts.
@@ -429,6 +476,12 @@ func buildAuthenticator(
 			Clock:     now,
 		},
 	}
+	if cfg.internalJWKS != nil {
+		authenticator.Internal = &authn.HeteroOperationVerifier{
+			Keys: cfg.internalJWKS,
+			Now:  now,
+		}
+	}
 	return authenticator, resolver, nil
 }
 
@@ -495,6 +548,8 @@ func buildEdgeServer(
 	rateLimit edgeserver.RateLimitOptions,
 	extraServices []edgeserver.ServiceFactory,
 	redisManager *platformredis.Manager,
+	interventionResolvedHook app.InterventionResolvedHook,
+	interventionCancelHook app.InterventionCancelledHook,
 ) (*edgeserver.Server, error) {
 	identityService := identityapp.NewResourcePermissionService(db, identityapp.WithClock(now))
 	apiKeyService := identityapp.NewAPIKeyService(
@@ -544,6 +599,8 @@ func buildEdgeServer(
 	agentHandlerOptions := []agentapi.HandlerOption{
 		agentapi.WithClock(now),
 		agentapi.WithSecretCipher(cipher),
+		agentapi.WithInterventionResolvedHook(interventionResolvedHook),
+		agentapi.WithInterventionCancelledHook(interventionCancelHook),
 	}
 	if objectStorage, err := knowledgewiring.NewS3ObjectStorageFromEnv(); err == nil {
 		knowledgeTrashOptions = append(knowledgeTrashOptions, knowledgewiring.WithTrashObjectStorage(objectStorage))

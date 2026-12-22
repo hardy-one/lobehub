@@ -27,9 +27,15 @@ func NewInterventionHandler(
 	opts ...HandlerOption,
 ) *InterventionHandler {
 	cfg := newHandlerConfig(opts)
-	serviceOpts := make([]app.ResourceServiceOption, 0, 1)
+	serviceOpts := make([]app.ResourceServiceOption, 0, 3)
 	if cfg.clock != nil {
 		serviceOpts = append(serviceOpts, app.WithResourceClock(cfg.clock))
+	}
+	if cfg.interventionResolvedHook != nil {
+		serviceOpts = append(serviceOpts, app.WithInterventionResolvedHook(cfg.interventionResolvedHook))
+	}
+	if cfg.interventionCancelHook != nil {
+		serviceOpts = append(serviceOpts, app.WithInterventionCancelledHook(cfg.interventionCancelHook))
 	}
 	return &InterventionHandler{
 		service: app.NewInterventionService(db, serviceOpts...),

@@ -31,10 +31,12 @@ func appActor(actor *kernel.ActorContext) app.Actor {
 }
 
 type handlerConfig struct {
-	clock           func() time.Time
-	cipher          agent.SecretCipher
-	objectDeleter   store.FileObjectDeleter
-	platformCatalog app.PlatformAgentCatalog
+	clock                    func() time.Time
+	cipher                   agent.SecretCipher
+	objectDeleter            store.FileObjectDeleter
+	platformCatalog          app.PlatformAgentCatalog
+	interventionResolvedHook app.InterventionResolvedHook
+	interventionCancelHook   app.InterventionCancelledHook
 }
 
 // HandlerOption configures the agent ConnectRPC handler.
@@ -72,6 +74,21 @@ func WithPlatformAgentCatalog(catalog app.PlatformAgentCatalog) HandlerOption {
 		if catalog != nil {
 			c.platformCatalog = catalog
 		}
+	}
+}
+
+// WithInterventionResolvedHook wires the AgentRuntime continuation hook fired
+// after a sealed intervention batch resolution commits.
+func WithInterventionResolvedHook(hook app.InterventionResolvedHook) HandlerOption {
+	return func(c *handlerConfig) {
+		c.interventionResolvedHook = hook
+	}
+}
+
+// WithInterventionCancelledHook wires the cancellation continuation hook.
+func WithInterventionCancelledHook(hook app.InterventionCancelledHook) HandlerOption {
+	return func(c *handlerConfig) {
+		c.interventionCancelHook = hook
 	}
 }
 

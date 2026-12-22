@@ -1,0 +1,380 @@
+{
+  "name": "human prompt and select requests park and resume with user messages",
+  "initialState": {
+    "operationId": "op_prompt_select",
+    "agentId": "agent_1",
+    "topicId": "topic_1",
+    "model": "gpt-test",
+    "provider": "openai",
+    "status": "running",
+    "stepCount": 1,
+    "messages": [
+      {
+        "id": "user_1",
+        "role": "user",
+        "content": "ask me things"
+      }
+    ],
+    "usage": {},
+    "createdAt": "2026-01-02T03:00:00Z",
+    "lastModified": "2026-01-02T03:00:00Z"
+  },
+  "steps": [
+    {
+      "input": {
+        "kind": "prompt_request",
+        "now": "2026-01-02T03:04:05Z",
+        "promptRequest": {
+          "prompt": "What is your name?",
+          "reason": "need profile"
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_prompt_select",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_human",
+          "stepCount": 2,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "ask me things"
+            }
+          ],
+          "usage": {},
+          "pendingPrompt": {
+            "prompt": "What is your name?",
+            "reason": "need profile"
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:05Z"
+        },
+        "instructions": [
+          {
+            "type": "request_human_prompt",
+            "payload": {
+              "prompt": "What is your name?",
+              "reason": "need profile"
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_prompt_select",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "kind": "prompt_request"
+          },
+          {
+            "type": "human_prompt_required",
+            "operationId": "op_prompt_select",
+            "stepIndex": 2,
+            "at": "2026-01-02T03:04:05Z",
+            "request": {
+              "prompt": "What is your name?",
+              "reason": "need profile"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "human_prompt_result",
+        "now": "2026-01-02T03:04:06Z",
+        "humanPrompt": {
+          "answer": "Lobe"
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_prompt_select",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 3,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "ask me things"
+            },
+            {
+              "id": "user:human_prompt:op_prompt_select:3",
+              "role": "user",
+              "content": "Lobe",
+              "metadata": {
+                "prompt": "What is your name?"
+              }
+            }
+          ],
+          "usage": {},
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:06Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "user:human_prompt:op_prompt_select:3",
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "ask me things"
+                },
+                {
+                  "id": "user:human_prompt:op_prompt_select:3",
+                  "role": "user",
+                  "content": "Lobe",
+                  "metadata": {
+                    "prompt": "What is your name?"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_prompt_select",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "kind": "human_prompt_result"
+          },
+          {
+            "type": "human_prompt_resolved",
+            "operationId": "op_prompt_select",
+            "stepIndex": 3,
+            "at": "2026-01-02T03:04:06Z",
+            "answer": "Lobe"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "select_request",
+        "now": "2026-01-02T03:04:07Z",
+        "selectRequest": {
+          "prompt": "Pick environments",
+          "multi": true,
+          "options": [
+            {
+              "label": "Staging",
+              "value": "staging"
+            },
+            {
+              "label": "Production",
+              "value": "production"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_prompt_select",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "waiting_for_human",
+          "stepCount": 4,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "ask me things"
+            },
+            {
+              "id": "user:human_prompt:op_prompt_select:3",
+              "role": "user",
+              "content": "Lobe",
+              "metadata": {
+                "prompt": "What is your name?"
+              }
+            }
+          ],
+          "usage": {},
+          "pendingSelect": {
+            "prompt": "Pick environments",
+            "multi": true,
+            "options": [
+              {
+                "label": "Staging",
+                "value": "staging"
+              },
+              {
+                "label": "Production",
+                "value": "production"
+              }
+            ]
+          },
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:07Z"
+        },
+        "instructions": [
+          {
+            "type": "request_human_select",
+            "payload": {
+              "prompt": "Pick environments",
+              "multi": true,
+              "options": [
+                {
+                  "label": "Staging",
+                  "value": "staging"
+                },
+                {
+                  "label": "Production",
+                  "value": "production"
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_prompt_select",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "kind": "select_request"
+          },
+          {
+            "type": "human_select_required",
+            "operationId": "op_prompt_select",
+            "stepIndex": 4,
+            "at": "2026-01-02T03:04:07Z",
+            "request": {
+              "prompt": "Pick environments",
+              "multi": true,
+              "options": [
+                {
+                  "label": "Staging",
+                  "value": "staging"
+                },
+                {
+                  "label": "Production",
+                  "value": "production"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "kind": "human_select_result",
+        "now": "2026-01-02T03:04:08Z",
+        "humanSelect": {
+          "selected": [
+            "staging"
+          ],
+          "custom": "canary"
+        }
+      },
+      "expected": {
+        "state": {
+          "operationId": "op_prompt_select",
+          "agentId": "agent_1",
+          "topicId": "topic_1",
+          "model": "gpt-test",
+          "provider": "openai",
+          "status": "running",
+          "stepCount": 5,
+          "messages": [
+            {
+              "id": "user_1",
+              "role": "user",
+              "content": "ask me things"
+            },
+            {
+              "id": "user:human_prompt:op_prompt_select:3",
+              "role": "user",
+              "content": "Lobe",
+              "metadata": {
+                "prompt": "What is your name?"
+              }
+            },
+            {
+              "id": "user:human_select:op_prompt_select:5",
+              "role": "user",
+              "content": "staging\ncanary",
+              "metadata": {
+                "multi": true,
+                "prompt": "Pick environments"
+              }
+            }
+          ],
+          "usage": {},
+          "createdAt": "2026-01-02T03:00:00Z",
+          "lastModified": "2026-01-02T03:04:08Z"
+        },
+        "instructions": [
+          {
+            "type": "call_llm",
+            "payload": {
+              "model": "gpt-test",
+              "provider": "openai",
+              "parentMessageId": "user:human_select:op_prompt_select:5",
+              "messages": [
+                {
+                  "id": "user_1",
+                  "role": "user",
+                  "content": "ask me things"
+                },
+                {
+                  "id": "user:human_prompt:op_prompt_select:3",
+                  "role": "user",
+                  "content": "Lobe",
+                  "metadata": {
+                    "prompt": "What is your name?"
+                  }
+                },
+                {
+                  "id": "user:human_select:op_prompt_select:5",
+                  "role": "user",
+                  "content": "staging\ncanary",
+                  "metadata": {
+                    "multi": true,
+                    "prompt": "Pick environments"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "events": [
+          {
+            "type": "step_started",
+            "operationId": "op_prompt_select",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:08Z",
+            "kind": "human_select_result"
+          },
+          {
+            "type": "human_select_resolved",
+            "operationId": "op_prompt_select",
+            "stepIndex": 5,
+            "at": "2026-01-02T03:04:08Z",
+            "selected": [
+              "staging"
+            ],
+            "custom": "canary"
+          }
+        ]
+      }
+    }
+  ]
+}

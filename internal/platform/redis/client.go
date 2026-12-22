@@ -714,3 +714,106 @@ func (p *ScopedPipeline) Exec(ctx context.Context) ([]goredis.Cmder, error) {
 	}
 	return cmds, nil
 }
+
+// StreamEntry is one Redis Streams entry.
+type StreamEntry struct {
+	ID     string
+	Values map[string]any
+}
+
+// XAdd appends one entry to a Redis stream and returns its generated id.
+func (c *ScopedClient) XAdd(ctx context.Context, key string, values map[string]any) (string, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	id, err := c.raw.XAdd(ctx, &goredis.XAddArgs{
+		Stream: c.FullKey(key),
+		Values: values,
+	}).Result()
+	if err != nil {
+		return "", c.observe(err)
+	}
+	return id, nil
+}
+
+// XRange reads entries in [start, stop] order.
+func (c *ScopedClient) XRange(ctx context.Context, key, start, stop string) ([]StreamEntry, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	rows, err := c.raw.XRange(ctx, c.FullKey(key), start, stop).Result()
+	if err != nil {
+		if errors.Is(err, goredis.Nil) {
+			return nil, nil
+		}
+		return nil, c.observe(err)
+	}
+	entries := make([]StreamEntry, 0, len(rows))
+	for _, row := range rows {
+		entries = append(entries, StreamEntry{ID: row.ID, Values: row.Values})
+	}
+	return entries, nil
+}
+
+// XLen returns the current length of a Redis stream.
+func (c *ScopedClient) XLen(ctx context.Context, key string) (int64, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	n, err := c.raw.XLen(ctx, c.FullKey(key)).Result()
+	if err != nil {
+		return 0, c.observe(err)
+	}
+	return n, nil
+}
+
+// Publish broadcasts a Pub/Sub message. Channels are used verbatim so callers
+// can apply their own namespace/prefix policy.
+func (c *ScopedClient) Publish(ctx context.Context, channel string, payload any) (int64, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	n, err := c.raw.Publish(ctx, channel, payload).Result()
+	if err != nil {
+		return 0, c.observe(err)
+	}
+	return n, nil
+}
+
+// PubSubMessage is one received Pub/Sub message.
+type PubSubMessage struct {
+	Channel string
+	Payload []byte
+}
+
+// PubSub wraps a go-redis PubSub subscription so domain packages do not need
+// to import the raw Redis client.
+type PubSub struct {
+	raw *goredis.PubSub
+}
+
+// Subscribe subscribes to channels without command timeouts (receive blocks).
+func (c *ScopedClient) Subscribe(ctx context.Context, channels ...string) (*PubSub, error) {
+	sub := c.raw.Subscribe(ctx, channels...)
+	if _, err := sub.Receive(ctx); err != nil {
+		_ = sub.Close()
+		return nil, c.observe(err)
+	}
+	return &PubSub{raw: sub}, nil
+}
+
+// Receive blocks until the next message or ctx cancellation.
+func (p *PubSub) Receive(ctx context.Context) (*PubSubMessage, error) {
+	if p == nil || p.raw == nil {
+		return nil, errors.New("redis: nil pubsub")
+	}
+	msg, err := p.raw.ReceiveMessage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &PubSubMessage{Channel: msg.Channel, Payload: []byte(msg.Payload)}, nil
+}
+
+// Close releases the subscription connection.
+func (p *PubSub) Close() error {
+	if p == nil || p.raw == nil {
+		return nil
+	}
+	return p.raw.Close()
+}

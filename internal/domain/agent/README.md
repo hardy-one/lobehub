@@ -145,9 +145,32 @@
 | `core/` | 无 I/O 纯规则：agent 可见性/长度/opening 与 slug、workspace 默认策略、编辑/删除/可见性/转移权限、回收站/复制、账号状态机、配额/调度规则、operation/intervention 校验，以及 eval run/run-topic 状态机与标识/枚举/embedding 校验。 |
 | `store/` | 真实 PostgreSQL 存储：`AgentStore`、`AgentAccountStore`、`MembershipStore`、`AgentOperationStore`、`AgentInterventionStore`、`AgentEvalStore`；作用域谓词、分页/过滤、生命周期/回收站（含 `agent_rehome.go` 跨域 rehome 与 `agent_trash_cleanup.go` 外部副作用清理）、配额/调度、eval 事务/幂等/冲突/级联、错误分类。 |
 | `app/` | 应用服务：`AgentService`、资源/配额/调度服务、`OperationService`、`InterventionService`、`AgentEvalService`；actor/scope、校验、事务编排、密码学端口接线与错误映射。 |
-| `api/` | ConnectRPC handler：`AgentHandler`、资源/配额/调度 handler、`OperationHandler`、`InterventionHandler`、`AgentEvalHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换。 |
+| `api/` | ConnectRPC handler：`AgentHandler`、资源/配额/调度 handler、`OperationHandler`、`InterventionHandler`、`AgentEvalHandler`；仅从 `kernel.ActorContext` 取 user/workspace，proto 映射与错误码转换；`InterventionHandler` 支持 resolution/cancel 续跑 hook。 |
+| `core/runtime/` + `context/` + `core/model/` | L4A-1：纯 `Step` 状态机（9 指令/9 事件/golden）、9 个 `RuntimeTransports` 端口、确定性 `ContextEngine` 管线。 |
+| `executor/` | L4A-3：River 驱动的 Step Executor、PG/Redis operation lease+fencing、原子状态/入队提交、Abort Pub/Sub、挂起/超时收割、`AgentStateManager` Redis 运行态、`StreamEnvelope` Redis Streams 产出、`PGApprovalTransport`、`RegistryToolDispatcher`（消费 `integration.ToolRegistry`）与 usage rollup。详见 `executor/README.md`。 |
 | `ports.go` | 跨域端口：`agent.SecretCipher`（`Encrypt` / `Decrypt`）。 |
 | `internal/pgtest/` | 测试专用临时 PG 数据库工具，数据库名前缀 `lobe_native_agent_*`，退出时删除并检查残留。 |
+
+## L4A-3 运行期（executor）
+
+- 入口：`executor.New(Config)` + `RegisterWorkers(workers)`；River Job kind：
+  `agent_operation_step`、`agent_operation_timeout`。
+- PG 表（`db/migrations/00023_agent_runtime_execution.sql`）：`operation_leases`、
+  `operation_runtime_states`、`operation_messages`。lease 以
+  `owner_id + fencing_token` 校验写入；状态/operation 汇总/intervention/下一步
+  River job 在同一事务提交。
+- Redis：`agentstate`（运行态热缓存，key 对齐 Node `agent_runtime_state:*`）、
+  `agentstream`（`common.v1.StreamEnvelope` 写入 Redis Streams，单调 `seq_id` +
+  `last_seq_id` 重放）、`agentabort`（`abort:<operation_id>` Pub/Sub）、
+  `agentlease`（PG fencing 的 fast-path 锁）。
+- 挂起/收割：`waiting_for_human` 与 `waiting_device`（`waiting_for_client`）
+  记录 wait token/timeout，调度 timeout job；`ReapExpiredWaits` 可主动收割。
+- Intervention：审批/提问/选择写入真实 `agent_interventions`；
+  `app.InterventionService` 的 resolution hook 把决策转换为下一步
+  `human_*_result` job，Abort/取消走终态与取消 hook。
+- 认证装配：`edge/authn` 的 `Authenticator.Internal` +
+  `HeteroOperationVerifier` + `store.OperationLivenessStore` 已在
+  `edge/assembly` 通过 `LOBE_INTERNAL_JWKS` 装配（见 `internal/edge/authn/README.md`）。
 
 ## Proto / RPC
 

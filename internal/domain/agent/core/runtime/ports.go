@@ -237,6 +237,10 @@ type UsageRecord struct {
 	Model       string
 	Usage       model.Usage
 	RecordedAt  time.Time
+	// IdempotencyKey deduplicates a retried usage record. Billing adapters
+	// persist it as the ledger external_event_id; empty falls back to the
+	// operation/time compound.
+	IdempotencyKey string
 }
 
 // BillingTransport enforces quota and records usage/cost.

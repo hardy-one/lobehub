@@ -10,7 +10,7 @@ import (
 )
 
 func TestBuildToolRegistryRequiresDatabase(t *testing.T) {
-	registry, err := buildToolRegistry(nil, time.Now)
+	registry, err := buildToolRegistry(nil, time.Now, toolRuntimeOptions{})
 	if err == nil {
 		t.Fatalf("buildToolRegistry(nil) = %v, want fail-closed error", registry)
 	}

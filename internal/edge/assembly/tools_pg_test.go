@@ -222,7 +222,7 @@ func TestRuntimeToolRegistryRealPG(t *testing.T) {
 		}
 	})
 
-	t.Run("deferred UI port remains registered and fails closed", func(t *testing.T) {
+	t.Run("local A2UI validates cards and live surface fails closed", func(t *testing.T) {
 		result, err := registry.Execute(ctx, tools.Call{
 			Identifier: tools.A2UIIdentifier,
 			Action:     "renderUI",
@@ -233,9 +233,54 @@ func TestRuntimeToolRegistryRealPG(t *testing.T) {
 			},
 		})
 		category := tools.ErrorCategory(err)
-		if result.Success || category == nil || category.Code != tools.ErrorCodeUnavailable {
-			t.Fatalf("deferred A2UI result = %#v, error = %v, want %s",
-				result, err, tools.ErrorCodeUnavailable)
+		if result.Success || category == nil || category.Code != tools.ErrorCodeInvalidArguments {
+			t.Fatalf("invalid A2UI result = %#v, error = %v, want %s",
+				result, err, tools.ErrorCodeInvalidArguments)
+		}
+		scope := tools.Scope{
+			UserID:      "user_edge_tools_a2ui",
+			Permissions: []string{tools.PermissionA2UIWrite},
+		}
+		rendered, err := registry.Execute(ctx, tools.Call{
+			Identifier: tools.A2UIIdentifier,
+			Action:     "renderUI",
+			Arguments: marshalToolArgs(t, map[string]any{"operations": []any{
+				map[string]any{"version": "1.0", "createSurface": map[string]any{"surfaceId": "s1"}},
+				map[string]any{"version": "1.0", "updateComponents": map[string]any{
+					"surfaceId":  "s1",
+					"components": []any{map[string]any{"id": "root", "component": "Text", "text": "hi"}},
+				}},
+			}}),
+			Scope: scope,
+		})
+		if err != nil || !rendered.Success {
+			t.Fatalf("local A2UI render failed: %#v err=%v", rendered, err)
+		}
+		live, liveErr := registry.Execute(ctx, tools.Call{
+			Identifier: tools.A2UIIdentifier,
+			Action:     "createLiveSurface",
+			Arguments: marshalToolArgs(t, map[string]any{
+				"title": "Live",
+				"operations": []any{
+					map[string]any{"version": "1.0", "createSurface": map[string]any{"surfaceId": "s1"}},
+					map[string]any{"version": "1.0", "updateComponents": map[string]any{
+						"surfaceId":  "s1",
+						"components": []any{map[string]any{"id": "root", "component": "Text", "text": "hi"}},
+					}},
+				},
+				"outputSchema": map[string]any{"type": "object"},
+				"sandbox": map[string]any{
+					"entryFile": "fetch.mjs",
+					"command":   []any{"node", "fetch.mjs"},
+					"files":     map[string]any{"fetch.mjs": "console.log(1)"},
+				},
+			}),
+			Scope: scope,
+		})
+		liveCategory := tools.ErrorCategory(liveErr)
+		if live.Success || liveCategory == nil || liveCategory.Code != tools.ErrorCodeUnavailable {
+			t.Fatalf("live A2UI result = %#v, error = %v, want %s",
+				live, liveErr, tools.ErrorCodeUnavailable)
 		}
 	})
 

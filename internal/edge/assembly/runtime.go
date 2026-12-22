@@ -16,6 +16,7 @@ import (
 
 	agentapi "github.com/hardy-one/lobehub-native/internal/domain/agent/api"
 	"github.com/hardy-one/lobehub-native/internal/domain/agent/app"
+	"github.com/hardy-one/lobehub-native/internal/domain/agent/runtimebridge"
 	agentwiring "github.com/hardy-one/lobehub-native/internal/domain/agent/wiring"
 	conversationapi "github.com/hardy-one/lobehub-native/internal/domain/conversation/api"
 	conversationwiring "github.com/hardy-one/lobehub-native/internal/domain/conversation/wiring"
@@ -27,6 +28,8 @@ import (
 	integrationapp "github.com/hardy-one/lobehub-native/internal/domain/integration/app"
 	"github.com/hardy-one/lobehub-native/internal/domain/integration/mcp"
 	tools "github.com/hardy-one/lobehub-native/internal/domain/integration/tools"
+	toolswiring "github.com/hardy-one/lobehub-native/internal/domain/integration/tools/wiring"
+	integrationwiring "github.com/hardy-one/lobehub-native/internal/domain/integration/wiring"
 	knowledgeapi "github.com/hardy-one/lobehub-native/internal/domain/knowledge/api"
 	knowledgewiring "github.com/hardy-one/lobehub-native/internal/domain/knowledge/wiring"
 	modelapi "github.com/hardy-one/lobehub-native/internal/domain/model/api"
@@ -35,6 +38,7 @@ import (
 	modelstore "github.com/hardy-one/lobehub-native/internal/domain/model/store"
 	workspaceapi "github.com/hardy-one/lobehub-native/internal/domain/workspace/api"
 	workspaceapp "github.com/hardy-one/lobehub-native/internal/domain/workspace/app"
+	workspacewiring "github.com/hardy-one/lobehub-native/internal/domain/workspace/wiring"
 	edgeapp "github.com/hardy-one/lobehub-native/internal/edge/app"
 	"github.com/hardy-one/lobehub-native/internal/edge/authn"
 	authnstore "github.com/hardy-one/lobehub-native/internal/edge/authn/store"
@@ -57,6 +61,20 @@ type options struct {
 	extraServices            []edgeserver.ServiceFactory
 	interventionResolvedHook app.InterventionResolvedHook
 	interventionCancelHook   app.InterventionCancelledHook
+
+	agentInvoker    runtimebridge.Invoker
+	skillRunner     integrationwiring.SkillRunner
+	agentMarket     agentwiring.MarketToolSearcher
+	skillMarket     integrationwiring.SkillMarket
+	credsOAuth      agentwiring.CredsOAuthConnector
+	liteXMLEditor   agentwiring.LiteXMLNodeEditor
+	a2uiSandbox     toolswiring.A2UISandbox
+	auvDispatcher   toolswiring.AUVDeviceDispatcher
+	artboardBlobs   workspacewiring.ArtboardBlobStore
+	canvasBlobs     workspacewiring.CanvasBlobStore
+	canvasGuide     workspacewiring.CanvasGuideSource
+	canvasValidator workspacewiring.CanvasProjectValidator
+	localBlobDir    string
 }
 
 // Option customizes New.
@@ -157,6 +175,7 @@ type Runtime struct {
 	toolRegistry *tools.Registry
 	internalAuth *authn.HeteroOperationVerifier
 	opLiveness   authn.OperationLivenessPort
+	agentInvoker runtimebridge.Invoker
 
 	closeOnce sync.Once
 	closeErr  error
@@ -232,7 +251,21 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		return nil, fmt.Errorf("assembly: create integration secret cipher: %w", err)
 	}
 
-	toolRegistry, err := buildToolRegistry(sqlDB, resolved.now)
+	if resolved.localBlobDir != "" {
+		blobs, blobErr := workspacewiring.NewLocalFileBlobStore(resolved.localBlobDir)
+		if blobErr != nil {
+			cleanup()
+			return nil, fmt.Errorf("assembly: configure local blob store: %w", blobErr)
+		}
+		if resolved.artboardBlobs == nil {
+			resolved.artboardBlobs = blobs
+		}
+		if resolved.canvasBlobs == nil {
+			resolved.canvasBlobs = blobs
+		}
+	}
+
+	toolRegistry, err := buildToolRegistry(sqlDB, resolved.now, resolved.toolRuntime())
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -316,7 +349,17 @@ func New(ctx context.Context, cfg Config, opts ...Option) (*Runtime, error) {
 		toolRegistry: toolRegistry,
 		internalAuth: internalVerifier,
 		opLiveness:   liveness,
+		agentInvoker: resolved.agentInvoker,
 	}, nil
+}
+
+// AgentInvoker returns the runtime invoker injected through WithAgentInvoker,
+// or nil when callAgent/group dispatch are fail-closed.
+func (r *Runtime) AgentInvoker() runtimebridge.Invoker {
+	if r == nil {
+		return nil
+	}
+	return r.agentInvoker
 }
 
 // Handler returns the composed edge HTTP handler.

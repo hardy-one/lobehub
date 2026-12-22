@@ -338,8 +338,18 @@ Fail-closed 约定：
 - Tier 2/3 的 11 个工具（`Tier2Identifiers()`）当前**不注册**：真实 `RunnerPort` /
   `DeviceRelayPort` / `HTTPPort` / `SSRFGuard` 尚未交付；未注入 runner 时调用返回
   `unknown_tool`，不伪造执行成功；
-- UI 批次的 A2UI / Computer Use 已注册但走 deferred 端口，调用返回 `unavailable`，
-  直到后续装配注入真实实现；
+- UI 批次的 A2UI 默认使用本地静态端口（`renderUI` 本地校验 + 内置组件文档，
+  `createLiveSurface`/`repairLiveSurfaceScript` 无 `A2UISandbox` 时返回
+  `unavailable`）；Computer Use 未注入 `AUVDispatcher` 时仍为 deferred `unavailable`；
+- L4A-4 新增运行期装配选项（`runtime_tools.go`）：`WithAgentInvoker`（为
+  `callAgent`/group dispatch 构造 `runtimebridge.Dispatcher`）、`WithMarketCatalog`
+  （`LocalMarketCatalog` 同时提供工具/技能市场搜索与导入）、`WithSkillRunner`、
+  `WithCredsOAuthConnector`、`WithA2UISandbox`、`WithAUVDispatcher`、
+  `WithLiteXMLNodeEditor`、`WithLocalBlobDir`（artboard/canvas 本地文件 blob store）、
+  `WithArtboardBlobStore`/`WithCanvasBlobStore`/`WithCanvasGuideSource`/
+  `WithCanvasProjectValidator`。`buildToolRegistry` 会为 canvas 默认装配
+  `BuiltinCanvasGuideSource` 与 `BasicCanvasProjectValidator`；未注入的端口保持
+  fail-closed；
 - 启动日志记录 `tier1_tools=36`；`cmd/lobe-core` 在监听前检查
   `Runtime.ToolRegistry() != nil` 并记录 `lobe-core tool registry ready`，随后才
   接受 HTTP 流量。
@@ -352,8 +362,12 @@ Fail-closed 约定：
 - 代表性工具经真实 PG 执行：`lobe-calculator`（无领域依赖）、`lobe-user-memory`
   `addContextMemory`、`lobe-work` `createWork`、`lobe-notebook` `createDocument`
   均返回成功并写入对应表；
-- `lobe-a2ui` deferred 端口返回 `unavailable`；`lobe-web-browsing` 未注册返回
-  `unknown_tool`。
+- `lobe-a2ui` 默认本地端口拒绝空 operations（`invalid_arguments`）、合法静态卡片
+  成功、live surface 无 sandbox 返回 `unavailable`；`lobe-web-browsing` 未注册返回
+  `unknown_tool`；
+- `runtime_tools_pg_test.go` 覆盖 `WithAgentInvoker` + `WithMarketCatalog` +
+  `WithLocalBlobDir` 后 `callAgent`、`searchMarketTools`、`readCanvasGuide` 与
+  `createCanvas` 通过 `Runtime.ToolRegistry()` 端到端成功。
 - `tools_test.go` 覆盖 `buildToolRegistry(nil)`、空依赖、缺失单个第二批端口与
   nil `Runtime.ToolRegistry()` 的 fail-closed / nil 行为。
 

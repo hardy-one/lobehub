@@ -1,26 +1,25 @@
 import { contextReplayMessageIds } from '@lobechat/context-engine';
-import type { ContextReplaySnapshot } from '@lobechat/types';
 
 import { UsageCounter } from '../core';
 import type {
   AgentRuntimeHost,
   CompressionModelConfig,
-  CompressionPrefixInstructionInput,
   LLMStreamHandlers,
   LLMStreamResult,
 } from '../transport';
 import type {
   AgentEvent,
   AgentInstruction,
-  AgentState,
   AnyHookEvent,
   CompressionStrategy,
   GeneralAgentCompressionResultPayload,
   InstructionExecutor,
 } from '../types';
 import { findCompressionCutIndex } from '../utils/compressionCutPoint';
-
-type CompressContextPayload = Extract<AgentInstruction, { type: 'compress_context' }>['payload'];
+import {
+  composeCompressionSummary,
+  planCompressionSummary,
+} from '../utils/compressionHistory';
 
 interface SummaryAttempt extends CompressionModelConfig {
   run: (handlers: LLMStreamHandlers) => Promise<LLMStreamResult>;
@@ -55,98 +54,30 @@ const throwIfAborted = (signal?: AbortSignal) => {
 };
 
 /**
- * Summarization paths in the order they are tried. Lazy, so the cold-model
- * lookup runs only when the warm path is unavailable or failed.
+ * Cold summarization paths used when deterministic history exceeds the cap.
  *
- * 1. `warm_prefix` — while the prompt cache is warm, rebuild the interrupted
- *    request (same system prompt, tools, history, and model parameters) and
- *    append one summary instruction. The run's own model answers from the
- *    cached prefix, so the summary costs mostly cache reads and keeps full quality.
- * 2. `cold_cheap_model` — with a cold cache the history is paid in full either
- *    way, so a cheaper model rewrites it from scratch: the run's explicit
- *    `compressionModel`, else the host's choice (`CompressionTransport.resolveModel`).
- * 3. `cold_main_model` — the run's own model rewrites it, when nothing cheaper
- *    is configured or the cheaper model failed. Skipped for `cheapModelOnly`.
+ * 1. `cold_cheap_model` — the run's explicit `compressionModel`, else the
+ *    host's choice (`CompressionTransport.resolveModel`).
+ * 2. `cold_main_model` — the run's own model, when nothing cheaper is
+ *    configured or the cheaper model failed. Skipped for `cheapModelOnly`.
  */
 async function* summaryAttempts({
   explicitCompressionModel,
   host,
   mainModel,
-  payload,
-  prefixInstructionInput,
+  cheapModelOnly,
   rewriteHistory,
-  signal,
-  state,
 }: {
   explicitCompressionModel?: CompressionModelConfig;
   host: AgentRuntimeHost;
   mainModel?: CompressionModelConfig;
-  payload: CompressContextPayload;
-  prefixInstructionInput: CompressionPrefixInstructionInput;
+  cheapModelOnly?: boolean;
   rewriteHistory: (
     target: CompressionModelConfig,
     handlers: LLMStreamHandlers,
   ) => Promise<LLMStreamResult>;
-  signal?: AbortSignal;
-  state: AgentState;
 }): AsyncGenerator<SummaryAttempt> {
-  const { compression, context: contextBuilder, llm, messages: messageTransport } = host.transports;
-  const { prefix } = payload;
-  // The rebuilt request keeps the run's `tool_choice`; a forced choice makes the
-  // model answer with a tool call instead of the summary text.
-  const forcesToolCall = state.toolChoice === 'required' || typeof state.toolChoice === 'object';
-
-  if (
-    payload.cache?.warm &&
-    !forcesToolCall &&
-    prefix &&
-    contextBuilder &&
-    llm?.streamWithContext &&
-    compression?.buildPrefixInstruction
-  ) {
-    // Bound: it is a class method on the server (`ServerLLMTransport` reads
-    // `this`), so a detached reference would lose its receiver.
-    const streamWithContext = llm.streamWithContext.bind(llm);
-    const prefixInstruction = compression.buildPrefixInstruction(prefixInstructionInput);
-    yield {
-      model: prefix.model,
-      provider: prefix.provider,
-      run: async (handlers) => {
-        const { assistantMessageId } = prefix;
-        // Same replay snapshot the interrupted call_llm built from, so the
-        // rebuilt history is byte-identical to the prefix the provider cached.
-        const seed = assistantMessageId
-          ? await messageTransport.findById(assistantMessageId)
-          : undefined;
-        const context = await contextBuilder.build({
-          ...(assistantMessageId && {
-            contextReplay: {
-              committedSnapshot: seed?.metadata?.contextReplay as ContextReplaySnapshot | undefined,
-              invocationId: assistantMessageId,
-            },
-          }),
-          model: prefix.model,
-          payload: { ...prefix.payload, messages: payload.messages },
-          provider: prefix.provider,
-          state,
-        });
-        await context.beforeDispatch?.();
-
-        return streamWithContext(
-          {
-            appendMessages: [{ content: prefixInstruction, role: 'user' }],
-            context,
-            model: prefix.model,
-            provider: prefix.provider,
-            state,
-          },
-          handlers,
-          signal,
-        );
-      },
-      strategy: 'warm_prefix',
-    };
-  }
+  const { compression } = host.transports;
 
   let coldModel = explicitCompressionModel;
   if (!coldModel && compression?.resolveModel) {
@@ -157,9 +88,9 @@ async function* summaryAttempts({
     }
   }
   // An optional early compression never pays the run model to summarize.
-  if (!payload.cheapModelOnly) coldModel ??= mainModel;
+  if (!cheapModelOnly) coldModel ??= mainModel;
 
-  if (coldModel && !(payload.cheapModelOnly && isSameModel(coldModel, mainModel))) {
+  if (coldModel && !(cheapModelOnly && isSameModel(coldModel, mainModel))) {
     const target = coldModel;
     yield {
       ...target,
@@ -168,7 +99,7 @@ async function* summaryAttempts({
     };
   }
 
-  if (!payload.cheapModelOnly && mainModel && !isSameModel(coldModel, mainModel)) {
+  if (!cheapModelOnly && mainModel && !isSameModel(coldModel, mainModel)) {
     const target = mainModel;
     yield {
       ...target,
@@ -194,9 +125,10 @@ const dispatchLifecycle = (
 };
 
 /**
- * `compress_context` executor — creates a compressed message group, asks the
- * configured compression model to summarize it, and returns a
- * `compression_result` phase that the agent can continue from.
+ * `compress_context` executor — creates a compressed message group, renders a
+ * deterministic history for it, and summarizes older history only when that
+ * history exceeds the cap. Returns a `compression_result` phase that the agent
+ * can continue from.
  */
 export const compressContext =
   (host: AgentRuntimeHost): InstructionExecutor =>
@@ -327,7 +259,6 @@ export const compressContext =
       );
       const cutIndex = findCompressionCutIndex(rows, keepRecentTokens);
       const keptTailIds = new Set(rows.slice(cutIndex).map((message) => message.id));
-      const keptTailStart = rows[cutIndex];
       const messageIds = rows
         .slice(0, cutIndex)
         .filter((message) => !preservedMessageIds.has(message.id))
@@ -347,10 +278,6 @@ export const compressContext =
       const mainModel = toModelConfig(newState.modelRuntimeConfig);
       const explicitCompressionModel = toModelConfig(newState.modelRuntimeConfig?.compressionModel);
 
-      if (!explicitCompressionModel && !mainModel) {
-        return skippedResult(parentMessageId);
-      }
-
       const compressionResult = await compression.createGroup({
         agentId,
         groupId,
@@ -362,94 +289,110 @@ export const compressContext =
       });
       createdGroupId = compressionResult.messageGroupId;
 
-      const signal = compressionResult.signal;
-      const attempts = summaryAttempts({
-        explicitCompressionModel,
-        host,
-        mainModel,
-        payload,
-        prefixInstructionInput: {
-          // The latest user message is often already inside the kept tail; it is
-          // then kept once, as part of the tail, and needs no separate mention.
-          hasPreservedUserMessage: preservedMessages.some(
-            (message) => !keptTailIds.has(message.id),
-          ),
-          keptRecentMessageCount: keptTailIds.size,
-          keptTailStart: keptTailStart && {
-            content: keptTailStart.content,
-            role: keptTailStart.role,
-            toolNames: keptTailStart.tools?.map((tool) => tool.apiName),
-          },
-        },
-        rewriteHistory: async (target, handlers) => {
-          const compressionPayload = await compression.buildPrompt({
-            existingSummary: compressionResult.existingSummary,
-            // The kept tail and the latest user message are re-injected after the summary.
-            hasKeptRecentHistory: keptTailIds.size > 0 || preservedMessages.length > 0,
-            messages: compressionResult.messagesToSummarize,
-          });
-          throwIfAborted(signal);
-          return llm.stream(
-            {
-              messages: compressionPayload.messages,
-              model: target.model,
-              provider: target.provider,
-              stream: true,
-            },
-            handlers,
-            signal,
-          );
-        },
-        signal,
-        state,
+      const signal = compressionResult.signal ?? host.operation.abortSignal;
+      throwIfAborted(signal);
+
+      // Replace the summary request input: keep user text, assistant text and
+      // compact tool activity locally; only summarize older blocks when the
+      // deterministic history exceeds the model-window-scaled cap.
+      const summaryPlan = planCompressionSummary({
+        existingSummary: compressionResult.existingSummary,
+        maxWindowToken: payload.maxWindowToken,
+        messages: compressionResult.messagesToSummarize,
       });
-
-      const fallbackFrom: CompressionStrategy[] = [];
-      let summary: { attempt: SummaryAttempt; result: LLMStreamResult } | undefined;
-      let lastError: unknown;
-
-      for await (const attempt of attempts) {
-        throwIfAborted(signal);
-        let streamedSummary = '';
-        try {
-          const result = await attempt.run({
-            onText: (text) => {
-              streamedSummary += text;
-              compression.updateGroup?.({
-                content: streamedSummary,
-                messageGroupId: compressionResult.messageGroupId,
-              });
-            },
-          });
-          throwIfAborted(signal);
-          if (!result.content.trim())
-            throw new Error('Context compression returned an empty summary');
-          summary = { attempt, result };
-          break;
-        } catch (error) {
-          // A cancelled compression must stop, not try the next model.
-          if (signal?.aborted || isAbortError(error)) throw error;
-          lastError = error;
-          fallbackFrom.push(attempt.strategy);
-          console.warn(
-            `[compress_context] ${attempt.strategy} summary with ${attempt.provider}/${attempt.model} failed:`,
-            getErrorMessage(error),
-          );
-          // Clear the partial text the failed attempt streamed into the group.
-          if (streamedSummary)
-            compression.updateGroup?.({
-              content: '',
-              messageGroupId: compressionResult.messageGroupId,
-            });
-        }
+      if (!summaryPlan.hasContent) {
+        throw new Error('Context compression produced no history');
       }
 
-      if (!summary) throw lastError ?? new Error('Context compression produced no summary');
-      const { attempt: summaryAttempt, result: summaryResult } = summary;
+      const { needsSummary } = summaryPlan;
+      if (needsSummary && !explicitCompressionModel && !mainModel) {
+        throw new Error('No compression model is configured');
+      }
+
+      const keptTailOrPreserved = keptTailIds.size > 0 || preservedMessages.length > 0;
+
+      let finalContent = summaryPlan.deterministicContent ?? '';
+      let summaryAttempt: SummaryAttempt | undefined;
+      let summaryResult: LLMStreamResult | undefined;
+      const fallbackFrom: CompressionStrategy[] = [];
+
+      if (needsSummary) {
+        const attempts = summaryAttempts({
+          explicitCompressionModel,
+          host,
+          mainModel,
+          cheapModelOnly: payload.cheapModelOnly,
+          rewriteHistory: async (target, handlers) => {
+            const compressionPayload = await compression.buildPrompt({
+              existingSummary: summaryPlan.existingSummary,
+              // The kept tail, latest user message and newer deterministic blocks stay outside the summary.
+              hasKeptRecentHistory: keptTailOrPreserved || Boolean(summaryPlan.recentHistoryText),
+              history: summaryPlan.olderHistoryText,
+            });
+            throwIfAborted(signal);
+            return llm.stream(
+              {
+                messages: compressionPayload.messages,
+                model: target.model,
+                provider: target.provider,
+                stream: true,
+              },
+              handlers,
+              signal,
+            );
+          },
+        });
+
+        let lastError: unknown;
+        for await (const attempt of attempts) {
+          throwIfAborted(signal);
+          let streamedSummary = '';
+          try {
+            const result = await attempt.run({
+              onText: (text) => {
+                streamedSummary += text;
+                compression.updateGroup?.({
+                  content: streamedSummary,
+                  messageGroupId: compressionResult.messageGroupId,
+                });
+              },
+            });
+            throwIfAborted(signal);
+            if (!result.content.trim())
+              throw new Error('Context compression returned an empty summary');
+            summaryAttempt = attempt;
+            summaryResult = result;
+            break;
+          } catch (error) {
+            // A cancelled compression must stop, not try the next model.
+            if (signal?.aborted || isAbortError(error)) throw error;
+            lastError = error;
+            fallbackFrom.push(attempt.strategy);
+            console.warn(
+              `[compress_context] ${attempt.strategy} summary with ${attempt.provider}/${attempt.model} failed:`,
+              getErrorMessage(error),
+            );
+            // Clear the partial text the failed attempt streamed into the group.
+            if (streamedSummary)
+              compression.updateGroup?.({
+                content: '',
+                messageGroupId: compressionResult.messageGroupId,
+              });
+          }
+        }
+
+        if (!summaryResult) throw lastError ?? new Error('Context compression produced no summary');
+        finalContent = composeCompressionSummary(
+          summaryResult.content,
+          summaryPlan.recentHistoryText,
+        );
+      }
+
+      throwIfAborted(signal);
 
       const finalCompression = await compression.finalizeGroup({
         agentId,
-        content: summaryResult.content,
+        content: finalContent,
         groupId,
         messageGroupId: compressionResult.messageGroupId,
         sourceGroupIds,
@@ -463,7 +406,7 @@ export const compressContext =
         ?.filter((message) => !sourceGroupIdSet.has(message.id))
         .map((message) =>
           message.id === compressionResult.messageGroupId
-            ? { ...message, content: summaryResult.content }
+            ? { ...message, content: finalContent }
             : message,
         );
       const compressedMessagesBase =
@@ -513,7 +456,7 @@ export const compressContext =
       // system prompt and unaffected.
       newState.discoveredAgentFiles = undefined;
 
-      if (summaryResult.usage) {
+      if (summaryResult?.usage && summaryAttempt) {
         const { usage, cost } = UsageCounter.accumulateLLM({
           cost: newState.cost,
           model: summaryAttempt.model,
@@ -527,15 +470,14 @@ export const compressContext =
       }
 
       events.push({
-        ...(payload.cache && { cache: payload.cache }),
         ...(fallbackFrom.length > 0 && { fallbackFrom }),
         groupId: compressionResult.messageGroupId,
-        model: summaryAttempt.model,
+        ...(summaryAttempt && { model: summaryAttempt.model }),
         parentMessageId,
-        provider: summaryAttempt.provider,
-        strategy: summaryAttempt.strategy,
+        ...(summaryAttempt && { provider: summaryAttempt.provider }),
+        strategy: summaryAttempt?.strategy ?? 'deterministic_history',
         type: 'compression_complete',
-        ...(summaryResult.usage && { usage: summaryResult.usage }),
+        ...(summaryResult?.usage && { usage: summaryResult.usage }),
       });
 
       dispatchLifecycle(
@@ -548,7 +490,7 @@ export const compressContext =
           messagesBefore: messagesToCompress.length,
           operationId,
           stepIndex,
-          summary: summaryResult.content.slice(0, 500),
+          summary: finalContent.slice(0, 500),
           userId,
         } as AnyHookEvent,
         state.host?.hooks,

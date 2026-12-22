@@ -18,6 +18,7 @@ import type {
   InstructionExecutionResult,
 } from '../types';
 import { serializePartsForStorage } from '../utils/multimodalContent';
+import { compressReasoningOutput } from '../utils/reasoningCompression';
 import { sanitizeToolCallArguments } from '../utils/sanitizeToolCallArguments';
 import {
   hasIgnoredToolCallBudget,
@@ -392,7 +393,7 @@ export const finalizeCallLlmTurn = async ({
       stoppedByRepeatLimit: true,
     }),
   };
-  const finalizedOutput = stoppedByRepeatLimit
+  let finalizedOutput = stoppedByRepeatLimit
     ? {
         ...output,
         content: repeated
@@ -407,6 +408,12 @@ export const finalizeCallLlmTurn = async ({
         toolsCalling: [],
       }
     : output;
+
+  finalizedOutput = await compressReasoningOutput({
+    host,
+    output: finalizedOutput,
+    state,
+  });
 
   events.push({
     result: {

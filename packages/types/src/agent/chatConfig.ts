@@ -74,6 +74,11 @@ export interface LobeAgentChatConfig extends AgentMemoryChatConfig, AgentSelfIte
    */
   enableReasoning?: boolean;
   /**
+   * Compress reasoning content with the configured service model before
+   * saving it to the conversation.
+   */
+  enableReasoningCompression?: boolean;
+  /**
    * Custom reasoning effort level
    */
   enableReasoningEffort?: boolean;
@@ -233,6 +238,7 @@ export const AgentChatConfigSchema = z
     enableHistoryCount: z.boolean().optional(),
     enableMaxTokens: z.boolean().optional(),
     enableReasoning: z.boolean().optional(),
+    enableReasoningCompression: z.boolean().optional(),
     enableReasoningEffort: z.boolean().optional(),
     enableStreaming: z.boolean().optional(),
     enableStaleToolResultTrim: z.boolean().optional(),

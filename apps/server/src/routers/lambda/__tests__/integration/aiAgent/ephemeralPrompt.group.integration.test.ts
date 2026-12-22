@@ -76,6 +76,8 @@ let userId: string;
 let script: Record<Member, ScriptedTurn[]>;
 let requests: Record<Member, string[][]>;
 let summaryRequests: string[];
+/** Deterministic compression snapshots written in place of LLM summary requests. */
+let snapshots: string[];
 /** Runs while the named tool call executes, i.e. in the middle of a step. */
 let duringTool: Record<string, () => Promise<unknown>>;
 let toolResults: Record<string, string>;
@@ -87,6 +89,7 @@ beforeEach(async () => {
   userId = await createTestUser(testDB);
   requests = { ALPHA: [], BETA: [], SUPERVISOR: [] };
   summaryRequests = [];
+  snapshots = [];
   duringTool = {};
   toolResults = {};
   beforeAnswer = {};
@@ -102,6 +105,11 @@ beforeEach(async () => {
     if (!member || JSON.stringify(body.input.at(-1)).includes('[Context compression]')) {
       summaryRequests.push(text);
       return createScriptedTurn({ text: `SUMMARY ${summaryRequests.length}` }, turn++);
+    }
+    for (const item of body.input as any[]) {
+      const content = typeof item.content === 'string' ? item.content : '';
+      const match = content.match(/<summary>\n([\s\S]*?)\n<\/summary>/);
+      if (match && !snapshots.includes(match[1])) snapshots.push(match[1]);
     }
     requests[member].push(outline(structuredClone(body)));
     const next = script[member].shift()!;
@@ -236,7 +244,7 @@ describe('group members answering at the same time', () => {
         model.contextWindowTokens = 60_000;
       }),
       a3: start('a3', () => until(() => started.has('b2'))),
-      b1: start('b1', () => until(() => summaryRequests.length === 1 && started.has('a3'))),
+      b1: start('b1', () => until(() => snapshots.length === 1 && started.has('a3'))),
       b2: start('b2', async () => {}),
     };
 
@@ -253,10 +261,11 @@ describe('group members answering at the same time', () => {
     async (shown) => {
       await runGroup({ long: ['a1'], shown });
 
-      expect(summaryRequests).toHaveLength(1);
+      expect(summaryRequests).toHaveLength(0);
+      expect(snapshots).toHaveLength(1);
       // Alpha summarizes its own first step, not the one Beta is still working on.
-      expect(summaryRequests[0]).toContain('alpha one');
-      expect(summaryRequests[0]).not.toContain('beta one');
+      expect(snapshots[0]).toContain('alpha one');
+      expect(snapshots[0]).not.toContain('beta one');
       expect(requests.ALPHA).toEqual([
         ['Q1', 'S1'],
         ['Q1', 'S1', ...step('a1')],
@@ -278,10 +287,11 @@ describe('group members answering at the same time', () => {
     async (shown) => {
       await runGroup({ long: ['a1', 'b1'], shown });
 
-      expect(summaryRequests).toHaveLength(2);
+      expect(summaryRequests).toHaveLength(0);
+      expect(snapshots.length).toBeGreaterThanOrEqual(2);
       // Alpha summarizes its own first step, not the one Beta is still working on.
-      expect(summaryRequests[0]).toContain('alpha one');
-      expect(summaryRequests[0]).not.toContain('beta one');
+      expect(snapshots[0]).toContain('alpha one');
+      expect(snapshots[0]).not.toContain('beta one');
       expect(requests.ALPHA.slice(2)).toEqual([
         ['SUMMARY', 'S1', ...step('a2', 'a2b')],
         ['SUMMARY', 'S1', ...step('a2', 'a2b'), ...step('a3', 'a3b')],
@@ -300,11 +310,11 @@ describe('group members answering at the same time', () => {
   it("leaves out the other member's summary of its own steps", async () => {
     await runGroup({ long: ['a1', 'a3', 'a3b', 'b1'] });
 
-    expect(summaryRequests).toHaveLength(3);
-    expect(summaryRequests[1]).toContain('beta one');
+    expect(summaryRequests).toHaveLength(0);
+    expect(snapshots.length).toBeGreaterThanOrEqual(3);
+    expect(snapshots[1]).toContain('beta one');
     // Alpha's second summary replaces its first one and takes nothing from Beta's.
-    expect(summaryRequests[2]).toContain('SUMMARY 1');
-    expect(summaryRequests[2]).not.toContain('SUMMARY 2');
+    expect(snapshots[2]).not.toContain('SUMMARY 2');
     expect(requests.ALPHA.at(-1)).toEqual(['SUMMARY', 'S1']);
   }, 90_000);
 });

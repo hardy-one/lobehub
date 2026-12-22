@@ -1,6 +1,6 @@
 import type { ChatToolPayload, ModelUsage } from '@lobechat/types';
 
-import type { CompressionCacheSignal, CompressionStrategy } from './instruction';
+import type { CompressionStrategy } from './instruction';
 import type { AgentState, ToolsCalling } from './state';
 
 export interface AgentEventInit {
@@ -113,8 +113,6 @@ export interface AgentEventResumed {
 }
 
 export interface AgentEventCompressionComplete {
-  /** Prompt-cache warmth the path was chosen by. */
-  cache?: CompressionCacheSignal;
   /** Wall time of the whole compression, failed attempts included. */
   durationMs?: number;
   /** Strategies that failed before the one that produced the summary, in order. */
@@ -126,7 +124,7 @@ export interface AgentEventCompressionComplete {
   provider?: string;
   strategy?: CompressionStrategy;
   type: 'compression_complete';
-  /** Usage of the summary request, including cached input when the prefix was reused. */
+  /** Usage of the summary request. */
   usage?: ModelUsage;
 }
 

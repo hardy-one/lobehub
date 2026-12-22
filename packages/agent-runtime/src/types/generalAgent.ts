@@ -6,11 +6,7 @@ import {
   type RuntimeAdditionalContextFragment,
 } from '@lobechat/types';
 
-import type {
-  CompressionBudget,
-  CompressionCacheSignal,
-  CompressionPrefixSource,
-} from './instruction';
+import type { CompressionBudget } from './instruction';
 import type { AgentState } from './state';
 
 export interface GeneralAgentCallLLMInstructionPayload {
@@ -166,8 +162,6 @@ export interface GeneralAgentConfig {
  * assembled context-engine payload exceeds the compression threshold.
  */
 export interface GeneralAgentCompressionRequiredPayload {
-  /** Prompt-cache warmth when the compression was triggered; picks the summarization path. */
-  cache?: CompressionCacheSignal;
   /**
    * Set for an early compression on a cold prompt cache (`shouldCompressOnColdCache`).
    * It is optional, so only the cheaper model summarizes: on failure the request
@@ -176,6 +170,8 @@ export interface GeneralAgentCompressionRequiredPayload {
   cheapModelOnly?: boolean;
   currentTokenCount: number;
   existingSummary?: string;
+  /** Model max context window, used to scale deterministic budgets. */
+  maxWindowToken?: number;
   messages: any[];
   /**
    * Assistant that produced the turn being continued. Carried through so a
@@ -183,8 +179,6 @@ export interface GeneralAgentCompressionRequiredPayload {
    * persisting the next step with a NULL parent.
    */
   parentMessageId?: string;
-  /** The interrupted request, present only while the cache is warm. */
-  prefix?: CompressionPrefixSource;
 }
 
 /**

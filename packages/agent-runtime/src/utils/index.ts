@@ -1,5 +1,6 @@
 export * from './compressionCache';
 export * from './compressionCutPoint';
+export * from './compressionHistory';
 export * from './discoveredAgentFiles';
 export * from './llmCalls';
 export * from './llmErrorClassifier';

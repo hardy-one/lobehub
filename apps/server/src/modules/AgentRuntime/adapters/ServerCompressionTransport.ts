@@ -6,7 +6,6 @@ import type {
   CompressionGroupRollbackInput,
   CompressionGroupRollbackResult,
   CompressionModelConfig,
-  CompressionPrefixInstructionInput,
   CompressionPromptInput,
   CompressionPromptResult,
   CompressionTransport,
@@ -18,7 +17,7 @@ import {
   USD_TO_CNY,
 } from '@lobechat/const';
 import { getModelPropertyWithFallback } from '@lobechat/model-runtime';
-import { chainCompressContext, compressContextPrefixInstruction } from '@lobechat/prompts';
+import { chainCompressContext } from '@lobechat/prompts';
 import type { UIChatMessage, UserSettings } from '@lobechat/types';
 import { getTextInputUnitRate } from '@lobechat/utils';
 import type { Pricing } from 'model-bank';
@@ -46,14 +45,10 @@ export class ServerCompressionTransport implements CompressionTransport {
   ) {}
 
   async buildPrompt(input: CompressionPromptInput): Promise<CompressionPromptResult> {
-    const payload = chainCompressContext(input.messages, input.existingSummary, {
+    const payload = chainCompressContext(input.history, input.existingSummary, {
       hasKeptRecentHistory: input.hasKeptRecentHistory,
     });
     return { messages: payload.messages! };
-  }
-
-  buildPrefixInstruction(input: CompressionPrefixInstructionInput): string {
-    return compressContextPrefixInstruction(input);
   }
 
   /**

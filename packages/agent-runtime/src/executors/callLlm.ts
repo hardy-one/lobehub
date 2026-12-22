@@ -475,30 +475,20 @@ export const callLlm =
         // Retain the created/seeded assistant placeholder so the post-compression
         // `call_llm` turn reuses it instead of orphaning an empty row.
         newState.pendingAssistantMessageId = assistantMessage.id;
-        // A warm compression rebuilds this exact request and summarizes on top of
-        // it, so it needs the payload. A cold one never does — skip carrying the
-        // tool list through the serialized step context.
-        const { messages: _messages, ...prefixPayload } = llmPayload;
 
         return {
           events: [],
           newState,
           nextContext: {
             payload: {
-              cache,
               ...(compressOnColdCache && { cheapModelOnly: true }),
+              ...(llmPayload.compressionBudget.maxWindowToken !== undefined && {
+                maxWindowToken: llmPayload.compressionBudget.maxWindowToken,
+              }),
               currentTokenCount: compressionCheck.currentTokenCount,
               existingSummary: llmPayload.compressionBudget.existingSummary,
               messages: llmPayload.messages,
               parentMessageId: assistantMessage.id,
-              ...(cache.warm && {
-                prefix: {
-                  assistantMessageId: assistantMessage.id,
-                  model,
-                  payload: prefixPayload,
-                  provider,
-                },
-              }),
             } satisfies GeneralAgentCompressionRequiredPayload,
             phase: 'compression_required',
             session: {

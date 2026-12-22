@@ -96,8 +96,6 @@ const Dictation = memo(() => {
       Boolean(s.sendButtonProps?.generating),
       s.setActiveAudioInputMode,
     ]);
-  const { client, errorCode, listeningStartedAt, maxDurationMs, retryable, status } =
-    useRealtimeDictation(editor);
   const dictation = useDictation(editor);
   const {
     client,

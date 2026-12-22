@@ -1579,7 +1579,12 @@ describe('RuntimeExecutors', { timeout: 60_000 }, () => {
 
       expect(mockCreateCompressionGroup).toHaveBeenCalledTimes(1);
       expect(mockFinalizeCompression).toHaveBeenCalledTimes(1);
-      expect(mockChat).toHaveBeenCalledTimes(1);
+      expect(mockChat).not.toHaveBeenCalled();
+      expect(mockFinalizeCompression).toHaveBeenCalledWith(
+        'group-123',
+        '[User]\nhistory',
+        expect.objectContaining({ topicId: 'topic-123' }),
+      );
       expect(result.nextContext?.phase).toBe('compression_result');
       expect(result.newState.messages[0]).toEqual({
         content: 'summary',
@@ -1592,12 +1597,11 @@ describe('RuntimeExecutors', { timeout: 60_000 }, () => {
         expect.objectContaining({
           groupId: 'group-123',
           parentMessageId: undefined,
-          // No cache signal and no cheaper model resolved: the run model summarizes.
-          strategy: 'cold_main_model',
+          strategy: 'deterministic_history',
           type: 'compression_complete',
         }),
       );
-      expect(result.newState.usage.llm.tokens.total).toBe(15);
+      expect(result.newState.usage.llm.tokens.total).toBe(0);
     });
 
     it('should skip compress_context when topic metadata is missing', async () => {
@@ -1657,13 +1661,18 @@ describe('RuntimeExecutors', { timeout: 60_000 }, () => {
       });
     });
 
-    it('should skip compress_context when compression model config is missing', async () => {
+    it('should compress deterministic history when compression model config is missing', async () => {
       mockMessageModel.query.mockResolvedValue(
         withCompressionThread([
           { content: 'history', id: 'msg-history', role: 'user' },
           { content: 'loading', id: 'assistant-existing', role: 'assistant' },
         ]),
       );
+      mockCreateCompressionGroup.mockResolvedValue({
+        messageGroupId: 'group-123',
+        messagesToSummarize: [{ content: 'history', id: 'msg-history', role: 'user' }],
+        success: true,
+      });
 
       const executors = createRuntimeExecutors(ctx);
       const state = createMockState({
@@ -1675,15 +1684,13 @@ describe('RuntimeExecutors', { timeout: 60_000 }, () => {
 
       const result = await executors.compress_context!(instruction, state);
 
-      expect(mockCreateCompressionGroup).not.toHaveBeenCalled();
-      expect(mockFinalizeCompression).not.toHaveBeenCalled();
-      expect(result.newState.messages).toEqual([
-        { content: 'history', id: 'msg-history', role: 'user' },
-      ]);
-      expect(result.nextContext?.payload as any).toMatchObject({
-        parentMessageId: undefined,
-        skipped: true,
-      });
+      expect(mockCreateCompressionGroup).toHaveBeenCalledTimes(1);
+      expect(mockFinalizeCompression).toHaveBeenCalledWith(
+        'group-123',
+        '[User]\nhistory',
+        expect.objectContaining({ topicId: 'topic-123' }),
+      );
+      expect(result.nextContext?.payload as any).not.toMatchObject({ skipped: true });
     });
 
     it('should continue when compress_context fails', async () => {
@@ -1830,39 +1837,39 @@ describe('RuntimeExecutors', { timeout: 60_000 }, () => {
       });
 
       const instruction = createCompressContextInstruction(state.messages);
-
       const result = await executors.compress_context!(instruction, state);
-
       expect(result.newState.messages).toEqual([
         { content: 'summary', id: 'group-123', role: 'compressedGroup' },
         preservedMessage,
       ]);
     });
-
     it('should continue with skipped compression when the compression model reports a summary error', async () => {
       const mockChat = vi.fn().mockImplementation(async (_payload, options) => {
         await options?.callback?.onError?.({ message: 'summary failed' });
         return new Response('done');
       });
       vi.mocked(initModelRuntimeFromDB).mockResolvedValueOnce({ chat: mockChat } as any);
-
+      // History over the deterministic summary cap so the mocked summary model runs.
+      const longHistory = Array.from({ length: 10 }, (_, index) => ({
+        content: `chunk-${index} ` + 'lorem ipsum '.repeat(4000),
+        id: `msg-history-${index}`,
+        role: 'user' as const,
+      }));
       mockMessageModel.query.mockResolvedValue(
         withCompressionThread([
-          { content: 'history', id: 'msg-history', role: 'user' },
+          ...longHistory,
           { content: 'loading', id: 'assistant-existing', role: 'assistant' },
         ]),
       );
       mockCreateCompressionGroup.mockResolvedValue({
         messageGroupId: 'group-123',
-        messagesToSummarize: [{ content: 'history', id: 'msg-history', role: 'user' }],
+        messagesToSummarize: longHistory,
         success: true,
       });
-
       const executors = createRuntimeExecutors(ctx);
       const state = createMockState({
-        messages: [{ content: 'history', id: 'msg-history', role: 'user' }],
+        messages: longHistory,
       });
-
       const instruction = createCompressContextInstruction(state.messages);
 
       const result = await executors.compress_context!(instruction, state);

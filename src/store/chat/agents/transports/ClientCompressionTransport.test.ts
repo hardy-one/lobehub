@@ -230,7 +230,7 @@ describe('ClientCompressionTransport', () => {
     const result = await transport.buildPrompt({
       existingSummary: 'Earlier decisions',
       hasKeptRecentHistory: true,
-      messages: [{ content: 'New question', id: 'user-message', role: 'user' }] as any,
+      history: '[User]\nNew question',
     });
 
     const content = result.messages[1].content as string;
@@ -238,6 +238,20 @@ describe('ClientCompressionTransport', () => {
     expect(content).toContain('Write one updated snapshot');
     expect(content).toContain('word for word right after the snapshot');
   });
+  it('passes pre-serialized deterministic history into the prompt', async () => {
+    const { store } = createStore();
+    const transport = new ClientCompressionTransport(() => store, 'message-key', 'root-operation');
+
+    const result = await transport.buildPrompt({
+      history: '[User]\nRename the CLI flag to --dry',
+    });
+
+    expect(result.messages[0].content).toContain('arguments and outputs may be cut short');
+    expect(result.messages[1].content).toContain(
+      '<chat_history>\n[User]\nRename the CLI flag to --dry\n</chat_history>',
+    );
+  });
+
   it('summarizes a cold cache with the Flash model, not the run model', async () => {
     const { store } = createStore();
     const transport = new ClientCompressionTransport(() => store, 'message-key', 'root-operation');

@@ -124,6 +124,7 @@ export const outline = (body: any): string[] =>
         ? item.content
         : (item.content ?? []).map((part: any) => part.text ?? '').join('');
     if (/^\s*<(?:runtime_context|context_update)/.test(text)) return [];
+    if (/^\s*<compressed_history_summary>/.test(text)) return ['SUMMARY'];
     // The marker word each scripted message starts with, after any injected header.
     const marker = text.match(/\b(?:Q\d|A\d(?:-step)?|S\d|PROMPT|STEER|SUMMARY)\b/)?.[0];
     return [marker ?? text.trim().slice(0, 60)];

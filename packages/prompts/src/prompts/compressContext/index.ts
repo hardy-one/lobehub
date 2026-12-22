@@ -11,8 +11,8 @@
  * user message built by `buildCompressContextUserPrompt`.
  */
 
-/** Explains the transcript tags the cold path rewrites history into (see `./history`). */
-const TRANSCRIPT_TAGS_RULE = ` \`<tool_call>\` records a tool the assistant invoked with its arguments and \`<tool_result>\` that tool's output; long ones are cut short, so record only what they confirm and do not fill in omitted parts.`;
+/** Explains the `[Tool]` lines in the deterministic history. */
+const TOOL_RULE = ` Each \`[Tool]\` line records one tool action with its status and short output; arguments and outputs may be cut short, so record only what they confirm and do not fill in omitted parts.`;
 
 const SNAPSHOT_OPENING =
   'You write the context snapshot of a conversation between a user and an AI assistant.';
@@ -49,7 +49,7 @@ The immediate next action, if one follows from the conversation.
 
 - Write in the language of the conversation.
 - Write in the neutral third person ("The user asked…", "The assistant changed…"). Do not address the user or the assistant, and do not say this is a summary.
-- Record only what the conversation shows. Never invent or guess details.${TRANSCRIPT_TAGS_RULE}
+- Record only what the conversation shows. Never invent or guess details.${TOOL_RULE}
 - Preserve identifiers, file paths, URLs, names, numbers and technical terms exactly.
 - The latest user instruction defines the current task. Never revive an objective the user later changed, dropped or replaced.
 - Record the state as of the end of the history, not an intermediate one: a file deleted and later recreated exists; a question later answered is answered.
@@ -94,84 +94,3 @@ export const buildCompressContextUserPrompt = ({
   ]
     .filter(Boolean)
     .join('\n\n');
-
-export * from './history';
-
-/**
- * Instruction appended after the run's own request (system prompt, tools, and
- * history unchanged) when the prompt cache is warm. The model summarizes the
- * conversation it already has in context, so the request reads the cached
- * prefix instead of resending the history as new input.
- */
-const KEPT_TAIL_EXCERPT_LENGTH = 60;
-
-const excerptOf = (content: string | undefined) => {
-  const text = content?.replaceAll(/\s+/g, ' ').trim();
-  if (!text) return;
-  // Split by code point so the cut never leaves half of a surrogate pair.
-  const chars = Array.from(text);
-  return chars.length > KEPT_TAIL_EXCERPT_LENGTH
-    ? `${chars.slice(0, KEPT_TAIL_EXCERPT_LENGTH).join('')}…`
-    : text;
-};
-
-/**
- * Point at where the verbatim kept tail starts. Quotes the first kept message
- * rather than giving only a count: the count is of persisted rows, and the
- * wire history can merge several of them (parallel tool results become one
- * Anthropic message), so a counted boundary can land on the wrong message.
- */
-const keptTailNote = ({
-  keptRecentMessageCount,
-  keptTailStart,
-}: {
-  keptRecentMessageCount: number;
-  keptTailStart?: { content?: string; role: string; toolNames?: string[] };
-}) => {
-  if (keptRecentMessageCount <= 0) return '';
-
-  let anchor: string | undefined;
-  if (keptTailStart) {
-    const excerpt = excerptOf(keptTailStart.content);
-    const toolNames = keptTailStart.toolNames?.filter(Boolean) ?? [];
-    if (excerpt) anchor = `the ${keptTailStart.role} message containing ${JSON.stringify(excerpt)}`;
-    else if (toolNames.length > 0)
-      anchor = `the ${keptTailStart.role} message calling ${toolNames.map((name) => `\`${name}\``).join(', ')}`;
-  }
-
-  const subject = anchor
-    ? `Everything from ${anchor} onward (roughly the last ${keptRecentMessageCount} messages above)`
-    : `The last ${keptRecentMessageCount} messages above`;
-
-  return `
-${subject} will also be kept verbatim after your snapshot, so record that part only briefly and focus on everything before it.
-`;
-};
-
-export const compressContextPrefixInstruction = ({
-  hasPreservedUserMessage,
-  keptRecentMessageCount,
-  keptTailStart,
-}: {
-  /** The latest user message is re-injected after the summary and is not in the kept tail. */
-  hasPreservedUserMessage: boolean;
-  keptRecentMessageCount: number;
-  keptTailStart?: { content?: string; role: string; toolNames?: string[] };
-}) => `[Context compression] Stop working on the task for this turn. Do NOT call any tools and do NOT continue the task. Your entire reply must be a context snapshot of the conversation above, which will replace that history in a new context window.
-
-${compressContextSystemPrompt
-  .replace(
-    SNAPSHOT_OPENING,
-    'Write the context snapshot of the conversation above between the user and the AI assistant (you).',
-  )
-  // The model sees its own native tool calls here, not the truncated transcript
-  // tags the cold path rewrites the history into.
-  .replace(TRANSCRIPT_TAGS_RULE, '')}
-${
-  hasPreservedUserMessage
-    ? `
-The latest user message will be repeated verbatim after your snapshot, so record it only briefly as the active request.
-`
-    : ''
-}${keptTailNote({ keptRecentMessageCount, keptTailStart })}
-Output only the snapshot, in the format and language the instructions specify.`;

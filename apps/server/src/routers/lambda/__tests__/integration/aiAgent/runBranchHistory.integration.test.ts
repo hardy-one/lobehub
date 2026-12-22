@@ -109,7 +109,11 @@ beforeEach(async () => {
   model.contextWindowTokens = undefined;
   vi.spyOn(OpenAI.Responses.prototype, 'create').mockImplementation(((body: any) => {
     const text = JSON.stringify(body);
-    if (JSON.stringify(body.input.at(-1)).includes('[Context compression]')) {
+    if (
+      !text.includes('ROLE_SUPERVISOR') &&
+      !text.includes('ROLE_ALPHA') &&
+      !text.includes('ROLE_BETA')
+    ) {
       compactions += 1;
       return Promise.resolve(stream({ text: 'the summary' }));
     }
@@ -559,7 +563,13 @@ describe('the history a run reads between its own steps', () => {
       toolResult = { n1: Array.from({ length: 30_000 }, (_, i) => `w${i % 97}`).join(' ') };
       script = {
         ALPHA: [
-          { calls: [search('n1')], text: 'new one' },
+          {
+            calls: [search('n1')],
+            // Deterministic compression summarizes tool results down to 300 chars;
+            // a long assistant reply in the summarized prefix pushes the history
+            // past the LLM-summary budget so the compaction summary branch runs.
+            text: `new one\n${'details '.repeat(60_000)}`,
+          },
           { calls: [search('n2'), search('n2b')], text: 'new two' },
           { calls: [search('n3'), search('n3b')], text: 'new three' },
           { text: 'new answer' },

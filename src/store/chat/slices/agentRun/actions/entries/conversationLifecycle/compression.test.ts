@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chatService } from '@/services/chat';
 import { messageService } from '@/services/message';
 import { agentByIdSelectors, agentSelectors } from '@/store/agent/selectors';
+import { aiModelSelectors } from '@/store/aiInfra/selectors';
 import { operationSelectors } from '@/store/chat/slices/operation/selectors';
 import {
   INPUT_LOADING_OPERATION_TYPES,
@@ -35,6 +36,15 @@ const originalMessages = [
 ] as any[];
 
 const closeToast = vi.fn();
+
+const hugeExistingSummary = () => 'prior work '.repeat(60_000).trim();
+const mockSummaryPath = () =>
+  vi.mocked(messageService.createCompressionGroup).mockResolvedValue({
+    messageGroupId: 'group-1',
+    messages: [{ content: '', id: 'group-1', role: 'compressedGroup' } as any],
+    messagesToSummarize: originalMessages,
+    existingSummary: hugeExistingSummary(),
+  });
 
 const getMessageIds = () => (useChatStore.getState().dbMessagesMap[key] ?? []).map((m) => m.id);
 
@@ -87,7 +97,7 @@ describe('executeCompression', () => {
       messageGroupId: 'group-1',
       messages: [prior] as any,
       messagesToSummarize: [],
-      existingSummary: 'prior',
+      existingSummary: hugeExistingSummary(),
     });
     vi.mocked(messageService.cancelCompression).mockResolvedValue({ messages: [prior] as any });
     vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
@@ -117,19 +127,16 @@ describe('executeCompression', () => {
     const send = vi.fn().mockResolvedValue(undefined);
     useChatStore.setState({ sendMessage: send });
     vi.spyOn(messageService, 'finalizeCompression').mockResolvedValue({ messages: [] });
-    vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
-      async ({ onMessageHandle }) => {
-        useChatStore.getState().enqueueMessage(key, {
-          id: 'queued',
-          content: 'next question',
-          createdAt: Date.now(),
-          interruptMode: 'soft',
-        });
-        onMessageHandle?.({ type: 'text', text: 'summary' });
-      },
-    );
+    const fetchSpy = vi.spyOn(chatService, 'fetchPresetTaskResult');
+    useChatStore.getState().enqueueMessage(key, {
+      id: 'queued',
+      content: 'next question',
+      createdAt: Date.now(),
+      interruptMode: 'soft',
+    });
     try {
       expect(await useChatStore.getState().executeCompression(context, '')).toBe(true);
+      expect(fetchSpy).not.toHaveBeenCalled();
       await vi.waitFor(() =>
         expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: 'next question' })),
       );
@@ -145,17 +152,15 @@ describe('executeCompression', () => {
       messagesMap: { [key]: originalMessages },
     });
     vi.spyOn(messageService, 'finalizeCompression').mockResolvedValue({ messages: [] });
-    vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
-      async ({ onMessageHandle }) => {
-        onMessageHandle?.({ type: 'text', text: 'summary' });
-      },
-    );
+    const fetchSpy = vi.spyOn(chatService, 'fetchPresetTaskResult');
     expect(await useChatStore.getState().executeCompression(context, '')).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(messageService.createCompressionGroup).toHaveBeenCalledWith(
       expect.objectContaining({ messageIds: ['user-1', 'assistant-1'] }),
     );
   });
   it('restores the server group and original history when the summary is cancelled', async () => {
+    mockSummaryPath();
     vi.spyOn(chatService, 'fetchPresetTaskResult').mockRejectedValue(
       Object.assign(new Error('cancelled'), { name: 'AbortError' }),
     );
@@ -192,19 +197,19 @@ describe('executeCompression', () => {
     vi.spyOn(messageService, 'finalizeCompression').mockResolvedValue({
       messages: [{ id: 'group-1', role: 'compressedGroup', content: 'combined' } as any],
     });
-    const fetch = vi
-      .spyOn(chatService, 'fetchPresetTaskResult')
-      .mockImplementation(async ({ onMessageHandle }) => {
-        onMessageHandle?.({ type: 'text', text: 'combined' });
-      });
+    const fetch = vi.spyOn(chatService, 'fetchPresetTaskResult');
     expect(await useChatStore.getState().executeCompression(context, '')).toBe(true);
-    expect(JSON.stringify(fetch.mock.calls[0][0].params?.messages)).toContain('EARLIER DECISION');
+    expect(fetch).not.toHaveBeenCalled();
     expect(messageService.finalizeCompression).toHaveBeenCalledWith(
-      expect.objectContaining({ sourceGroupIds: ['prior-summary'] }),
+      expect.objectContaining({
+        content: 'EARLIER DECISION\n[User]\nquestion\n[Assistant]\nanswer',
+        sourceGroupIds: ['prior-summary'],
+      }),
     );
     expect(getMessageIds()).toEqual(['group-1']);
   });
   it('keeps the original messages when the summary request fails', async () => {
+    mockSummaryPath();
     const finalizeSpy = vi.spyOn(messageService, 'finalizeCompression');
     vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(async ({ onError }) => {
       onError?.(new Error('Request blocked by chat security'), undefined);
@@ -234,6 +239,7 @@ describe('executeCompression', () => {
   });
 
   it('reruns the compaction from the failure toast', async () => {
+    mockSummaryPath();
     const fetchSpy = vi
       .spyOn(chatService, 'fetchPresetTaskResult')
       .mockImplementation(async ({ onError }) => {
@@ -255,6 +261,7 @@ describe('executeCompression', () => {
   });
 
   it('runs the caller retry flow from the failure toast when provided', async () => {
+    mockSummaryPath();
     const onRetry = vi.fn();
     vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(async ({ onError }) => {
       onError?.(new Error('timeout'), undefined);
@@ -273,6 +280,7 @@ describe('executeCompression', () => {
   });
 
   it('does not finalize an empty summary', async () => {
+    mockSummaryPath();
     const finalizeSpy = vi.spyOn(messageService, 'finalizeCompression');
     vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
       async ({ onMessageHandle }) => {
@@ -291,16 +299,12 @@ describe('executeCompression', () => {
     expect(getMessageIds()).toEqual(['user-1', 'assistant-1']);
   });
 
-  it('finalizes the group with the generated summary', async () => {
+  it('finalizes the group with deterministic history when it fits', async () => {
     const finalized = [{ content: 'summary', id: 'group-1', role: 'compressedGroup' } as any];
     const finalizeSpy = vi
       .spyOn(messageService, 'finalizeCompression')
       .mockResolvedValue({ messages: finalized });
-    vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
-      async ({ onMessageHandle }) => {
-        onMessageHandle?.({ text: 'summary', type: 'text' });
-      },
-    );
+    const fetchSpy = vi.spyOn(chatService, 'fetchPresetTaskResult');
 
     let succeeded: boolean | undefined;
     await act(async () => {
@@ -308,9 +312,10 @@ describe('executeCompression', () => {
     });
 
     expect(succeeded).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(finalizeSpy).toHaveBeenCalledWith({
       agentId,
-      content: 'summary',
+      content: '[User]\nquestion\n[Assistant]\nanswer',
       groupId: undefined,
       messageGroupId: 'group-1',
       sourceGroupIds: [],
@@ -319,6 +324,78 @@ describe('executeCompression', () => {
     });
     expect(messageService.cancelCompression).not.toHaveBeenCalled();
     expect(getMessageIds()).toEqual(['group-1']);
+  });
+
+  it('scales the manual deterministic budget to the model window', async () => {
+    const mediumMessages = Array.from({ length: 4 }, (_, index) => ({
+      content: `chunk-${index} ` + 'lorem ipsum '.repeat(4000),
+      id: `medium-${index}`,
+      role: 'user',
+      topicId,
+    }));
+    vi.spyOn(aiModelSelectors, 'modelContextWindowTokens').mockReturnValue(() => 32_000);
+    vi.mocked(messageService.createCompressionGroup).mockResolvedValue({
+      messageGroupId: 'group-1',
+      messages: [] as any,
+      messagesToSummarize: mediumMessages as any,
+    });
+    vi.spyOn(messageService, 'finalizeCompression').mockResolvedValue({ messages: [] });
+    const fetchSpy = vi
+      .spyOn(chatService, 'fetchPresetTaskResult')
+      .mockImplementation(async ({ onMessageHandle }) => {
+        onMessageHandle?.({ text: 'summary', type: 'text' });
+      });
+
+    await act(async () => {
+      await useChatStore.getState().executeCompression(context, '');
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the full summary and recent messages when the summary exceeds the budget', async () => {
+    mockSummaryPath();
+    const oversizedSummary = 'oversized summary '.repeat(20_000).trim();
+    const finalizeSpy = vi
+      .spyOn(messageService, 'finalizeCompression')
+      .mockResolvedValue({ messages: [] });
+    vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
+      async ({ onMessageHandle }) => {
+        onMessageHandle?.({ text: oversizedSummary, type: 'text' });
+      },
+    );
+
+    await act(async () => {
+      await useChatStore.getState().executeCompression(context, '');
+    });
+
+    expect(finalizeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: `${oversizedSummary}\n\n[User]\nquestion\n[Assistant]\nanswer`,
+      }),
+    );
+  });
+
+  it('appends newer deterministic history after a summary', async () => {
+    mockSummaryPath();
+    const finalizeSpy = vi
+      .spyOn(messageService, 'finalizeCompression')
+      .mockResolvedValue({ messages: [] });
+    vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
+      async ({ onMessageHandle }) => {
+        onMessageHandle?.({ text: 'summary', type: 'text' });
+      },
+    );
+
+    await act(async () => {
+      await useChatStore.getState().executeCompression(context, '');
+    });
+
+    expect(finalizeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: 'summary\n\n[User]\nquestion\n[Assistant]\nanswer',
+      }),
+    );
   });
 
   it('compacts the open thread, not the main conversation it branched from', async () => {
@@ -341,15 +418,13 @@ describe('executeCompression', () => {
     const finalizeSpy = vi
       .spyOn(messageService, 'finalizeCompression')
       .mockResolvedValue({ messages: [] });
-    vi.spyOn(chatService, 'fetchPresetTaskResult').mockImplementation(
-      async ({ onMessageHandle }) => {
-        onMessageHandle?.({ text: 'summary', type: 'text' });
-      },
-    );
+    const fetchSpy = vi.spyOn(chatService, 'fetchPresetTaskResult');
 
     await act(async () => {
       await useChatStore.getState().executeCompression(threadContext, '');
     });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
 
     expect(messageService.createCompressionGroup).toHaveBeenCalledWith({
       agentId,
@@ -364,6 +439,7 @@ describe('executeCompression', () => {
 
   describe('summary model', () => {
     const runWithSummary = async (options?: Parameters<ChatStore['executeCompression']>[2]) => {
+      mockSummaryPath();
       vi.spyOn(messageService, 'finalizeCompression').mockResolvedValue({ messages: [] });
       const fetchSpy = vi
         .spyOn(chatService, 'fetchPresetTaskResult')

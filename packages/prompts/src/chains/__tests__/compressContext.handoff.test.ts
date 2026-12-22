@@ -1,13 +1,9 @@
-import type { UIChatMessage } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
 import { compressContextSystemPrompt } from '../../prompts';
 import { chainCompressContext } from '../compressContext';
 
-const messages = [
-  { content: 'Rename the CLI flag to --dry', id: 'u1', role: 'user' },
-  { content: 'Renamed in src/cli.ts', id: 'a1', role: 'assistant' },
-] as UIChatMessage[];
+const history = '[User]\nRename the CLI flag to --dry\n[Assistant]\nRenamed in src/cli.ts';
 
 const userContent = (result: ReturnType<typeof chainCompressContext>) =>
   result.messages![1].content as string;
@@ -15,9 +11,9 @@ const userContent = (result: ReturnType<typeof chainCompressContext>) =>
 describe('chainCompressContext', () => {
   it('keeps the system prompt static across first compressions, updates and kept tails', () => {
     const variants = [
-      chainCompressContext(messages),
-      chainCompressContext(messages, 'Earlier summary'),
-      chainCompressContext(messages, 'Earlier summary', { hasKeptRecentHistory: true }),
+      chainCompressContext(history),
+      chainCompressContext(history, 'Earlier summary'),
+      chainCompressContext(history, 'Earlier summary', { hasKeptRecentHistory: true }),
     ];
 
     for (const result of variants) {
@@ -26,16 +22,18 @@ describe('chainCompressContext', () => {
   });
 
   it('asks for a fresh snapshot on the first compression', () => {
-    const content = userContent(chainCompressContext(messages));
+    const content = userContent(chainCompressContext(history));
 
     expect(content).not.toContain('<existing_summary>');
-    expect(content).toContain('<chat_history>');
+    expect(content).toContain(
+      '<chat_history>\n[User]\nRename the CLI flag to --dry\n[Assistant]\nRenamed in src/cli.ts\n</chat_history>',
+    );
     expect(content).toContain('Write the snapshot of the conversation above.');
     expect(content).not.toContain('word for word right after the snapshot');
   });
 
   it('asks to update the earlier snapshots, placed before the new history', () => {
-    const content = userContent(chainCompressContext(messages, 'First\n\nSecond'));
+    const content = userContent(chainCompressContext(history, 'First\n\nSecond'));
 
     expect(content.indexOf('<existing_summary>\nFirst\n\nSecond\n</existing_summary>')).toBe(0);
     expect(content.indexOf('</existing_summary>')).toBeLessThan(content.indexOf('<chat_history>'));
@@ -45,16 +43,24 @@ describe('chainCompressContext', () => {
     expect(content).not.toContain('Write the snapshot of the conversation above.');
   });
 
+  it('uses the deterministic tool rule and keeps an empty history tagged', () => {
+    const result = chainCompressContext('', 'Earlier summary');
+
+    expect(result.messages![0].content).not.toContain('`<tool_call>`');
+    expect(result.messages![0].content).toContain('arguments and outputs may be cut short');
+    expect(userContent(result)).toContain('<chat_history>\n\n</chat_history>');
+  });
+
   it('treats a blank earlier summary as a first compression', () => {
-    expect(userContent(chainCompressContext(messages, '  '))).not.toContain('<existing_summary>');
+    expect(userContent(chainCompressContext(history, '  '))).not.toContain('<existing_summary>');
   });
 
   it('mentions the verbatim recent messages only when they exist', () => {
     expect(
-      userContent(chainCompressContext(messages, undefined, { hasKeptRecentHistory: true })),
+      userContent(chainCompressContext(history, undefined, { hasKeptRecentHistory: true })),
     ).toContain('word for word right after the snapshot');
     expect(
-      userContent(chainCompressContext(messages, undefined, { hasKeptRecentHistory: false })),
+      userContent(chainCompressContext(history, undefined, { hasKeptRecentHistory: false })),
     ).not.toContain('word for word right after the snapshot');
   });
 });

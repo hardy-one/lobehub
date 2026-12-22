@@ -349,3 +349,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Purpose**: Let users opt into compressing model reasoning before it is emitted in final results and persisted, using a separately selectable compression model, while keeping the main run successful on compression failure, timeout, or cancellation.
 - **Upstream**: `finalizeCallLlmTurn` emits and persists raw reasoning unchanged; agent chat config and system-agent settings have no reasoning compression switch or model slot; `LLMTransport.stream` has no way to request a thinking-off compression call.
 - **Fork**: Adds default-off `enableReasoningCompression` to agent chat config and the advanced chat params panel, adds `systemAgent.reasoningCompression` to the Flash model tier with default-mini fallback, compresses reasoning in magpie-style segments (first 300 / later 1100 chars, 3 concurrent calls, 20 s timeout, 64-segment cap) before final events and persistence only when the run model belongs to the DeepSeek, HY/Hunyuan, or Qwen families, resolves the compression model per run for client and server transports, maps `disableThinking` to model-card/provider-specific off parameters, and falls back to raw segments on failure, timeout, abort, signed reasoning, or multimodal reasoning.
+
+---
+
+## 7. Deterministic Context Compression
+
+### ✨ feat(agent): add deterministic context compression
+
+- **Purpose**: Preserve user input, assistant text and compact tool activity in compressed history instead of replacing the whole transcript with a model summary, while bounding the result.
+- **Upstream**: `compressContext` sends the selected history to a model for every compression and stores only the generated hand-off summary.
+- **Fork**: Adds `compressionHistory.ts` to render deterministic history (drops reasoning, keeps user/assistant text and non-standard role content, compresses tool calls and results), writes it directly when it fits the model-scaled budget (at most 50k raw tokens with the recent-block budget capped at 20k), and otherwise summarizes older deterministic blocks with a cold summary model while keeping the newer deterministic blocks; uses the same summary-planning helper for manual compaction with the same model-window-scaled cap, independent of the recompression threshold ratio; passes existing summaries separately and keeps recent deterministic text outside the summary prompt; drops the `warm_prefix` strategy, its context-stream transport hook, the legacy raw-message prompt serializer and the `prefix` / `cache` payload fields from compression instructions, transports and completion events; records `deterministic_history` on the completion event.

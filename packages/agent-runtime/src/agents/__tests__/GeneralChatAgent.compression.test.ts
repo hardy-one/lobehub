@@ -188,14 +188,12 @@ describe('Post-Context-Engine compression flow', () => {
 
     // 3. Agent converts compression_required into compress_context
     const compressInstruction = await agent.runner(execResult.nextContext!, execResult.newState);
-    // The fixture's assistant turn carries no timestamp, so the cache counts as
-    // cold and the interrupted request is not carried along.
     expect(compressInstruction).toEqual({
       payload: {
-        cache: { ttlMs: 300_000, warm: false },
         currentTokenCount: 105_000,
         existingSummary: undefined,
         keepRecentTokens: 8_000,
+        maxWindowToken: 200_000,
         messages: state.messages,
         parentMessageId: 'asst-created-1',
       },
@@ -264,92 +262,6 @@ describe('Post-Context-Engine compression flow', () => {
     )) as any;
 
     expect(compressInstruction.payload).not.toHaveProperty('keepRecentTokens');
-  });
-
-  it('carries the interrupted request to compress_context while the prompt cache is warm', async () => {
-    const agent = new GeneralChatAgent({
-      agentConfig: { maxSteps: 100 },
-      compressionConfig: { enabled: true, maxWindowToken: 200_000, thresholdRatio: 0.5 },
-      modelRuntimeConfig: { model: 'claude-opus', provider: 'anthropic' },
-      operationId: 'op-1',
-    });
-    const state = createMockState({
-      messages: [
-        { content: 'Analyze repo', id: 'u1', role: 'user' },
-        {
-          content: 'Findings',
-          id: 'a1',
-          // The previous request asked for a 5-minute cache one minute ago.
-          metadata: {
-            promptCache: { requestStartedAt: Date.now() - 60_000, ttlSeconds: 300 },
-            usage: { totalOutputTokens: 70_000 },
-          },
-          role: 'assistant',
-        },
-      ] as any,
-    });
-
-    const callInstruction = (await agent.runner(
-      createMockContext('tool_result', { parentMessageId: 'a1' }),
-      state,
-    )) as AgentInstructionCallLlm;
-    const { host } = createMockHost(createAccounting(105_000, 20_000, 15_000));
-    const execResult = await callLlm(host)(callInstruction, state);
-    const compressInstruction = (await agent.runner(
-      execResult.nextContext!,
-      execResult.newState,
-    )) as any;
-
-    expect(compressInstruction.type).toBe('compress_context');
-    expect(compressInstruction.payload.cache).toMatchObject({ ttlMs: 300_000, warm: true });
-    const { messages: _messages, ...requestWithoutMessages } = callInstruction.payload;
-    expect(compressInstruction.payload.prefix).toEqual({
-      assistantMessageId: 'asst-created-1',
-      model: 'claude-opus',
-      payload: requestWithoutMessages,
-      provider: 'anthropic',
-    });
-  });
-
-  it('judges a new turn cold from the previous reply, not from its own placeholder', async () => {
-    const agent = new GeneralChatAgent({
-      agentConfig: { maxSteps: 100 },
-      compressionConfig: { enabled: true, maxWindowToken: 200_000, thresholdRatio: 0.5 },
-      modelRuntimeConfig: { model: 'claude-opus', provider: 'anthropic' },
-      operationId: 'op-1',
-    });
-    const state = createMockState({
-      messages: [
-        {
-          content: 'Findings',
-          id: 'a1',
-          // The previous reply's 5-minute cache expired a minute ago.
-          metadata: {
-            promptCache: { requestStartedAt: Date.now() - 360_000, ttlSeconds: 300 },
-            usage: { totalOutputTokens: 70_000 },
-          },
-          role: 'assistant',
-        },
-        { content: 'Now read this long spec', id: 'u2', role: 'user' },
-        // The turn's own row, seeded before its first request.
-        { content: '', createdAt: Date.now(), id: 'asst-created-1', role: 'assistant' },
-      ] as any,
-    });
-
-    const callInstruction = (await agent.runner(
-      createMockContext('tool_result', { parentMessageId: 'u2' }),
-      state,
-    )) as AgentInstructionCallLlm;
-    const { host } = createMockHost(createAccounting(105_000, 20_000, 15_000));
-    const execResult = await callLlm(host)(callInstruction, state);
-    const compressInstruction = (await agent.runner(
-      execResult.nextContext!,
-      execResult.newState,
-    )) as any;
-
-    expect(compressInstruction.type).toBe('compress_context');
-    expect(compressInstruction.payload.cache).toMatchObject({ warm: false });
-    expect(compressInstruction.payload.prefix).toBeUndefined();
   });
 
   it('dispatches directly to LLM without compressing when CE trimming brings oversized raw history under threshold', async () => {
@@ -531,7 +443,6 @@ describe('Post-Context-Engine compression flow', () => {
       expect(runAttempt).not.toHaveBeenCalled();
       expect(execResult.nextContext?.phase).toBe('compression_required');
       expect(execResult.nextContext?.payload).toMatchObject({
-        cache: { warm: false },
         cheapModelOnly: true,
       });
     });

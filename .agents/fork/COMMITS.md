@@ -295,8 +295,8 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 ### ✨ feat(agent-signal): resolve user model settings for intent judges and self-evolution runs
 
 - **Purpose**: Honor user-configured models for Agent Signal intent classifiers, self-evolution memory writes, and background self-iteration runs instead of hardcoded defaults or target agent models.
-- **Upstream**: `orchestrator.ts` instantiates intent judges with hardcoded `DEFAULT_MINI_SYSTEM_AGENT_ITEM`; `runMemoryActionAgent` uses the reviewed agent's model; `enqueueSelfIterationRun` passes only the builtin `slug` to `execAgent`.
-- **Fork**: Adds `systemAgent.agentSignalJudge` for the three intent classifiers, passes `resolveExpertiseModelConfig` (`systemAgent.expertise`) into `runMemoryActionAgent`, and forwards resolved `expertise` `model` and `provider` into `execAgent` in `enqueueSelfIterationRun`.
+- **Upstream**: `orchestrator.ts` instantiates intent judges with hardcoded `DEFAULT_MINI_SYSTEM_AGENT_ITEM`; `runMemoryActionAgent` uses the reviewed agent's model; `enqueueSelfIterationRun` starts from the builtin `slug` and only forwards optional caller-provided `input.model` / `input.provider` (used by the skill curator dispatch to pin `DEFAULT_MODEL`).
+- **Fork**: Adds `systemAgent.agentSignalJudge` for the three intent classifiers, passes `resolveExpertiseModelConfig` (`systemAgent.expertise`) into `runMemoryActionAgent`, and resolves `expertise` `model` and `provider` into `execAgent` in `enqueueSelfIterationRun` as the fallback for callers without explicit overrides (`input.model ?? model`, `input.provider ?? provider`).
 
 ### 🐛 fix(verify): resolve account model for checklist generation and provider Responses API mode
 

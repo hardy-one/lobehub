@@ -30,6 +30,10 @@ type (
 	JobState = rivertype.JobState
 	// JobRow is the persisted River job row.
 	JobRow = rivertype.JobRow
+	// JobCancelError is returned by workers that call JobCancel.
+	JobCancelError = rivertype.JobCancelError
+	// JobSnoozeError is returned by workers that call JobSnooze.
+	JobSnoozeError = rivertype.JobSnoozeError
 )
 
 // JobCancel wraps err so a worker can cancel its job without retrying.

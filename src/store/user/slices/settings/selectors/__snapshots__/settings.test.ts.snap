@@ -50,6 +50,10 @@ exports[`settingsSelectors > currentSystemAgent > should merge DEFAULT_SYSTEM_AG
     "model": "deepseek-flash",
     "provider": "lobebase",
   },
+  "agentSignalJudge": {
+    "model": "gpt-5.6-luna",
+    "provider": "lobebase",
+  },
   "asr": {
     "model": "gpt-4o-mini-transcribe",
     "provider": "openai",
@@ -107,6 +111,10 @@ exports[`settingsSelectors > currentSystemAgent > should merge DEFAULT_SYSTEM_AG
     "model": "gpt-5.6-luna",
     "provider": "lobebase",
   },
+  "reasoningCompression": {
+    "model": "gpt-5.6-luna",
+    "provider": "lobebase",
+  },
   "replyMessage": "Custom auto reply",
   "thread": {
     "model": "gpt-5.6-luna",
@@ -157,6 +165,7 @@ exports[`settingsSelectors > defaultAgent > should merge DEFAULT_AGENT and s.set
       "enableContextCompression": true,
       "enableFollowUpChips": false,
       "enableHistoryCount": false,
+      "enableReasoningCompression": false,
       "enableStaleToolResultTrim": true,
       "enableStreaming": true,
       "historyCount": 20,
@@ -204,6 +213,7 @@ exports[`settingsSelectors > defaultAgentConfig > should merge DEFAULT_AGENT_CON
     "enableContextCompression": true,
     "enableFollowUpChips": false,
     "enableHistoryCount": false,
+    "enableReasoningCompression": false,
     "enableStaleToolResultTrim": true,
     "enableStreaming": true,
     "historyCount": 20,

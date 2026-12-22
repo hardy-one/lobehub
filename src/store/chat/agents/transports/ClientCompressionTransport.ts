@@ -11,7 +11,7 @@ import type {
   CompressionPromptResult,
   CompressionTransport,
 } from '@lobechat/agent-runtime';
-import { resolveContextCompressionModel } from '@lobechat/const';
+import { resolveContextCompressionModel, resolveReasoningCompressionModel } from '@lobechat/const';
 import { chainCompressContext } from '@lobechat/prompts';
 
 import { messageService } from '@/services/message';
@@ -63,6 +63,16 @@ export class ClientCompressionTransport implements CompressionTransport {
     const { model, provider } = resolveContextCompressionModel(
       settings.systemAgent,
       defaultSettings.systemAgent?.contextCompression,
+    );
+
+    return { model, provider };
+  }
+
+  async resolveReasoningModel(): Promise<CompressionModelConfig> {
+    const { settings, defaultSettings } = getUserStoreState();
+    const { model, provider } = resolveReasoningCompressionModel(
+      settings.systemAgent,
+      defaultSettings.systemAgent?.reasoningCompression,
     );
 
     return { model, provider };

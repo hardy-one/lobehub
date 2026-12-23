@@ -47,7 +47,11 @@ import {
 import debug from 'debug';
 
 import { loadModels } from '@/business/client/model-bank/loadModels';
-import { type ExecutionPlan, executionPlanToManifestExecutionEnv } from '@/helpers/executionTarget';
+import {
+  type ExecutionPlan,
+  executionPlanToManifestExecutionEnv,
+  isCredsExecutionCapable,
+} from '@/helpers/executionTarget';
 import { buildConnectorManifests } from '@/libs/mcp/buildConnectorManifests';
 import { getServerFeatureFlagsStateFromRuntimeConfig } from '@/server/featureFlags';
 import type { ServerAgentToolsContext } from '@/server/modules/Mecha';
@@ -62,6 +66,7 @@ import { deviceGateway } from '@/server/services/deviceGateway';
 import { isMcpAppsEnabled } from '@/server/services/mcp/featureGate';
 import { buildPluginMcpParams } from '@/server/services/mcp/pluginParams';
 import { listGatedToolIds } from '@/server/services/toolExecution/gatedToolIds';
+import { getSandboxProviderKind } from '@/server/services/sandbox/deployment';
 
 import { buildAllowedBuiltinTools } from '../../deviceToolRegistry';
 import { applyFrozenEvalManifests } from '../../evalGate/frozenManifests';
@@ -630,10 +635,29 @@ export const discoverTools = async (
       onlineDevices,
       soleOwnDeviceId,
     });
-    executionPlan = devicePlan.executionPlan;
+    const resolvedPlan = devicePlan.executionPlan;
+    executionPlan = resolvedPlan;
     activeDeviceId = devicePlan.activeDeviceId;
     activeDeviceScope = devicePlan.activeDeviceScope;
     const { deviceCapable, deviceLocked, supportedDeviceTools } = devicePlan;
+    // `lobe-creds` is only meaningful when this run can actually consume saved
+    // credentials: a Market cloud sandbox or a managed cloud device. Gate it
+    // here, before building either tool pool, so a non-capable plan removes it
+    // from the invocation set and the discovery pool alike (explicit activation
+    // cannot bring it back and no creds facts are read).
+    const routedDevice =
+      resolvedPlan.kind === 'device'
+        ? onlineDevices.find((device) => device.deviceId === resolvedPlan.deviceId)
+        : undefined;
+    const credsExecutionCapable = isCredsExecutionCapable({
+      activeDeviceId,
+      deviceManaged: routedDevice?.managed === true,
+      executionPlan: resolvedPlan,
+      sandboxProviderKind: getSandboxProviderKind(),
+    });
+    const effectiveDisabledPluginIds = credsExecutionCapable
+      ? [...disabledPluginIds]
+      : [...disabledPluginIds, CredsIdentifier];
 
     const group = await resolveOperationGroup(deps, ctx, botContext);
     const { isGroupSupervisor } = group;
@@ -738,7 +762,7 @@ export const discoverTools = async (
           }
         : undefined,
       disableLocalSystem,
-      disabledPluginIds,
+      disabledPluginIds: effectiveDisabledPluginIds,
       executionPlan,
       globalMemoryEnabled,
       hasEnabledKnowledgeBases,
@@ -797,7 +821,7 @@ export const discoverTools = async (
       deviceCapable,
       disableLocalSystem,
       disabledPluginIds: [
-        ...disabledPluginIds,
+        ...effectiveDisabledPluginIds,
         ...runtimeManagedToolIds.filter((id) => !manifestMap.has(id)),
       ],
       enabledManifests: manifestMap,

@@ -287,9 +287,14 @@ describe.each([
 });
 
 describe('discoverTools — installed plugin discovery', () => {
-  // This server fixture has no device and no optional feature flags.
+  // This server fixture has no device and no optional feature flags. Without a
+  // device target or a Market sandbox, the creds execution capability gate
+  // removes `lobe-creds` from discovery, so it is not part of this pool.
   const availableBuiltins = onDemandBuiltinToolIds.filter(
-    (id) => id !== AuvManifest.identifier && isToolEnabledByFeatureFlags(id, {}),
+    (id) =>
+      id !== AuvManifest.identifier &&
+      id !== 'lobe-creds' &&
+      isToolEnabledByFeatureFlags(id, {}),
   );
   it.each(availableBuiltins)('defers %s until activation and respects opt-out', async (id) => {
     const result = await run();

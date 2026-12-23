@@ -281,6 +281,11 @@ export interface ChatCompletionFunctions {
   parameters?: {
     [key: string]: any;
   };
+  /**
+   * Whether the model must follow the parameters schema exactly. Supported by
+   * OpenAI and DeepSeek's beta strict tool-calling mode.
+   */
+  strict?: boolean;
 }
 
 export interface ChatCompletionTool {

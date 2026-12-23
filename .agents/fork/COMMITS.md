@@ -359,3 +359,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Purpose**: Preserve user input, assistant text and compact tool activity in compressed history instead of replacing the whole transcript with a model summary, while bounding the result.
 - **Upstream**: `compressContext` sends the selected history to a model for every compression and stores only the generated hand-off summary.
 - **Fork**: Adds `compressionHistory.ts` to render deterministic history (drops reasoning, keeps user/assistant text and non-standard role content, compresses tool calls and results), writes it directly when it fits the model-scaled budget (at most 50k raw tokens with the recent-block budget capped at 20k), and otherwise summarizes older deterministic blocks with a cold summary model while keeping the newer deterministic blocks; uses the same summary-planning helper for manual compaction with the same model-window-scaled cap, independent of the recompression threshold ratio; passes existing summaries separately and keeps recent deterministic text outside the summary prompt; drops the `warm_prefix` strategy, its context-stream transport hook, the legacy raw-message prompt serializer and the `prefix` / `cache` payload fields from compression instructions, transports and completion events; records `deterministic_history` on the completion event.
+
+---
+
+## 8. Credential Tool Execution Gate
+
+### 🐛 fix(creds): gate lobe-creds on creds-capable execution
+
+- **Purpose**: Remove the `lobe-creds` builtin (and its creds facts / credential prompt) from runs that cannot actually consume saved credentials, so personal devices and sandbox-less topics stop surfacing credential-related behavior.
+- **Upstream**: `discoverTools` always includes `lobe-creds` when the agent pins it or the activator discovers it, and reads credential facts whenever it is enabled or discoverable, regardless of the run's execution plan or sandbox provider.
+- **Fork**: Adds pure `isCredsExecutionCapable` to `src/helpers/executionTarget.ts` (Market cloud sandbox per the existing reachable formula with `getSandboxProviderKind() === 'market'`, or a managed cloud device under `target === 'device'` / `device-wakeable`; everything else disabled) and appends `CredsIdentifier` to a copied disabled list passed to both `createServerAgentToolsEngine` and `resolveDiscoveryPool` when the run is not capable.

@@ -20,6 +20,7 @@ import {
   getRunSelectableDevices,
   getScopedOnlineDevices,
 } from '@/server/services/deviceGateway/scopedDevices';
+import type * as SandboxDeploymentModule from '@/server/services/sandbox/deployment';
 import {
   buildConnectorOwnershipPrompt,
   collectBorrowedConnectors,
@@ -102,6 +103,16 @@ vi.mock('@/server/services/deviceGateway', () => ({
     },
   },
 }));
+const { sandboxDeploymentState } = vi.hoisted(() => ({
+  sandboxDeploymentState: { providerKind: 'market' as 'market' | 'onlyboxes' },
+}));
+vi.mock('@/server/services/sandbox/deployment', async (importOriginal) => {
+  const actual = await importOriginal<typeof SandboxDeploymentModule>();
+  return {
+    ...actual,
+    getSandboxProviderKind: () => sandboxDeploymentState.providerKind,
+  };
+});
 vi.mock('@/server/services/deviceGateway/scopedDevices', () => ({
   getRunSelectableDevices: vi.fn(async (_db, _userId, _workspaceId, scoped) => scoped ?? []),
   getScopedOnlineDevices: vi.fn().mockResolvedValue([]),
@@ -221,6 +232,7 @@ const lastEngineOptions = () =>
 
 beforeEach(() => {
   deviceGatewayState.isConfigured = false;
+  sandboxDeploymentState.providerKind = 'market';
   chatGroupState.roster = [];
   projectState.coordinatorAgentId = 'coordinator-1';
   projectState.inboxAgentId = 'lobe-ai';
@@ -765,7 +777,10 @@ describe('discoverTools — credential snapshot', () => {
       ],
     });
     const result = await run({
-      agentConfig: { plugins: ['lobe-creds'] },
+      agentConfig: {
+        agencyConfig: { executionTarget: 'sandbox' },
+        plugins: ['lobe-creds'],
+      },
       credsList,
       workspaceId: 'ws-1',
     }).promise;
@@ -788,7 +803,10 @@ describe('discoverTools — credential snapshot', () => {
 
   it('resolves to undefined when the credential read fails', async () => {
     const result = await run({
-      agentConfig: { plugins: ['lobe-creds'] },
+      agentConfig: {
+        agencyConfig: { executionTarget: 'sandbox' },
+        plugins: ['lobe-creds'],
+      },
       credsList: vi.fn().mockRejectedValue(new Error('market down')),
     }).promise;
 
@@ -798,7 +816,10 @@ describe('discoverTools — credential snapshot', () => {
   it('freezes metadata for discovery without enabling the credentials tool', async () => {
     const credsList = vi.fn().mockResolvedValue({ data: [] });
     const result = await run({
-      agentConfig: { chatConfig: { toolMode: 'agent' } },
+      agentConfig: {
+        agencyConfig: { executionTarget: 'sandbox' },
+        chatConfig: { toolMode: 'agent' },
+      },
       credsList,
     }).promise;
 
@@ -819,7 +840,10 @@ describe('discoverTools — credential snapshot', () => {
     const credsList = vi.fn();
     const result = await run({
       ...restriction,
-      agentConfig: { chatConfig: { toolMode: 'agent' } },
+      agentConfig: {
+        agencyConfig: { executionTarget: 'sandbox' },
+        chatConfig: { toolMode: 'agent' },
+      },
       credsList,
     }).promise;
     expect(result.credentialFactsPromise).toBeUndefined();
@@ -828,9 +852,107 @@ describe('discoverTools — credential snapshot', () => {
 
   it('does not read credentials when the creds tool is neither enabled nor discoverable', async () => {
     const credsList = vi.fn();
-    const result = await run({ agentConfig: { chatConfig: { toolMode: 'custom' } }, credsList })
-      .promise;
+    const result = await run({
+      agentConfig: {
+        agencyConfig: { executionTarget: 'sandbox' },
+        chatConfig: { toolMode: 'custom' },
+      },
+      credsList,
+    }).promise;
 
+    expect(result.credentialFactsPromise).toBeUndefined();
+    expect(credsList).not.toHaveBeenCalled();
+  });
+
+  it('keeps lobe-creds on a managed cloud device target', async () => {
+    deviceGatewayState.isConfigured = true;
+    vi.mocked(getScopedOnlineDevices).mockResolvedValue([
+      { deviceId: 'cloud-1', managed: true, online: true, scope: 'personal' },
+    ] as never);
+    const credsList = vi.fn().mockResolvedValue({ data: [] });
+
+    const result = await run({
+      agentConfig: {
+        agencyConfig: { boundDeviceId: 'cloud-1', executionTarget: 'device' },
+        plugins: ['lobe-creds'],
+      },
+      canUseDevice: true,
+      credsList,
+    }).promise;
+
+    expect(result.executionPlan).toEqual({
+      deviceId: 'cloud-1',
+      kind: 'device',
+      target: 'device',
+    });
+    expect(result.toolsResult.enabledToolIds).toContain('lobe-creds');
+    expect(result.toolManifestMap['lobe-creds']).toBeDefined();
+    await expect(result.credentialFactsPromise).resolves.toMatchObject({ credentials: [] });
+    expect(credsList).toHaveBeenCalled();
+  });
+
+  it('removes lobe-creds on a self-connected device target', async () => {
+    deviceGatewayState.isConfigured = true;
+    vi.mocked(getScopedOnlineDevices).mockResolvedValue([
+      { deviceId: 'dev-1', online: true, scope: 'personal' },
+    ] as never);
+    const credsList = vi.fn();
+
+    const result = await run({
+      agentConfig: {
+        agencyConfig: { boundDeviceId: 'dev-1', executionTarget: 'device' },
+        plugins: ['lobe-creds'],
+      },
+      canUseDevice: true,
+      credsList,
+    }).promise;
+
+    expect(result.executionPlan).toEqual({
+      deviceId: 'dev-1',
+      kind: 'device',
+      target: 'device',
+    });
+    expect(result.toolsResult.enabledToolIds).not.toContain('lobe-creds');
+    expect(result.toolManifestMap['lobe-creds']).toBeUndefined();
+    expect(result.credentialFactsPromise).toBeUndefined();
+    expect(credsList).not.toHaveBeenCalled();
+    expect(lastEngineOptions().disabledPluginIds).toContain('lobe-creds');
+  });
+
+  it('removes lobe-creds when the sandbox deployment is onlyboxes', async () => {
+    sandboxDeploymentState.providerKind = 'onlyboxes';
+    const credsList = vi.fn();
+
+    const result = await run({
+      agentConfig: {
+        agencyConfig: { executionTarget: 'sandbox' },
+        plugins: ['lobe-creds'],
+      },
+      credsList,
+    }).promise;
+
+    expect(result.executionPlan).toEqual({ kind: 'sandbox', target: 'sandbox' });
+    expect(result.toolsResult.enabledToolIds).not.toContain('lobe-creds');
+    expect(result.toolManifestMap['lobe-creds']).toBeUndefined();
+    expect(result.credentialFactsPromise).toBeUndefined();
+    expect(credsList).not.toHaveBeenCalled();
+  });
+
+  it('removes lobe-creds and its discovery manifest on a none plan, even with the activator', async () => {
+    const credsList = vi.fn();
+
+    const result = await run({
+      agentConfig: {
+        agencyConfig: { executionTarget: 'none', executionTargetSelectionPolicy: 'fixed' },
+        chatConfig: { toolMode: 'agent' },
+        plugins: ['lobe-creds'],
+      },
+      credsList,
+    }).promise;
+
+    expect(result.executionPlan).toEqual({ kind: 'none', target: 'none' });
+    expect(result.toolsResult.enabledToolIds).not.toContain('lobe-creds');
+    expect(result.toolManifestMap['lobe-creds']).toBeUndefined();
     expect(result.credentialFactsPromise).toBeUndefined();
     expect(credsList).not.toHaveBeenCalled();
   });
@@ -880,7 +1002,10 @@ describe('discoverTools — exact eval mock bindings', () => {
       const requested: string[] = [];
       try {
         const result = await run({
-          agentConfig: { plugins: [alias] },
+          agentConfig: {
+            agencyConfig: { executionTarget: 'sandbox' },
+            plugins: [alias],
+          },
           connectorResolve: (ids) => {
             requested.push(...ids);
             return [];

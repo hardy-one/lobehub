@@ -1,3 +1,4 @@
+import { StructuredOutputError } from '@lobechat/model-runtime';
 import { describe, expect, it, vi } from 'vitest';
 
 import { deriveFacetObservation } from '../personality/derive';
@@ -782,5 +783,92 @@ describe('window-level failure isolation', () => {
     ).structuredCall({ material });
     expect(deriveFacetObservation(allNA.ledger, 'C4').nA).toBeGreaterThan(carriedObs.nA);
     expect(allNA.ledger.lastWindowFailure).toBeUndefined();
+  });
+});
+
+describe('conclusion call retry', () => {
+  const callNames = (calls: Array<{ schema?: { name?: string } }>, name: string) =>
+    calls.filter((call) => call.schema?.name === name);
+
+  it('retries only the conclusion call and reuses the completed A/B measurements', async () => {
+    const { runtime, calls } = createRuntime({
+      conclusion: [
+        () => {
+          throw new StructuredOutputError('no tool calls returned');
+        },
+        () => ({ conclusion: 'User is deliberate and systems-oriented.' }),
+      ],
+      indicators: () => indicatorsOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime, {
+      conclusionRecovery: { delaysMs: [] },
+    }).structuredCall(options);
+
+    // A judged its one window once and B ran once: the C retry never re-entered measurement.
+    expect(callNames(calls, 'personality_indicators')).toHaveLength(1);
+    expect(callNames(calls, 'personality_dimensions')).toHaveLength(1);
+    expect(callNames(calls, 'personality_conclusion')).toHaveLength(2);
+    expect(result.document.conclusion).toBe('User is deliberate and systems-oriented.');
+    expect(result.sources).toEqual({ bigFive: 'fresh', mbti: 'fresh' });
+    expect(result.ledger.windows).toHaveLength(1);
+  });
+
+  it('also retries a transient provider failure on the conclusion call', async () => {
+    const { runtime, calls } = createRuntime({
+      conclusion: [
+        () => {
+          throw Object.assign(new Error('503 Service Unavailable'), { status: 503 });
+        },
+        () => ({ conclusion: 'User is deliberate and systems-oriented.' }),
+      ],
+      indicators: () => indicatorsOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime, {
+      conclusionRecovery: { delaysMs: [] },
+    }).structuredCall(options);
+
+    expect(callNames(calls, 'personality_indicators')).toHaveLength(1);
+    expect(callNames(calls, 'personality_dimensions')).toHaveLength(1);
+    expect(callNames(calls, 'personality_conclusion')).toHaveLength(2);
+    expect(result.document.conclusion).toBe('User is deliberate and systems-oriented.');
+  });
+
+  it('retries a conclusion that fails schema parsing without re-running measurements', async () => {
+    const { runtime, calls } = createRuntime({
+      conclusion: [() => ({}), () => ({ conclusion: 'User is deliberate and systems-oriented.' })],
+      indicators: () => indicatorsOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+
+    const result = await extractorFor(runtime, {
+      conclusionRecovery: { delaysMs: [] },
+    }).structuredCall(options);
+
+    expect(callNames(calls, 'personality_indicators')).toHaveLength(1);
+    expect(callNames(calls, 'personality_dimensions')).toHaveLength(1);
+    expect(callNames(calls, 'personality_conclusion')).toHaveLength(2);
+    expect(result.document.conclusion).toBe('User is deliberate and systems-oriented.');
+  });
+  it('throws when every conclusion attempt fails, without re-running the measurements', async () => {
+    const fail = () => {
+      throw new StructuredOutputError('no tool calls returned');
+    };
+    const { runtime, calls } = createRuntime({
+      conclusion: [fail, fail, fail],
+      indicators: () => indicatorsOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+
+    await expect(
+      extractorFor(runtime, { conclusionRecovery: { delaysMs: [] } }).structuredCall(options),
+    ).rejects.toThrow(StructuredOutputError);
+
+    expect(callNames(calls, 'personality_indicators')).toHaveLength(1);
+    expect(callNames(calls, 'personality_dimensions')).toHaveLength(1);
+    expect(callNames(calls, 'personality_conclusion')).toHaveLength(3);
   });
 });

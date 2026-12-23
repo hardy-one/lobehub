@@ -13,6 +13,10 @@ import type {
   OpenAICompatibleFactoryOptions,
 } from '../../openaiCompatible/factoryOptions';
 import {
+  isStrictSchemaCompatible,
+  validateJsonSchema,
+} from '../../openaiCompatible/jsonSchemaValidation';
+import {
   parseStructuredOutputText,
   parseStructuredToolArguments,
   StructuredOutputError,
@@ -94,6 +98,12 @@ export const generateObjectViaToolCalling = async (
     ? { ...schema!, schema: factory.generateObject.handleSchema(schema!.schema) }
     : schema!;
 
+  // Only forward `strict` when the schema actually fits the strict tool-schema subset.
+  // DeepSeek `/beta` and other strict validators reject optional properties, missing
+  // `additionalProperties: false`, and constraints such as `minLength` with a 400.
+  const strict =
+    processedSchema.strict === true && isStrictSchemaCompatible(processedSchema.schema);
+
   const tool: ChatCompletionTool = {
     function: {
       description:
@@ -101,6 +111,7 @@ export const generateObjectViaToolCalling = async (
         'Generate structured output according to the provided schema',
       name: processedSchema.name || 'structured_output',
       parameters: processedSchema.schema,
+      ...(strict ? { strict: true } : {}),
     },
     type: 'function',
   };
@@ -132,16 +143,43 @@ export const generateObjectViaToolCalling = async (
   const toolCall =
     toolCalls?.find((item) => item.function?.name === tool.function.name) ?? toolCalls?.[0];
 
-  if (!toolCall?.function)
+  const finishReason = res.choices?.[0]?.finish_reason;
+  const content = res.choices?.[0]?.message?.content;
+
+  if (!toolCall?.function) {
+    let fallbackReason: string | undefined;
+
+    if (typeof content === 'string' && content.trim()) {
+      try {
+        const parsed = parseStructuredOutputText(content);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const validation = validateJsonSchema(parsed, processedSchema.schema);
+          if (validation.valid) {
+            return parseStructuredToolArguments(parsed, {
+              finishReason,
+              truncated: finishReason === 'length',
+            });
+          }
+          fallbackReason = validation.reason;
+        } else {
+          fallbackReason = 'parsed content is not a JSON object';
+        }
+      } catch (error) {
+        fallbackReason =
+          error instanceof StructuredOutputError ? error.reason : 'invalid JSON content';
+      }
+    }
+
     throw new StructuredOutputError('no tool calls returned', {
-      finishReason: res.choices?.[0]?.finish_reason,
-      hasTextContent: !!res.choices?.[0]?.message?.content,
+      finishReason,
+      hasTextContent: !!content,
       model,
       provider: runtime.id,
       responseId: res.id,
+      ...(fallbackReason ? { fallbackReason } : {}),
     });
+  }
 
-  const finishReason = res.choices?.[0]?.finish_reason;
   return parseStructuredToolArguments(toolCall.function.arguments, {
     finishReason,
     truncated: finishReason === 'length',

@@ -173,6 +173,49 @@ export const isSandboxDefaultAvailable = (
 ): boolean => deployment === 'onlyboxes' || (deployment === 'market' && marketTrustedClient);
 
 /**
+ * Whether this run has an execution path that can actually consume saved
+ * credentials. The `lobe-creds` builtin is only meaningful when it can either
+ * inject into a Market cloud sandbox or authorize credentials on a managed
+ * cloud device:
+ * - Market cloud sandbox: the existing sandbox-reachable formula
+ *   (`!activeDeviceId || executionPlan.target === 'auto'`) and the deployment
+ *   is Market (`onlyboxes`/unconfigured has no Market injection or `~/.creds/env`
+ *   merge). `device-unrouted` degrades to that same sandbox.
+ * - Managed cloud device: `target === 'device'` and the routed device is
+ *   managed (`device-wakeable` is managed by definition). `auto` never counts
+ *   here because the managed creds tools require `target === 'device'`.
+ * - Everything else (self-connected devices, `none`, non-Market sandbox) is
+ *   disabled.
+ *
+ * Kept pure so the server supplies the deployment fact (`getSandboxProviderKind`)
+ * and device metadata without pulling server modules into shared helpers.
+ */
+export const isCredsExecutionCapable = ({
+  activeDeviceId,
+  deviceManaged,
+  executionPlan,
+  sandboxProviderKind,
+}: {
+  activeDeviceId?: string;
+  deviceManaged?: boolean;
+  executionPlan: ExecutionPlan;
+  sandboxProviderKind?: string;
+}): boolean => {
+  if (executionPlan.target === 'none' || executionPlan.kind === 'none') return false;
+
+  if (
+    executionPlan.target === 'device' &&
+    (executionPlan.kind === 'device-wakeable' ||
+      (executionPlan.kind === 'device' && deviceManaged === true))
+  ) {
+    return true;
+  }
+
+  if (sandboxProviderKind !== 'market') return false;
+  return !activeDeviceId || executionPlan.target === 'auto';
+};
+
+/**
  * The web default for an agent with no stored target: its user's only own
  * device (`resolveSoleOwnDeviceId`) as a `device` binding, otherwise the cloud
  * sandbox when this deployment offers it (`isSandboxDefaultAvailable`).

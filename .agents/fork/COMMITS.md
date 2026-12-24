@@ -224,6 +224,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `isInsideAgentRun` checks `LOBEHUB_TOPIC_ID || LOBEHUB_OPERATION_ID`, blocking device `credentials.json` and `LOBEHUB_CLI_API_KEY` whenever `LOBEHUB_OPERATION_ID` is inherited in a tool shell.
 - **Fork**: Checks `LOBEHUB_JWT || LOBEHUB_JWT_FILE` for strict agent-run isolation so tool shells without a run JWT fall back normally to `LOBEHUB_CLI_API_KEY` and device login.
 
+### 🐛 fix(task): snapshot heterogeneous runtime model instead of wrapper model
+
+- **Purpose**: Prevent heterogeneous Agent Tasks from inheriting the Agent row's legacy wrapper `model` as a CLI `--model` override, which overrides `heterogeneousProvider` defaults and causes gateway 404s.
+- **Upstream**: `getAgentSnapshotForTaskCreate` and `TaskRunnerService.runTask` backfill `task.config` from `agents.model` / `agents.provider`; heterogeneous Agents keep their executable selection in `agencyConfig.heterogeneousProvider`, so a legacy wrapper model is copied into the Task and dispatched to Codex/Pi.
+- **Fork**: Adds `resolveAgentTaskModelSnapshot` in `@lobechat/types` and uses it from both Task creation and execution backfill: subscription/local heterogeneous Agents snapshot the resolved `heterogeneousProvider` model (defaulting to `default`) with the runtime provider, personal API Agents snapshot `apiConfig.model` with its bound provider, unavailable API bindings stay unset, and regular Agents keep their wrapper snapshot unchanged.
+
 ---
 
 ## 4. Self-Hosting, Desktop Release Channels, Auth & Search

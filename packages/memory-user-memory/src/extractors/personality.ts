@@ -1,5 +1,5 @@
 import { renderPlaceholderTemplate } from '@lobechat/context-engine';
-import type { ModelRuntime } from '@lobechat/model-runtime';
+import type { ChatCompletionTool, ModelRuntime } from '@lobechat/model-runtime';
 import type {
   PersonalityConfirmation,
   PersonalityCoverageLevel,
@@ -85,25 +85,11 @@ import {
   resolveTypeFromDimensions,
 } from '../schemas/personalityStack';
 import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } from '../types';
-import { buildGenerateObjectSchema } from '../utils/zod';
-import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
+import { BaseMemoryExtractor, type BaseMemoryExtractorConfig } from './base';
+import { parsePersonalityToolOutput, personalityTools } from './personalityTools';
 
 export { PERSONALITY_CONCLUSION_RECOVERY } from '../personality/conclusionRecovery';
 export type { PersonalityIndicatorRoundSummary } from '../personality/windowJudgement';
-
-const indicatorGenerateObjectSchema = buildGenerateObjectSchema(indicatorJudgementStepSchema, {
-  description: `Call A four-value indicator judgements (${PERSONALITY_INDICATOR_SET_VERSION})`,
-  name: 'personality_indicators',
-  strict: true,
-});
-const dimensionsGenerateObjectSchema = buildGenerateObjectSchema(dimensionsStepSchema, {
-  name: 'personality_dimensions',
-  strict: true,
-});
-const conclusionGenerateObjectSchema = buildGenerateObjectSchema(conclusionStepSchema, {
-  name: 'personality_conclusion',
-  strict: true,
-});
 
 type MeasurementEvidence = DimensionsStep['dimensions'][number]['evidence'][number];
 
@@ -711,15 +697,14 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
   private async callModel(
     messages: Array<{ content: string; role: 'system' | 'user' }>,
     options: PersonalityExtractorOptions,
-    schema: ReturnType<typeof buildGenerateObjectSchema>,
+    tool: ChatCompletionTool,
     target: { model: string; runtime: ModelRuntime },
   ): Promise<unknown> {
     return target.runtime.generateObject(
       {
         messages,
         model: target.model,
-        schema,
-        tools: undefined,
+        tools: [tool],
       },
       {
         metadata: {
@@ -773,12 +758,13 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     const raw = await this.callModel(
       messages,
       options,
-      indicatorGenerateObjectSchema,
+      personalityTools.indicators,
       this.measurementTarget,
     );
-    const parsed: IndicatorJudgementStep = parseModelOutput(
+    const parsed: IndicatorJudgementStep = parsePersonalityToolOutput(
       indicatorJudgementStepSchema,
       raw,
+      personalityTools.indicators.function.name,
       this.agent,
       this.model,
     );
@@ -968,10 +954,16 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
       const raw = await this.callModel(
         messages,
         options,
-        dimensionsGenerateObjectSchema,
+        personalityTools.dimensions,
         this.measurementTarget,
       );
-      const parsed = parseModelOutput(dimensionsStepSchema, raw, this.agent, this.model);
+      const parsed = parsePersonalityToolOutput(
+        dimensionsStepSchema,
+        raw,
+        personalityTools.dimensions.function.name,
+        this.agent,
+        this.model,
+      );
 
       return { data: validateDimensionMeasurement(parsed, allowed), ok: true };
     } catch (error) {
@@ -1005,10 +997,11 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 
     return withConclusionRecovery(
       async () => {
-        const raw = await this.callModel(messages, options, conclusionGenerateObjectSchema, target);
-        const parsed: ConclusionStep = parseModelOutput(
+        const raw = await this.callModel(messages, options, personalityTools.conclusion, target);
+        const parsed: ConclusionStep = parsePersonalityToolOutput(
           conclusionStepSchema,
           raw,
+          personalityTools.conclusion.function.name,
           this.agent,
           this.conclusionModel,
         );

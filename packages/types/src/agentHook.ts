@@ -41,6 +41,8 @@ export const agentHookWebhookSchema = z
     headers: z.record(z.string(), z.string()).optional(),
     onError: z.enum(['continue', 'block']).optional(),
     responseHandling: z.enum(['ignore', 'toolCall']).optional(),
+    /** QStash delivery retries after the first attempt; 0 disables retries. */
+    retries: z.number().int().min(0).max(100).optional(),
     timeout: z.number().positive().max(2_147_483.647).optional(),
     url: z
       .string()

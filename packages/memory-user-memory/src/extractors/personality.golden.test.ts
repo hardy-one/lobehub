@@ -10,7 +10,7 @@ import {
   personalityPrompt,
 } from '../prompts/layers/personality';
 import { UserPersonalityDocumentSchema } from '../schemas/personality';
-import { PERSONALITY_INDICATOR_WINDOW_RECOVERY } from './personality';
+import { PERSONALITY_INDICATOR_WINDOW_RECOVERY, PersonalityExtractor } from './personality';
 import {
   allContent,
   capturedAt,
@@ -25,6 +25,7 @@ import {
   options,
   previousProfile,
   roundMaterial,
+  type RuntimeCall,
   sourceIds,
   userContent,
   windowMessage,
@@ -101,7 +102,7 @@ describe('indicator judgement → evidence ledger', () => {
 
     const result = await extractorFor(runtime).structuredCall(options);
 
-    expect(calls.map((call) => call.schema?.name)).toEqual([
+    expect(calls.map((call) => call.name)).toEqual([
       'personality_indicators',
       'personality_dimensions',
       'personality_conclusion',
@@ -127,6 +128,77 @@ describe('indicator judgement → evidence ledger', () => {
     expect(conclusionText).not.toContain(windowText);
     expect(conclusionText).not.toContain(messageIds[0] as string);
     expect(conclusionText).not.toContain('"score"');
+  });
+
+  it('sends one function tool and no response schema on every personality call', async () => {
+    const { runtime, calls } = createRuntime({
+      indicators: () => indicatorsOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+
+    await extractorFor(runtime).structuredCall(options);
+
+    expect(calls.map((call) => call.name).sort()).toEqual([
+      'personality_conclusion',
+      'personality_dimensions',
+      'personality_indicators',
+    ]);
+    for (const call of calls) {
+      expect(call.tools).toHaveLength(1);
+      const tool = call.tools?.[0];
+      expect(tool).toMatchObject({
+        function: {
+          description: expect.any(String),
+          name: call.name,
+          parameters: { type: 'object' },
+        },
+        type: 'function',
+      });
+      expect(tool).not.toHaveProperty('strict');
+      expect(tool?.function.strict).toBe(false);
+      expect(call).not.toHaveProperty('schema');
+      expect(call).not.toHaveProperty('response_format');
+      expect(call).not.toHaveProperty('strict');
+    }
+  });
+
+  it('keeps call metadata and measurement/conclusion model targets', async () => {
+    const measurement = createRuntime({
+      indicators: () => indicatorsOutput(),
+      mbti: () => dimensionsOutput(),
+    });
+    const conclusion = createRuntime({
+      conclusion: [() => ({ conclusion: 'User is deliberate and systems-oriented.' })],
+    });
+    const extractor = new PersonalityExtractor({
+      agent: 'layer-personality',
+      conclusionModel: 'conclusion-model',
+      conclusionModelRuntime: conclusion.runtime,
+      model: 'measurement-model',
+      modelRuntime: measurement.runtime,
+    });
+
+    await extractor.structuredCall({
+      ...options,
+      parentMemoryTraceKey: 'trace-personality',
+      taskId: 'task-personality',
+      topicId: 'topic-personality',
+    });
+
+    const metadata = {
+      parent_memory_trace_key: 'trace-personality',
+      taskId: 'task-personality',
+      topicId: 'topic-personality',
+      trigger: 'memory',
+    };
+    expect(measurement.calls).toHaveLength(2);
+    expect(measurement.calls.every((call) => call.model === 'measurement-model')).toBe(true);
+    expect(
+      measurement.calls.every((call) => JSON.stringify(call.metadata) === JSON.stringify(metadata)),
+    ).toBe(true);
+    expect(conclusion.calls).toHaveLength(1);
+    expect(conclusion.calls[0]?.model).toBe('conclusion-model');
+    expect(conclusion.calls[0]?.metadata).toEqual(metadata);
   });
 
   it('keeps a hit whose quotation is verbatim in the message it cites', async () => {
@@ -226,7 +298,7 @@ describe('indicator judgement → evidence ledger', () => {
       },
     });
 
-    const indicatorCalls = calls.filter((call) => call.schema?.name === 'personality_indicators');
+    const indicatorCalls = calls.filter((call) => call.name === 'personality_indicators');
     expect(indicatorCalls).toHaveLength(2);
     expect(result.ledger.windows).toHaveLength(2);
     expect(result.ledger.windows[0]?.entries).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
@@ -241,7 +313,7 @@ describe('indicator judgement → evidence ledger', () => {
     });
 
     await expect(extractorFor(runtime).structuredCall(options)).rejects.toThrow(/aborted/i);
-    expect(calls.some((call) => call.schema?.name === 'personality_conclusion')).toBe(false);
+    expect(calls.some((call) => call.name === 'personality_conclusion')).toBe(false);
   });
 
   it('rejects an indicator id outside the set', async () => {
@@ -460,8 +532,8 @@ describe('window-level failure isolation', () => {
     };
   };
 
-  const indicatorCalls = (calls: Array<{ schema?: { name?: string } }>) =>
-    calls.filter((call) => call.schema?.name === 'personality_indicators');
+  const indicatorCalls = (calls: RuntimeCall[]) =>
+    calls.filter((call) => call.name === 'personality_indicators');
 
   it('exposes the recovery defaults: enabled, one targeted retry', () => {
     expect(PERSONALITY_INDICATOR_WINDOW_RECOVERY).toEqual({ enabled: true, retries: 1 });
@@ -500,6 +572,30 @@ describe('window-level failure isolation', () => {
     expect(result.ledger.windows[0]?.entries).toHaveLength(PERSONALITY_INDICATOR_IDS.length);
     expect(result.ledger.lastWindowFailure).toEqual(failure);
     expect(result.reasoning).toContain('1/2 judged, 1 rejected');
+  });
+
+  it('records a window whose tool arguments fail schema parsing', async () => {
+    const { material, messages } = twoWindowRound();
+    let call = 0;
+    const { runtime } = createRuntime({
+      indicators: () => {
+        call += 1;
+        return call === 2 ? { unexpected: true } : indicatorsOutput();
+      },
+      mbti: () => dimensionsOutput({ messageId: messages[0]?.id }),
+    });
+
+    const result = await extractorFor(runtime, {
+      indicatorWindowRecovery: { enabled: false },
+    }).structuredCall({ material });
+
+    expect(result.indicatorWindows).toMatchObject({
+      status: 'partial',
+      succeeded: 1,
+      total: 2,
+    });
+    expect(result.indicatorWindows.failed).toHaveLength(1);
+    expect(result.ledger.windows).toHaveLength(1);
   });
 
   it('rejects a window that repeated an indicator without spending a retry', async () => {
@@ -787,8 +883,8 @@ describe('window-level failure isolation', () => {
 });
 
 describe('conclusion call retry', () => {
-  const callNames = (calls: Array<{ schema?: { name?: string } }>, name: string) =>
-    calls.filter((call) => call.schema?.name === name);
+  const callNames = (calls: RuntimeCall[], name: string) =>
+    calls.filter((call) => call.name === name);
 
   it('retries only the conclusion call and reuses the completed A/B measurements', async () => {
     const { runtime, calls } = createRuntime({

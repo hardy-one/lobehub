@@ -1,5 +1,5 @@
 import type { AgentTopicShareSubject, LobeAgentAgencyConfig } from '@lobechat/types';
-import { getHeterogeneousTaskModelProvider } from '@lobechat/types';
+import { resolveAgentTaskModelSnapshot } from '@lobechat/types';
 import { and, eq, or, sql } from 'drizzle-orm';
 
 import { agents } from '../../schemas';
@@ -76,11 +76,10 @@ export const existsOwnedById = async (ctx: AgentModelContext, id: string): Promi
 };
 
 /**
- * Lightweight lookup of an agent's currently-configured model + provider,
- * used to snapshot the model into a task config so later changes to the
- * agent's default model don't silently affect already-created tasks.
- * Returns null when the agent has no model/provider set, or the agent
- * cannot be found for this user.
+ * Lightweight lookup of an agent row's wrapper model + provider.
+ * Heterogeneous Agents keep their executable model selection in
+ * `agencyConfig.heterogeneousProvider`, so Task snapshot callers must use
+ * {@link resolveAgentTaskModelSnapshot} instead of this wrapper pair.
  */
 export const getAgentModelConfig = async (
   ctx: AgentModelContext,
@@ -141,9 +140,9 @@ export const getAgentAgencyConfig = async (
  * visibility (for inference + cross-table invariant assertion). Replaces
  * the previous two-query path (`getAgentModelConfig` + `getAgentVisibility`).
  *
- * Returns `null` when the agent is not visible to the current caller. When
- * found, `snapshot` is non-null only if both `model` and `provider` are set
- * — same contract as `getAgentModelConfig`.
+ * Returns `null` when the agent is not visible to the current caller. For
+ * regular Agents the snapshot is the wrapper `model`/`provider` pair; for
+ * heterogeneous Agents it comes from `agencyConfig.heterogeneousProvider`.
  *
  * Use when:
  * - Creating a Task with inherited defaults or a native model-only override.
@@ -177,10 +176,11 @@ export const getAgentSnapshotForTaskCreate = async (
 
   const row = rows[0];
   if (!row) return null;
-  const snapshot = row.model && row.provider ? { model: row.model, provider: row.provider } : null;
-  const modelOverrideProvider = getHeterogeneousTaskModelProvider(
-    row.agencyConfig?.heterogeneousProvider,
-  );
+  const { modelOverrideProvider, snapshot } = resolveAgentTaskModelSnapshot({
+    agencyConfig: row.agencyConfig,
+    model: row.model,
+    provider: row.provider,
+  });
   return {
     ...(modelOverrideProvider !== undefined ? { modelOverrideProvider } : {}),
     snapshot,

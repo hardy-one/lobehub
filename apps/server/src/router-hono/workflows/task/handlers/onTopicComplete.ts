@@ -12,6 +12,13 @@ import { isRunAlreadySettled } from '@/server/services/taskLifecycle/reconcile';
 
 const log = debug('lobe-server:workflows:task:on-topic-complete');
 
+/**
+ * Delay the queue retry while another delivery holds the 10-minute settle lease.
+ * Sized with the webhook's retry count (11) so retries span the whole lease
+ * window (11 × 60s = 660s) instead of colliding with the lock immediately.
+ */
+const IN_PROGRESS_RETRY_AFTER_SECONDS = 60;
+
 export interface OnTopicCompletePayload {
   /** Normalized error category (e.g. `quota`), spread from the lifecycle event like `errorType`. */
   errorCategory?: string;
@@ -102,13 +109,14 @@ export async function onTopicComplete(c: Context) {
       return c.json({ skipped: 'already-settled', success: true });
     }
 
-    // Settling a successful run (handoff + brief LLM calls) outlasts the QStash
-    // delivery timeout, so the same run is redelivered while it is still being
-    // settled — and the lifecycle is not idempotent: each pass emits another
-    // brief. Failed runs are fenced above. A delivery that finds the settle in
-    // progress answers non-2xx: if the holder dies, a later retry takes over
-    // once its lease lapses. Without Redis, settle anyway: a duplicate brief
-    // beats a run that never reaches its Task.
+    // Settling a successful run (handoff + brief LLM calls) can outlast the QStash
+    // delivery timeout (300s, below the 10-minute lease), so the same run is
+    // redelivered while it is still being settled — and the lifecycle is not
+    // idempotent: each pass emits another brief. Failed runs are fenced above. A
+    // delivery that finds the settle in progress answers 409 with Retry-After: if
+    // the holder dies, a later retry takes over once its lease lapses. Without
+    // Redis, settle anyway: a duplicate brief beats a run that never reaches its
+    // Task.
     const claim =
       (reason || 'done') === 'done'
         ? await redisService.taskRunDelivery.claim(operationId)
@@ -120,7 +128,11 @@ export async function onTopicComplete(c: Context) {
     }
     if (claim === 'in-progress') {
       log('Deferred: run %s of task %s is still settling', operationId, taskId);
-      return c.json({ skipped: 'in-progress' }, 409);
+      // Space retries out over the 10-minute settle lease instead of letting the
+      // queue's default backoff hammer the lock or exhaust its retry budget early.
+      return c.json({ skipped: 'in-progress' }, 409, {
+        'Retry-After': String(IN_PROGRESS_RETRY_AFTER_SECONDS),
+      });
     }
 
     const taskLifecycle = new TaskLifecycleService(db, userId, wsId);

@@ -4,9 +4,11 @@ import { getRedisServiceClient } from './client';
 
 const getClient = () => getRedisServiceClient('agentRun');
 
-// Comfortably longer than one settle (minutes of LLM work), and shorter than
-// QStash's last retry (~30 min), so a delivery that crashed mid-settle is taken
-// over by that retry instead of being lost.
+// Comfortably longer than one settle (minutes of LLM work) and still covered by
+// the `on-topic-complete` delivery budget: its webhook sets a 300s timeout and
+// 11 retries, and the 409 in-progress response carries Retry-After: 60s, so a
+// delivery that crashed mid-settle is retried past this lease (11 × 60s = 660s)
+// instead of exhausting its retries into the DLQ first.
 const LEASE_TTL_MS = 10 * 60 * 1000;
 // Outlives the whole QStash retry schedule.
 const SETTLED_TTL_MS = 3 * 24 * 60 * 60 * 1000;

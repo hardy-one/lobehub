@@ -168,6 +168,7 @@ export async function deliverWebhook(
         deduplicationId: toQStashDeduplicationId(options.deduplicationId),
       }),
       headers,
+      ...(webhook.retries !== undefined && { retries: webhook.retries }),
       timeout: webhook.timeout ?? 30,
       url,
     });

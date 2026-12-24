@@ -1,4 +1,4 @@
-import type { ModelRuntime } from '@lobechat/model-runtime';
+import type { ChatCompletionTool, ModelRuntime } from '@lobechat/model-runtime';
 import type {
   PersonalityDimensionKey,
   PersonalityDimensionTrend,
@@ -189,39 +189,51 @@ export interface RuntimePlan {
   mbti?: () => unknown;
 }
 
+export interface RuntimeCall {
+  messages: Array<{ content: string; role: string }>;
+  metadata?: Record<string, unknown>;
+  model?: string;
+  name?: string;
+  schema?: { name?: string; strict?: boolean };
+  tools?: ChatCompletionTool[];
+}
+
 export const createRuntime = (plan: RuntimePlan) => {
-  const calls: Array<{
-    messages: Array<{ content: string; role: string }>;
-    model?: string;
-    schema?: { name?: string; strict?: boolean };
-  }> = [];
+  const calls: RuntimeCall[] = [];
   let conclusionIndex = 0;
   let inFlight = 0;
   let maxInFlight = 0;
 
-  const generateObject = vi.fn(async (payload: (typeof calls)[number]) => {
-    calls.push(payload);
-    const name = payload.schema?.name;
+  const generateObject = vi.fn(
+    async (payload: RuntimeCall, context?: { metadata?: Record<string, unknown> }) => {
+      const name = payload.tools?.[0]?.function.name ?? payload.schema?.name;
+      calls.push({ ...payload, metadata: context?.metadata, name });
 
-    if (name === 'personality_indicators' || name === 'personality_dimensions') {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      try {
-        const handler = name === 'personality_indicators' ? plan.indicators : plan.mbti;
-        if (!handler) throw new Error(`No ${name} handler in this test.`);
-        return await handler();
-      } finally {
-        inFlight -= 1;
+      const asRuntimeResult = (value: unknown) =>
+        payload.tools ? [{ arguments: value, name }] : value;
+
+      if (name === 'personality_indicators' || name === 'personality_dimensions') {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        try {
+          const handler = name === 'personality_indicators' ? plan.indicators : plan.mbti;
+          if (!handler) throw new Error(`No ${name} handler in this test.`);
+          return asRuntimeResult(await handler());
+        } finally {
+          inFlight -= 1;
+        }
       }
-    }
 
-    if (name === 'personality_conclusion') {
-      const handler = plan.conclusion?.[conclusionIndex++];
-      return handler ? handler() : { conclusion: 'User is deliberate and systems-oriented.' };
-    }
+      if (name === 'personality_conclusion') {
+        const handler = plan.conclusion?.[conclusionIndex++];
+        return asRuntimeResult(
+          handler ? await handler() : { conclusion: 'User is deliberate and systems-oriented.' },
+        );
+      }
 
-    throw new Error(`Unexpected schema ${String(name)}.`);
-  });
+      throw new Error(`Unexpected schema ${String(name)}.`);
+    },
+  );
 
   return {
     calls,

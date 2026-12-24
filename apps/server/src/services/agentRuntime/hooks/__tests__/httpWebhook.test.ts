@@ -174,6 +174,7 @@ describe('HTTP hook primitive', () => {
     const webhook = {
       url: config.url,
       delivery: 'qstash' as const,
+      retries: 11,
       timeout: 4,
       fallback: 'none' as const,
       headers: { Authorization: 'Bearer ${HOOK_TOKEN}' },
@@ -182,11 +183,17 @@ describe('HTTP hook primitive', () => {
     await deliverWebhook(webhook, { value: 1 });
     expect(publish.mock.calls[0][0]).toMatchObject({
       headers: { authorization: 'Bearer secret' },
+      retries: 11,
       timeout: 4,
     });
     publish.mockRejectedValue(new Error('remote secret'));
     await expect(deliverWebhook(webhook, {})).rejects.toThrow('network_error');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('omits retries from QStash publish when the webhook does not set them', async () => {
+    vi.stubEnv('QSTASH_TOKEN', 'test-token');
+    await deliverWebhook({ url: config.url, delivery: 'qstash', fallback: 'none' }, { value: 1 });
+    expect(publish.mock.calls[0][0]).not.toHaveProperty('retries');
   });
   it('missing QStash token falls back once, never retries a failed fetch', async () => {
     vi.stubEnv('QSTASH_TOKEN', undefined);

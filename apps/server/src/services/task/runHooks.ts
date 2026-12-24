@@ -62,6 +62,12 @@ export const createTaskRunHooks = (params: TaskRunHookParams): AgentHook[] => {
         body: { runTrigger: trigger, taskId, taskIdentifier, userId, workspaceId },
         delivery: 'qstash' as const,
         fallback: 'none' as const,
+        // Keep the delivery alive through a slow settle (LLM calls) without
+        // outliving the 10-minute settle lease in `taskRunDelivery`; together
+        // with the handler's 409 Retry-After: 60s, 11 retries cover the whole
+        // lease window even if the first delivery fails right away.
+        retries: 11,
+        timeout: 300,
         url: '/api/workflows/task/on-topic-complete',
       },
     },

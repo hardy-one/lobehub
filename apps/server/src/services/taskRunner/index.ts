@@ -11,6 +11,7 @@ import type {
 import {
   getHeterogeneousTaskModelProvider,
   readTaskExecutionConfig,
+  resolveAgentTaskModelSnapshot,
   resolveHeterogeneousModelOverride,
 } from '@lobechat/types';
 import { TRPCError } from '@trpc/server';
@@ -384,13 +385,20 @@ export class TaskRunnerService {
       // task is pinned to this model regardless of later agent default changes.
       // Only missing fields are filled: a legacy model-only override keeps its model.
       if (typeof taskConfig.model !== 'string' || typeof taskConfig.provider !== 'string') {
-        const snapshot = await this.agentModel.getAgentModelConfig(agentRef);
-        if (snapshot) {
-          const agencyConfig = await this.agentModel.getAgentAgencyConfig(agentRef);
+        const [wrapperSnapshot, agencyConfig] = await Promise.all([
+          this.agentModel.getAgentModelConfig(agentRef),
+          this.agentModel.getAgentAgencyConfig(agentRef),
+        ]);
+        const agentSnapshot = resolveAgentTaskModelSnapshot({
+          agencyConfig,
+          model: wrapperSnapshot?.model,
+          provider: wrapperSnapshot?.provider,
+        });
+        if (agentSnapshot.snapshot) {
           const missing = resolveMissingTaskModelConfig(
             taskConfig,
-            snapshot,
-            getHeterogeneousTaskModelProvider(agencyConfig?.heterogeneousProvider),
+            agentSnapshot.snapshot,
+            agentSnapshot.modelOverrideProvider,
           );
           // A replacement is only written once its run starts, below.
           if (!model) await this.taskModel.updateTaskConfig(task.id, missing);

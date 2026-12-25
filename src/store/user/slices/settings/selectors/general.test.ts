@@ -318,4 +318,33 @@ describe('settingsSelectors', () => {
 
     expect(result).toBe('lobe-theme');
   });
+
+  describe('globalSystemRole', () => {
+    it('returns undefined when unset', () => {
+      expect(
+        userGeneralSettingsSelectors.globalSystemRolePrepend(initialState as UserStore),
+      ).toBeUndefined();
+      expect(
+        userGeneralSettingsSelectors.globalSystemRoleAppend(initialState as UserStore),
+      ).toBeUndefined();
+    });
+
+    it('reads the stored prepend and append blocks', () => {
+      const s: UserState = merge(initialState, {
+        settings: {
+          general: {
+            globalSystemRoleAppend: 'Always answer briefly.',
+            globalSystemRolePrepend: 'Always answer in Chinese.',
+          },
+        },
+      });
+
+      expect(userGeneralSettingsSelectors.globalSystemRolePrepend(s as UserStore)).toBe(
+        'Always answer in Chinese.',
+      );
+      expect(userGeneralSettingsSelectors.globalSystemRoleAppend(s as UserStore)).toBe(
+        'Always answer briefly.',
+      );
+    });
+  });
 });

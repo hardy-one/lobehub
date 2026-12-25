@@ -449,6 +449,20 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     tab: SettingsTabs.Conversation,
   },
   {
+    anchor: 'conversation-global-system-role-prepend',
+    descKey: 'settingConversation.globalSystemRole.prepend.desc',
+    keywords: ['global system role', 'system prompt', 'prepend', 'global instruction'],
+    labelKey: 'settingConversation.globalSystemRole.prepend.title',
+    tab: SettingsTabs.Conversation,
+  },
+  {
+    anchor: 'conversation-global-system-role-append',
+    descKey: 'settingConversation.globalSystemRole.append.desc',
+    keywords: ['global system role', 'system prompt', 'append', 'global instruction'],
+    labelKey: 'settingConversation.globalSystemRole.append.title',
+    tab: SettingsTabs.Conversation,
+  },
+  {
     anchor: 'conversation-auto-scroll',
     descKey: 'settingChatAppearance.autoScrollOnStreaming.desc',
     keywords: ['auto scroll', 'scroll', 'streaming'],

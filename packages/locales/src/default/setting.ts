@@ -2108,6 +2108,17 @@ export default {
   'settingCommon.themeMode.title': 'Theme',
   'settingCommon.title': 'General settings',
   'settingConversation.display.title': 'Message display',
+  'settingConversation.globalSystemRole.append.desc':
+    'Added after every conversational agent’s system prompt, applied globally once set. Covers regular, built-in, and heterogeneous CLI conversation agents, but not background tasks such as memory or title generation. Leave empty to inject nothing.',
+  'settingConversation.globalSystemRole.append.placeholder':
+    'Enter instructions to append to every agent…',
+  'settingConversation.globalSystemRole.append.title': 'Append to all agents',
+  'settingConversation.globalSystemRole.prepend.desc':
+    'Added before every conversational agent’s system prompt, applied globally once set. Covers regular, built-in, and heterogeneous CLI conversation agents, but not background tasks such as memory or title generation. Leave empty to inject nothing.',
+  'settingConversation.globalSystemRole.prepend.placeholder':
+    'Enter instructions to prepend to every agent…',
+  'settingConversation.globalSystemRole.prepend.title': 'Prepend to all agents',
+  'settingConversation.globalSystemRole.title': 'Global system role',
   'settingConversation.input.title': 'Input & sending',
   'settingConversation.reply.title': 'Replies',
   'settingConversation.voiceMessage.desc':

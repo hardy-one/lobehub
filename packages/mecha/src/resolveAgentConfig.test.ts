@@ -358,3 +358,131 @@ describe('resolveAgentConfig page agent injection', () => {
     expect(resolved.plugins).not.toContain(pageAgent);
   });
 });
+
+describe('resolveAgentConfig global system role', () => {
+  it('wraps a regular agent role with prepend and append in fixed order', () => {
+    const resolved = resolveAgentConfig(
+      { agentId: 'agt_1' },
+      snapshot({
+        globalSystemRoleAppend: '  Global append.  ',
+        globalSystemRolePrepend: '  Global prepend.  ',
+      }),
+    );
+
+    expect(resolved.agentConfig.systemRole).toBe(
+      'Global prepend.\n\nYou are helpful.\n\nGlobal append.',
+    );
+  });
+
+  it('wraps a builtin runtime role with prepend and append', () => {
+    const base = resolveAgentConfig(
+      { agentId: 'agt_task' },
+      snapshot({
+        agentConfig: { model: 'gpt-5', provider: 'openai', systemRole: '' } as never,
+        slug: 'task-agent',
+      }),
+    );
+    const wrapped = resolveAgentConfig(
+      { agentId: 'agt_task' },
+      snapshot({
+        agentConfig: { model: 'gpt-5', provider: 'openai', systemRole: '' } as never,
+        globalSystemRoleAppend: 'Global append.',
+        globalSystemRolePrepend: 'Global prepend.',
+        slug: 'task-agent',
+      }),
+    );
+
+    expect(base.isBuiltinAgent).toBe(true);
+    expect(base.agentConfig.systemRole).not.toBe('');
+    expect(wrapped.isBuiltinAgent).toBe(true);
+    expect(wrapped.agentConfig.systemRole).toBe(
+      `Global prepend.\n\n${base.agentConfig.systemRole}\n\nGlobal append.`,
+    );
+  });
+
+  it('supports only prepend or only append', () => {
+    const prependOnly = resolveAgentConfig(
+      { agentId: 'agt_1' },
+      snapshot({ globalSystemRolePrepend: 'Global prepend.' }),
+    );
+    const appendOnly = resolveAgentConfig(
+      { agentId: 'agt_1' },
+      snapshot({ globalSystemRoleAppend: 'Global append.' }),
+    );
+
+    expect(prependOnly.agentConfig.systemRole).toBe('Global prepend.\n\nYou are helpful.');
+    expect(appendOnly.agentConfig.systemRole).toBe('You are helpful.\n\nGlobal append.');
+  });
+
+  it.each([undefined, '', '   ', ' \n\t '])(
+    'leaves the role strictly unchanged when global blocks are %j',
+    (empty) => {
+      const resolved = resolveAgentConfig(
+        { agentId: 'agt_1' },
+        snapshot({ globalSystemRoleAppend: empty, globalSystemRolePrepend: empty }),
+      );
+
+      expect(resolved.agentConfig.systemRole).toBe('You are helpful.');
+    },
+  );
+
+  it('builds a non-empty global role when the agent role is empty', () => {
+    const both = resolveAgentConfig(
+      { agentId: 'agt_1' },
+      snapshot({
+        agentConfig: { model: 'gpt-5', provider: 'openai', systemRole: '' } as never,
+        globalSystemRoleAppend: 'Global append.',
+        globalSystemRolePrepend: 'Global prepend.',
+      }),
+    );
+    const prependOnly = resolveAgentConfig(
+      { agentId: 'agt_1' },
+      snapshot({
+        agentConfig: { model: 'gpt-5', provider: 'openai', systemRole: '' } as never,
+        globalSystemRolePrepend: 'Global prepend.',
+      }),
+    );
+
+    expect(both.agentConfig.systemRole).toBe('Global prepend.\n\nGlobal append.');
+    expect(prependOnly.agentConfig.systemRole).toBe('Global prepend.');
+  });
+
+  it('wraps the final page-scope merged role', () => {
+    const resolved = resolveAgentConfig(
+      { agentId: 'agt_1', scope: 'page' },
+      snapshot({
+        globalSystemRoleAppend: 'Global append.',
+        globalSystemRolePrepend: 'Global prepend.',
+      }),
+    );
+
+    expect(resolved.agentConfig.systemRole.startsWith('Global prepend.\n\n')).toBe(true);
+    expect(resolved.agentConfig.systemRole.endsWith('\n\nGlobal append.')).toBe(true);
+    expect(resolved.agentConfig.systemRole).toContain('You are helpful.');
+  });
+
+  it('wraps the group supervisor template once without duplicating globals', () => {
+    const resolved = resolveAgentConfig(
+      { agentId: 'sup', groupId: 'g1', scope: 'group' },
+      snapshot({
+        agentConfig: {
+          model: 'gpt-5',
+          provider: 'openai',
+          systemRole: 'Custom supervisor.',
+        } as never,
+        globalSystemRoleAppend: 'Global append.',
+        globalSystemRolePrepend: 'Global prepend.',
+        group: { id: 'g1', supervisorAgentId: 'sup', title: 'Team' },
+        groupMembers: [],
+      }),
+    );
+
+    const role = resolved.agentConfig.systemRole;
+    expect(resolved.isBuiltinAgent).toBe(true);
+    expect(role.startsWith('Global prepend.\n\n')).toBe(true);
+    expect(role.endsWith('\n\nGlobal append.')).toBe(true);
+    expect(role.split('Global prepend.').length - 1).toBe(1);
+    expect(role.split('Global append.').length - 1).toBe(1);
+    expect(role).toContain('Custom supervisor.');
+  });
+});

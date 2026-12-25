@@ -399,3 +399,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Purpose**: Remove the `lobe-creds` builtin (and its creds facts / credential prompt) from runs that cannot actually consume saved credentials, so personal devices and sandbox-less topics stop surfacing credential-related behavior.
 - **Upstream**: `discoverTools` always includes `lobe-creds` when the agent pins it or the activator discovers it, and reads credential facts whenever it is enabled or discoverable, regardless of the run's execution plan or sandbox provider.
 - **Fork**: Adds pure `isCredsExecutionCapable` to `src/helpers/executionTarget.ts` (Market cloud sandbox per the existing reachable formula with `getSandboxProviderKind() === 'market'`, or a managed cloud device under `target === 'device'` / `device-wakeable`; everything else disabled) and appends `CredsIdentifier` to a copied disabled list passed to both `createServerAgentToolsEngine` and `resolveDiscoveryPool` when the run is not capable.
+
+---
+
+## 9. Global System Role
+
+### ✨ feat(agent): add global system role prepend and append
+
+- **Purpose**: Let users define one prepend and one append text block in `user_settings.general` that wrap every conversational agent's resolved system role without a database migration.
+- **Upstream**: `UserGeneralConfig` has no global system instruction fields, and `resolveAgentConfig` only merges builtin runtime roles, reply-language instructions, page/task roles, and per-run instructions.
+- **Fork**: Adds optional `globalSystemRolePrepend` / `globalSystemRoleAppend` to `UserGeneralConfig` (no migration), a shared `composeSystemRoleWithGlobals` helper in `@lobechat/mecha` (trims blocks, treats blank as unset, returns the original role untouched when both are empty, joins non-empty parts with `\n\n` in Prepend → agent role → Append order), carries the fields on `AgentConfigSnapshot` for both server and client resolvers (including page/task merged roles and builtin runtime roles, with group supervisor globals applied once to the final role), reads the same settings identity as the reply language in `resolveRunAgentConfig` so share visitors use their own instructions and isolated visitor snapshots never inherit the owner's, appends per-run `instructions` after the composed role, and passes the composed role through to heterogeneous CLI runs while preserving the explicit no-system-prompt contract for `bareRuntime` non-appending runtimes.

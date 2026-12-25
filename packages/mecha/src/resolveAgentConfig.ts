@@ -28,6 +28,8 @@ import {
 import debug from 'debug';
 import { produce } from 'immer';
 
+import { composeSystemRoleWithGlobals } from './globalSystemRole';
+
 const log = debug('mecha:agentConfigResolver');
 
 /**
@@ -120,6 +122,10 @@ export interface AgentConfigSnapshot {
   chatConfig: LobeAgentChatConfig;
   /** Committed topic intent, applied after personal preferences. */
   conversationMode?: ConversationMode;
+  /** User's global system instruction appended after the agent's own role. */
+  globalSystemRoleAppend?: string;
+  /** User's global system instruction prepended before the agent's own role. */
+  globalSystemRolePrepend?: string;
   /** The group named by `groupId`, when the caller is running in group scope. */
   group?: {
     agents?: unknown[];
@@ -444,7 +450,7 @@ export const resolveAgentConfig = (
 
       finalAgentConfig = {
         ...finalAgentConfig,
-        systemRole: mergedSystemRole,
+        systemRole: composeSystemRoleWithGlobals(mergedSystemRole, snapshot),
       };
 
       // 4. Apply chatConfig overrides (same as builtin page-copilot)
@@ -475,7 +481,7 @@ export const resolveAgentConfig = (
 
       finalAgentConfig = {
         ...finalAgentConfig,
-        systemRole: mergedSystemRole,
+        systemRole: composeSystemRoleWithGlobals(mergedSystemRole, snapshot),
       };
 
       return {
@@ -488,7 +494,10 @@ export const resolveAgentConfig = (
 
     // Not in page scope - return standard config
     return {
-      agentConfig: finalAgentConfig,
+      agentConfig: {
+        ...finalAgentConfig,
+        systemRole: composeSystemRoleWithGlobals(finalAgentConfig.systemRole, snapshot),
+      },
       chatConfig: finalChatConfig,
       isBuiltinAgent: false,
       plugins: applyPluginFilters(finalPlugins),
@@ -527,6 +536,10 @@ export const resolveAgentConfig = (
         availableAgents: groupMembers.map((agent) => ({ id: agent.id, title: agent.title })),
         groupId: group.id,
         groupTitle: group.title || 'Group Chat',
+        // The supervisor template embeds the agent's own stored role. Global
+        // instructions are composed once onto the final resolved role below,
+        // not inside this context, so they are neither duplicated nor buried
+        // inside the supervisor template.
         systemPrompt: agentConfig.systemRole,
       };
       log('groupSupervisorContext built: %o', {
@@ -624,6 +637,10 @@ export const resolveAgentConfig = (
         : taskAgentSystemRole;
     }
   }
+
+  // Global instructions wrap the final resolved role, after runtime, locale,
+  // page-scope and task-scope merges, so every builtin path gets them once.
+  resolvedSystemRole = composeSystemRoleWithGlobals(resolvedSystemRole, snapshot);
 
   // Merge runtime systemRole into agent config
   const resolvedAgentConfig: LobeAgentConfig = {

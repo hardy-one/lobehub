@@ -307,6 +307,137 @@ describe('resolveRunAgentConfig', () => {
       expect(getPreference).not.toHaveBeenCalled();
     });
   });
+
+  it("injects global prepend and append from the caller's general settings", async () => {
+    const userSettings = vi.fn(async () => ({
+      general: {
+        globalSystemRoleAppend: 'Global append.',
+        globalSystemRolePrepend: 'Global prepend.',
+      },
+    }));
+
+    const { agentConfig } = await resolveRunAgentConfig(
+      {
+        ...deps,
+        resolveAgentConfigOrThrow: async () =>
+          ({
+            ...(builtinRow() as object),
+            id: 'agent-regular',
+            slug: null,
+            systemRole: 'Base role.',
+          }) as never,
+        runFacts: { userSettings: userSettings as never },
+      },
+      { identifier: 'agent-regular', throwIfExecutionAborted: async () => {} },
+    );
+
+    expect(userSettings).toHaveBeenCalledWith('member-1');
+    expect(agentConfig.systemRole).toBe('Global prepend.\n\nBase role.\n\nGlobal append.');
+  });
+
+  it("uses the share visitor's global instructions instead of the owner's", async () => {
+    const userSettings = vi.fn(async (userId: string) => ({
+      general: {
+        globalSystemRoleAppend: userId === 'visitor-1' ? 'Visitor append.' : 'Owner append.',
+        globalSystemRolePrepend: userId === 'visitor-1' ? 'Visitor prepend.' : 'Owner prepend.',
+      },
+    }));
+
+    const { agentConfig } = await resolveRunAgentConfig(
+      {
+        ...deps,
+        resolveAgentConfigOrThrow: async () =>
+          ({
+            ...(builtinRow() as object),
+            id: 'agent-regular',
+            slug: null,
+            systemRole: 'Base role.',
+          }) as never,
+        runFacts: { userSettings: userSettings as never },
+      },
+      {
+        identifier: 'agent-regular',
+        shareVisitorUserId: 'visitor-1',
+        throwIfExecutionAborted: async () => {},
+      },
+    );
+
+    expect(userSettings).toHaveBeenCalledWith('visitor-1');
+    expect(userSettings).not.toHaveBeenCalledWith('member-1');
+    expect(agentConfig.systemRole).toBe('Visitor prepend.\n\nBase role.\n\nVisitor append.');
+  });
+
+  it("does not inject the owner's global instructions into an isolated visitor snapshot", async () => {
+    const userSettings = vi.fn(async (userId: string) => ({
+      general:
+        userId === 'owner-1'
+          ? {
+              globalSystemRoleAppend: 'Owner append.',
+              globalSystemRolePrepend: 'Owner prepend.',
+            }
+          : {},
+    }));
+    const current = {
+      ...(builtinRow() as object),
+      id: 'agent-regular',
+      slug: null,
+      systemRole: 'Owner role.',
+      userId: 'owner-1',
+      visibility: 'private',
+      workspaceId: undefined,
+    } as never;
+
+    const { agentConfig } = await resolveRunAgentConfig(
+      {
+        db: {} as never,
+        resolveAgentConfigOrThrow: async () => current,
+        runFacts: { userSettings: userSettings as never },
+        userId: 'owner-1',
+      },
+      {
+        agentConfigSnapshot: {} as never,
+        identifier: 'agent-regular',
+        isolatedVisitorUserId: 'visitor-1',
+        throwIfExecutionAborted: async () => {},
+      },
+    );
+
+    expect(userSettings).toHaveBeenCalledWith('visitor-1');
+    expect(userSettings).not.toHaveBeenCalledWith('owner-1');
+    expect(agentConfig.systemRole).toBe('');
+  });
+
+  it('appends per-run instructions after the composed global system role', async () => {
+    const userSettings = vi.fn(async () => ({
+      general: {
+        globalSystemRoleAppend: 'Global append.',
+        globalSystemRolePrepend: 'Global prepend.',
+      },
+    }));
+
+    const { agentConfig } = await resolveRunAgentConfig(
+      {
+        ...deps,
+        resolveAgentConfigOrThrow: async () =>
+          ({
+            ...(builtinRow() as object),
+            id: 'agent-regular',
+            slug: null,
+            systemRole: 'Base role.',
+          }) as never,
+        runFacts: { userSettings: userSettings as never },
+      },
+      {
+        identifier: 'agent-regular',
+        instructions: 'Per-run instructions.',
+        throwIfExecutionAborted: async () => {},
+      },
+    );
+
+    expect(agentConfig.systemRole).toBe(
+      'Global prepend.\n\nBase role.\n\nGlobal append.\n\nPer-run instructions.',
+    );
+  });
 });
 
 describe('Codex Task model overrides', () => {

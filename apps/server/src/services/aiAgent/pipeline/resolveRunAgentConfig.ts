@@ -172,23 +172,44 @@ export const resolveCanManage = async (
   }
 };
 
-const loadUserLocale = async (
+interface UserRuntimeGeneralSettings {
+  globalSystemRoleAppend?: string;
+  globalSystemRolePrepend?: string;
+  responseLanguage?: string;
+}
+
+const loadUserGeneralSettings = async (
   deps: ResolveRunAgentConfigDeps,
   userId: string,
-): Promise<string | undefined> => {
+): Promise<UserRuntimeGeneralSettings> => {
   try {
     // The turn's fact reader holds this user's settings row, whose general
-    // config carries the same reply language the join below returns.
+    // config carries the reply language and global system instructions.
     if (deps.runFacts) {
       const settings = await deps.runFacts.userSettings(userId);
-      const general = settings?.general as { responseLanguage?: string } | undefined;
-      return general?.responseLanguage || undefined;
+      const general = settings?.general as UserRuntimeGeneralSettings | undefined;
+      return {
+        globalSystemRoleAppend: general?.globalSystemRoleAppend,
+        globalSystemRolePrepend: general?.globalSystemRolePrepend,
+        responseLanguage: general?.responseLanguage || undefined,
+      };
     }
     const userInfo = await UserModel.getInfoForAIGeneration(deps.db, userId);
-    return userInfo.preferredReplyLanguage;
+    let general: UserRuntimeGeneralSettings | undefined;
+    try {
+      const settings = await new UserModel(deps.db, userId).getUserSettings();
+      general = settings?.general as UserRuntimeGeneralSettings | undefined;
+    } catch (error) {
+      log('execAgent: failed to load user settings for global system role: %O', error);
+    }
+    return {
+      globalSystemRoleAppend: general?.globalSystemRoleAppend,
+      globalSystemRolePrepend: general?.globalSystemRolePrepend,
+      responseLanguage: userInfo.preferredReplyLanguage,
+    };
   } catch (error) {
-    log('execAgent: failed to load user locale for agent config resolution: %O', error);
-    return undefined;
+    log('execAgent: failed to load user general settings for agent config resolution: %O', error);
+    return {};
   }
 };
 
@@ -252,7 +273,7 @@ export const resolveRunAgentConfig = async (
   const isPublicWorkspaceAgent = !!agentWorkspaceId && row.visibility !== 'private';
 
   const scope = (appContext?.scope ?? undefined) as MessageMapScope | undefined;
-  const [overrides, canManageAgent, userLocale, pageSandboxAvailable] = await Promise.all([
+  const [overrides, canManageAgent, userGeneral, pageSandboxAvailable] = await Promise.all([
     input.agentConfigSnapshot
       ? // The snapshot decided model and mode; only the caller's device may still follow them.
         input.snapshotFollowsCallerDevice
@@ -263,7 +284,10 @@ export const resolveRunAgentConfig = async (
       : loadWorkspaceMemberOverrides(deps, resolvedAgentId),
     resolveCanManage(deps, row, agentWorkspaceId, isPublicWorkspaceAgent),
     // A share visitor replies in their own language, not the owner's.
-    loadUserLocale(deps, isolatedVisitorUserId ?? shareVisitorUserId ?? deps.userId),
+    // The reply language and global instructions follow the same identity: a
+    // share visitor reads their own settings, and an isolated visitor snapshot
+    // never inherits the owner's private global instructions.
+    loadUserGeneralSettings(deps, isolatedVisitorUserId ?? shareVisitorUserId ?? deps.userId),
     // The page agent edits through the sandbox; without one it would only fail.
     scope === 'page' ? isSandboxAvailableForUser(deps.db, deps.userId) : true,
   ]);
@@ -312,7 +336,11 @@ export const resolveRunAgentConfig = async (
     chatConfig: resolveSubAgentChatConfig(row.chatConfig, chatConfigOverride) ?? row.chatConfig,
     memberModelOverride: overrides.model,
     slug: row.slug ?? undefined,
-    userLocale,
+    // Global instructions come from the same identity as the locale; an
+    // isolated visitor snapshot never inherits the owner's private instructions.
+    globalSystemRoleAppend: userGeneral.globalSystemRoleAppend,
+    globalSystemRolePrepend: userGeneral.globalSystemRolePrepend,
+    userLocale: userGeneral.responseLanguage,
   };
 
   // Preserve the stored mode markers before `resolveAgentConfig` and
@@ -432,7 +460,10 @@ export const resolveRunAgentConfig = async (
 
   await throwIfExecutionAborted('agent configuration');
 
-  // 2.5. Append additional instructions to agent's systemRole
+  // 2.5. Append additional instructions to agent's systemRole. The shared
+  // resolver already composed global Prepend/Append around the agent's role,
+  // so the fixed final order is:
+  //   Prepend_global + agent.systemRole + Append_global + per-run instructions
   if (instructions) {
     agentConfig.systemRole = agentConfig.systemRole
       ? `${agentConfig.systemRole}\n\n${instructions}`

@@ -33,6 +33,7 @@ describe('DeepSeekImpl', () => {
 
   it('should opt into automatic search engine selection', () => {
     expect(new DeepSeekImpl().useAutoSearchEngineSelection).toBe(true);
+    expect(new DeepSeekImpl().imageSearchModes).toEqual(['text_to_image', 'image_to_image']);
   });
 
   it('should call the search endpoint and map results', async () => {
@@ -118,7 +119,7 @@ describe('DeepSeekImpl', () => {
 
     await expect(impl.query('test')).rejects.toMatchObject({
       code: 'SERVICE_UNAVAILABLE',
-      message: 'DeepSeek request failed: Unauthorized',
+      message: 'DeepSeek search failed (HTTP 401): Authentication Fails',
     });
   });
 
@@ -137,6 +138,118 @@ describe('DeepSeekImpl', () => {
     await impl.query('news', { searchTimeRange: 'week' });
 
     expect(getRequestBody().query).toBe('news after:2026-10-13');
+  });
+
+  it('should send a text-to-image request without image or time-range operators', async () => {
+    vi.mocked(fetch).mockResolvedValue(createMockResponse({ results: [] }));
+
+    await impl.query('a'.repeat(140), {
+      searchCategories: ['images'],
+      searchTimeRange: 'week',
+    });
+
+    expect(getRequestBody()).toEqual({
+      count: 10,
+      need_content: false,
+      query: 'a'.repeat(128),
+      type: 'text_to_image',
+    });
+  });
+
+  it('should send an image-to-image request with url, region, and optional supporting query', async () => {
+    vi.mocked(fetch).mockResolvedValue(createMockResponse({ results: [] }));
+
+    await impl.query('red fox', {
+      image: {
+        region: { x_max: 0.8, x_min: 0.2, y_max: 0.9, y_min: 0.1 },
+        url: 'https://example.com/fox.png',
+      },
+      searchTimeRange: 'week',
+    });
+
+    expect(getRequestBody()).toEqual({
+      count: 10,
+      image: {
+        region: { x_max: 0.8, x_min: 0.2, y_max: 0.9, y_min: 0.1 },
+        url: 'https://example.com/fox.png',
+      },
+      need_content: false,
+      query: 'red fox',
+      type: 'image_to_image',
+    });
+  });
+
+  it('should omit a blank supporting query and send base64 inside the image object', async () => {
+    vi.mocked(fetch).mockResolvedValue(createMockResponse({ results: [] }));
+
+    await impl.query('   ', { image: { base64: 'abc123' } });
+
+    expect(getRequestBody()).toEqual({
+      count: 10,
+      image: { base64: 'abc123' },
+      need_content: false,
+      type: 'image_to_image',
+    });
+  });
+
+  it('should map image search results and tolerate object-array content', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      createMockResponse({
+        results: [
+          {
+            authority: 3,
+            content: [{ text: 'ignored', type: 'text' }],
+            date: '2026-12-01',
+            image: {
+              image_alt: 'Fallback alt',
+              originurl: 'https://cdn.example.com/original.png',
+              thumbnail_url: null,
+              url: 'https://cdn.example.com/fallback.png',
+            },
+            rerank_score: 2.5,
+            summary: 'Image summary',
+            title: '',
+            url: 'https://example.com/source',
+          },
+          {
+            image: { url: 'https://cdn.example.com/fallback.png' },
+            snippet: 'Image snippet',
+            url: 'https://example.com/second',
+          },
+        ],
+      }),
+    );
+
+    const result = await impl.query('fox', { image: { url: 'https://example.com/ref.png' } });
+
+    expect(result.results).toEqual([
+      {
+        authority: 3,
+        category: 'images',
+        content: 'Image summary',
+        engines: ['deepseek'],
+        imgSrc: 'https://cdn.example.com/original.png',
+        parsedUrl: 'example.com',
+        publishedDate: '2026-12-01',
+        score: 2.5,
+        thumbnail: undefined,
+        title: 'Fallback alt',
+        url: 'https://example.com/source',
+      },
+      {
+        authority: undefined,
+        category: 'images',
+        content: 'Image snippet',
+        engines: ['deepseek'],
+        imgSrc: 'https://cdn.example.com/fallback.png',
+        parsedUrl: 'example.com',
+        publishedDate: undefined,
+        score: 0,
+        thumbnail: undefined,
+        title: '',
+        url: 'https://example.com/second',
+      },
+    ]);
   });
 });
 
@@ -158,5 +271,9 @@ describe('buildDeepSeekQuery', () => {
 
     expect(query).toHaveLength(128);
     expect(query).toMatch(/ after:\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('should truncate by Unicode code point without splitting emoji', () => {
+    expect(Array.from(buildDeepSeekQuery('🦊'.repeat(140)))).toHaveLength(128);
   });
 });

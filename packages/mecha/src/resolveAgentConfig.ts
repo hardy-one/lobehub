@@ -28,6 +28,8 @@ import {
 import debug from 'debug';
 import { produce } from 'immer';
 
+import { composeSystemRoleWithGlobals } from './globalSystemRole';
+
 const log = debug('mecha:agentConfigResolver');
 
 /**
@@ -120,6 +122,10 @@ export interface AgentConfigSnapshot {
   chatConfig: LobeAgentChatConfig;
   /** Committed topic intent, applied after personal preferences. */
   conversationMode?: ConversationMode;
+  /** User's global system instruction appended after the agent's own role and before locale. */
+  globalSystemRoleAppend?: string;
+  /** User's global system instruction prepended before the agent's own role. */
+  globalSystemRolePrepend?: string;
   /** The group named by `groupId`, when the caller is running in group scope. */
   group?: {
     agents?: unknown[];
@@ -147,6 +153,20 @@ export interface AgentConfigSnapshot {
   /** The user's preferred reply language, injected into the system role. */
   userLocale?: string;
 }
+
+const composeResolvedSystemRole = (
+  systemRole: string | undefined,
+  snapshot: AgentConfigSnapshot,
+): string | undefined => {
+  const roleWithGlobals = composeSystemRoleWithGlobals(systemRole, snapshot);
+  const localeInstruction = snapshot.userLocale
+    ? getReplyLanguageInstruction(snapshot.userLocale)
+    : undefined;
+
+  if (!localeInstruction) return roleWithGlobals;
+
+  return roleWithGlobals ? `${roleWithGlobals}\n\n${localeInstruction}` : localeInstruction;
+};
 
 export interface AgentConfigResolverContext {
   /** Agent ID to resolve config for */
@@ -405,20 +425,8 @@ export const resolveAgentConfig = (
     // Regular agent - use provided plugins if available, fallback to agent's plugins
     const finalPlugins = plugins && plugins.length > 0 ? plugins : basePlugins;
 
-    // Inject response language preference into system role for regular agents
-    const { userLocale } = snapshot;
-    const localeInstruction = userLocale && getReplyLanguageInstruction(userLocale);
-    const systemRoleWithLocale = localeInstruction
-      ? agentConfig.systemRole
-        ? `${agentConfig.systemRole}\n\n${localeInstruction}`
-        : localeInstruction
-      : agentConfig.systemRole;
-
     // Apply params adjustments based on chatConfig
-    let finalAgentConfig = applyParamsFromChatConfig(
-      { ...agentConfig, systemRole: systemRoleWithLocale },
-      chatConfig,
-    );
+    let finalAgentConfig = applyParamsFromChatConfig({ ...agentConfig }, chatConfig);
     let finalChatConfig = chatConfig;
 
     // === Page Editor Auto-Injection ===
@@ -434,17 +442,17 @@ export const resolveAgentConfig = (
       const pageAgentRuntime = getAgentRuntimeConfig(BUILTIN_AGENT_SLUGS.pageAgent, {});
       const pageAgentSystemRole = pageAgentRuntime?.systemRole || '';
 
-      // 3. Merge system roles: custom agent's role (with locale) + page-agent role
+      // 3. Merge system roles: custom agent's role + page-agent role
       // Only append page-agent role if it exists
       const mergedSystemRole = pageAgentSystemRole
-        ? systemRoleWithLocale
-          ? `${systemRoleWithLocale}\n\n${pageAgentSystemRole}`
+        ? agentConfig.systemRole
+          ? `${agentConfig.systemRole}\n\n${pageAgentSystemRole}`
           : pageAgentSystemRole
-        : systemRoleWithLocale || '';
+        : agentConfig.systemRole;
 
       finalAgentConfig = {
         ...finalAgentConfig,
-        systemRole: mergedSystemRole,
+        systemRole: composeResolvedSystemRole(mergedSystemRole, snapshot),
       };
 
       // 4. Apply chatConfig overrides (same as builtin page-copilot)
@@ -468,14 +476,14 @@ export const resolveAgentConfig = (
       const taskAgentRuntime = getAgentRuntimeConfig(BUILTIN_AGENT_SLUGS.taskAgent, {});
       const taskAgentSystemRole = taskAgentRuntime?.systemRole || '';
       const mergedSystemRole = taskAgentSystemRole
-        ? systemRoleWithLocale
-          ? `${systemRoleWithLocale}\n\n${taskAgentSystemRole}`
+        ? agentConfig.systemRole
+          ? `${agentConfig.systemRole}\n\n${taskAgentSystemRole}`
           : taskAgentSystemRole
-        : systemRoleWithLocale || '';
+        : agentConfig.systemRole;
 
       finalAgentConfig = {
         ...finalAgentConfig,
-        systemRole: mergedSystemRole,
+        systemRole: composeResolvedSystemRole(mergedSystemRole, snapshot),
       };
 
       return {
@@ -488,7 +496,10 @@ export const resolveAgentConfig = (
 
     // Not in page scope - return standard config
     return {
-      agentConfig: finalAgentConfig,
+      agentConfig: {
+        ...finalAgentConfig,
+        systemRole: composeResolvedSystemRole(finalAgentConfig.systemRole, snapshot),
+      },
       chatConfig: finalChatConfig,
       isBuiltinAgent: false,
       plugins: applyPluginFilters(finalPlugins),
@@ -527,6 +538,10 @@ export const resolveAgentConfig = (
         availableAgents: groupMembers.map((agent) => ({ id: agent.id, title: agent.title })),
         groupId: group.id,
         groupTitle: group.title || 'Group Chat',
+        // The supervisor template embeds the agent's own stored role. Global
+        // instructions are composed once onto the final resolved role below,
+        // not inside this context, so they are neither duplicated nor buried
+        // inside the supervisor template.
         systemPrompt: agentConfig.systemRole,
       };
       log('groupSupervisorContext built: %o', {
@@ -555,7 +570,6 @@ export const resolveAgentConfig = (
     plugins: plugins || basePlugins,
     storedSystemRole: agentConfig.systemRole || undefined,
     targetAgentConfig,
-    userLocale: snapshot.userLocale,
   });
 
   // The runtime prompt is the authority for a builtin; a builtin that treats
@@ -624,6 +638,11 @@ export const resolveAgentConfig = (
         : taskAgentSystemRole;
     }
   }
+
+  // Global instructions wrap the final resolved role after runtime, page-scope
+  // and task-scope merges, then locale is appended so it stays ahead of later
+  // per-run and server-side runtime additions.
+  resolvedSystemRole = composeResolvedSystemRole(resolvedSystemRole, snapshot);
 
   // Merge runtime systemRole into agent config
   const resolvedAgentConfig: LobeAgentConfig = {

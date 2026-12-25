@@ -3,7 +3,13 @@
  *
  * Handles web search and page crawling tool calls.
  */
-import { WebBrowsingApiName, WebBrowsingManifest } from '@lobechat/builtin-tool-web-browsing';
+import {
+  buildImageRefCandidates,
+  matchImageRef,
+  resolveCurrentUserMessageId,
+  WebBrowsingApiName,
+  WebBrowsingManifest,
+} from '@lobechat/builtin-tool-web-browsing';
 import {
   type WebBrowsingDocumentService,
   WebBrowsingExecutionRuntime,
@@ -14,15 +20,34 @@ import {
   type BuiltinToolResult,
   type CrawlMultiPagesQuery,
   type CrawlSinglePageQuery,
+  type MessageMapScope,
   type SearchQuery,
 } from '@lobechat/types';
 import { BaseExecutor, SEARCH_SEARXNG_NOT_CONFIG } from '@lobechat/types';
+import { imageUrlToBase64 } from '@lobechat/utils/imageToBase64';
+import { isDesktopLocalStaticServerUrl } from '@lobechat/utils/url';
 
 import { agentDocumentService } from '@/services/agentDocument';
 import { searchService } from '@/services/search';
 import { webBrowsingService } from '@/services/webBrowsing';
+import { getChatStoreState } from '@/store/chat';
+import { messageMapKey } from '@/store/chat/utils/messageMapKey';
 
-const searchRuntime = new WebBrowsingExecutionRuntime({ searchService });
+const getConversationMessages = (ctx: BuiltinToolContext) => {
+  if (!ctx.agentId) return undefined;
+
+  const key = messageMapKey({
+    agentId: ctx.agentId,
+    documentId: ctx.documentId ?? undefined,
+    groupId: ctx.groupId,
+    scope: (ctx.scope ?? undefined) as MessageMapScope | undefined,
+    subAgentId: ctx.subAgentId,
+    threadId: ctx.threadId ?? undefined,
+    topicId: ctx.topicId,
+  });
+
+  return getChatStoreState().dbMessagesMap[key];
+};
 
 const createDocumentService = (ctx: BuiltinToolContext): WebBrowsingDocumentService => ({
   createDocument: async (params) => {
@@ -68,7 +93,52 @@ class WebBrowsingExecutor extends BaseExecutor<typeof WebBrowsingApiName> {
         return { stop: true, success: false };
       }
 
-      const result = await searchRuntime.search(params, { signal: ctx.signal });
+      const runtime = new WebBrowsingExecutionRuntime({
+        resolveImageRef: async (ref) => {
+          const messages = getConversationMessages(ctx);
+          if (!messages || messages.length === 0) {
+            throw new Error(
+              "Image ref resolution requires this conversation's message cache in the current client runtime. Use a public image.url instead, or activate this conversation and retry.",
+            );
+          }
+
+          const candidate = matchImageRef({
+            currentMessageId: resolveCurrentUserMessageId(messages, ctx.messageId),
+            messages,
+            ref,
+          });
+
+          if (!candidate) {
+            const availableRefs = [
+              ...new Set(buildImageRefCandidates(messages).map((item) => item.ref)),
+            ];
+            throw new Error(
+              `Image ref "${ref}" was not found. Available refs: ${availableRefs.length > 0 ? availableRefs.join(', ') : '(none)'}`,
+            );
+          }
+
+          const url = candidate.item.url?.trim();
+          if (!url) throw new Error(`Image ref "${ref}" has no image URL.`);
+
+          if (/^data:image\/[^;]+;base64,/i.test(url)) {
+            return { base64: url.replace(/^data:image\/[^;]+;base64,/i, '') };
+          }
+          const isDesktopLocal = isDesktopLocalStaticServerUrl(url);
+          if (!isDesktopLocal && !/^https?:\/\//i.test(url)) {
+            throw new Error(
+              `Image ref "${ref}" resolved to an unsupported URL. Use a public image.url instead.`,
+            );
+          }
+          if (isDesktopLocal) {
+            const { base64 } = await imageUrlToBase64(url);
+            return { base64 };
+          }
+
+          return { url };
+        },
+        searchService,
+      });
+      const result = await runtime.search(params, { signal: ctx.signal });
 
       if (result.success) {
         return { content: result.content, state: result.state, success: true };

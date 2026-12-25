@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toolsEnv } from '@/envs/tools';
 import { SearXNGClient } from '@/server/services/search/impls/searxng/client';
 
-import { searchRouter } from './search';
+import { SEARCH_IMAGE_BASE64_MAX_LENGTH, searchRouter } from './search';
 
 // Mock removed: XOR payload is no longer used for authentication
 
@@ -191,6 +191,98 @@ describe('searchRouter', () => {
         resultNumbers: 0,
         results: [],
       });
+    });
+  });
+
+  describe('webSearch', () => {
+    it('keeps the legacy GET procedure and exposes image search as a POST mutation', () => {
+      const procedures = (searchRouter as any)._def.procedures;
+
+      expect(procedures.webSearch._def.type).toBe('query');
+      expect(procedures.webSearchWithImage._def.type).toBe('mutation');
+    });
+
+    it('serves plain text searches through the legacy GET procedure', async () => {
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = '';
+      (SearXNGClient as any).mockImplementation(function () {
+        return {
+          search: vi.fn().mockResolvedValue({
+            results: [
+              {
+                content: 'Test content',
+                title: 'Test Result',
+                url: 'https://example.com/result',
+              },
+            ],
+          }),
+        };
+      });
+      const caller = searchRouter.createCaller(mockContext as any);
+
+      const result = await caller.webSearch({ query: 'test query' });
+
+      expect(result).toMatchObject({
+        query: 'test query',
+        results: [expect.objectContaining({ title: 'Test Result' })],
+      });
+    });
+
+    it('accepts image input through the POST mutation and validates region bounds', async () => {
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = '';
+      const caller = searchRouter.createCaller(mockContext as any);
+
+      const result = await caller.webSearchWithImage({
+        image: {
+          region: { x_max: 1, x_min: 0, y_max: 1, y_min: 0 },
+          url: 'https://example.com/ref.png',
+        },
+      });
+
+      expect(result.query).toBe('');
+      expect(result.errorDetail).toContain('ImageSearchNotSupported');
+
+      await expect(
+        caller.webSearchWithImage({
+          image: { region: { x_min: 2 }, url: 'https://example.com/ref.png' },
+        } as any),
+      ).rejects.toThrow();
+    });
+
+    it('validates image url protocol, credentials, base64 content, and region ordering', async () => {
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = '';
+      const caller = searchRouter.createCaller(mockContext as any);
+
+      for (const image of [
+        {},
+        { base64: '   ' },
+        { url: 'ftp://example.com/a.png' },
+        { url: 'https://user:pass@example.com/a.png' },
+        { base64: 'not valid base64!' },
+        { region: { x_max: 0.4, x_min: 0.5 }, url: 'https://example.com/a.png' },
+        { region: { y_max: 0.4, y_min: 0.5 }, url: 'https://example.com/a.png' },
+      ]) {
+        await expect(caller.webSearchWithImage({ image } as any)).rejects.toThrow();
+      }
+
+      await expect(
+        caller.webSearchWithImage({
+          image: { base64: 'A'.repeat(SEARCH_IMAGE_BASE64_MAX_LENGTH + 1) },
+        }),
+      ).rejects.toThrow('16 MB');
+    });
+
+    it('accepts valid base64 and region bounds', async () => {
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = '';
+      const caller = searchRouter.createCaller(mockContext as any);
+
+      const result = await caller.webSearchWithImage({
+        image: {
+          base64: 'QUJD',
+          region: { x_max: 1, x_min: 0, y_max: 1, y_min: 0 },
+        },
+      });
+
+      expect(result.errorDetail).toContain('ImageSearchNotSupported');
     });
   });
 });

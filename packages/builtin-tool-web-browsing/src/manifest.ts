@@ -1,42 +1,18 @@
 import type { BuiltinToolManifest } from '@lobechat/types';
 
 import { CRAWL_MAX_URLS } from './const';
+import { buildSearchApiSpec } from './resolveManifest';
 import { systemPrompt } from './systemRole';
 import { WebBrowsingApiName } from './types';
 
-export const SEARCH_SCORE_AND_AUTHORITY_HINT =
-  'Search results may carry a score and an authority: score 0-3 is relevance (1.5 or above is a high-quality hit) and authority 0-4 is source-site authority (3 or above is highly authoritative); -1 for either means not provided by the search provider, so rely on result order and content instead. When sources conflict, prefer the higher-authority one.';
+export { resolveWebBrowsingManifest } from './resolveManifest';
 
 export const WebBrowsingManifest: BuiltinToolManifest = {
   api: [
     {
-      description: `Search the web with automatic engine selection. ${SEARCH_SCORE_AND_AUTHORITY_HINT}`,
+      ...buildSearchApiSpec(),
       maxCallsPerOperation: 10,
       name: WebBrowsingApiName.search,
-      parameters: {
-        additionalProperties: false,
-        properties: {
-          query: {
-            description: 'Search query',
-            type: 'string',
-          },
-          searchCategories: {
-            description: 'Optional categories',
-            items: {
-              enum: ['general', 'images', 'news', 'science', 'videos'],
-              type: 'string',
-            },
-            type: 'array',
-          },
-          searchTimeRange: {
-            description: 'Optional time range',
-            enum: ['anytime', 'day', 'week', 'month', 'year'],
-            type: 'string',
-          },
-        },
-        required: ['query'],
-        type: 'object',
-      },
     },
     {
       description: 'Crawl one absolute http(s) HTML/text webpage URL.',

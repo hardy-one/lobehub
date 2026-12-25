@@ -11,6 +11,20 @@ import { webBrowsingService } from '@/services/webBrowsing';
 import { type BuiltinToolContext } from '../../types';
 import { webBrowsing } from '../lobe-web-browsing';
 
+const chatState = vi.hoisted(() => ({
+  messages: [] as any[],
+}));
+
+vi.mock('@/store/chat', () => ({
+  useChatStore: { getState: () => ({ messages: chatState.messages }) },
+}));
+
+vi.mock('@/store/chat/selectors', () => ({
+  dbMessageSelectors: {
+    activeDbMessages: (state: { messages: any[] }) => state.messages,
+  },
+}));
+
 vi.mock('@/services/agentDocument', () => ({
   agentDocumentService: { associateDocument: vi.fn() },
 }));
@@ -38,6 +52,7 @@ describe('WebBrowsingExecutor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    chatState.messages = [];
   });
 
   describe('identifier', () => {
@@ -125,6 +140,35 @@ describe('WebBrowsingExecutor', () => {
       expect(result.success).toBe(false);
       expect(result.error?.type).toBe('PluginServerError');
       expect(result.error?.message).toBe('Search failed');
+    });
+
+    it('resolves image_N shorthand against the user message before the tool-call trigger', async () => {
+      chatState.messages = [
+        {
+          id: 'msg_user',
+          imageList: [{ id: 'file_1', url: 'https://example.com/cat.png' }],
+          role: 'user',
+        },
+        { id: 'msg_assistant', role: 'assistant' },
+      ];
+      mockSearch.mockResolvedValue({
+        costTime: 1,
+        query: '',
+        resultNumbers: 0,
+        results: [],
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.search,
+        { image: { ref: 'image_1' }, query: '' },
+        createContext({ messageId: 'msg_assistant' }),
+      );
+
+      expect(result.success).toBe(true);
+      expect(mockSearch).toHaveBeenCalledWith(
+        { image: { url: 'https://example.com/cat.png' }, query: '' },
+        { signal: undefined },
+      );
     });
 
     it('should return error when response has errorDetail', async () => {

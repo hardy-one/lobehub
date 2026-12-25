@@ -4,7 +4,8 @@ import type {
   CrawlMultiPagesQuery,
   CrawlSinglePageQuery,
   SearchContent,
-  SearchQuery,
+  SearchImageInput,
+  SearchImageRegion,
   SearchServiceImpl,
 } from '@lobechat/types';
 import type { CrawlSuccessResult } from '@lobechat/web-crawler';
@@ -15,6 +16,7 @@ import {
   CRAWL_SAVE_MAX_CHARS,
   SEARCH_ITEM_LIMITED_COUNT,
 } from '../const';
+import type { WebBrowsingSearchQuery } from '../types';
 import { crawlWindow } from './crawlWindow';
 
 export { CRAWL_SAVE_MAX_CHARS } from '../const';
@@ -23,10 +25,13 @@ const MAX_LOGGED_ERROR_LENGTH = 500;
 
 const ALLOWED_SEARCH_KEYS = new Set([
   'query',
+  'image',
   'searchCategories',
   'searchEngines',
   'searchTimeRange',
 ]);
+const ALLOWED_IMAGE_KEYS = new Set(['ref', 'region', 'url']);
+const ALLOWED_REGION_KEYS = new Set(['x_max', 'x_min', 'y_max', 'y_min']);
 const VALID_SEARCH_TIME_RANGES = new Set(['anytime', 'day', 'week', 'month', 'year']);
 const ALLOWED_CRAWL_SINGLE_KEYS = new Set(['offset', 'url']);
 const ALLOWED_CRAWL_MULTI_KEYS = new Set(['urls']);
@@ -36,6 +41,67 @@ const invalidArgumentsOutput = (message: string): BuiltinServerRuntimeOutput => 
   error: { kind: 'stop', message, type: 'InvalidArguments' },
   success: false,
 });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+const normalizeImageRegion = (region: unknown): { region?: SearchImageRegion; error?: string } => {
+  if (region === undefined) return {};
+  if (!isRecord(region)) return { error: 'Invalid "image.region": expected an object.' };
+
+  const unknownKeys = Object.keys(region).filter((key) => !ALLOWED_REGION_KEYS.has(key));
+  if (unknownKeys.length > 0) {
+    return {
+      error: `Invalid "image.region" parameter(s): ${unknownKeys.join(', ')}. Allowed parameters are: x_min, y_min, x_max, y_max.`,
+    };
+  }
+
+  const values: Record<keyof SearchImageRegion, number> = {
+    x_max: 1,
+    x_min: 0,
+    y_max: 1,
+    y_min: 0,
+  };
+
+  for (const key of ALLOWED_REGION_KEYS) {
+    const value = region[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+      return {
+        error: `Invalid "image.region.${key}": expected a number between 0 and 1.`,
+      };
+    }
+    values[key as keyof SearchImageRegion] = value;
+  }
+
+  if (values.x_max <= values.x_min || values.y_max <= values.y_min) {
+    return {
+      error:
+        'Invalid "image.region": x_max must be greater than x_min and y_max must be greater than y_min.',
+    };
+  }
+
+  return { region: values };
+};
+
+const validatePublicImageUrl = (url: string): string | undefined => {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return 'Invalid "image.url": expected a valid http(s) URL.';
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return 'Invalid "image.url": only http(s) URLs are supported.';
+  }
+  if (parsed.username || parsed.password) {
+    return 'Invalid "image.url": URLs with embedded credentials are not supported.';
+  }
+};
+
+const IMAGE_SEARCH_EMPTY_RESULT_PROMPT =
+  '<searchResults>No matching images found. This is the final answer for this exact query. Rewrite with shorter or more general keywords, or provide a different/clearer reference image (image.ref or image.url) to try again. Do not resend the exact same parameters.</searchResults>';
 
 const findUnknownKeys = (args: unknown, allowed: Set<string>): string[] => {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return [];
@@ -132,6 +198,7 @@ export interface WebBrowsingRuntimeOptions {
    */
   canUseBrowserSkill?: boolean;
   documentService?: WebBrowsingDocumentService;
+  resolveImageRef?: (ref: string) => Promise<{ base64?: string; url?: string }>;
   searchService: SearchServiceImpl;
 }
 
@@ -139,6 +206,7 @@ export class WebBrowsingExecutionRuntime {
   private canCrawlSinglePage: boolean;
   private canUseBrowserSkill?: boolean;
   private documentService?: WebBrowsingDocumentService;
+  private resolveImageRef?: (ref: string) => Promise<{ base64?: string; url?: string }>;
   private searchService: SearchServiceImpl;
 
   constructor(options: WebBrowsingRuntimeOptions) {
@@ -146,10 +214,11 @@ export class WebBrowsingExecutionRuntime {
     this.documentService = options.documentService;
     this.canCrawlSinglePage = options.canCrawlSinglePage ?? true;
     this.canUseBrowserSkill = options.canUseBrowserSkill;
+    this.resolveImageRef = options.resolveImageRef;
   }
 
   async search(
-    args: SearchQuery,
+    args: WebBrowsingSearchQuery,
     options?: { signal?: AbortSignal },
   ): Promise<BuiltinServerRuntimeOutput> {
     if (!args || typeof args !== 'object' || Array.isArray(args)) {
@@ -159,12 +228,8 @@ export class WebBrowsingExecutionRuntime {
     const unknownKeys = findUnknownKeys(args, ALLOWED_SEARCH_KEYS);
     if (unknownKeys.length > 0) {
       return invalidArgumentsOutput(
-        `Invalid parameter(s) for search: ${unknownKeys.join(', ')}. Allowed parameters are: query, searchCategories, searchTimeRange.`,
+        `Invalid parameter(s) for search: ${unknownKeys.join(', ')}. Allowed parameters are: query, image, searchCategories, searchTimeRange.`,
       );
-    }
-
-    if (typeof args.query !== 'string' || args.query.trim().length === 0) {
-      return invalidArgumentsOutput('search requires a non-empty "query" string.');
     }
 
     if (
@@ -177,8 +242,96 @@ export class WebBrowsingExecutionRuntime {
       );
     }
 
+    const hasImageInput = args.image !== undefined;
+    const isImageSearch = hasImageInput || (args.searchCategories?.includes('images') ?? false);
+
+    if (!hasImageInput && (typeof args.query !== 'string' || args.query.trim().length === 0)) {
+      return invalidArgumentsOutput('search requires a non-empty "query" string.');
+    }
+    if (args.query !== undefined && typeof args.query !== 'string') {
+      return invalidArgumentsOutput('"query" must be a string when provided.');
+    }
+
+    let imageInput: SearchImageInput | undefined;
+    if (hasImageInput) {
+      if (!isRecord(args.image)) {
+        return invalidArgumentsOutput('Invalid "image": expected an object.');
+      }
+
+      const unknownImageKeys = findUnknownKeys(args.image, ALLOWED_IMAGE_KEYS);
+      if (unknownImageKeys.length > 0) {
+        return invalidArgumentsOutput(
+          `Invalid "image" parameter(s): ${unknownImageKeys.join(', ')}. Allowed parameters are: ref, url, region.`,
+        );
+      }
+
+      const ref = args.image.ref;
+      const url = args.image.url;
+      if (ref !== undefined && (typeof ref !== 'string' || ref.trim().length === 0)) {
+        return invalidArgumentsOutput('Invalid "image.ref": expected a non-empty string.');
+      }
+      if (url !== undefined && (typeof url !== 'string' || url.trim().length === 0)) {
+        return invalidArgumentsOutput('Invalid "image.url": expected a non-empty string.');
+      }
+      if (ref === undefined && url === undefined) {
+        return invalidArgumentsOutput('Image search requires "image.ref" or "image.url".');
+      }
+
+      const normalizedRegion = normalizeImageRegion(args.image.region);
+      if (normalizedRegion.error) {
+        return invalidArgumentsOutput(normalizedRegion.error);
+      }
+
+      if (typeof url === 'string') {
+        const urlError = validatePublicImageUrl(url.trim());
+        if (urlError) return invalidArgumentsOutput(urlError);
+      }
+
+      if (typeof ref === 'string') {
+        if (!this.resolveImageRef) {
+          return invalidArgumentsOutput(
+            'Unable to resolve "image.ref" in this execution environment; provide a public "image.url" instead.',
+          );
+        }
+
+        try {
+          const resolved = await this.resolveImageRef(ref.trim());
+          const resolvedUrl = resolved?.url?.trim();
+          const resolvedBase64 = resolved?.base64?.trim();
+          if (!resolvedUrl && !resolvedBase64) {
+            return invalidArgumentsOutput(
+              `Unable to resolve "image.ref" "${ref}": the resolver returned no image URL or data.`,
+            );
+          }
+
+          imageInput = {
+            ...(resolvedUrl ? { url: resolvedUrl } : { base64: resolvedBase64 }),
+            ...(normalizedRegion.region ? { region: normalizedRegion.region } : {}),
+          };
+        } catch (error) {
+          return invalidArgumentsOutput(
+            `Unable to resolve "image.ref" "${ref}": ${(error as Error).message}`,
+          );
+        }
+      } else {
+        imageInput = {
+          ...(typeof url === 'string' ? { url: url.trim() } : {}),
+          ...(normalizedRegion.region ? { region: normalizedRegion.region } : {}),
+        };
+      }
+    }
+
     try {
-      const data = await this.searchService.webSearch(args, options);
+      const data = await this.searchService.webSearch(
+        {
+          query: typeof args.query === 'string' ? args.query : '',
+          ...(args.searchCategories ? { searchCategories: args.searchCategories } : {}),
+          ...(args.searchEngines ? { searchEngines: args.searchEngines } : {}),
+          ...(args.searchTimeRange ? { searchTimeRange: args.searchTimeRange } : {}),
+          ...(imageInput ? { image: imageInput } : {}),
+        },
+        options,
+      );
 
       // If search failed with error detail, return as failure
       if (data.errorDetail) {
@@ -188,6 +341,10 @@ export class WebBrowsingExecutionRuntime {
           state: data,
           success: false,
         };
+      }
+
+      if (isImageSearch && data.results.length === 0) {
+        return { content: IMAGE_SEARCH_EMPTY_RESULT_PROMPT, state: data, success: true };
       }
 
       // add LIMITED_COUNT search results to message content

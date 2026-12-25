@@ -1,40 +1,18 @@
 import type { BuiltinToolManifest } from '@lobechat/types';
 
 import { CRAWL_MAX_URLS } from './const';
+import { buildSearchApiSpec } from './resolveManifest';
 import { systemPrompt } from './systemRole';
 import { WebBrowsingApiName } from './types';
+
+export { resolveWebBrowsingManifest } from './resolveManifest';
 
 export const WebBrowsingManifest: BuiltinToolManifest = {
   api: [
     {
-      description:
-        'Search the web with automatic engine selection. Results may carry a `score` (0-3, where 1.5 or above marks a high-quality hit) and an `authority` (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one.',
+      ...buildSearchApiSpec(),
       maxCallsPerOperation: 10,
       name: WebBrowsingApiName.search,
-      parameters: {
-        additionalProperties: false,
-        properties: {
-          query: {
-            description: 'Search query',
-            type: 'string',
-          },
-          searchCategories: {
-            description: 'Optional categories',
-            items: {
-              enum: ['general', 'images', 'news', 'science', 'videos'],
-              type: 'string',
-            },
-            type: 'array',
-          },
-          searchTimeRange: {
-            description: 'Optional time range',
-            enum: ['anytime', 'day', 'week', 'month', 'year'],
-            type: 'string',
-          },
-        },
-        required: ['query'],
-        type: 'object',
-      },
     },
     {
       description: 'Crawl one absolute http(s) HTML/text webpage URL.',

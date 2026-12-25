@@ -144,6 +144,26 @@ describe('WebBrowsingExecutionRuntime', () => {
       expect(result.content).toContain('do not resend the same query');
     });
 
+    it('passes searchEngines through to the search service', async () => {
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue({
+          costTime: 10,
+          query: 'test',
+          resultNumbers: 0,
+          results: [],
+        }),
+      };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      await runtime.search({ query: 'test', searchEngines: ['google', 'brave'] });
+
+      expect(mockSearchService.webSearch).toHaveBeenCalledWith(
+        { query: 'test', searchEngines: ['google', 'brave'] },
+        undefined,
+      );
+    });
+
     it('should return success: false when webSearch throws', async () => {
       const mockSearchService = {
         crawlPages: vi.fn(),
@@ -155,6 +175,192 @@ describe('WebBrowsingExecutionRuntime', () => {
 
       expect(result.success).toBe(false);
       expect(result.content).toBe('Network error');
+    });
+
+    it('validates image inputs before calling the search service', async () => {
+      const mockSearchService = { crawlPages: vi.fn(), webSearch: vi.fn() };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      for (const args of [
+        { image: {}, query: '' },
+        { image: { url: 'ftp://example.com/a.png' }, query: '' },
+        { image: { url: 'https://credentials@example.com/a.png' }, query: '' },
+        { image: { url: 'https://example.com/a.png', region: { x_min: 2 } }, query: '' },
+        {
+          image: {
+            url: 'https://example.com/a.png',
+            region: { x_max: 0.4, x_min: 0.4 },
+          },
+          query: '',
+        },
+        { image: { base64: 'abc', ref: 'msg_a.image_1' }, query: '' },
+      ]) {
+        const result = await runtime.search(args as any);
+        expect(result.success).toBe(false);
+        expect(result.error).toMatchObject({ type: 'InvalidArguments' });
+      }
+
+      expect(mockSearchService.webSearch).not.toHaveBeenCalled();
+    });
+
+    it('resolves image.ref and passes normalized regions to the search service', async () => {
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue({
+          costTime: 5,
+          query: '',
+          resultNumbers: 0,
+          results: [],
+        }),
+      };
+      const resolveImageRef = vi.fn().mockResolvedValue({ url: 'https://example.com/crop.png' });
+      const runtime = new WebBrowsingExecutionRuntime({
+        resolveImageRef,
+        searchService: mockSearchService,
+      });
+
+      const result = await runtime.search({
+        image: { ref: 'msg_a.image_1', region: { x_max: 0.8, x_min: 0.2 } },
+        query: '',
+      });
+
+      expect(resolveImageRef).toHaveBeenCalledWith('msg_a.image_1');
+      expect(mockSearchService.webSearch).toHaveBeenCalledWith(
+        {
+          image: {
+            region: { x_max: 0.8, x_min: 0.2, y_max: 1, y_min: 0 },
+            url: 'https://example.com/crop.png',
+          },
+          query: '',
+        },
+        undefined,
+      );
+      expect(result.content).toContain('No matching images found');
+    });
+
+    it('passes searchEngines through for image searches', async () => {
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue({
+          costTime: 5,
+          query: '',
+          resultNumbers: 0,
+          results: [],
+        }),
+      };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      await runtime.search({
+        query: 'red fox',
+        searchCategories: ['images'],
+        searchEngines: ['google', 'brave'],
+      });
+      await runtime.search({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+        searchEngines: ['google', 'brave'],
+      });
+
+      expect(mockSearchService.webSearch).toHaveBeenNthCalledWith(
+        1,
+        {
+          query: 'red fox',
+          searchCategories: ['images'],
+          searchEngines: ['google', 'brave'],
+        },
+        undefined,
+      );
+      expect(mockSearchService.webSearch).toHaveBeenNthCalledWith(
+        2,
+        {
+          image: { url: 'https://example.com/ref.png' },
+          query: '',
+          searchEngines: ['google', 'brave'],
+        },
+        undefined,
+      );
+    });
+
+    it('requires a non-empty query for text-to-image search', async () => {
+      const mockSearchService = { crawlPages: vi.fn(), webSearch: vi.fn() };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      for (const query of ['', '   ']) {
+        const result = await runtime.search({ query, searchCategories: ['images'] });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatchObject({ type: 'InvalidArguments' });
+        expect(result.content).toContain('non-empty "query"');
+      }
+
+      expect(mockSearchService.webSearch).not.toHaveBeenCalled();
+    });
+
+    it('allows an empty query for image-to-image search even with the images category', async () => {
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue({
+          costTime: 5,
+          query: '',
+          resultNumbers: 0,
+          results: [],
+        }),
+      };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      const result = await runtime.search({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+        searchCategories: ['images'],
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockSearchService.webSearch).toHaveBeenCalledWith(
+        {
+          image: { url: 'https://example.com/ref.png' },
+          query: '',
+          searchCategories: ['images'],
+        },
+        undefined,
+      );
+    });
+
+    it('returns a clear error when image.ref cannot be resolved', async () => {
+      const mockSearchService = { crawlPages: vi.fn(), webSearch: vi.fn() };
+      const runtime = new WebBrowsingExecutionRuntime({
+        resolveImageRef: vi.fn().mockRejectedValue(new Error('Available refs: msg_a.image_1')),
+        searchService: mockSearchService,
+      });
+
+      const result = await runtime.search({ image: { ref: 'image_2' }, query: '' });
+
+      expect(result.success).toBe(false);
+      expect(result.content).toContain('Available refs: msg_a.image_1');
+      expect(result.error).toMatchObject({ type: 'InvalidArguments' });
+      expect(mockSearchService.webSearch).not.toHaveBeenCalled();
+    });
+
+    it('uses an image-specific empty prompt instead of website-search advice', async () => {
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue({
+          costTime: 5,
+          query: 'red fox',
+          resultNumbers: 0,
+          results: [],
+        }),
+      };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      const result = await runtime.search({
+        query: 'red fox',
+        searchCategories: ['images'],
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.content).toBe(
+        '<searchResults>No matching images found. This is the final answer for this exact query. Rewrite with shorter or more general keywords, or provide a different/clearer reference image (image.ref or image.url) to try again. Do not resend the exact same parameters.</searchResults>',
+      );
     });
   });
 

@@ -66,6 +66,8 @@ const collectSnapshot = (ctx: AgentConfigResolverContext): AgentConfigSnapshot =
     memberModelOverride: userState.workspaceUserPreference.agentModelOverrides?.[agentId],
     slug: agentSelectors.getAgentSlugById(agentId)(agentStoreState) ?? undefined,
     userLocale: userGeneralSettingsSelectors.responseLanguage(userState),
+    globalSystemRoleAppend: userGeneralSettingsSelectors.globalSystemRoleAppend(userState),
+    globalSystemRolePrepend: userGeneralSettingsSelectors.globalSystemRolePrepend(userState),
   };
 };
 

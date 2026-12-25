@@ -452,4 +452,34 @@ describe('dispatchHeteroAgent — caller tools', () => {
     expect(mocks.dispatchAgentRun).not.toHaveBeenCalled();
     expect(mocks.finalizeHeteroDispatchError).toHaveBeenCalled();
   });
+
+  it('passes the composed global system role to a non-bare Claude Code run', async () => {
+    const ctx = createCtx(deviceConfig);
+    ctx.agentConfig.systemRole = 'Global prepend.\n\nYou model parts.\n\nGlobal append.';
+
+    await dispatchHeteroAgent(createDeps(), ctx, {
+      ...input,
+      callerContexts: undefined,
+      callerTools: undefined,
+      runtimePrompt: undefined,
+    });
+
+    const sent = mocks.dispatchAgentRun.mock.calls[0]![0];
+    expect(sent.systemPrompt).toContain('Global prepend.\n\nYou model parts.\n\nGlobal append.');
+  });
+
+  it('keeps the explicit no-system-prompt contract for a bare non-appending runtime', async () => {
+    const ctx = createCtx({ ...deviceConfig, heterogeneousProvider: { type: 'codex' } });
+    ctx.agentConfig.systemRole = 'Global prepend.\n\nYou model parts.\n\nGlobal append.';
+
+    await dispatchHeteroAgent(createDeps(), ctx, {
+      ...input,
+      callerContexts: undefined,
+      callerTools: undefined,
+      heteroType: 'codex',
+      runtimePrompt: 'none',
+    });
+
+    expect(mocks.dispatchAgentRun.mock.calls[0]![0].systemPrompt).toBeUndefined();
+  });
 });

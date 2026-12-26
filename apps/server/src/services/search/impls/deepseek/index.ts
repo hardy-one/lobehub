@@ -205,10 +205,12 @@ export class DeepSeekImpl implements SearchServiceImpl {
           return {
             ...common,
             category: 'images',
-            content: result.snippet || result.summary || '',
+            // `summary` is the longer excerpt DeepSeek prepares for model reading
+            content: result.summary || result.snippet || '',
+            imageAlt: result.image?.image_alt || undefined,
             imgSrc: result.image?.url || result.image?.originurl || undefined,
             thumbnail: result.image?.thumbnail_url || undefined,
-            title: result.title || result.image?.image_alt || '',
+            title: result.title || '',
           };
         }
 

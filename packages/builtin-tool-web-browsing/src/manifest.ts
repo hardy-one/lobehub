@@ -55,6 +55,43 @@ export const WebBrowsingManifest: BuiltinToolManifest = {
         type: 'object',
       },
     },
+    {
+      description:
+        'View the actual visual content of one public image URL, for example to confirm details of a search candidate image.',
+      name: WebBrowsingApiName.fetchSingleImage,
+      parameters: {
+        additionalProperties: false,
+        properties: {
+          url: {
+            description:
+              'Public http(s) URL of the image to view (for example an imgSrc or thumbnail URL from search results).',
+            type: 'string',
+          },
+        },
+        required: ['url'],
+        type: 'object',
+      },
+    },
+    {
+      description: `View 1 to ${CRAWL_MAX_URLS} public image URLs at once to compare and pick the best candidate image.`,
+      name: WebBrowsingApiName.fetchMultiImage,
+      parameters: {
+        additionalProperties: false,
+        properties: {
+          urls: {
+            description: `1 to ${CRAWL_MAX_URLS} public http(s) image URLs to view and compare (for example imgSrc or thumbnail URLs from search results).`,
+            items: {
+              type: 'string',
+            },
+            maxItems: CRAWL_MAX_URLS,
+            minItems: 1,
+            type: 'array',
+          },
+        },
+        required: ['urls'],
+        type: 'object',
+      },
+    },
   ],
   identifier: 'lobe-web-browsing',
   meta: {

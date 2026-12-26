@@ -35,12 +35,16 @@ vi.mock('@/services/webBrowsing', () => ({
 // Mock searchService
 const mockSearch = vi.fn();
 const mockCrawlPages = vi.fn();
+const mockImageUrlToBase64 = vi.fn();
 
 vi.mock('@/services/search', () => ({
   searchService: {
     crawlPages: (...args: any[]) => mockCrawlPages(...args),
     webSearch: (...args: any[]) => mockSearch(...args),
   },
+}));
+vi.mock('@lobechat/utils/imageToBase64', () => ({
+  imageUrlToBase64: (...args: any[]) => mockImageUrlToBase64(...args),
 }));
 
 describe('WebBrowsingExecutor', () => {
@@ -66,6 +70,8 @@ describe('WebBrowsingExecutor', () => {
       expect(webBrowsing.hasApi(WebBrowsingApiName.search)).toBe(true);
       expect(webBrowsing.hasApi(WebBrowsingApiName.crawlSinglePage)).toBe(true);
       expect(webBrowsing.hasApi(WebBrowsingApiName.crawlMultiPages)).toBe(true);
+      expect(webBrowsing.hasApi(WebBrowsingApiName.fetchSingleImage)).toBe(true);
+      expect(webBrowsing.hasApi(WebBrowsingApiName.fetchMultiImage)).toBe(true);
     });
 
     it('should return false for unsupported APIs', () => {
@@ -79,6 +85,175 @@ describe('WebBrowsingExecutor', () => {
       expect(apiNames).toContain(WebBrowsingApiName.search);
       expect(apiNames).toContain(WebBrowsingApiName.crawlSinglePage);
       expect(apiNames).toContain(WebBrowsingApiName.crawlMultiPages);
+      expect(apiNames).toContain(WebBrowsingApiName.fetchSingleImage);
+      expect(apiNames).toContain(WebBrowsingApiName.fetchMultiImage);
+    });
+  });
+
+  describe('fetchImage dispatch', () => {
+    it('exposes callable fetchSingleImage and fetchMultiImage methods', () => {
+      expect(typeof webBrowsing.fetchSingleImage).toBe('function');
+      expect(typeof webBrowsing.fetchMultiImage).toBe('function');
+    });
+
+    it('dispatches fetchSingleImage through BaseExecutor.invoke', async () => {
+      mockImageUrlToBase64.mockResolvedValue({
+        base64: 'iVBORw0KGgo=',
+        mimeType: 'image/png',
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchSingleImage,
+        { url: 'https://example.com/cat.png' },
+        createContext(),
+      );
+
+      expect(result).toMatchObject({ success: true });
+      expect(result.error).toBeUndefined();
+      expect(mockImageUrlToBase64).toHaveBeenCalledWith('https://example.com/cat.png', {
+        maxBytes: 5 * 1024 * 1024,
+      });
+    });
+
+    it('dispatches fetchMultiImage through BaseExecutor.invoke', async () => {
+      mockImageUrlToBase64.mockResolvedValue({ base64: 'QUJD', mimeType: 'image/gif' });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchMultiImage,
+        { urls: ['https://example.com/a.gif'] },
+        createContext(),
+      );
+
+      expect(result).toMatchObject({ success: true });
+      expect(result.error).toBeUndefined();
+    });
+  });
+
+  describe('fetchSingleImage', () => {
+    it('returns a single PNG image as a data URL in state.images', async () => {
+      mockImageUrlToBase64.mockResolvedValue({
+        base64: 'iVBORw0KGgo=',
+        mimeType: 'image/png',
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchSingleImage,
+        { url: 'https://example.com/cat.png' },
+        createContext(),
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.state?.images).toEqual([
+        {
+          mediaType: 'image/png',
+          url: 'data:image/png;base64,iVBORw0KGgo=',
+        },
+      ]);
+      expect(result.content).toContain(
+        '[1] https://example.com/cat.png -> attached as attached image #1 (image/png)',
+      );
+    });
+
+    it('rejects image/svg+xml instead of attaching it', async () => {
+      mockImageUrlToBase64.mockResolvedValue({
+        base64: 'PHN2Zz48L3N2Zz4=',
+        mimeType: 'image/svg+xml',
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchSingleImage,
+        { url: 'https://example.com/icon.svg' },
+        createContext(),
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.state?.images).toBeUndefined();
+      expect(result.content).toContain(
+        '[1] https://example.com/icon.svg -> failed: unsupported image format (image/svg+xml)',
+      );
+    });
+
+    it('returns stop when the signal is aborted', async () => {
+      const abortController = new AbortController();
+      abortController.abort();
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchSingleImage,
+        { url: 'https://example.com/cat.png' },
+        createContext({ signal: abortController.signal }),
+      );
+
+      expect(result).toEqual({ stop: true, success: false });
+      expect(mockImageUrlToBase64).not.toHaveBeenCalled();
+    });
+
+    it('rejects non-http(s) URLs without fetching them', async () => {
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchSingleImage,
+        { url: 'file:///etc/passwd' },
+        createContext(),
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.content).toContain('only http(s) URLs are supported');
+      expect(mockImageUrlToBase64).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fetchMultiImage', () => {
+    it('lists both results and keeps only the successful image in state.images', async () => {
+      mockImageUrlToBase64.mockImplementation(async (url: string) => {
+        if (url === 'https://example.com/ok.jpg') {
+          return { base64: '/9j/4AAQ', mimeType: 'image/jpeg' };
+        }
+        throw new Error('Failed to fetch');
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchMultiImage,
+        { urls: ['https://example.com/ok.jpg', 'https://example.com/broken.jpg'] },
+        createContext(),
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.content).toContain(
+        '[1] https://example.com/ok.jpg -> attached as attached image #1 (image/jpeg)',
+      );
+      expect(result.content).toContain(
+        '[2] https://example.com/broken.jpg -> failed: failed to fetch image',
+      );
+      expect(result.state?.images).toEqual([
+        {
+          mediaType: 'image/jpeg',
+          url: 'data:image/jpeg;base64,/9j/4AAQ',
+        },
+      ]);
+    });
+
+    it('drops unsupported formats while keeping supported images', async () => {
+      mockImageUrlToBase64.mockImplementation(async (url: string) => {
+        if (url === 'https://example.com/ok.webp') {
+          return { base64: 'UklGRg==', mimeType: 'image/webp' };
+        }
+        return { base64: 'PHN2Zz4=', mimeType: 'image/svg+xml' };
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.fetchMultiImage,
+        { urls: ['https://example.com/ok.webp', 'https://example.com/vector.svg'] },
+        createContext(),
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.state?.images).toEqual([
+        {
+          mediaType: 'image/webp',
+          url: 'data:image/webp;base64,UklGRg==',
+        },
+      ]);
+      expect(result.content).toContain(
+        '[2] https://example.com/vector.svg -> failed: unsupported image format (image/svg+xml)',
+      );
     });
   });
 

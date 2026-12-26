@@ -201,12 +201,13 @@ describe('WebBrowsingExecutionRuntime', () => {
       expect(result.content).not.toContain('imageSearchGuidance');
     });
 
-    it('appends Markdown gallery guidance for image results without touching state.images', async () => {
+    it('appends inline-visual image guidance for image results without touching state.images', async () => {
       const results = [
         {
           category: 'images',
           content: 'A red fox in snow',
           engines: ['deepseek'],
+          imageAlt: 'Red fox walking in fresh snow',
           imgSrc: 'https://search-image.deepseeksvc.com/fox.png',
           parsedUrl: 'example.com',
           score: 2,
@@ -246,11 +247,20 @@ describe('WebBrowsingExecutionRuntime', () => {
       expect(result.content).toContain(
         'thumbnail="https://search-image.deepseeksvc.com/fox-thumb.png"',
       );
+      expect(result.content).toContain('imageAlt="Red fox walking in fresh snow"');
       expect(result.content).toContain('<imageSearchGuidance>');
+      expect(result.content).toContain(
+        'when <inline_visuals> is present in context, an inline a2ui block with ImageGrid',
+      );
+      expect(result.content).toContain('you may also use another suitable image-presentation tool');
       expect(result.content).toContain('![](imgSrc)');
+      expect(result.content).not.toContain('renderUI');
       expect(result.content).toContain('do not modify URL parameters');
       expect(result.content).toContain('image.url');
-      expect(result.content).toContain('Avoid proactive image reading');
+      expect(result.content).toContain('fetchSingleImage');
+      expect(result.content).toContain('fetchMultiImage');
+      expect(result.content).toContain('`title` is the source page title');
+      expect(result.content).not.toContain('Avoid proactive image reading');
       expect(result.state).toBe(response);
       expect(result.state?.results).toEqual(results);
       expect((result.state as any).images).toBeUndefined();

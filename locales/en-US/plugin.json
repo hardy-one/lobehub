@@ -958,6 +958,8 @@
   "builtins.lobe-user-memory.title": "Memory",
   "builtins.lobe-web-browsing.apiName.crawlMultiPages": "Read multiple pages",
   "builtins.lobe-web-browsing.apiName.crawlSinglePage": "Read page content",
+  "builtins.lobe-web-browsing.apiName.fetchMultiImage": "View images",
+  "builtins.lobe-web-browsing.apiName.fetchSingleImage": "View image",
   "builtins.lobe-web-browsing.apiName.search": "Search pages",
   "builtins.lobe-web-browsing.inspector.noResults": "No results",
   "builtins.lobe-web-browsing.search.byReferenceImage": "From reference image",

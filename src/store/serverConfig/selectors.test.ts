@@ -149,6 +149,18 @@ describe('serverConfigSelectors', () => {
     });
   });
 
+  describe('enableNightlyReview', () => {
+    it('is off by default and on only when the runtime capability says so', () => {
+      expect(serverConfigSelectors.enableNightlyReview(initServerConfigStore({}).getState())).toBe(
+        false,
+      );
+      const on = initServerConfigStore({
+        serverConfig: { aiProvider: {}, enableNightlyReview: true, telemetry: {} },
+      });
+      expect(serverConfigSelectors.enableNightlyReview(on.getState())).toBe(true);
+    });
+  });
+
   describe('enabledTelemetryChat', () => {
     it('should return langfuse value from store when defined', () => {
       const store = initServerConfigStore({

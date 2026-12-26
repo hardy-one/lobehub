@@ -98,13 +98,14 @@ ResultThumbnail.displayName = 'SearchResultThumbnail';
 
 type ResultRowProps = Pick<
   UniformSearchResult,
-  'category' | 'imgSrc' | 'thumbnail' | 'title' | 'url'
+  'category' | 'imageAlt' | 'imgSrc' | 'thumbnail' | 'title' | 'url'
 >;
 
-const ResultRow = memo<ResultRowProps>(({ category, imgSrc, thumbnail, title, url }) => {
+const ResultRow = memo<ResultRowProps>(({ category, imageAlt, imgSrc, thumbnail, title, url }) => {
   const openInBrowserTab = useGlobalStore((s) => s.openInBrowserTab);
   const host = getHostname(url);
   const showThumbnail = category === 'images' || Boolean(thumbnail);
+  const displayTitle = imageAlt || title;
 
   // Only claim the click when it will actually be handled here. Otherwise the
   // anchor's default behavior — and the desktop preload's external-link branch —
@@ -121,14 +122,14 @@ const ResultRow = memo<ResultRowProps>(({ category, imgSrc, thumbnail, title, ur
     <ToolResultRow
       icon={
         showThumbnail ? (
-          <ResultThumbnail imgSrc={imgSrc} thumbnail={thumbnail} title={title} />
+          <ResultThumbnail imgSrc={imgSrc} thumbnail={thumbnail} title={displayTitle} />
         ) : (
           <WebFavicon size={ICON_SIZE.xs} title={title} url={url} />
         )
       }
       linkProps={{ href: url, ...handled }}
       meta={host}
-      title={title}
+      title={displayTitle}
     />
   );
 });

@@ -76,6 +76,8 @@ export const TOOL_API_DISPLAY_NAMES: Record<string, string> = {
   // Web browsing
   crawlMultiPages: 'workflow.toolDisplayName.crawlMultiPages',
   crawlSinglePage: 'workflow.toolDisplayName.crawlSinglePage',
+  fetchMultiImage: 'workflow.toolDisplayName.fetchMultiImage',
+  fetchSingleImage: 'workflow.toolDisplayName.fetchSingleImage',
   search: 'workflow.toolDisplayName.search',
 
   // Knowledge base

@@ -141,4 +141,22 @@ describe('Search render', () => {
     expect(screen.getByTestId('search-result-image-placeholder')).toBeTruthy();
     expect(screen.getByText('Red fox')).toBeTruthy();
   });
+
+  it('prefers imageAlt over the source page title for the image row title and alt text', () => {
+    renderResults([
+      {
+        category: 'images',
+        content: 'A minimal turntable on a wooden table',
+        engines: ['deepseek'],
+        imageAlt: 'Minimal turntable on a wooden table',
+        imgSrc: 'https://search-image.deepseeksvc.com/turntable.png',
+        title: 'Exclusive only',
+        url: 'https://example.com/turntable',
+      },
+    ]);
+
+    expect(screen.getByText('Minimal turntable on a wooden table')).toBeTruthy();
+    expect(screen.queryByText('Exclusive only')).toBeNull();
+    expect(screen.getByRole('img').getAttribute('alt')).toBe('Minimal turntable on a wooden table');
+  });
 });

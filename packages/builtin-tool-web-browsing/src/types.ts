@@ -5,6 +5,8 @@ export { buildImageRefCandidates, matchImageRef, resolveCurrentUserMessageId } f
 export const WebBrowsingApiName = {
   crawlMultiPages: 'crawlMultiPages',
   crawlSinglePage: 'crawlSinglePage',
+  fetchMultiImage: 'fetchMultiImage',
+  fetchSingleImage: 'fetchSingleImage',
   search: 'search',
 } as const;
 

@@ -56,9 +56,20 @@ describe('SearchQueryView', () => {
     expect(screen.getByText('textToImage: red fox')).toBeTruthy();
   });
 
-  it('keeps the default search label for ordinary web search', () => {
-    renderQuery({ query: 'red fox' });
+  it('renders only the query for ordinary web search without a label prefix', () => {
+    const { container } = renderQuery({ query: 'plain search term' });
+    const queryElement = container.querySelector('.anticon + span');
 
-    expect(screen.getByText('search: red fox')).toBeTruthy();
+    expect(queryElement).toBeTruthy();
+    expect(queryElement?.textContent).toBe('plain search term');
+    expect(screen.queryByText(/search:/i)).toBeNull();
+  });
+
+  it('renders empty text for ordinary web search without a query', () => {
+    const { container } = renderQuery({});
+    const queryElement = container.querySelector('.anticon + span');
+
+    expect(queryElement).toBeTruthy();
+    expect(queryElement?.textContent).toBe('');
   });
 });

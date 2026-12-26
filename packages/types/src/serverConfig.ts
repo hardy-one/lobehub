@@ -222,6 +222,13 @@ export interface GlobalServerConfig {
   enableMagicLink?: boolean;
   enableMarketTrustedClient?: boolean;
   enableMultimodalUnderstanding?: boolean;
+  /**
+   * Whether the deployment runs the nightly review job: business builds, or a
+   * self-hosted deployment whose launcher registers the schedule with
+   * `QSTASH_PROVIDER=rustash`. Gates the Settings → Memory switch; the server
+   * still enforces the stored preference itself.
+   */
+  enableNightlyReview?: boolean;
   /** Pages collaborate live through the gateway's document rooms (LobeHub Cloud). */
   enablePageCollab?: boolean;
   enableUploadFileToServer?: boolean;

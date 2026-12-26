@@ -1714,6 +1714,7 @@
   "memory.manageEntry": "管理记忆",
   "memory.nightlyReview.desc": "每晚回看助手当天的对话：把重复的工作存成技能，记住你的长期偏好，并提出助手设定的修改建议。",
   "memory.nightlyReview.note": "仅限付费套餐。当天用过的助手，每晚都会调用模型，消耗少量额度；每晚最多处理 50 个话题。如果你关闭了「自进化」，则只会把重复的工作存成技能。",
+  "memory.nightlyReview.selfHostedNote": "当天用过的助手，每晚都会调用模型，消耗少量额度；每晚最多处理 50 个话题。如果你关闭了「自进化」，则只会把重复的工作存成技能。",
   "memory.nightlyReview.title": "夜间复盘",
   "memory.personalityAnalysis.desc": "允许 LobeHub 从对话中分析你的人格特征（MBTI 与大五人格），并在对话中作为背景参考。关闭后不再分析，已有结果保留但不再使用。",
   "memory.personalityAnalysis.title": "性格分析",

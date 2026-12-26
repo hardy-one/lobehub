@@ -9,11 +9,15 @@ import { useIsMobile } from '@/hooks/useIsMobile';
 import { useChatStore } from '@/store/chat';
 import { chatToolSelectors } from '@/store/chat/selectors';
 
+import ImageResultItem from './ImageResultItem';
 import SearchResultItem from './SearchResultItem';
 import ShowMore from './ShowMore';
 
 const ITEM_HEIGHT = 80;
 const ITEM_WIDTH = 160;
+
+const isImageResult = (item: UniformSearchResponse['results'][number]) =>
+  item.category === 'images' || Boolean(item.thumbnail);
 
 interface SearchResultProps {
   args: SearchQuery;
@@ -32,6 +36,7 @@ const SearchResult = memo<SearchResultProps>(
     const engines = uniq(searchResults.flatMap((result) => result.engines));
     const defaultEngines = engines.length > 0 ? engines : args?.searchEngines || [];
     const isMobile = useIsMobile();
+    const hasImageResults = searchResults.some(isImageResult);
 
     if (loading || !pluginState)
       return (
@@ -65,19 +70,26 @@ const SearchResult = memo<SearchResultProps>(
     return (
       <ScrollShadow
         horizontal
+        align={hasImageResults ? 'flex-start' : undefined}
         gap={8}
         offset={8}
         orientation={'horizontal'}
         size={4}
         style={{ minHeight: ITEM_HEIGHT, paddingBottom: 8, width: '100%' }}
       >
-        {searchResults.slice(0, 5).map((result) => (
-          <SearchResultItem
-            key={result.url}
-            style={{ minWidth: ITEM_WIDTH, width: ITEM_WIDTH }}
-            {...result}
-          />
-        ))}
+        {searchResults.slice(0, 5).map((result) => {
+          const itemProps = {
+            style: { minWidth: ITEM_WIDTH, width: ITEM_WIDTH },
+            ...result,
+          };
+          const key = result.url + (result.thumbnail || result.imgSrc || '');
+
+          return isImageResult(result) ? (
+            <ImageResultItem key={key} {...itemProps} />
+          ) : (
+            <SearchResultItem key={key} {...itemProps} />
+          );
+        })}
         {!isMobile && searchResults.length > 5 && (
           <ShowMore
             engines={defaultEngines}

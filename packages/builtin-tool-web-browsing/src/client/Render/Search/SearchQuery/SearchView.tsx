@@ -3,6 +3,7 @@ import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { SearchIcon } from 'lucide-react';
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { shinyTextStyles } from '@/styles';
@@ -21,14 +22,28 @@ const styles = stylex.create({
 interface SearchBarProps {
   defaultEngines: string[];
   defaultQuery: string;
+  label?: string;
   onEditingChange: (editing: boolean) => void;
+  placeholderText?: string;
   resultsNumber: number;
   searching?: boolean;
 }
 
 const SearchBar = memo<SearchBarProps>(
-  ({ defaultEngines, defaultQuery, resultsNumber, onEditingChange, searching }) => {
+  ({
+    defaultEngines,
+    defaultQuery,
+    label,
+    placeholderText,
+    resultsNumber,
+    onEditingChange,
+    searching,
+  }) => {
+    const { t } = useTranslation('plugin');
     const isMobile = useIsMobile();
+    const resolvedLabel = label ?? t('builtins.lobe-web-browsing.apiName.search');
+    const displayQuery = defaultQuery || placeholderText || '';
+
     return (
       <Flexbox
         align={isMobile ? 'flex-start' : 'center'}
@@ -49,7 +64,9 @@ const SearchBar = memo<SearchBarProps>(
           }}
         >
           <Icon icon={SearchIcon} />
-          <span className={cx(searching && shinyTextStyles.shinyText)}>{defaultQuery}</span>
+          <span className={cx(searching && shinyTextStyles.shinyText)}>
+            {displayQuery ? `${resolvedLabel}: ${displayQuery}` : resolvedLabel}
+          </span>
         </Block>
 
         {searching ? (

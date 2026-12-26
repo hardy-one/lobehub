@@ -1,4 +1,4 @@
-import { EMPTY_SEARCH_RESULTS_PROMPT } from '@lobechat/prompts';
+import { EMPTY_SEARCH_RESULTS_PROMPT, searchResultsPrompt } from '@lobechat/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -162,6 +162,98 @@ describe('WebBrowsingExecutionRuntime', () => {
         { query: 'test', searchEngines: ['google', 'brave'] },
         undefined,
       );
+    });
+
+    it('keeps plain web search content byte-identical to the baseline prompt', async () => {
+      const results = [
+        {
+          content: 'Test content',
+          engines: ['google'],
+          parsedUrl: 'example.com',
+          score: 1,
+          title: 'Test',
+          url: 'https://example.com',
+        },
+      ];
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue({
+          costTime: 100,
+          query: 'test',
+          resultNumbers: 1,
+          results,
+        }),
+      };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      const result = await runtime.search({ query: 'test' });
+
+      expect(result.content).toBe(
+        searchResultsPrompt([
+          {
+            content: 'Test content',
+            score: 1,
+            title: 'Test',
+            url: 'https://example.com',
+          },
+        ]),
+      );
+      expect(result.content).not.toContain('imageSearchGuidance');
+    });
+
+    it('appends Markdown gallery guidance for image results without touching state.images', async () => {
+      const results = [
+        {
+          category: 'images',
+          content: 'A red fox in snow',
+          engines: ['deepseek'],
+          imgSrc: 'https://search-image.deepseeksvc.com/fox.png',
+          parsedUrl: 'example.com',
+          score: 2,
+          thumbnail: 'https://search-image.deepseeksvc.com/fox-thumb.png',
+          title: 'Red fox',
+          url: 'https://example.com/fox',
+        },
+        {
+          category: 'images',
+          content: 'Another fox',
+          engines: ['deepseek'],
+          imgSrc: 'https://search-image.deepseeksvc.com/fox-2.png',
+          parsedUrl: 'example.com',
+          title: 'Fox 2',
+          url: 'https://example.com/fox-2',
+        },
+      ];
+      const response = {
+        costTime: 50,
+        query: 'red fox',
+        resultNumbers: 2,
+        results,
+      };
+      const mockSearchService = {
+        crawlPages: vi.fn(),
+        webSearch: vi.fn().mockResolvedValue(response),
+      };
+      const runtime = new WebBrowsingExecutionRuntime({ searchService: mockSearchService });
+
+      const result = await runtime.search({
+        query: 'red fox',
+        searchCategories: ['images'],
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.content).toContain('imgSrc="https://search-image.deepseeksvc.com/fox.png"');
+      expect(result.content).toContain(
+        'thumbnail="https://search-image.deepseeksvc.com/fox-thumb.png"',
+      );
+      expect(result.content).toContain('<imageSearchGuidance>');
+      expect(result.content).toContain('![](imgSrc)');
+      expect(result.content).toContain('do not modify URL parameters');
+      expect(result.content).toContain('image.url');
+      expect(result.content).toContain('Avoid proactive image reading');
+      expect(result.state).toBe(response);
+      expect(result.state?.results).toEqual(results);
+      expect((result.state as any).images).toBeUndefined();
     });
 
     it('should return success: false when webSearch throws', async () => {

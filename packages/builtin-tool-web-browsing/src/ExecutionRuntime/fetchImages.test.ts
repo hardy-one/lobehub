@@ -38,7 +38,7 @@ describe('fetchSingleImage & fetchMultiImage', () => {
     expect(resolveImages).not.toHaveBeenCalled();
   });
 
-  it('dedupes preserving first order and truncates to the first four with a notice', async () => {
+  it('dedupes preserving first order and truncates to CRAWL_MAX_URLS with a notice', async () => {
     const resolveImages = vi.fn(async (urls: string[]) =>
       urls.map((sourceUrl, index) => ({
         fileId: `file_${index}`,
@@ -57,27 +57,61 @@ describe('fetchSingleImage & fetchMultiImage', () => {
         'https://example.com/3.png',
         'https://example.com/4.png',
         'https://example.com/5.png',
+        'https://example.com/6.png',
+        'https://example.com/7.png',
+        'https://example.com/8.png',
+        'https://example.com/9.png',
+        'https://example.com/10.png',
+        'https://example.com/11.png',
+        'https://example.com/12.png',
+        'https://example.com/13.png',
+        'https://example.com/14.png',
       ],
     });
 
-    expect(resolveImages).toHaveBeenCalledWith([
-      'https://example.com/1.png',
-      'https://example.com/2.png',
-      'https://example.com/3.png',
-      'https://example.com/4.png',
-    ]);
+    expect(resolveImages).toHaveBeenCalledWith(
+      Array.from({ length: 12 }, (_, index) => `https://example.com/${index + 1}.png`),
+    );
     expect(result.success).toBe(true);
-    expect(result.content.startsWith('Requested 6 images; viewing the first 4.')).toBe(true);
-    expect(result.content).toContain('Viewed 4 image(s):');
+    expect(result.content.startsWith('Requested 15 images; viewing the first 12.')).toBe(true);
+    expect(result.content).toContain('Viewed 12 image(s):');
     expect(result.content).toContain(
       '[1] https://example.com/1.png -> attached as image (image/png, file file_0)',
     );
     expect(result.content).toContain(
-      '[4] https://example.com/4.png -> attached as image (image/png, file file_3)',
+      '[12] https://example.com/12.png -> attached as image (image/png, file file_11)',
     );
+    expect(result.content).not.toContain('https://example.com/13.png');
     expect(result.content).toContain('in the order listed above');
     expect(result.state).toEqual({
-      images: [0, 1, 2, 3].map((index) => ({
+      images: Array.from({ length: 12 }, (_, index) => ({
+        fileId: `file_${index}`,
+        mediaType: 'image/png',
+        url: `https://app/f/${index}`,
+      })),
+    });
+  });
+
+  it('processes up to CRAWL_MAX_URLS images without a truncation notice', async () => {
+    const resolveImages = vi.fn(async (urls: string[]) =>
+      urls.map((sourceUrl, index) => ({
+        fileId: `file_${index}`,
+        mediaType: 'image/png',
+        sourceUrl,
+        url: `https://app/f/${index}`,
+      })),
+    );
+    const runtime = new WebBrowsingExecutionRuntime({ resolveImages, searchService });
+    const urls = Array.from({ length: 6 }, (_, index) => `https://example.com/${index + 1}.png`);
+
+    const result = await runtime.fetchMultiImage({ urls });
+
+    expect(resolveImages).toHaveBeenCalledWith(urls);
+    expect(result.success).toBe(true);
+    expect(result.content.startsWith('Viewed 6 image(s):')).toBe(true);
+    expect(result.content).not.toContain('Requested');
+    expect(result.state).toEqual({
+      images: Array.from({ length: 6 }, (_, index) => ({
         fileId: `file_${index}`,
         mediaType: 'image/png',
         url: `https://app/f/${index}`,

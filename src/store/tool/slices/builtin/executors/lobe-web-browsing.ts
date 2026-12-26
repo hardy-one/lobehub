@@ -235,7 +235,7 @@ class WebBrowsingExecutor extends BaseExecutor<typeof WebBrowsingApiName> {
   };
 
   /**
-   * View up to 4 image URLs for side-by-side comparison
+   * View up to 12 image URLs for side-by-side comparison
    */
   fetchMultiImage = async (
     params: { urls: string[] },

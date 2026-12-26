@@ -1,6 +1,6 @@
 import type { BuiltinServerRuntimeOutput } from '@lobechat/types';
 
-import { FETCH_IMAGE_MAX_URLS } from '../const';
+import { CRAWL_MAX_URLS } from '../const';
 
 export interface FetchImageResultItem {
   error?: string;
@@ -92,7 +92,7 @@ export const parseMultiImageArgs = (
 
   return {
     requestedCount,
-    urls: uniqueUrls.slice(0, FETCH_IMAGE_MAX_URLS),
+    urls: uniqueUrls.slice(0, CRAWL_MAX_URLS),
   };
 };
 
@@ -109,8 +109,8 @@ export const executeFetchImages = async (params: {
 }): Promise<BuiltinServerRuntimeOutput> => {
   const { requestedCount, resolveImages, urls } = params;
   const header =
-    requestedCount !== undefined && requestedCount > FETCH_IMAGE_MAX_URLS
-      ? `Requested ${requestedCount} images; viewing the first ${FETCH_IMAGE_MAX_URLS}.`
+    requestedCount !== undefined && requestedCount > CRAWL_MAX_URLS
+      ? `Requested ${requestedCount} images; viewing the first ${CRAWL_MAX_URLS}.`
       : undefined;
 
   const validated = urls.map((url) => ({ error: validateImageUrl(url), url }));

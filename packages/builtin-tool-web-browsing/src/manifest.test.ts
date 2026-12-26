@@ -49,7 +49,7 @@ it('registers fetchSingleImage and fetchMultiImage without auto-expansion', () =
       properties: {
         urls: {
           items: { type: 'string' },
-          maxItems: 4,
+          maxItems: 12,
           minItems: 1,
           type: 'array',
         },

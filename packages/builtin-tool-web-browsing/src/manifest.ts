@@ -1,6 +1,6 @@
 import type { BuiltinToolManifest } from '@lobechat/types';
 
-import { CRAWL_MAX_URLS, FETCH_IMAGE_MAX_URLS } from './const';
+import { CRAWL_MAX_URLS } from './const';
 import { buildSearchApiSpec } from './resolveManifest';
 import { systemPrompt } from './systemRole';
 import { WebBrowsingApiName } from './types';
@@ -73,19 +73,17 @@ export const WebBrowsingManifest: BuiltinToolManifest = {
       },
     },
     {
-      description:
-        'View 1 to 4 public image URLs at once to compare and pick the best candidate image.',
+      description: `View 1 to ${CRAWL_MAX_URLS} public image URLs at once to compare and pick the best candidate image.`,
       name: WebBrowsingApiName.fetchMultiImage,
       parameters: {
         additionalProperties: false,
         properties: {
           urls: {
-            description:
-              '1 to 4 public http(s) image URLs to view and compare (for example imgSrc or thumbnail URLs from search results).',
+            description: `1 to ${CRAWL_MAX_URLS} public http(s) image URLs to view and compare (for example imgSrc or thumbnail URLs from search results).`,
             items: {
               type: 'string',
             },
-            maxItems: FETCH_IMAGE_MAX_URLS,
+            maxItems: CRAWL_MAX_URLS,
             minItems: 1,
             type: 'array',
           },

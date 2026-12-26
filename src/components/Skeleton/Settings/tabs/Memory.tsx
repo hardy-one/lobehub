@@ -1,6 +1,6 @@
 'use client';
 
-import { ENABLE_BUSINESS_FEATURES } from '@lobechat/business-const';
+import { serverConfigSelectors, useServerConfigStore } from '@/store/serverConfig';
 
 import { SettingsFormSkeleton, SWITCH_CONTROL } from '../Section';
 import { useSkeletonText } from '../useSkeletonText';
@@ -9,6 +9,7 @@ import type { SettingsTabSkeleton } from './types';
 /** One filled group: the enable switch, the effort slider (~180x44 with its marks) and nightly review. */
 const Body = () => {
   const text = useSkeletonText('setting');
+  const enableNightlyReview = useServerConfigStore(serverConfigSelectors.enableNightlyReview);
 
   return (
     <SettingsFormSkeleton
@@ -29,7 +30,7 @@ const Body = () => {
               layout: 'horizontal',
               minWidth: undefined,
             },
-            ...(ENABLE_BUSINESS_FEATURES
+            ...(enableNightlyReview
               ? [
                   {
                     control: SWITCH_CONTROL,

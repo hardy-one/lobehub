@@ -9,16 +9,21 @@ import MemorySetting from './Memory';
 const setSettingsMock = vi.hoisted(() => vi.fn());
 const updateLabMock = vi.hoisted(() => vi.fn());
 const business = vi.hoisted(() => ({ enabled: false }));
+const nightlyReview = vi.hoisted(() => ({ enabled: false }));
 const labMock = vi.hoisted(() => ({ value: {} as { enableNightlyReview?: boolean } }));
 const memorySettingsMock = vi.hoisted(() => ({
   value: {} as { enabled?: boolean; personalityAnalysis?: boolean },
 }));
 
-vi.mock('@lobechat/business-const', async (importOriginal) => ({
+vi.mock('@/store/serverConfig', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  get ENABLE_BUSINESS_FEATURES() {
-    return business.enabled;
-  },
+  useServerConfigStore: (selector: (state: any) => unknown) =>
+    selector({
+      serverConfig: {
+        enableBusinessFeatures: business.enabled,
+        enableNightlyReview: nightlyReview.enabled,
+      },
+    }),
 }));
 
 vi.mock('@/hooks/useSaveState', () => ({
@@ -56,6 +61,7 @@ describe('MemorySetting', () => {
     memorySettingsMock.value = {};
     labMock.value = {};
     business.enabled = false;
+    nightlyReview.enabled = false;
   });
 
   it('shows memory as enabled when the setting has not been persisted', () => {
@@ -82,9 +88,12 @@ describe('MemorySetting', () => {
   });
 
   it('shows nightly review as on by default and turns it off', () => {
-    business.enabled = true;
+    business.enabled = false;
+    nightlyReview.enabled = true;
     render(<MemorySetting />);
 
+    expect(screen.getByText('memory.nightlyReview.selfHostedNote')).toBeTruthy();
+    expect(screen.queryByText('memory.nightlyReview.note')).toBeNull();
     const toggle = screen.getAllByRole('switch')[2];
     expect(toggle.getAttribute('aria-checked')).toBe('true');
 
@@ -96,10 +105,20 @@ describe('MemorySetting', () => {
 
   it('keeps nightly review off for a user who had turned it off in Labs', () => {
     business.enabled = true;
+    nightlyReview.enabled = true;
     labMock.value = { enableNightlyReview: false };
     render(<MemorySetting />);
 
     expect(screen.getAllByRole('switch')[2].getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('keeps the paid-plan note in business feature mode', () => {
+    business.enabled = true;
+    nightlyReview.enabled = true;
+    render(<MemorySetting />);
+
+    expect(screen.getByText('memory.nightlyReview.note')).toBeTruthy();
+    expect(screen.queryByText('memory.nightlyReview.selfHostedNote')).toBeNull();
   });
 
   it('allows personality analysis when the setting has not been persisted', () => {

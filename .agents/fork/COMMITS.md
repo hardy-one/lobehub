@@ -370,6 +370,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: The personality extractor sends all three structured calls through `response_format` with a strict JSON Schema, while persona extraction uses non-strict function tool calling.
 - **Fork**: Routes the three personality extraction calls through the `personality_indicators`, `personality_dimensions`, and `personality_conclusion` function tools with an explicit `strict: false`, generates each tool's parameters from the existing Zod schema, and validates the returned arguments locally with Zod and `parseModelOutput` (malformed JSON arguments fall through to the schema failure instead of a raw `SyntaxError`); the business judgement logic is unchanged.
 
+### ✨ feat(memory): expose nightly review switch on rustash self-hosted deployments
+
+- **Purpose**: Let self-hosted deployments with `QSTASH_PROVIDER=rustash` show and toggle Nightly review in Settings → Memory, matching the nightly cron the rustash launcher registers, instead of hiding the switch behind the business-only gate.
+- **Upstream**: `Memory.tsx`, its loading skeleton, and the `memory-nightly-review` Settings Search item all gate Nightly review on `ENABLE_BUSINESS_FEATURES`; `memory.nightlyReview.note` always starts with the paid-plan prefix; `GlobalServerConfig` has no runtime flag for the nightly job.
+- **Fork**: Adds `GlobalServerConfig.enableNightlyReview` (`ENABLE_BUSINESS_FEATURES || QSTASH_PROVIDER === 'rustash'`) to `getServerGlobalConfig`, `serverConfigSelectors.enableNightlyReview`, and `SettingsSearchContext.enableNightlyReview`; gates the Memory switch, skeleton row, and search entry on that runtime flag; uses the new `memory.nightlyReview.selfHostedNote` (the existing note without the paid-plan prefix) outside business builds; adds regression tests for the server config flag and Memory settings.
+
 ---
 
 ## 6. Reasoning Compression

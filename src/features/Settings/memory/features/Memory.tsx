@@ -1,6 +1,5 @@
 'use client';
 
-import { ENABLE_BUSINESS_FEATURES } from '@lobechat/business-const';
 import { type UserMemoryEffort, type UserMemorySettings } from '@lobechat/types';
 import { Flexbox, Icon, Switch, Tooltip } from '@lobehub/ui';
 import { Form, type FormGroupItem, useForm, useWatch } from '@lobehub/ui/form';
@@ -16,6 +15,7 @@ import LevelSlider from '@/features/ModelSwitchPanel/components/ControlsForm/Lev
 import { SettingsSearchAnchor } from '@/features/SettingsSearch/anchor';
 import { usePermission } from '@/hooks/usePermission';
 import { useSaveState } from '@/hooks/useSaveState';
+import { serverConfigSelectors, useServerConfigStore } from '@/store/serverConfig';
 import { useUserStore } from '@/store/user';
 import { labPreferSelectors, settingsSelectors } from '@/store/user/selectors';
 
@@ -46,6 +46,8 @@ const MemorySetting = memo(() => {
   const memory = useUserStore(settingsSelectors.currentMemorySettings, isEqual);
   const memoryEnabled = useUserStore(settingsSelectors.memoryEnabled);
   const nightlyReviewEnabled = useUserStore(labPreferSelectors.enableNightlyReview);
+  const enableBusinessFeatures = useServerConfigStore(serverConfigSelectors.enableBusinessFeatures);
+  const enableNightlyReview = useServerConfigStore(serverConfigSelectors.enableNightlyReview);
   const [setSettings, updateLab, isUserStateInit] = useUserStore((s) => [
     s.setSettings,
     s.updateLab,
@@ -132,8 +134,8 @@ const MemorySetting = memo(() => {
         layout: 'horizontal',
         minWidth: undefined,
       },
-      // Needs the nightly cron, which only the cloud deployment runs.
-      ...(ENABLE_BUSINESS_FEATURES
+      // Shown where the deployment registers the nightly review cron.
+      ...(enableNightlyReview
         ? [
             {
               children: (
@@ -147,7 +149,11 @@ const MemorySetting = memo(() => {
               desc: (
                 <Flexbox>
                   <span>{t('memory.nightlyReview.desc')}</span>
-                  <span>{t('memory.nightlyReview.note')}</span>
+                  <span>
+                    {enableBusinessFeatures
+                      ? t('memory.nightlyReview.note')
+                      : t('memory.nightlyReview.selfHostedNote')}
+                  </span>
                 </Flexbox>
               ),
               label: (

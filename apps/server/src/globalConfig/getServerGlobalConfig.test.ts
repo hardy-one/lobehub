@@ -259,6 +259,18 @@ describe('getServerGlobalConfig', () => {
     });
   });
 
+  it('should expose nightly review only where the nightly cron runs', async () => {
+    vi.stubEnv('QSTASH_PROVIDER', undefined);
+    await expect(loadServerConfig(true)).resolves.toMatchObject({ enableNightlyReview: true });
+    await expect(loadServerConfig(false)).resolves.toMatchObject({ enableNightlyReview: false });
+
+    vi.stubEnv('QSTASH_PROVIDER', 'upstash');
+    await expect(loadServerConfig(false)).resolves.toMatchObject({ enableNightlyReview: false });
+
+    vi.stubEnv('QSTASH_PROVIDER', 'rustash');
+    await expect(loadServerConfig(false)).resolves.toMatchObject({ enableNightlyReview: true });
+  });
+
   // The client-driven chat path builds tool names in the browser, so `0`
   // (tool-name compression off) only takes effect if the server ships the value
   // with the global config.

@@ -203,6 +203,9 @@ export const getServerGlobalConfig = async () => {
       : undefined),
     disableEmailPassword: authEnv.AUTH_DISABLE_EMAIL_PASSWORD,
     enableBusinessFeatures: ENABLE_BUSINESS_FEATURES,
+    // Nightly review needs a cron registration: business builds have it, and a
+    // self-hosted rustash launcher registers it via RUSTASH_EXTRA_SCHEDULES.
+    enableNightlyReview: ENABLE_BUSINESS_FEATURES || process.env.QSTASH_PROVIDER === 'rustash',
     enableEmailVerification: authEnv.AUTH_EMAIL_VERIFICATION,
     enableComposio: !!composioEnv.COMPOSIO_API_KEY,
     enableGatewayMode,

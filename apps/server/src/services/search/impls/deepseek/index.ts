@@ -205,8 +205,8 @@ export class DeepSeekImpl implements SearchServiceImpl {
           return {
             ...common,
             category: 'images',
-            content: result.summary || result.snippet || '',
-            imgSrc: result.image?.originurl || result.image?.url || undefined,
+            content: result.snippet || result.summary || '',
+            imgSrc: result.image?.url || result.image?.originurl || undefined,
             thumbnail: result.image?.thumbnail_url || undefined,
             title: result.title || result.image?.image_alt || '',
           };

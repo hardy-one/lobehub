@@ -103,6 +103,15 @@ const validatePublicImageUrl = (url: string): string | undefined => {
 const IMAGE_SEARCH_EMPTY_RESULT_PROMPT =
   '<searchResults>No matching images found. This is the final answer for this exact query. Rewrite with shorter or more general keywords, or provide a different/clearer reference image (image.ref or image.url) to try again. Do not resend the exact same parameters.</searchResults>';
 
+const IMAGE_SEARCH_GUIDANCE = `
+<imageSearchGuidance>
+The first ${SEARCH_ITEM_LIMITED_COUNT} entries are image results: \`imgSrc\` is the display URL for a clear image you can show directly to the user with Markdown (\`![](imgSrc)\`), \`url\` is the source page for the image, and each entry's text content is a short summary of the image. Pick a few high-quality images that best match the user's request; do not dump irrelevant results.
+This is an explicit image-search request from the user, so you MUST show the selected images in your reply with Markdown \`![](imgSrc)\` (the normal web-search rule against embedding images does not apply here) and credit each source with its \`url\`. Do not answer with only a list of web links.
+\`imgSrc\` and \`thumbnail\` are temporary cached links valid for about 7 days. Use them exactly as returned: do not modify URL parameters or suffixes, and do not construct new URLs. Do not promise the links are permanent; if they expire and the user needs the images again, run the image search again.
+For a follow-up image-to-image search on one of these images, pass its \`imgSrc\` as \`image.url\`.
+Avoid proactive image reading: unless the user explicitly asks you to analyze or compare the actual visual details of a specific image, do not download the images or call image-reading tools to inspect these results one by one.
+</imageSearchGuidance>`;
+
 const findUnknownKeys = (args: unknown, allowed: Set<string>): string[] => {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return [];
   return Object.keys(args).filter((key) => !allowed.has(key));
@@ -363,8 +372,17 @@ export class WebBrowsingExecutionRuntime {
 
       // Convert to XML format to save tokens
       const xmlContent = searchResultsPrompt(searchContent);
+      const hasImageResults =
+        isImageSearch ||
+        data.results
+          .slice(0, SEARCH_ITEM_LIMITED_COUNT)
+          .some((item) => item.category === 'images' || Boolean(item.imgSrc));
+      const content =
+        hasImageResults && searchContent.length > 0
+          ? `${xmlContent}${IMAGE_SEARCH_GUIDANCE}`
+          : xmlContent;
 
-      return { content: xmlContent, state: data, success: true };
+      return { content, state: data, success: true };
     } catch (e) {
       return { content: (e as Error).message, error: e, success: false };
     }

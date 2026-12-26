@@ -136,6 +136,13 @@ export const webBrowsingRuntime: ServerRuntimeRegistration = {
       canCrawlSinglePage,
       canUseBrowserSkill: Boolean(context.deviceCapable),
       resolveImageRef,
+      resolveImages: createWebImageResolver({
+        agentId,
+        agentShareVisitor,
+        serverDB,
+        userId,
+        workspaceId,
+      }),
       documentService:
         userId && serverDB && topicId
           ? {

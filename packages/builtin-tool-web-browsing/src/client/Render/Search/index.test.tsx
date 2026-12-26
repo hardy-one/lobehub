@@ -1,8 +1,10 @@
 /**
  * @vitest-environment happy-dom
  */
+import { MotionProvider } from '@lobehub/ui';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { motion } from 'motion/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Search from './index';
 
@@ -34,17 +36,34 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key.split('.').at(-1) || key }),
 }));
 
+const searchBarMock = vi.hoisted(() => ({
+  props: undefined as Record<string, unknown> | undefined,
+}));
+
+vi.mock('../../components/SearchBar', () => ({
+  default: (props: Record<string, unknown>) => {
+    searchBarMock.props = props;
+    return <div data-testid={'search-bar'} />;
+  },
+}));
+
 const renderResults = (results: any[]) =>
   render(
-    <Search
-      args={{ query: 'red fox' }}
-      content={''}
-      messageId={'message-1'}
-      pluginState={{ costTime: 1, query: 'red fox', resultNumbers: results.length, results }}
-    />,
+    <MotionProvider motion={motion}>
+      <Search
+        args={{ query: 'red fox' }}
+        content={''}
+        messageId={'message-1'}
+        pluginState={{ costTime: 1, query: 'red fox', resultNumbers: results.length, results }}
+      />
+    </MotionProvider>,
   );
 
 describe('Search render', () => {
+  beforeEach(() => {
+    searchBarMock.props = undefined;
+  });
+
   afterEach(() => cleanup());
 
   it('shows a thumbnail for image results and retries imgSrc before showing a placeholder', () => {
@@ -140,5 +159,66 @@ describe('Search render', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByTestId('search-result-image-placeholder')).toBeTruthy();
     expect(screen.getByText('Red fox')).toBeTruthy();
+  });
+
+  it('prefers imageAlt over the source page title for the image row title and alt text', () => {
+    renderResults([
+      {
+        category: 'images',
+        content: 'A minimal turntable on a wooden table',
+        engines: ['deepseek'],
+        imageAlt: 'Minimal turntable on a wooden table',
+        imgSrc: 'https://search-image.deepseeksvc.com/turntable.png',
+        title: 'Exclusive only',
+        url: 'https://example.com/turntable',
+      },
+    ]);
+
+    expect(screen.getByText('Minimal turntable on a wooden table')).toBeTruthy();
+    expect(screen.queryByText('Exclusive only')).toBeNull();
+    expect(screen.getByAltText('Minimal turntable on a wooden table')).toBeTruthy();
+  });
+
+  it('passes saved filters into the edit bar', () => {
+    const { container } = render(
+      <MotionProvider motion={motion}>
+        <Search
+          content={''}
+          messageId={'message-1'}
+          pluginState={{ costTime: 1, query: 'red fox', resultNumbers: 0, results: [] }}
+          args={{
+            query: 'red fox',
+            searchCategories: ['images'],
+            searchEngines: ['google'],
+            searchTimeRange: 'week',
+          }}
+        />
+      </MotionProvider>,
+    );
+
+    fireEvent.click(container.querySelector('button')!);
+
+    expect(searchBarMock.props).toMatchObject({
+      defaultCategories: ['images'],
+      defaultEngines: ['google'],
+      defaultQuery: 'red fox',
+      defaultTimeRange: 'week',
+    });
+  });
+
+  it('hides the text-only edit entry for image-to-image searches', () => {
+    const { container } = render(
+      <MotionProvider motion={motion}>
+        <Search
+          args={{ image: { url: 'https://example.com/ref.png' }, query: '' }}
+          content={''}
+          messageId={'message-1'}
+          pluginState={{ costTime: 1, query: '', resultNumbers: 0, results: [] }}
+        />
+      </MotionProvider>,
+    );
+
+    expect(container.querySelector('button')).toBeNull();
+    expect(screen.queryByTestId('search-bar')).toBeNull();
   });
 });

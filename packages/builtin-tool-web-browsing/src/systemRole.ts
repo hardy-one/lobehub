@@ -17,15 +17,11 @@ const SYSTEM_PROMPT_RULES: readonly SystemPromptRule[] = [
   },
   {
     imageSearchOnly: true,
-    text: "- When the user asks for images, pick a few high-quality results that fit the request and show them in your reply with Markdown `![](imgSrc)`, citing each image's source page with `url`; do not answer with only a list of web links. In image results, `imgSrc` is the display image URL, `url` is the source page, and the entry text is a short summary of the image. Do not pass an image direct link to `crawlSinglePage` or `crawlMultiPages`.",
+    text: "- In image results, `title` is the source page title, `imageAlt` is the image's own alt description, `content` is the result summary, `imgSrc` is the display image URL, and `url` is the source page. When the user asks for images, pick a few high-quality results that fit the request by their title, `imageAlt`, and summary, then present them visually with an available image-presentation option (prefer an inline a2ui ImageGrid with url set to imgSrc and href set to url when <inline_visuals> is in context, or another suitable visual tool, falling back to Markdown ![](imgSrc) using imgSrc verbatim with url credited); do not answer with only a list of web links, and you do not need to view every image. When the summary is not enough to judge visual details (such as color, background, composition, or style) or candidates are hard to choose between, use `fetchSingleImage` to view one image or `fetchMultiImage` to view up to 12 candidates and compare them, confirming they match the user's intent before showing them. Do not pass an image direct link to `crawlSinglePage` or `crawlMultiPages`.",
   },
   {
     imageSearchOnly: true,
-    text: "- Use `imgSrc` and `thumbnail` exactly as returned: do not modify URL parameters or suffixes. Some providers return temporary cached links (for example, DeepSeek links expire in about 7 days), while others link directly to origin hosts; never promise permanent availability, and search again if an image fails to load.",
-  },
-  {
-    imageSearchOnly: true,
-    text: '- Avoid proactive image reading: unless the user explicitly asks to analyze or compare the actual visual details of a specific image, do not download or batch-read image results. Only then read or analyze that single requested image.',
+    text: '- Use `imgSrc` and `thumbnail` exactly as returned: do not modify URL parameters or suffixes. Some providers return temporary cached links (for example, DeepSeek links expire in about 7 days), while others link directly to origin hosts; never promise permanent availability, and search again if an image fails to load.',
   },
   {
     imageSearchOnly: true,

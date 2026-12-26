@@ -236,7 +236,7 @@ describe('DeepSeekImpl', () => {
             rerank_score: 2.5,
             snippet: 'Image snippet',
             summary: 'Image summary',
-            title: '',
+            title: 'Source page title',
             url: 'https://example.com/source',
           },
           {
@@ -254,14 +254,15 @@ describe('DeepSeekImpl', () => {
       {
         authority: 3,
         category: 'images',
-        content: 'Image snippet',
+        content: 'Image summary',
         engines: ['deepseek'],
+        imageAlt: 'Fallback alt',
         imgSrc: 'https://search-image.deepseeksvc.com/display.png',
         parsedUrl: 'example.com',
         publishedDate: '2026-12-01',
         score: 2.5,
         thumbnail: undefined,
-        title: 'Fallback alt',
+        title: 'Source page title',
         url: 'https://example.com/source',
       },
       {
@@ -269,6 +270,7 @@ describe('DeepSeekImpl', () => {
         category: 'images',
         content: 'Image summary fallback',
         engines: ['deepseek'],
+        imageAlt: undefined,
         imgSrc: 'https://cdn.example.com/origin-only.png',
         parsedUrl: 'example.com',
         publishedDate: undefined,
@@ -279,6 +281,7 @@ describe('DeepSeekImpl', () => {
       },
     ]);
   });
+
   it('should keep the text search branch unchanged', async () => {
     vi.mocked(fetch).mockResolvedValue(
       createMockResponse({
@@ -298,12 +301,13 @@ describe('DeepSeekImpl', () => {
 
     expect(result.results).toEqual([
       {
+        authority: -1,
         category: 'general',
         content: 'Longer summary',
         engines: ['deepseek'],
         parsedUrl: 'example.com',
         publishedDate: undefined,
-        score: 0,
+        score: -1,
         title: 'Web result',
         url: 'https://example.com/web',
       },

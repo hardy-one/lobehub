@@ -73,16 +73,22 @@ describe('fetchSingleImage & fetchMultiImage', () => {
       Array.from({ length: 12 }, (_, index) => `https://example.com/${index + 1}.png`),
     );
     expect(result.success).toBe(true);
-    expect(result.content.startsWith('Requested 15 images; viewing the first 12.')).toBe(true);
+    expect(
+      result.content.startsWith(
+        'Requested 15 image URLs (14 unique); viewing the first 12 unique images.',
+      ),
+    ).toBe(true);
     expect(result.content).toContain('Viewed 12 image(s):');
     expect(result.content).toContain(
-      '[1] https://example.com/1.png -> attached as image (image/png, file file_0)',
+      '[1] https://example.com/1.png -> attached as attached image #1 (image/png, file file_0)',
     );
     expect(result.content).toContain(
-      '[12] https://example.com/12.png -> attached as image (image/png, file file_11)',
+      '[12] https://example.com/12.png -> attached as attached image #12 (image/png, file file_11)',
     );
     expect(result.content).not.toContain('https://example.com/13.png');
-    expect(result.content).toContain('in the order listed above');
+    expect(result.content).toContain(
+      'The attached images are listed in the order of the "attached image #N" markers above.',
+    );
     expect(result.state).toEqual({
       images: Array.from({ length: 12 }, (_, index) => ({
         fileId: `file_${index}`,
@@ -117,6 +123,37 @@ describe('fetchSingleImage & fetchMultiImage', () => {
         url: `https://app/f/${index}`,
       })),
     });
+  });
+
+  it('views all unique images without a truncation notice when duplicates exceed CRAWL_MAX_URLS', async () => {
+    const resolveImages = vi.fn(async (urls: string[]) =>
+      urls.map((sourceUrl, index) => ({
+        fileId: `file_${index}`,
+        mediaType: 'image/png',
+        sourceUrl,
+        url: `https://app/f/${index}`,
+      })),
+    );
+    const runtime = new WebBrowsingExecutionRuntime({ resolveImages, searchService });
+    const uniqueUrls = [
+      'https://example.com/1.png',
+      'https://example.com/2.png',
+      'https://example.com/3.png',
+    ];
+    const urls = Array.from({ length: 15 }, (_, index) => uniqueUrls[index % 3]);
+
+    const result = await runtime.fetchMultiImage({ urls });
+
+    expect(resolveImages).toHaveBeenCalledWith(uniqueUrls);
+    expect(result.success).toBe(true);
+    expect(result.content.startsWith('Viewed 3 image(s):')).toBe(true);
+    expect(result.content).not.toContain('Requested');
+    expect(result.content).toContain(
+      '[1] https://example.com/1.png -> attached as attached image #1',
+    );
+    expect(result.content).toContain(
+      '[3] https://example.com/3.png -> attached as attached image #3',
+    );
   });
 
   it('keeps valid urls when others are invalid and aligns successes with state.images by source URL', async () => {
@@ -154,13 +191,13 @@ describe('fetchSingleImage & fetchMultiImage', () => {
       '[1] ftp://example.com/a.png -> failed: only http(s) URLs are supported',
     );
     expect(result.content).toContain(
-      '[2] https://example.com/a.png -> attached as image (image/png, file file_a)',
+      '[2] https://example.com/a.png -> attached as attached image #1 (image/png, file file_a)',
     );
     expect(result.content).toContain(
       '[3] https://user@example.com/b.png -> failed: URLs with embedded credentials are not supported',
     );
     expect(result.content).toContain(
-      '[4] https://example.com/b.png -> attached as image (image/jpeg, file file_b)',
+      '[4] https://example.com/b.png -> attached as attached image #2 (image/jpeg, file file_b)',
     );
     expect(result.state.images).toEqual([
       { fileId: 'file_a', mediaType: 'image/png', url: 'https://app/f/a' },
@@ -206,7 +243,7 @@ describe('fetchSingleImage & fetchMultiImage', () => {
     expect(partial.content).toContain('Viewed 1 image(s):');
     expect(partial.content).toContain('[1] https://example.com/missing.png -> failed: HTTP 404');
     expect(partial.content).toContain(
-      '[2] https://example.com/ok.webp -> attached as image (image/webp, file file_ok)',
+      '[2] https://example.com/ok.webp -> attached as attached image #1 (image/webp, file file_ok)',
     );
     expect(partial.state).toEqual({
       images: [{ fileId: 'file_ok', mediaType: 'image/webp', url: 'https://app/f/ok' }],
@@ -237,7 +274,7 @@ describe('fetchSingleImage & fetchMultiImage', () => {
 
     expect(result.success).toBe(true);
     expect(result.content).toContain(
-      '[1] https://example.com/a.png -> attached as image (image/png)',
+      '[1] https://example.com/a.png -> attached as attached image #1 (image/png)',
     );
     expect(result.state).toEqual({
       images: [{ mediaType: 'image/png', url: 'data:image/png;base64,AAA' }],

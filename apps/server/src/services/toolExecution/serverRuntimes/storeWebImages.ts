@@ -6,8 +6,11 @@ import type {
 } from '@lobechat/builtin-tool-web-browsing/executionRuntime';
 import type { LobeChatDatabase } from '@lobechat/database';
 import { ssrfSafeFetch } from '@lobechat/ssrf-safe-fetch';
+import { FileSource } from '@lobechat/types';
 import { readBlobWithLimit } from '@lobechat/utils/imageToBase64';
 
+import { businessFileUploadCheck } from '@/business/server/lambda-routers/file';
+import type { Transaction } from '@/database/type';
 import { FileService } from '@/server/services/file';
 
 import { resolveContentWorkspaceId } from './resolveWorkspaceScope';
@@ -45,15 +48,17 @@ export const sniffImageMediaType = (buffer: Buffer): SupportedImageMediaType | u
   }
 };
 
-/** Stable object key without any of the source URL's query parameters. */
+/**
+ * Content-addressed object key. Hashing the image bytes instead of the source
+ * URL keeps query-distinguished thumbnails from overwriting each other and
+ * never leaks URL tokens into storage keys.
+ */
 export const webImageKey = (
-  url: string,
+  buffer: Buffer,
   mediaType: SupportedImageMediaType,
   now = new Date(),
 ): string => {
-  const parsed = new URL(url);
-  const urlWithoutQuery = `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
-  const hash = createHash('sha256').update(urlWithoutQuery).digest('hex').slice(0, 12);
+  const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 16);
   const date = now.toISOString().slice(0, 10);
 
   return `files/${date}/web-image-${hash}.${MEDIA_TYPE_EXT[mediaType]}`;
@@ -112,12 +117,27 @@ export const createWebImageResolver = (context: WebImageStoreContext): ResolveIm
             workspaceId: context.workspaceId,
           });
           const fileService = new FileService(context.serverDB, context.userId, workspaceId);
+          const pathname = webImageKey(buffer, mediaType);
+          const quotaCheck = (transaction?: Transaction) =>
+            businessFileUploadCheck({
+              actualSize: buffer.length,
+              inputSize: buffer.length,
+              transaction,
+              url: pathname,
+              userId: context.userId!,
+              workspaceId,
+            });
+          await quotaCheck();
           const { fileId, url } = await fileService.uploadFromBuffer(
             buffer,
             mediaType,
-            webImageKey(sourceUrl, mediaType),
-            undefined,
-            { ref: { type: 'message' } },
+            pathname,
+            quotaCheck,
+            {
+              ref: { type: 'message' },
+              source: FileSource.ToolResult,
+              visibility: 'private',
+            },
           );
 
           results.push({ fileId, mediaType, sourceUrl, url });

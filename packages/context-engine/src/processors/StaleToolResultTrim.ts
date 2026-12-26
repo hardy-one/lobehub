@@ -1170,7 +1170,8 @@ export class StaleToolResultTrimProcessor extends BaseProcessor {
 
     if ((identifier === MESSAGE && MESSAGE_READ_APIS.has(apiName)) || isWebImageFetch) {
       // Images attached to tool results cost vision tokens on every later turn. The text
-      // stays; the images are dropped once the result leaves the recent window.
+      // stays; the images are dropped once the result leaves the recent window and the
+      // tool history reaches the trim threshold (`minTotalToolChars`).
       const images = (message.pluginState as { images?: unknown[] } | undefined)?.images;
       if (!images?.length) return undefined;
       return {

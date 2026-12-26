@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { FileSource } from '@lobechat/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,8 +11,11 @@ import {
 
 const uploadFromBuffer = vi.hoisted(() => vi.fn());
 const fetchMock = vi.hoisted(() => vi.fn());
+const businessFileUploadCheck = vi.hoisted(() => vi.fn());
 
 vi.mock('@lobechat/ssrf-safe-fetch', () => ({ ssrfSafeFetch: fetchMock }));
+
+vi.mock('@/business/server/lambda-routers/file', () => ({ businessFileUploadCheck }));
 
 vi.mock('@/server/services/file', () => ({
   FileService: vi.fn().mockImplementation(function () {
@@ -66,28 +70,23 @@ describe('sniffImageMediaType', () => {
 });
 
 describe('webImageKey', () => {
-  it('uses a URL hash without leaking query parameters', () => {
-    const key = webImageKey(
-      'https://images.example.com/a/path.png?token=secret&signature=xyz',
-      'image/png',
-      new Date('2026-12-26T08:00:00Z'),
-    );
+  it('hashes image bytes so different content never shares a key', () => {
+    const now = new Date('2026-12-26T08:00:00Z');
+    const bufferA = Buffer.concat([PNG_MAGIC, Buffer.from('A')]);
+    const bufferB = Buffer.concat([PNG_MAGIC, Buffer.from('B')]);
+    const key = webImageKey(bufferA, 'image/png', now);
 
-    expect(key).toMatch(/^files\/2026-12-26\/web-image-[\da-f]{12}\.png$/);
-    expect(key).not.toContain('token');
-    expect(key).not.toContain('secret');
-    expect(
-      webImageKey(
-        'https://images.example.com/a/path.png?other=1',
-        'image/png',
-        new Date('2026-12-26T08:00:00Z'),
-      ),
-    ).toBe(key);
+    expect(key).toMatch(/^files\/2026-12-26\/web-image-[\da-f]{16}\.png$/);
+    expect(webImageKey(bufferA, 'image/png', now)).toBe(key);
+    expect(webImageKey(bufferB, 'image/png', now)).not.toBe(key);
+    expect(key).not.toContain('A');
+    expect(key).not.toContain('B');
   });
 });
 
 describe('createWebImageResolver', () => {
   beforeEach(() => {
+    businessFileUploadCheck.mockResolvedValue(undefined);
     uploadFromBuffer.mockResolvedValue({
       fileId: 'file_1',
       key: 'files/key',
@@ -133,10 +132,82 @@ describe('createWebImageResolver', () => {
     const [buffer, mediaType, key, beforeRecord, options] = uploadFromBuffer.mock.calls[0];
     expect(buffer).toBeInstanceOf(Buffer);
     expect(mediaType).toBe('image/jpeg');
-    expect(key).toMatch(/^files\/\d{4}-\d{2}-\d{2}\/web-image-[\da-f]{12}\.jpg$/);
+    expect(key).toMatch(/^files\/\d{4}-\d{2}-\d{2}\/web-image-[\da-f]{16}\.jpg$/);
     expect(key).not.toContain('token');
-    expect(beforeRecord).toBeUndefined();
-    expect(options).toEqual({ ref: { type: 'message' } });
+    expect(beforeRecord).toEqual(expect.any(Function));
+    expect(options).toEqual({
+      ref: { type: 'message' },
+      source: FileSource.ToolResult,
+      visibility: 'private',
+    });
+    expect(businessFileUploadCheck).toHaveBeenCalledWith({
+      actualSize: jpeg.length,
+      inputSize: jpeg.length,
+      transaction: undefined,
+      url: key,
+      userId: 'user_1',
+      workspaceId: 'ws_1',
+    });
+  });
+
+  it('uploads query-distinguished Bing thumbnails with distinct content keys and fileIds', async () => {
+    const bufferA = Buffer.concat([PNG_MAGIC, Buffer.from('A')]);
+    const bufferB = Buffer.concat([PNG_MAGIC, Buffer.from('B')]);
+    fetchMock
+      .mockResolvedValueOnce(imageResponse(bufferA))
+      .mockResolvedValueOnce(imageResponse(bufferB));
+    uploadFromBuffer
+      .mockImplementationOnce(async (_buffer, _mediaType, key) => ({
+        fileId: 'file_a',
+        key,
+        url: 'https://app/f/file_a',
+      }))
+      .mockImplementationOnce(async (_buffer, _mediaType, key) => ({
+        fileId: 'file_b',
+        key,
+        url: 'https://app/f/file_b',
+      }));
+    const resolve = createWebImageResolver({ serverDB: {} as any, userId: 'user_1' });
+
+    const results = await resolve([
+      'https://tse1.mm.bing.net/th?id=A',
+      'https://tse1.mm.bing.net/th?id=B',
+    ]);
+
+    expect(results.map((result) => result.error)).toEqual([undefined, undefined]);
+    const keyA = uploadFromBuffer.mock.calls[0][2];
+    const keyB = uploadFromBuffer.mock.calls[1][2];
+    expect(keyA).not.toBe(keyB);
+    expect(keyA).not.toContain('id=A');
+    expect(keyB).not.toContain('id=B');
+    expect(results.map((result) => result.fileId)).toEqual(['file_a', 'file_b']);
+  });
+
+  it('records a quota failure as that image only failing', async () => {
+    fetchMock.mockResolvedValueOnce(imageResponse(png)).mockResolvedValueOnce(imageResponse(webp));
+    businessFileUploadCheck
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('quota exceeded'));
+    const resolve = createWebImageResolver({ serverDB: {} as any, userId: 'user_1' });
+
+    const results = await resolve([
+      'https://images.example.com/a.png',
+      'https://images.example.com/b.webp',
+    ]);
+
+    expect(results).toEqual([
+      {
+        fileId: 'file_1',
+        mediaType: 'image/png',
+        sourceUrl: 'https://images.example.com/a.png',
+        url: 'https://app/f/file_1',
+      },
+      {
+        error: 'quota exceeded',
+        sourceUrl: 'https://images.example.com/b.webp',
+      },
+    ]);
+    expect(uploadFromBuffer).toHaveBeenCalledTimes(1);
   });
 
   it('rejects unsupported formats even when the Content-Type claims an image', async () => {

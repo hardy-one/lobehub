@@ -92,7 +92,7 @@ export const parseMultiImageArgs = (
 
   return {
     requestedCount,
-    urls: uniqueUrls.slice(0, CRAWL_MAX_URLS),
+    urls: uniqueUrls,
   };
 };
 
@@ -108,12 +108,15 @@ export const executeFetchImages = async (params: {
   urls: string[];
 }): Promise<BuiltinServerRuntimeOutput> => {
   const { requestedCount, resolveImages, urls } = params;
+  const uniqueUrls = [...new Set(urls)];
+  const uniqueCount = uniqueUrls.length;
+  const limitedUrls = uniqueUrls.slice(0, CRAWL_MAX_URLS);
   const header =
-    requestedCount !== undefined && requestedCount > CRAWL_MAX_URLS
-      ? `Requested ${requestedCount} images; viewing the first ${CRAWL_MAX_URLS}.`
+    uniqueCount > CRAWL_MAX_URLS
+      ? `Requested ${requestedCount ?? uniqueCount} image URLs (${uniqueCount} unique); viewing the first ${CRAWL_MAX_URLS} unique images.`
       : undefined;
 
-  const validated = urls.map((url) => ({ error: validateImageUrl(url), url }));
+  const validated = limitedUrls.map((url) => ({ error: validateImageUrl(url), url }));
   const validUrls = validated.filter((item) => !item.error).map((item) => item.url);
 
   if (!resolveImages) {
@@ -175,22 +178,26 @@ export const executeFetchImages = async (params: {
   });
 
   const images = entries.flatMap((entry) => (entry.image ? [entry.image] : []));
+  let attachedIndex = 0;
   const lines = entries.map((entry, index) => {
     if (!entry.image) {
       return `[${index + 1}] ${entry.url} -> failed: ${entry.error}`;
     }
 
+    attachedIndex += 1;
     const detail = entry.image.fileId
       ? `${entry.image.mediaType}, file ${entry.image.fileId}`
       : entry.image.mediaType;
-    return `[${index + 1}] ${entry.url} -> attached as image (${detail})`;
+    return `[${index + 1}] ${entry.url} -> attached as attached image #${attachedIndex} (${detail})`;
   });
 
   const content = [
     ...(header ? [header] : []),
     `Viewed ${images.length} image(s):`,
     ...lines,
-    ...(images.length > 0 ? ['The attached images can be viewed in the order listed above.'] : []),
+    ...(images.length > 0
+      ? ['The attached images are listed in the order of the "attached image #N" markers above.']
+      : []),
   ].join('\n');
 
   if (images.length === 0) return failureOutput(content);

@@ -21,14 +21,32 @@ const styles = stylex.create({
 interface SearchBarProps {
   defaultEngines: string[];
   defaultQuery: string;
+  label?: string;
   onEditingChange: (editing: boolean) => void;
+  placeholderText?: string;
   resultsNumber: number;
   searching?: boolean;
 }
 
 const SearchBar = memo<SearchBarProps>(
-  ({ defaultEngines, defaultQuery, resultsNumber, onEditingChange, searching }) => {
+  ({
+    defaultEngines,
+    defaultQuery,
+    label,
+    placeholderText,
+    resultsNumber,
+    onEditingChange,
+    searching,
+  }) => {
     const isMobile = useIsMobile();
+    const displayQuery = label
+      ? defaultQuery
+        ? `${label}: ${defaultQuery}`
+        : placeholderText
+          ? `${label}: ${placeholderText}`
+          : label
+      : defaultQuery;
+
     return (
       <Flexbox
         align={isMobile ? 'flex-start' : 'center'}
@@ -49,7 +67,7 @@ const SearchBar = memo<SearchBarProps>(
           }}
         >
           <Icon icon={SearchIcon} />
-          <span className={cx(searching && shinyTextStyles.shinyText)}>{defaultQuery}</span>
+          <span className={cx(searching && shinyTextStyles.shinyText)}>{displayQuery}</span>
         </Block>
 
         {searching ? (

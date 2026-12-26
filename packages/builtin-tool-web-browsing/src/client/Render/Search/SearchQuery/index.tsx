@@ -24,15 +24,27 @@ const SearchQueryView = memo<SearchQueryViewProps>(
     const loading = useChatStore(chatToolSelectors.isSearXNGSearching(messageId));
     const searchResults = pluginState?.results || [];
 
-    const { t } = useTranslation('common');
+    const { t } = useTranslation(['common', 'plugin']);
 
     const engines = uniq(searchResults.flatMap((result) => result.engines));
     const defaultEngines = engines.length > 0 ? engines : args.searchEngines || [];
+    const isImageToImage = Boolean(args?.image);
+    const isTextToImage = !isImageToImage && (args?.searchCategories?.includes('images') ?? false);
+    const label = isImageToImage
+      ? t('builtins.lobe-web-browsing.search.imageToImage', { ns: 'plugin' })
+      : isTextToImage
+        ? t('builtins.lobe-web-browsing.search.textToImage', { ns: 'plugin' })
+        : undefined;
+    const placeholderText =
+      isImageToImage && !args?.query
+        ? t('builtins.lobe-web-browsing.search.byReferenceImage', { ns: 'plugin' })
+        : undefined;
+    const defaultQuery = args?.query || '';
 
     return editing ? (
       <SearchBar
         defaultEngines={defaultEngines}
-        defaultQuery={args?.query}
+        defaultQuery={defaultQuery}
         messageId={messageId}
         searchAddon={
           <ActionIcon
@@ -47,7 +59,9 @@ const SearchQueryView = memo<SearchQueryViewProps>(
     ) : (
       <SearchView
         defaultEngines={defaultEngines}
-        defaultQuery={args?.query}
+        defaultQuery={defaultQuery}
+        label={label}
+        placeholderText={placeholderText}
         resultsNumber={searchResults.length}
         searching={loading || !pluginState}
         onEditingChange={setEditing}

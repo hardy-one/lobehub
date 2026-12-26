@@ -5,25 +5,24 @@ import { WebBrowsingApiName } from './types';
 
 const SEARCH_CATEGORY_OPTIONS = ['general', 'images', 'news', 'science', 'videos'];
 
+const IMAGE_RESULT_GUIDANCE =
+  'For image results, `imgSrc` is the display image URL and `url` is the source page. When the user asks for images, show a few relevant images in Markdown (`![](imgSrc)`) with the source `url` credited instead of only listing web links. `imgSrc` links are temporary (~7 days), so use them as-is and do not promise permanence.';
+
 export const buildSearchApiSpec = (modes?: readonly ImageSearchMode[]) => {
   const knownModes = modes !== undefined;
   const textToImage = !knownModes || modes.includes('text_to_image');
   const imageToImage = !knownModes || modes.includes('image_to_image');
   const includeImagesCategory = textToImage;
 
-  let description =
-    'Search the web with automatic engine selection. Supports web search, text-to-image search with searchCategories: ["images"], and image-to-image search with image.ref (preferred; use an image ref from <files_info>) or image.url (a public image URL). Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. For image results, use imgSrc to display the image in Markdown and url to cite its source page.';
+  let description = `Search the web with automatic engine selection. Supports web search, text-to-image search with searchCategories: ["images"], and image-to-image search with image.ref (preferred; use an image ref from <files_info>) or image.url (a public image URL). Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. ${IMAGE_RESULT_GUIDANCE}`;
 
   if (modes !== undefined) {
     if (textToImage && imageToImage) {
-      description =
-        'Search the web with automatic engine selection. Supports web search, text-to-image search with searchCategories: ["images"], and image-to-image search with image.ref (preferred; use an image ref from <files_info>) or image.url (a public image URL). Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. For image results, use imgSrc to display the image in Markdown and url to cite its source page.';
+      description = `Search the web with automatic engine selection. Supports web search, text-to-image search with searchCategories: ["images"], and image-to-image search with image.ref (preferred; use an image ref from <files_info>) or image.url (a public image URL). Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. ${IMAGE_RESULT_GUIDANCE}`;
     } else if (textToImage) {
-      description =
-        'Search the web with automatic engine selection. Supports web search and text-to-image search with searchCategories: ["images"]. Image-to-image search is not supported: when the user supplies an image, extract its visual features and search with text. Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. For image results, use imgSrc to display the image in Markdown and url to cite its source page.';
+      description = `Search the web with automatic engine selection. Supports web search and text-to-image search with searchCategories: ["images"]. Image-to-image search is not supported: when the user supplies an image, extract its visual features and search with text. Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. ${IMAGE_RESULT_GUIDANCE}`;
     } else if (imageToImage) {
-      description =
-        'Search the web with automatic engine selection. Supports web search and image-to-image search with image.ref (preferred; use an image ref from <files_info>) or image.url (a public image URL). Text-to-image search is not supported, so do not rely on searchCategories: ["images"] to find images. Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. For image results, use imgSrc to display the image in Markdown and url to cite its source page.';
+      description = `Search the web with automatic engine selection. Supports web search and image-to-image search with image.ref (preferred; use an image ref from <files_info>) or image.url (a public image URL). Text-to-image search is not supported, so do not rely on searchCategories: ["images"] to find images. Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one. ${IMAGE_RESULT_GUIDANCE}`;
     } else {
       description =
         'Search the web with automatic engine selection. Image search is not enabled in this environment, so use web search only and do not pass image-search parameters. Search results may carry a score (0-3, where 1.5 or above marks a high-quality hit) and an authority (0-4, where 3 or above marks a highly authoritative source); when sources conflict, prefer the higher-authority one.';

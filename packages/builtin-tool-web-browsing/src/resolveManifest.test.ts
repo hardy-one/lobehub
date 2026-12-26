@@ -48,7 +48,13 @@ describe('resolveWebBrowsingManifest', () => {
     expect(search.description).toContain('image.ref');
     expect(search.description).toContain('searchCategories: ["images"]');
     expect(search.description).toContain('![](imgSrc)');
+    expect(search.description).toContain(
+      'Show them with `renderUI` when available (passing `imgSrc` for image URLs and `url` for source links), otherwise in Markdown `![](imgSrc)` with `url` credited',
+    );
     expect(search.description).toContain('~7 days');
+    expect(search.description).toContain('imageAlt');
+    expect(search.description).toContain('fetchSingleImage');
+    expect(search.description).toContain('fetchMultiImage');
     expect(search.parameters.properties.image).toBeDefined();
     expect(search.parameters.properties.searchCategories.items.enum).toContain('images');
     expect(search.parameters.required).toEqual(['query']);
@@ -103,5 +109,13 @@ describe('resolveWebBrowsingManifest', () => {
     expect(resolved.api.filter((api) => api.name !== WebBrowsingApiName.search)).toEqual(
       WebBrowsingManifest.api.filter((api) => api.name !== WebBrowsingApiName.search),
     );
+  });
+
+  it('keeps the fetch image APIs when search image modes are filtered', () => {
+    const resolved = resolveWebBrowsingManifest({ searchImageModes: [] })!;
+    const names = resolved.api.map((api) => api.name);
+
+    expect(names).toContain(WebBrowsingApiName.fetchSingleImage);
+    expect(names).toContain(WebBrowsingApiName.fetchMultiImage);
   });
 });

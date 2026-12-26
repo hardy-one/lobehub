@@ -87,9 +87,10 @@ const Search = memo<BuiltinRenderProps<SearchQuery, UniformSearchResponse>>(
           <ToolResultEmpty>{t('search.emptyResult')}</ToolResultEmpty>
         ) : (
           <ToolResultList>
-            {results.map(({ category, imgSrc, thumbnail, title, url }, index) => (
+            {results.map(({ category, imageAlt, imgSrc, thumbnail, title, url }, index) => (
               <ResultRow
                 category={category}
+                imageAlt={imageAlt}
                 imgSrc={imgSrc}
                 key={`${index}_${url}`}
                 thumbnail={thumbnail}

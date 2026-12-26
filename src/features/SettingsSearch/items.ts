@@ -15,6 +15,8 @@ export interface SettingsSearchContext {
   enableChannels: boolean;
   enableComposio: boolean;
   enableNextMessageSuggestion: boolean;
+  /** Whether the deployment runs nightly review (business or rustash self-hosted). */
+  enableNightlyReview: boolean;
   /** Whether the signed-in user has an email on their profile */
   hasEmail: boolean;
   hideDocs: boolean;
@@ -627,7 +629,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     keywords: ['nightly review', 'self-evolving', 'skills', 'workflow'],
     labelKey: 'memory.nightlyReview.title',
     tab: SettingsTabs.Memory,
-    visible: (ctx) => ctx.enableBusinessFeatures,
+    visible: (ctx) => ctx.enableNightlyReview,
   },
   // Service Model
   {

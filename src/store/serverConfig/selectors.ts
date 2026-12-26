@@ -11,6 +11,11 @@ export const serverConfigSelectors = {
   enableArtboard: (s: ServerConfigStore) => s.featureFlags.enableArtboard === true,
   enableBusinessFeatures: (s: ServerConfigStore) => s.serverConfig.enableBusinessFeatures || false,
   /**
+   * Whether the deployment runs a nightly review job (business cloud, or a
+   * self-hosted launcher with `QSTASH_PROVIDER=rustash`).
+   */
+  enableNightlyReview: (s: ServerConfigStore) => s.serverConfig.enableNightlyReview || false,
+  /**
    * Runtime flag `voice_dictation`, which business deployments set from the business gate: the
    * dictation entry only makes sense where the realtime ASR session endpoint exists.
    */

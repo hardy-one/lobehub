@@ -36,7 +36,6 @@ const SearchResult = memo<SearchResultProps>(
     const engines = uniq(searchResults.flatMap((result) => result.engines));
     const defaultEngines = engines.length > 0 ? engines : args?.searchEngines || [];
     const isMobile = useIsMobile();
-    const hasImageResults = searchResults.some(isImageResult);
 
     if (loading || !pluginState)
       return (
@@ -70,7 +69,6 @@ const SearchResult = memo<SearchResultProps>(
     return (
       <ScrollShadow
         horizontal
-        align={hasImageResults ? 'flex-start' : undefined}
         gap={8}
         offset={8}
         orientation={'horizontal'}

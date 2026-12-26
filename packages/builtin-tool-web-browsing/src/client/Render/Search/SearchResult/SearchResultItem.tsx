@@ -11,8 +11,13 @@ import WebFavicon from '@/components/WebFavicon';
 import { useGlobalStore } from '@/store/global';
 
 const styles = stylex.create({
+  link: {
+    display: 'flex',
+    color: 'initial',
+  },
   container: {
     cursor: 'pointer',
+    flex: '1',
     height: '100%',
     padding: '8px',
     fontSize: '12px',
@@ -51,6 +56,7 @@ export const WebResultCard = memo<SearchResultItemProps>(({ url, title, style })
   return (
     <a
       {...(handlesClick ? { [RENDERER_HANDLED_LINK_ATTR]: 'true' } : {})}
+      className={stylex.props(styles.link).className}
       href={url}
       target={'_blank'}
       onClick={handleClick}

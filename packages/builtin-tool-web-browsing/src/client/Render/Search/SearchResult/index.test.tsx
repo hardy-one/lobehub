@@ -44,7 +44,7 @@ const renderResults = (results: any[]) =>
 describe('SearchResult', () => {
   afterEach(() => cleanup());
 
-  it('top-aligns cards when the batch contains image results', () => {
+  it('keeps the default stretch alignment when the batch contains image results', () => {
     const { container } = renderResults([
       {
         category: 'images',
@@ -63,9 +63,7 @@ describe('SearchResult', () => {
       },
     ]);
 
-    expect(container.firstElementChild?.getAttribute('style')).toContain(
-      '--lobe-flex-align: flex-start',
-    );
+    expect(container.firstElementChild?.getAttribute('style')).not.toContain('--lobe-flex-align');
   });
 
   it('keeps the default alignment for ordinary web search results', () => {
@@ -100,8 +98,8 @@ describe('SearchResult', () => {
     expect(children?.[5]?.getAttribute('style')).toContain('min-width: 160px');
   });
 
-  it('renders a thumbnail card for image results and falls back to a web card on load error', () => {
-    renderResults([
+  it('keeps the image card frame and shows a placeholder when the image fails', () => {
+    const { container } = renderResults([
       {
         category: 'images',
         content: 'A red fox',
@@ -118,14 +116,47 @@ describe('SearchResult', () => {
 
     fireEvent.error(image);
 
-    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'https://search-image.deepseeksvc.com/fox.png',
+    );
+    fireEvent.error(container.querySelector('img')!);
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByTestId('image-result-media')).toBeTruthy();
+    expect(screen.getByTestId('image-result-placeholder')).toBeTruthy();
     expect(screen.getByText('Red fox')).toBeTruthy();
     expect(screen.getByRole('link').getAttribute('href')).toBe('https://example.com/fox');
     expect(screen.getByTestId('favicon')).toBeTruthy();
   });
 
-  it('falls back immediately when an image result has no usable image URL', () => {
-    renderResults([
+  it('retries with imgSrc after the thumbnail fails, then shows the placeholder', () => {
+    const { container } = renderResults([
+      {
+        category: 'images',
+        content: 'A red fox',
+        engines: ['deepseek'],
+        imgSrc: 'https://search-image.deepseeksvc.com/fox.png',
+        title: 'Red fox',
+        thumbnail: 'https://search-image.deepseeksvc.com/fox-thumb.png',
+        url: 'https://example.com/fox',
+      },
+    ]);
+
+    fireEvent.error(container.querySelector('img')!);
+
+    const retriedImage = container.querySelector('img');
+    expect(retriedImage?.getAttribute('src')).toBe('https://search-image.deepseeksvc.com/fox.png');
+    expect(screen.getByTestId('image-result-media')).toBeTruthy();
+
+    fireEvent.error(retriedImage!);
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByTestId('image-result-media')).toBeTruthy();
+    expect(screen.getByTestId('image-result-placeholder')).toBeTruthy();
+  });
+
+  it('shows the image placeholder immediately when an image result has no usable image URL', () => {
+    const { container } = renderResults([
       {
         category: 'images',
         content: 'No preview',
@@ -135,7 +166,9 @@ describe('SearchResult', () => {
       },
     ]);
 
-    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByTestId('image-result-media')).toBeTruthy();
+    expect(screen.getByTestId('image-result-placeholder')).toBeTruthy();
     expect(screen.getByText('No preview image')).toBeTruthy();
     expect(screen.getByRole('link').getAttribute('href')).toBe('https://example.com/no-preview');
   });
@@ -151,6 +184,8 @@ describe('SearchResult', () => {
       },
     ]);
 
+    expect(screen.queryByTestId('image-result-media')).toBeNull();
+    expect(screen.queryByTestId('image-result-placeholder')).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.getByText('Plain web result')).toBeTruthy();
     expect(screen.getByRole('link').getAttribute('href')).toBe('https://example.com/plain');
@@ -176,7 +211,9 @@ describe('SearchResult', () => {
 
     fireEvent.error(screen.getByRole('img'));
 
-    expect(screen.queryByRole('img')).toBeNull();
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.getByTestId('image-result-media')).toBeTruthy();
+    expect(screen.getByTestId('image-result-placeholder')).toBeTruthy();
     expect(screen.getByText('Red fox')).toBeTruthy();
     expect(screen.queryByTestId('favicon')).toBeNull();
   });

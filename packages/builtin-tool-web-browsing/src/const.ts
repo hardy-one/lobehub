@@ -46,6 +46,7 @@ export const ENGINE_ICON_MAP: Record<string, string> = {
 /** Maximum serialized crawl result, including all pages, XML escaping and paging notices. */
 export const CRAWL_CONTENT_LIMITED_COUNT = 25_000;
 export const CRAWL_MAX_URLS = 12;
+export const FETCH_IMAGE_MAX_URLS = 4;
 
 /**
  * Largest crawled page saved as a document. Saving parses the page into a headless

@@ -21,6 +21,7 @@ import { SearchService } from '@/server/services/search';
 import { getUserChannelPreferences } from '@/server/services/search/userChannels';
 import { WebBrowsingDocumentService } from '@/server/services/webBrowsing';
 
+import { createWebImageResolver } from './storeWebImages';
 import { type ServerRuntimeRegistration } from './types';
 
 export const webBrowsingRuntime: ServerRuntimeRegistration = {
@@ -113,6 +114,13 @@ export const webBrowsingRuntime: ServerRuntimeRegistration = {
       canCrawlSinglePage,
       canUseBrowserSkill: Boolean(context.deviceCapable),
       resolveImageRef,
+      resolveImages: createWebImageResolver({
+        agentId,
+        agentShareVisitor,
+        serverDB,
+        userId,
+        workspaceId,
+      }),
       documentService:
         userId && serverDB && topicId
           ? {

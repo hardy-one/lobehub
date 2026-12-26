@@ -18,8 +18,15 @@ import {
 } from '../const';
 import type { WebBrowsingSearchQuery } from '../types';
 import { crawlWindow } from './crawlWindow';
+import {
+  executeFetchImages,
+  parseMultiImageArgs,
+  parseSingleImageArgs,
+  type ResolveImages,
+} from './fetchImages';
 
 export { CRAWL_SAVE_MAX_CHARS } from '../const';
+export type { FetchImageResultItem, FetchImageState, ResolveImages } from './fetchImages';
 
 const MAX_LOGGED_ERROR_LENGTH = 500;
 
@@ -105,11 +112,11 @@ const IMAGE_SEARCH_EMPTY_RESULT_PROMPT =
 
 const IMAGE_SEARCH_GUIDANCE = `
 <imageSearchGuidance>
-The first ${SEARCH_ITEM_LIMITED_COUNT} entries are image results: \`imgSrc\` is the display URL for a clear image you can show directly to the user with Markdown (\`![](imgSrc)\`), \`url\` is the source page for the image, and each entry's text content is a short summary of the image. Pick a few high-quality images that best match the user's request; do not dump irrelevant results.
+The first ${SEARCH_ITEM_LIMITED_COUNT} entries are image results: \`title\` is the source page title, \`imageAlt\` is the image's own alt description, \`content\` is the result summary, \`imgSrc\` is the display URL for a clear image you can show directly to the user with Markdown (\`![](imgSrc)\`), and \`url\` is the source page for the image. Pick a few high-quality images that best match the user's request by their title, \`imageAlt\`, and summary; do not dump irrelevant results, and you do not need to view every image.
 This is an explicit image-search request from the user, so you MUST show the selected images in your reply with Markdown \`![](imgSrc)\` (the normal web-search rule against embedding images does not apply here) and credit each source with its \`url\`. Do not answer with only a list of web links.
+When the summary is not enough to judge visual details (such as color, background, composition, or style) or candidates are hard to choose between, use \`fetchSingleImage\` to view one image or \`fetchMultiImage\` to view up to 4 candidates and compare them, confirming they match the user's intent before showing them.
 \`imgSrc\` and \`thumbnail\` are temporary cached links valid for about 7 days. Use them exactly as returned: do not modify URL parameters or suffixes, and do not construct new URLs. Do not promise the links are permanent; if they expire and the user needs the images again, run the image search again.
 For a follow-up image-to-image search on one of these images, pass its \`imgSrc\` as \`image.url\`.
-Avoid proactive image reading: unless the user explicitly asks you to analyze or compare the actual visual details of a specific image, do not download the images or call image-reading tools to inspect these results one by one.
 </imageSearchGuidance>`;
 
 const findUnknownKeys = (args: unknown, allowed: Set<string>): string[] => {
@@ -208,6 +215,7 @@ export interface WebBrowsingRuntimeOptions {
   canUseBrowserSkill?: boolean;
   documentService?: WebBrowsingDocumentService;
   resolveImageRef?: (ref: string) => Promise<{ base64?: string; url?: string }>;
+  resolveImages?: ResolveImages;
   searchService: SearchServiceImpl;
 }
 
@@ -216,6 +224,7 @@ export class WebBrowsingExecutionRuntime {
   private canUseBrowserSkill?: boolean;
   private documentService?: WebBrowsingDocumentService;
   private resolveImageRef?: (ref: string) => Promise<{ base64?: string; url?: string }>;
+  private resolveImages?: ResolveImages;
   private searchService: SearchServiceImpl;
 
   constructor(options: WebBrowsingRuntimeOptions) {
@@ -224,6 +233,7 @@ export class WebBrowsingExecutionRuntime {
     this.canCrawlSinglePage = options.canCrawlSinglePage ?? true;
     this.canUseBrowserSkill = options.canUseBrowserSkill;
     this.resolveImageRef = options.resolveImageRef;
+    this.resolveImages = options.resolveImages;
   }
 
   async search(
@@ -367,6 +377,7 @@ export class WebBrowsingExecutionRuntime {
           ...(typeof item.score === 'number' && { score: item.score }),
           ...(typeof item.authority === 'number' && { authority: item.authority }),
           ...(item.imgSrc && { imgSrc: item.imgSrc }),
+          ...(item.imageAlt && { imageAlt: item.imageAlt }),
           ...(item.thumbnail && { thumbnail: item.thumbnail }),
         }));
 
@@ -414,6 +425,27 @@ export class WebBrowsingExecutionRuntime {
     }
 
     return this.executeCrawl({ offset, urls: [args.url] });
+  }
+
+  async fetchSingleImage(args: unknown): Promise<BuiltinServerRuntimeOutput> {
+    const parsed = parseSingleImageArgs(args);
+    if ('error' in parsed) return invalidArgumentsOutput(parsed.error);
+
+    return executeFetchImages({
+      resolveImages: this.resolveImages,
+      urls: [parsed.url],
+    });
+  }
+
+  async fetchMultiImage(args: unknown): Promise<BuiltinServerRuntimeOutput> {
+    const parsed = parseMultiImageArgs(args);
+    if ('error' in parsed) return invalidArgumentsOutput(parsed.error);
+
+    return executeFetchImages({
+      requestedCount: parsed.requestedCount,
+      resolveImages: this.resolveImages,
+      urls: parsed.urls,
+    });
   }
 
   async crawlMultiPages(args: CrawlMultiPagesQuery): Promise<BuiltinServerRuntimeOutput> {

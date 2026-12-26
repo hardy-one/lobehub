@@ -58,6 +58,8 @@ export interface UniformSearchResult {
    * Used for video results
    */
   iframeSrc?: string;
+  /** Alt text describing the image itself, distinct from the source page title. */
+  imageAlt?: string;
   imgSrc?: string;
   parsedUrl: string;
   publishedDate?: string;

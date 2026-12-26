@@ -209,7 +209,7 @@ describe('DeepSeekImpl', () => {
             rerank_score: 2.5,
             snippet: 'Image snippet',
             summary: 'Image summary',
-            title: '',
+            title: 'Source page title',
             url: 'https://example.com/source',
           },
           {
@@ -227,14 +227,15 @@ describe('DeepSeekImpl', () => {
       {
         authority: 3,
         category: 'images',
-        content: 'Image snippet',
+        content: 'Image summary',
         engines: ['deepseek'],
+        imageAlt: 'Fallback alt',
         imgSrc: 'https://search-image.deepseeksvc.com/display.png',
         parsedUrl: 'example.com',
         publishedDate: '2026-12-01',
         score: 2.5,
         thumbnail: undefined,
-        title: 'Fallback alt',
+        title: 'Source page title',
         url: 'https://example.com/source',
       },
       {
@@ -242,6 +243,7 @@ describe('DeepSeekImpl', () => {
         category: 'images',
         content: 'Image summary fallback',
         engines: ['deepseek'],
+        imageAlt: undefined,
         imgSrc: 'https://cdn.example.com/origin-only.png',
         parsedUrl: 'example.com',
         publishedDate: undefined,
@@ -249,6 +251,38 @@ describe('DeepSeekImpl', () => {
         thumbnail: undefined,
         title: '',
         url: 'https://example.com/second',
+      },
+    ]);
+  });
+
+  it('should keep the text search branch unchanged', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      createMockResponse({
+        results: [
+          {
+            image: { image_alt: 'Ignored in text search' },
+            snippet: 'Short snippet',
+            summary: 'Longer summary',
+            title: 'Web result',
+            url: 'https://example.com/web',
+          },
+        ],
+      }),
+    );
+
+    const result = await impl.query('web query');
+
+    expect(result.results).toEqual([
+      {
+        authority: undefined,
+        category: 'general',
+        content: 'Longer summary',
+        engines: ['deepseek'],
+        parsedUrl: 'example.com',
+        publishedDate: undefined,
+        score: 0,
+        title: 'Web result',
+        url: 'https://example.com/web',
       },
     ]);
   });

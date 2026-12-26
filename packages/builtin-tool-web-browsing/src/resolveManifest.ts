@@ -6,7 +6,7 @@ import { WebBrowsingApiName } from './types';
 const SEARCH_CATEGORY_OPTIONS = ['general', 'images', 'news', 'science', 'videos'];
 
 const IMAGE_RESULT_GUIDANCE =
-  'For image results, `imgSrc` is the display image URL and `url` is the source page. When the user asks for images, show a few relevant images in Markdown (`![](imgSrc)`) with the source `url` credited instead of only listing web links. `imgSrc` links are temporary (~7 days), so use them as-is and do not promise permanence.';
+  "For image results, `title` is the source page title, `imageAlt` is the image's own alt description, `content` is the result summary, `imgSrc` is the display image URL, and `url` is the source page. Pick suitable images by title, `imageAlt`, and summary, then show a few relevant images in Markdown (`![](imgSrc)`) with the source `url` credited instead of only listing web links; you do not need to view every image. When the summary is not enough to judge visual details (such as color, background, composition, or style) or candidates are hard to choose between, use `fetchSingleImage` to view one image or `fetchMultiImage` to view up to 4 candidates and compare them before showing them to the user. `imgSrc` links are temporary (~7 days), so use them as-is and do not promise permanence.";
 
 export const buildSearchApiSpec = (modes?: readonly ImageSearchMode[]) => {
   const knownModes = modes !== undefined;

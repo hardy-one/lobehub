@@ -921,6 +921,8 @@
   "builtins.lobe-user-memory.title": "记忆",
   "builtins.lobe-web-browsing.apiName.crawlMultiPages": "读取多个页面内容",
   "builtins.lobe-web-browsing.apiName.crawlSinglePage": "读取页面内容",
+  "builtins.lobe-web-browsing.apiName.fetchMultiImage": "查看多张图片",
+  "builtins.lobe-web-browsing.apiName.fetchSingleImage": "查看图片",
   "builtins.lobe-web-browsing.apiName.search": "搜索页面",
   "builtins.lobe-web-browsing.inspector.noResults": "无结果",
   "builtins.lobe-web-browsing.search.byReferenceImage": "参考图搜索",

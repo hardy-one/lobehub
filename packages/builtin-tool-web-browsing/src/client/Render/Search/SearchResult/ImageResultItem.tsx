@@ -83,7 +83,8 @@ const getImageSources = (thumbnail?: string, imgSrc?: string) => {
 };
 
 const ImageResultItem = memo<SearchResultItemProps>((props) => {
-  const { url, title, thumbnail, imgSrc, style } = props;
+  const { url, title, imageAlt, thumbnail, imgSrc, style } = props;
+  const displayTitle = imageAlt || title;
   const sources = useMemo(() => getImageSources(thumbnail, imgSrc), [thumbnail, imgSrc]);
   const primarySrc = sources[0] ?? '';
   const [attempt, setAttempt] = useState<{
@@ -160,7 +161,7 @@ const ImageResultItem = memo<SearchResultItemProps>((props) => {
         <div className={stylex.props(styles.media).className} data-testid={'image-result-media'}>
           {status === 'error' ? (
             <div
-              aria-label={title}
+              aria-label={displayTitle}
               className={stylex.props(styles.fallback).className}
               data-testid={'image-result-placeholder'}
               role={'img'}
@@ -173,7 +174,7 @@ const ImageResultItem = memo<SearchResultItemProps>((props) => {
                 <div aria-hidden className={stylex.props(styles.placeholder).className} />
               )}
               <img
-                alt={title}
+                alt={displayTitle}
                 className={stylex.props(styles.image).className}
                 key={currentSrc}
                 src={currentSrc}
@@ -186,7 +187,7 @@ const ImageResultItem = memo<SearchResultItemProps>((props) => {
         </div>
         <Flexbox className={stylex.props(styles.meta).className} gap={2}>
           <Text ellipsis={{ rows: 1 }} style={{ fontSize: 12 }}>
-            {title}
+            {displayTitle}
           </Text>
           <Flexbox
             horizontal

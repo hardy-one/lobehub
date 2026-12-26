@@ -150,7 +150,7 @@ describe('WebBrowsingExecutor', () => {
         },
       ]);
       expect(result.content).toContain(
-        '[1] https://example.com/cat.png -> attached as image (image/png)',
+        '[1] https://example.com/cat.png -> attached as attached image #1 (image/png)',
       );
     });
 
@@ -217,7 +217,7 @@ describe('WebBrowsingExecutor', () => {
 
       expect(result.success).toBe(true);
       expect(result.content).toContain(
-        '[1] https://example.com/ok.jpg -> attached as image (image/jpeg)',
+        '[1] https://example.com/ok.jpg -> attached as attached image #1 (image/jpeg)',
       );
       expect(result.content).toContain(
         '[2] https://example.com/broken.jpg -> failed: failed to fetch image',

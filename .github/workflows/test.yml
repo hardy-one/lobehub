@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - canary
+      - next
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -17,6 +18,7 @@ on:
       - '.github/workflows/auto-*.yml'
       - '.github/workflows/manual-*.yml'
       - '.github/workflows/bundle-analyzer.yml'
+  workflow_dispatch:
   pull_request:
     paths-ignore:
       - '**/*.md'

@@ -214,6 +214,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Nightly `ExpertiseIngestionService` runs `ExpertiseUpkeepService.upkeepAgent` after ingestion to fold repeated lessons and archive lessons unused for `EXPERTISE_UNUSED_DAYS` (90 days) once the domain has seen at least 10 runs since their last use, protecting lessons the user wrote, edited or restored and lessons that enforce a rule.
 - **Fork**: Adds `ExpertiseModel.retireStaleLessons` scanning all `expertiseDomains` under the current `userId`/`workspaceId` (a broader scope than upstream's single agent-bound domain), resolving each domain's topic window from its explicit agent bindings or, for a user-level binding, from the owner's own recent topics within the domain's workspace; uses a 100-topic activity window (skipping scopes with fewer than 100 topics as young), retires active lessons older than the window with `<= maxHits` (default `0`) topic-level hits while preserving audit records and skipping the same protected lessons as upstream; invoked best-effort after nightly `upkeepAgent` and adds `retired` (and skipped-domain diagnostics) to the nightly review result so both the calendar/run-gated and topic-window policies hold.
 
+### 🐛 fix(database): exclude AgentSignal review messages from nightly targets (#50)
+
+- **Purpose**: Break self-triggering loops where nightly review prompts count as new activity and re-select the same agent every night.
+- **Upstream**: `nightlyReview.ts` aggregates active agents without filtering `trigger = 'agent_signal'` topics or messages.
+- **Fork**: Filters out `topics.trigger = 'agent_signal'` and `messages.metadata->>'trigger' = 'agent_signal'` in the nightly candidate query.
+
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI
 
 ### ✨ feat(heterogeneous): add Pi thinking-level probing, steering, background wait, and PWD sync

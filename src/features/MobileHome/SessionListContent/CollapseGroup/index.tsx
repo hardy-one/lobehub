@@ -9,15 +9,18 @@ import { useIsMobile } from '@/hooks/useIsMobile';
 
 const styles = stylex.create({
   header: {
+    marginBlockStart: { default: null, [media.sm]: '10px' },
     borderRadius: { default: cssVar.borderRadius, [media.sm]: 0 },
-    color: { 'default': cssVar.colorTextDescription, ':hover': cssVar.colorText },
-
-    // The hover fill outranks the small-screen fill.
-    backgroundColor: {
-      'default': null,
-      ':hover': cssVar.colorFillTertiary,
-      [media.sm]: { 'default': cssVar.colorFillQuaternary, ':hover': cssVar.colorFillTertiary },
+    color: {
+      'default': cssVar.colorTextDescription,
+      ':hover': cssVar.colorText,
+      [media.sm]: { 'default': cssVar.colorTextSecondary, ':hover': cssVar.colorText },
     },
+    // On mobile the header used to be a full-bleed tinted band. Once the content
+    // area took the container surface the band sat brighter than the rows it
+    // labels and cut the list into blocks, so the grouping now comes from
+    // typography and spacing instead of a background.
+    backgroundColor: { 'default': null, ':hover': cssVar.colorFillSecondary },
     backgroundImage: { 'default': null, ':hover': 'none', [media.sm]: 'none' },
   },
 });
@@ -48,7 +51,11 @@ const CollapseGroup = memo<CollapseGroupProps>(({ activeKey, items, onChange }) 
         alwaysShowAction: isMobile,
         children: item.children,
         key: item.key,
-        title: <Text ellipsis>{item.label}</Text>,
+        title: (
+          <Text ellipsis {...(isMobile ? { fontSize: 13, weight: 500 } : {})}>
+            {item.label}
+          </Text>
+        ),
       }))}
       styles={{
         header: isMobile ? { marginInline: 0 } : undefined,

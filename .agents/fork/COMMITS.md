@@ -99,6 +99,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `@lobehub/ui`'s `useMarkdownContent` preprocesses the entire streaming string regardless of unclosed formula delimiters; `@lobehub/streamdown` validates LaTeX with default/warn KaTeX strictness; `MarkdownMessage` renders KaTeX formulas without loading `katex/contrib/copy-tex`; `@lobehub/editor`'s `COPY_COMMAND` unconditionally overwrites `text/plain` with serialized Markdown.
 - **Fork**: Adds patch files `patches/@lobehub__ui.patch`, `patches/@lobehub__streamdown.patch`, and `patches/@lobehub__editor.patch` and registers all three in `pnpm-workspace.yaml`; patches `@lobehub/ui` with `findSafeBoundary` so LaTeX preprocessing stops before unclosed `\(`, `\[`, `$$`, or code fences (leaving single `$` untouched), patches `@lobehub/streamdown` to set `strict: false` in streaming formula validation, and patches `@lobehub/editor` (plugin and headless builds) to keep Lexical's selection text in `text/plain` unless the selection has none (such as image-only selections), keeping serialized Markdown in `text/markdown`; adds `MarkdownMessage`'s mount hook and `latexCopy.ts` using a retryable `loadOnce` helper that lazy-loads `katex/contrib/copy-tex` once to intercept formula copy events.
 
+### 💄 style(sidebar): give idle topics a placeholder icon
+
+- **Purpose**: Eliminate the blank leading gap on ordinary idle topics in the sidebar list.
+- **Upstream**: Idle topics without a workspace avatar, creator avatar, running spinner, or source icon render an empty 16px transparent `<span>`.
+- **Fork**: Renders a muted `Hash` (`#`) placeholder icon for idle topics, keeping the empty `<span>` only during the active topic's masked running-tail window to avoid flicker.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

@@ -130,10 +130,33 @@ describe('GatewayManager', () => {
     it('should continue starting even if initial sync fails', async () => {
       vi.mocked(getServerDB).mockRejectedValueOnce(new Error('DB connection failed'));
 
-      const manager = new GatewayManager({ definitions: [] });
+      // One definition so the failing DB call is actually reached and consumed.
+      const manager = new GatewayManager({ definitions: [createFakeDefinition('slack')] });
 
       // Should not throw
       await expect(manager.start()).resolves.toBeUndefined();
+      expect(manager.isRunning).toBe(true);
+    });
+
+    it('should connect each bot once when start is called concurrently', async () => {
+      const startFn = vi.fn().mockResolvedValue(undefined);
+      const definition = createFakeDefinition('slack', () => ({
+        ...createMockBot(),
+        start: startFn,
+      }));
+
+      mockFindEnabledByPlatform.mockResolvedValue([
+        { applicationId: 'app-1', credentials: { token: 'tok' }, userId: 'user-1' },
+      ]);
+
+      const manager = new GatewayManager({ definitions: [definition] });
+
+      // The instrumentation hook and the server launcher both call start()
+      // within seconds of each other on boot.
+      await Promise.all([manager.start(), manager.start(), manager.start()]);
+
+      expect(startFn).toHaveBeenCalledTimes(1);
+      expect(mockFindEnabledByPlatform).toHaveBeenCalledTimes(1);
       expect(manager.isRunning).toBe(true);
     });
   });
@@ -179,6 +202,72 @@ describe('GatewayManager', () => {
       expect(mockBot1.stop).toHaveBeenCalled();
       expect(mockBot2.stop).toHaveBeenCalled();
       expect(manager.isRunning).toBe(false);
+    });
+
+    it('should stop without waiting for an in-flight start and remain restartable', async () => {
+      let markStartEntered!: () => void;
+      const startEntered = new Promise<void>((resolve) => {
+        markStartEntered = resolve;
+      });
+      let resolveStuckStart!: () => void;
+
+      const readyBot = createMockBot();
+      const stuckBot = {
+        ...createMockBot(),
+        start: vi.fn(() => {
+          markStartEntered();
+          return new Promise<void>((resolve) => {
+            resolveStuckStart = resolve;
+          });
+        }),
+        stop: vi.fn(async () => {
+          resolveStuckStart();
+        }),
+      };
+      const factory = vi.fn((provider: { applicationId: string }) =>
+        provider.applicationId === 'stuck-app' ? stuckBot : readyBot,
+      );
+      const manager = new GatewayManager({
+        definitions: [createFakeDefinition('slack', factory)],
+      });
+
+      mockFindEnabledByPlatformAndAppId.mockResolvedValue({
+        applicationId: 'ready-app',
+        credentials: { token: 'ready-token' },
+      });
+      await manager.startClient('slack', 'ready-app');
+
+      mockFindEnabledByPlatform.mockResolvedValue([
+        { applicationId: 'stuck-app', credentials: { token: 'stuck-token' }, userId: 'user-1' },
+      ]);
+      const startup = manager.start();
+      await startEntered;
+
+      let timeoutId!: ReturnType<typeof setTimeout>;
+      const stopResult = await Promise.race([
+        manager.stop().then(() => true),
+        new Promise<boolean>((resolve) => {
+          timeoutId = setTimeout(() => resolve(false), 200);
+        }),
+      ]);
+      clearTimeout(timeoutId);
+
+      expect(stopResult).toBe(true);
+      expect(readyBot.stop).toHaveBeenCalledTimes(1);
+      expect(stuckBot.stop).toHaveBeenCalled();
+
+      await startup;
+      expect(manager.isRunning).toBe(false);
+
+      const readyStopCalls = vi.mocked(readyBot.stop).mock.calls.length;
+      const stuckStopCalls = vi.mocked(stuckBot.stop).mock.calls.length;
+      await manager.stop();
+      expect(readyBot.stop).toHaveBeenCalledTimes(readyStopCalls);
+      expect(stuckBot.stop).toHaveBeenCalledTimes(stuckStopCalls);
+
+      mockFindEnabledByPlatform.mockResolvedValue([]);
+      await manager.start();
+      expect(manager.isRunning).toBe(true);
     });
   });
 
@@ -268,6 +357,32 @@ describe('GatewayManager', () => {
       await manager.startClient('slack', 'app-123');
       expect(mockBot1.stop).toHaveBeenCalled();
       expect(mockBot2.start).toHaveBeenCalled();
+    });
+
+    it('should not start a client when stop cancels an in-flight lookup', async () => {
+      let resolveProvider!: (provider: any) => void;
+      const providerLookup = new Promise((resolve) => {
+        resolveProvider = resolve;
+      });
+      mockFindEnabledByPlatformAndAppId.mockReturnValueOnce(providerLookup);
+
+      const mockBot = createMockBot();
+      const factory = vi.fn().mockReturnValue(mockBot);
+      const manager = new GatewayManager({
+        definitions: [createFakeDefinition('slack', factory)],
+      });
+
+      const startingClient = manager.startClient('slack', 'app-123');
+      await vi.waitFor(() => {
+        expect(mockFindEnabledByPlatformAndAppId).toHaveBeenCalled();
+      });
+
+      await manager.stop();
+      resolveProvider({ applicationId: 'app-123', credentials: { token: 'tok' } });
+      await startingClient;
+
+      expect(factory).not.toHaveBeenCalled();
+      expect(mockBot.start).not.toHaveBeenCalled();
     });
   });
 

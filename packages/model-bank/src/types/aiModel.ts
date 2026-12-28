@@ -514,6 +514,8 @@ export interface AiModelSettings {
    */
   disabledParams?: DisabledParamType[];
   extendParams?: ExtendParamsType[];
+  /** Ability values explicitly set by the user in the model configuration UI. */
+  manualAbilities?: Partial<ModelAbilities>;
   /**
    * The model's reasoning effort control: selectable levels and the default
    * level sent when the user has not picked one.
@@ -562,6 +564,7 @@ export const DisabledParamTypeSchema = z.enum([
 ]);
 
 export const AiModelSettingsSchema = z.object({
+  manualAbilities: AiModelAbilitiesSchema.partial().optional(),
   sdkType: z.enum(['anthropic', 'google', 'openai', 'openai-responses']).optional(),
   disabledParams: z.array(DisabledParamTypeSchema).optional(),
   extendParams: z.array(ExtendParamsTypeSchema).optional(),

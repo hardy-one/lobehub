@@ -143,6 +143,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `sanitizeGeminiSchema` logs `console.warn` whenever stripping invalid `enum` or `required` fields.
 - **Fork**: Strips those invalid fields silently without logging warnings.
 
+### 🐛 fix(model-list): preserve manual abilities on refresh
+
+- **Purpose**: Keep user-edited model ability toggles intact across remote model list refreshes without freezing untouched abilities.
+- **Upstream**: Remote list refresh rebuilds abilities from remote data and overwrites user overrides on remote models, while generic updates replace the full settings object.
+- **Fork**: Adds `settings.manualAbilities` and records only ability keys whose values changed from the prior model row, including explicit `false`; rows without the marker are treated as having no manual overrides. Refresh merges abilities as `manualAbilities > remote > existing`, preserves explicit `false` and non-empty all-false ability maps instead of collapsing them to `null`, and carries manual choices through database updates and unrelated settings or name edits.
+
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis
 
 ### ⚡️ perf(context-engine): bucket document sizes to protect the prompt prefix

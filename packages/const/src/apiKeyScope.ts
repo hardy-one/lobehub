@@ -596,6 +596,7 @@ export const TRPC_NAMESPACE_API_KEY_RULES: Record<string, TrpcNamespaceScopeRule
   oauthApp: 'blocked',
   oauthDeviceFlow: 'blocked',
   pageShare: rw('chat:read', 'chat:write'),
+  personality: rw('user:read', 'user:write'),
   plugin: rw('agent:read', 'agent:write'),
   project: rw('agent:read', 'agent:write'),
   projectReview: 'blocked',

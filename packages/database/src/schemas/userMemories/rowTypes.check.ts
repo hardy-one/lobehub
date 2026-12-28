@@ -33,6 +33,10 @@ import type {
   UserPersonaDocumentHistory,
   UserPersonaDocumentHistoryInsert,
   UserPersonaDocumentInsert,
+  UserPersonalityProfile,
+  UserPersonalityProfileHistory,
+  UserPersonalityProfileHistoryInsert,
+  UserPersonalityProfileInsert,
 } from '@lobechat/types';
 
 import type {
@@ -50,6 +54,8 @@ import type {
   userMemoriesPreferences,
   userPersonaDocumentHistories,
   userPersonaDocuments,
+  userPersonalityProfileHistories,
+  userPersonalityProfiles,
 } from './index';
 
 type Equal<A, B> =
@@ -85,4 +91,10 @@ export type UserMemoryRowTypesMatchSchema = [
   Assert<Equal<UserPersonaDocumentInsert, typeof userPersonaDocuments.$inferInsert>>,
   Assert<Equal<UserPersonaDocumentHistory, typeof userPersonaDocumentHistories.$inferSelect>>,
   Assert<Equal<UserPersonaDocumentHistoryInsert, typeof userPersonaDocumentHistories.$inferInsert>>,
+  Assert<Equal<UserPersonalityProfile, typeof userPersonalityProfiles.$inferSelect>>,
+  Assert<Equal<UserPersonalityProfileInsert, typeof userPersonalityProfiles.$inferInsert>>,
+  Assert<Equal<UserPersonalityProfileHistory, typeof userPersonalityProfileHistories.$inferSelect>>,
+  Assert<
+    Equal<UserPersonalityProfileHistoryInsert, typeof userPersonalityProfileHistories.$inferInsert>
+  >,
 ];

@@ -123,6 +123,7 @@ export const queryRouter = router({
     .input(
       z
         .object({
+          excludeTriggers: z.array(z.string()).optional(),
           pageSize: z.number().max(500).optional(),
           statuses: z.array(z.string()).optional(),
           withLastMessage: z.boolean().optional(),
@@ -131,6 +132,7 @@ export const queryRouter = router({
     )
     .query(async ({ input, ctx }) => {
       const items = await ctx.topicModel.queryTopics({
+        excludeTriggers: input?.excludeTriggers,
         pageSize: input?.pageSize,
         statuses: input?.statuses,
         withLastMessage: input?.withLastMessage,

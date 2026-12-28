@@ -102,6 +102,22 @@ describe('home inbox replica', () => {
     ).toBeUndefined();
   });
 
+  it('asks the server to exclude verify sessions before its page limit', async () => {
+    const queryTopics = vi
+      .spyOn(topicService, 'queryTopics')
+      .mockResolvedValue([topic('a', 'unread')]);
+
+    renderHook(() => useHomeStore((s) => s.useFetchHomeInboxTopics)(true), { wrapper });
+
+    await waitFor(() =>
+      expect(queryTopics).toHaveBeenCalledWith({
+        excludeTriggers: ['verify'],
+        statuses: ['running', 'unread'],
+        withLastMessage: true,
+      }),
+    );
+  });
+
   it('does not fetch while logged out', () => {
     const queryTopics = vi.spyOn(topicService, 'queryTopics');
     renderHook(() => useHomeStore((s) => s.useFetchHomeInboxTopics)(false), { wrapper });

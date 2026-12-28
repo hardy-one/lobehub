@@ -117,6 +117,18 @@ describe('Project topics use the canonical Agent sidebar rules', () => {
     rerender();
     expect(result.current.topics.map((topic) => topic.id)).toEqual(['star', 'old', 'new']);
   });
+  it('hides verify topics from project topics even when the verify topic is open', () => {
+    rows.push(Object.assign({}, rows[0], { id: 'verify-check', trigger: 'verify' }));
+    fixture.topicId = 'verify-check';
+    try {
+      const { result } = renderHook(() => useScopedSidebarTopics(20, 'updatedAt', 'flat', false), {
+        wrapper,
+      });
+      expect(result.current.topics.map((topic) => topic.id)).toEqual(['star', 'old', 'new']);
+    } finally {
+      rows.pop();
+    }
+  });
   it('pins favorites and orders the rest by the selected timestamp across Agents', () => {
     const { result, rerender } = renderHook(
       ({ sort }: { sort: 'createdAt' | 'updatedAt' }) =>

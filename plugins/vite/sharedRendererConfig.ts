@@ -296,6 +296,13 @@ export const sharedPwaGlobIgnores = [
   'shiki/**/*.js',
 ];
 
+export const sharedPwaWorkboxConfig = {
+  globIgnores: sharedPwaGlobIgnores,
+  globPatterns: ['**/*.{js,css,woff2}'],
+  maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+  navigateFallback: null,
+};
+
 /** Runtime caching for deferred assets excluded from the service-worker precache. */
 export const sharedPwaRuntimeCaching = [
   {

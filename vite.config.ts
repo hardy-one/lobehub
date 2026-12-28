@@ -15,8 +15,8 @@ import {
   createSharedRolldownOutput,
   sharedModulePreload,
   sharedOptimizeDeps,
-  sharedPwaGlobIgnores,
   sharedPwaRuntimeCaching,
+  sharedPwaWorkboxConfig,
   sharedRendererAlias,
   sharedRendererDedupe,
   sharedRendererDefine,
@@ -322,9 +322,7 @@ export default defineConfig({
         manifest: false,
         registerType: 'prompt',
         workbox: {
-          globIgnores: sharedPwaGlobIgnores,
-          globPatterns: ['**/*.{js,css,html,woff2}'],
-          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          ...sharedPwaWorkboxConfig,
           runtimeCaching: [
             ...sharedPwaRuntimeCaching,
             {

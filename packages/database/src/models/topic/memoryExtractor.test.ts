@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { listTopicsForAutoMemory, listTopicsForMemoryExtractor } from './memoryExtractor';

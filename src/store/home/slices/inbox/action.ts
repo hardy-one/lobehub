@@ -1,5 +1,6 @@
 import { REALTIME_USER_TOPICS } from '@lobechat/const';
 
+import { TopicTrigger } from '@/const/topic';
 import { createReplicaSlice, recordLens, type ReplicaSyncResult } from '@/libs/replica';
 import { type HomeDailyBriefResponse, homeService } from '@/services/home';
 import { type TopicListItem, topicService } from '@/services/topic';
@@ -42,7 +43,12 @@ export class HomeInboxActionImpl {
       actionPrefix: n('inboxTopics'),
       // `withLastMessage` is what makes an unread row readable: the card shows what
       // the agent actually said, not just the topic title it was filed under.
-      fetcher: () => topicService.queryTopics({ statuses: INBOX_STATUSES, withLastMessage: true }),
+      fetcher: () =>
+        topicService.queryTopics({
+          excludeTriggers: [TopicTrigger.Verify],
+          statuses: INBOX_STATUSES,
+          withLastMessage: true,
+        }),
       get,
       set,
       stateKey: 'homeInboxTopicsReplica',

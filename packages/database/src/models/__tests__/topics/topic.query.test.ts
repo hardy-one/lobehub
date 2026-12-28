@@ -1634,6 +1634,42 @@ describe('TopicModel - Query', () => {
       expect(running.map((t) => t.id)).toEqual(['mine-running']);
     });
 
+    it('should exclude verify topics in SQL before the page limit so a real unread past 200 still arrives', async () => {
+      const verifyRows = Array.from({ length: 200 }, (_, index) => ({
+        id: `verify-${index}`,
+        sessionId,
+        status: 'unread' as const,
+        trigger: 'verify',
+        updatedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index + 1)),
+        userId,
+      }));
+      await serverDB.insert(topics).values([
+        ...verifyRows,
+        {
+          id: 'unread-real',
+          sessionId,
+          status: 'unread',
+          trigger: 'chat',
+          updatedAt: new Date(Date.UTC(2025, 0, 1)),
+          userId,
+        },
+      ]);
+
+      const inbox = await topicModel.queryTopics({
+        excludeTriggers: ['verify'],
+        statuses: ['unread'],
+        withLastMessage: true,
+      });
+      expect(inbox.map((t) => t.id)).toEqual(['unread-real']);
+
+      // Without the filter the verify rows fill the default page, which is why
+      // the exclusion has to happen in SQL rather than after the fetch.
+      const unfiltered = await topicModel.queryTopics({ statuses: ['unread'] });
+      expect(unfiltered).toHaveLength(200);
+      expect(unfiltered.some((t) => t.id === 'unread-real')).toBe(false);
+      expect(unfiltered.every((t) => t.trigger === 'verify')).toBe(true);
+    });
+
     it('should not leak workspace topics into the personal scope', async () => {
       await serverDB.insert(workspaces).values({
         id: 'qt-workspace',

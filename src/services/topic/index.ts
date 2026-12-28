@@ -137,6 +137,8 @@ export class TopicService {
   };
 
   queryTopics = (params?: {
+    /** Exclude topics by trigger (e.g. `['verify']`), applied before the page limit. */
+    excludeTriggers?: string[];
     pageSize?: number;
     statuses?: string[];
     /** Pull each topic's last assistant reply (truncated) alongside the row. */

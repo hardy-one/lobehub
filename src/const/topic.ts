@@ -35,7 +35,7 @@ export const TopicTrigger = {
 /**
  * Triggers to exclude from the main chat sidebar so system-owned topics
  * (agent signals, channel runs, cron jobs, evals, onboarding metadata, task
- * runs, doc chats, goal supervision) don't pollute the user's main history.
+ * runs, doc chats, goal supervision, verify checks) don't pollute the user's main history.
  * Webhook topics are deliberately not listed: they show in the sidebar with a
  * webhook icon.
  */
@@ -48,6 +48,7 @@ export const MAIN_SIDEBAR_EXCLUDE_TRIGGERS: string[] = [
   TopicTrigger.GoalSupervision,
   TopicTrigger.Onboarding,
   TopicTrigger.RunTask,
+  TopicTrigger.Verify,
 ];
 
 /**
@@ -77,6 +78,8 @@ export const DEFAULT_SIDEBAR_TOPIC_SOURCES: SidebarTopicSource[] = ['chat', 'cha
  * Triggers that never show in the agent sidebar whatever sources are picked:
  * they have a home of their own (document panel, goal page,
  * onboarding metadata, scheduled-task page).
+ * These topics remain fully saved in the database and accessible from their
+ * owning pages; verify checks live in task detail and acceptance reports.
  */
 export const SIDEBAR_HIDDEN_TRIGGERS: string[] = [
   TopicTrigger.AgentSignal,

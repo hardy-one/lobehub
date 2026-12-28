@@ -1,9 +1,10 @@
 import { toast } from '@lobehub/ui';
-import { useForm } from '@lobehub/ui/form';
-import { useEffect, useState } from 'react';
+import { type FormInstance, useForm } from '@lobehub/ui/form';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { withInvitationCode } from '@/features/Auth/utils/authFetchOptions';
 import { useAuthAgreement } from '@/features/AuthShell/AuthAgreement';
 import { useAuthServerConfigStore } from '@/features/AuthShell/AuthServerConfigProvider';
 import { trackLoginOrSignupClicked } from '@/features/User/UserLoginOrSignup/trackLoginOrSignupClicked';
@@ -30,11 +31,14 @@ type SentEmailType = 'magicLink' | 'resetPassword';
 
 interface SentEmailInfo {
   email: string;
+  /** Only present for magic links sent while the invitation gate is on. */
+  invitationCode?: string;
   type: SentEmailType;
 }
 
 interface SignInFormValues {
   email: string;
+  invitationCode: string;
   password: string;
 }
 
@@ -52,12 +56,24 @@ export const useSignIn = () => {
   const [searchParams] = useSearchParams();
   const sessionExpired = searchParams.get('reason') === 'sessionExpired';
   const enableMagicLink = useAuthServerConfigStore((s) => s.serverConfig.enableMagicLink || false);
+  const enableInvitationCode = useAuthServerConfigStore(
+    (s) => s.serverConfig.enableInvitationCode || false,
+  );
+  const [showInvitationCode, setShowInvitationCode] = useState(false);
+  const formRef = useRef<FormInstance<SignInFormValues> | null>(null);
   const disableEmailPassword = useAuthServerConfigStore(
     (s) => s.serverConfig.disableEmailPassword || false,
   );
   const { agreementChecked, continueWithAgreement, setAgreementChecked } = useAuthAgreement();
   const form = useForm<SignInFormValues>({
-    initialValues: { email: '', password: '' },
+    initialValues: { email: '', invitationCode: '', password: '' },
+    onValuesChange: (changed) => {
+      if (!('email' in changed)) return;
+
+      setShowInvitationCode(false);
+      formRef.current?.setValue('invitationCode', '');
+      formRef.current?.setErrors({ invitationCode: undefined });
+    },
     onSubmit: (values) => {
       if (step === 'password') {
         void handleSignIn(values);
@@ -68,6 +84,7 @@ export const useSignIn = () => {
       });
     },
   });
+  formRef.current = form;
   const [loading, setLoading] = useState(false);
   // Locks the email-dispatch actions (magic link / password reset / resend) so a
   // slow network can't be double-clicked into multiple emails.
@@ -111,7 +128,11 @@ export const useSignIn = () => {
     else setSendError(message);
   };
 
-  const handleSendMagicLink = async (targetEmail?: string): Promise<boolean> => {
+  const handleSendMagicLink = async (
+    targetEmail?: string,
+    invitationCode?: string,
+    requireCode = false,
+  ): Promise<boolean> => {
     if (sending) return false;
     try {
       const emailValue =
@@ -121,6 +142,18 @@ export const useSignIn = () => {
           .then(({ valid }) => (valid ? form.getValue('email') : null)));
       if (!emailValue) return false;
 
+      const code = (
+        invitationCode ??
+        ((form.getValue('invitationCode') as string | undefined) || '')
+      ).trim();
+      // Only a brand-new account is gated; an existing account signs in with the
+      // link alone, so fail on the field instead of emailing a link the gate
+      // will reject.
+      if (requireCode && !code) {
+        form.setErrors({ invitationCode: t('betterAuth.errors.invitationCodeRequired') });
+        return false;
+      }
+
       setSending(true);
       setSendError('');
       const callbackUrl = searchParams.get('callbackUrl') || '/';
@@ -128,6 +161,9 @@ export const useSignIn = () => {
       const { error } = await signIn.magicLink({
         callbackURL: toAbsoluteAuthCallbackUrl(callbackUrl, authOrigin),
         email: emailValue,
+        // The request leg can carry the code; the verification leg is a browser
+        // navigation, so the server binds it to the link it just sent.
+        fetchOptions: withInvitationCode(undefined, code),
         // First-time magic-link users are signups — land them on onboarding first
         newUserCallbackURL: toAbsoluteAuthCallbackUrl(
           buildOnboardingRedirectUrl(callbackUrl),
@@ -141,7 +177,7 @@ export const useSignIn = () => {
       }
       // Success is a forward step, not a fleeting toast: land on a persistent
       // "check your inbox" screen (ux Act §3.5).
-      setSentInfo({ email: emailValue, type: 'magicLink' });
+      setSentInfo({ email: emailValue, invitationCode: code || undefined, type: 'magicLink' });
       setStep('emailSent');
       return true;
     } catch (error) {
@@ -202,6 +238,21 @@ export const useSignIn = () => {
           form.setErrors({ email: t('betterAuth.errors.usernameNotFound') });
           return;
         }
+
+        // Existing accounts never need a code. For a new account, reveal and
+        // require the field only when this page is going to create it through a
+        // magic link; password sign-up owns the same gate on `/signup`.
+        if (enableInvitationCode && enableMagicLink) {
+          setEmail(identifier);
+          const code = ((form.getValue('invitationCode') as string | undefined) || '').trim();
+          if (!code) {
+            setShowInvitationCode(true);
+            return;
+          }
+          await handleSendMagicLink(identifier, code, true);
+          return;
+        }
+
         const callbackUrl = searchParams.get('callbackUrl') || '/';
         const signupParams = new URLSearchParams();
         signupParams.set('email', identifier);
@@ -214,6 +265,7 @@ export const useSignIn = () => {
         return;
       }
 
+      setShowInvitationCode(false);
       setEmail(identifier);
       if (result.hasPassword) {
         setStep('password');
@@ -221,7 +273,7 @@ export const useSignIn = () => {
       }
 
       if (enableMagicLink) {
-        await handleSendMagicLink(identifier);
+        await handleSendMagicLink(identifier, '', false);
         return;
       }
 
@@ -281,6 +333,7 @@ export const useSignIn = () => {
     setStep('email');
     setEmail('');
     setIsSocialOnly(false);
+    setShowInvitationCode(false);
     setSendError('');
     // Drop the previous account's password + any inline error. The form
     // instance is shared across steps and defaults to preserve, so without this
@@ -345,7 +398,7 @@ export const useSignIn = () => {
     if (!sentInfo || sending) return;
     const ok =
       sentInfo.type === 'magicLink'
-        ? await handleSendMagicLink(sentInfo.email)
+        ? await handleSendMagicLink(sentInfo.email, sentInfo.invitationCode ?? '')
         : await dispatchPasswordReset(sentInfo.email);
     if (ok) toast.success(t('betterAuth.signin.emailSent.resent'));
   };
@@ -381,6 +434,7 @@ export const useSignIn = () => {
     sessionExpired,
     sentInfo,
     serverConfigInit,
+    showInvitationCode,
     setAgreementChecked,
     socialErrorProvider,
     socialLoading,

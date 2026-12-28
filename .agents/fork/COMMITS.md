@@ -274,6 +274,14 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `Memory.tsx`, its loading skeleton, and the `memory-nightly-review` Settings Search item all gate Nightly review on `ENABLE_BUSINESS_FEATURES`; `memory.nightlyReview.note` always starts with the paid-plan prefix; `GlobalServerConfig` has no runtime flag for the nightly job.
 - **Fork**: Adds `GlobalServerConfig.enableNightlyReview` (`ENABLE_BUSINESS_FEATURES || QSTASH_PROVIDER === 'rustash'`) to `getServerGlobalConfig`, `serverConfigSelectors.enableNightlyReview`, and `SettingsSearchContext.enableNightlyReview`; gates the Memory switch, skeleton row, and search entry on that runtime flag; uses the new `memory.nightlyReview.selfHostedNote` (the existing note without the paid-plan prefix) outside business builds; adds regression tests for the server config flag and Memory settings.
 
+### 🤖 ci: run Test CI on push to next and allow manual dispatch (#128)
+
+- **Purpose**: Run the Test CI workflow on pushes to `next` and allow manual triggering from the Actions tab so fork commits are checked on the trunk branch.
+- **Upstream**: `.github/workflows/test.yml` triggers on pull requests and pushes to `main`/`canary`.
+- **Fork**: Adds `push: branches: [next]` and `workflow_dispatch` to the Test CI workflow triggers.
+
+---
+
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI
 
 ### ✨ feat(heterogeneous): add Pi thinking-level probing, steering, background wait, and PWD sync

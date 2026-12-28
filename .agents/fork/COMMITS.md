@@ -173,6 +173,14 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `convertOpenAIImageUsage` dereferences `usage.input_tokens_details.image_tokens` and `.text_tokens` directly, throwing `TypeError` when the breakdown is missing.
 - **Fork**: Treats `input_tokens_details` as optional, attributing `input_tokens` to text tokens with `0` image input tokens and falling back `total_tokens` to input plus output.
 
+### 🐛 fix(model-runtime): add structured output diagnostics, conservative JSON repair, and content fallback
+
+- **Purpose**: Improve resilience and diagnosability of `generateObject` when gateways treat forced tool calling as advisory or emit minor JSON syntax defects, and honor explicit `apiMode`.
+- **Upstream**: `StructuredOutputError` carries only a message; `parseStructuredToolArguments` runs a single `JSON.parse`; empty `tool_calls` throws immediately; `generateObject` ignores `payload.apiMode` and lacks tool-calling fallback on Responses.
+- **Fork**: Adds `reason` and protocol/truncation `context` to `StructuredOutputError` (including `jsonErrorMessage`, plus up to 700-char snippets when `DEBUG_STRUCTURED_OUTPUT=1`); applies up to 4 conservative repairs on non-truncated JSON (trailing text or leading extra `}`); wires `payload.apiMode` into `shouldUseResponsesForGenerateObject`; lifts `json_schema` unsupported fallback to cover Responses; adds a Chat Completions fallback that parses JSON object text in `message.content` into a synthetic tool call when `tool_calls` is empty. The chat-completions tool fallback synthesizes a tool call from text only when exactly one tool is defined and the parsed value passes schema validation; `jsonErrorMessage` has echoed input excerpts stripped so default logs keep positions/categories without model text (DEBUG snippets unchanged). Union-typed schemas accept values matching at least one declared type.
+
+---
+
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis
 
 ### ⚡️ perf(context-engine): bucket document sizes to protect the prompt prefix

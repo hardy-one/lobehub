@@ -1,3 +1,4 @@
+import { agentHookWebhookSchema } from '@lobechat/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LobeChatDatabase } from '@/database/type';
@@ -105,5 +106,27 @@ describe('createTaskRunHooks', () => {
       },
       url: '/api/workflows/task/on-topic-complete',
     });
+  });
+
+  it('sets a delivery timeout and retry budget that cover a slow settle without outliving the lease', () => {
+    const [hook] = createTaskRunHooks({
+      db,
+      taskId: 'task-1',
+      taskIdentifier: 'T-1',
+      userId: 'user-1',
+    });
+
+    expect(hook.webhook).toMatchObject({
+      delivery: 'qstash',
+      fallback: 'none',
+      retries: 11,
+      timeout: 300,
+    });
+    // The settle lease is 10 minutes: keep the delivery timeout below it and
+    // let the retry budget (11 × 60s Retry-After) span past the lease window.
+    expect(hook.webhook!.timeout!).toBeGreaterThanOrEqual(240);
+    expect(hook.webhook!.timeout!).toBeLessThan(600);
+    expect((hook.webhook!.retries ?? 0) * 60).toBeGreaterThanOrEqual(600);
+    expect(agentHookWebhookSchema.safeParse(hook.webhook).success).toBe(true);
   });
 });

@@ -258,7 +258,7 @@
             "role": "user"
           },
           {
-            "content": "<runtime_context source=\"AgentDocumentContextInjector\">\nAlways warm the pot.\n\n<agent_documents_index>\nUser-created docs, when present, are listed below — use readDocument(id) for full content.\n\nTITLE  ID     SIZE  UPDATED\nnotes  notes  20    2026-03-01\n</agent_documents_index>\n</runtime_context>",
+            "content": "<runtime_context source=\"AgentDocumentContextInjector\">\nAlways warm the pot.\n\n<agent_documents_index>\nUser-created docs, when present, are listed below — use readDocument(id) for full content.\n\nTITLE  ID     SIZE   UPDATED\nnotes  notes  <1k    2026-03-01\n</agent_documents_index>\n</runtime_context>",
             "role": "user"
           }
         ],

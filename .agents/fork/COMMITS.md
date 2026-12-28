@@ -91,6 +91,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis
 
+### ⚡️ perf(context-engine): bucket document sizes to protect the prompt prefix
+
+- **Purpose**: Preserve LLM prompt-cache prefix hits by preventing minor document edits from changing exact character counts or column alignment in the injected document index.
+- **Upstream**: `AgentDocumentInjector` formats exact character counts / 1-decimal sizes and dynamically computes `sizeWidth` from the widest row; the Go `go/pkg/contextengine/provider_documents.go` document index mirrors that exact formatting.
+- **Fork**: Buckets `formatSize` into six order-of-magnitude labels (`empty`, `<1k`, `~1k`, `~10k`, `~100k`, `~1M`) and fixes `SIZE_COLUMN_WIDTH` to `5`; `go/pkg/contextengine/provider_documents.go` mirrors the same buckets and fixed SIZE width while keeping `formatChangeSize` exact for change notes, and the bothEngines document fixture expects the bucketed value.
+
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI
 
 ## 9. Global System Role

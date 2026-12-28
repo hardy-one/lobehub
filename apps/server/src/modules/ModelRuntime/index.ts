@@ -33,6 +33,7 @@ import { isAiModelVisible, ModelProvider } from 'model-bank';
 import { getDefaultModelProviderList } from 'model-bank/modelProviders';
 
 import { getBusinessModelRuntimeHooks } from '@/business/server/model-runtime';
+import { AiModelModel } from '@/database/models/aiModel';
 import { AiProviderModel } from '@/database/models/aiProvider';
 import { type LobeChatDatabase } from '@/database/type';
 import { getLLMConfig } from '@/envs/llm';
@@ -736,7 +737,30 @@ export const initModelRuntimeFromDB = async (
   const hooks = mergeModelRuntimeHooks(businessHooks, tracingHooks);
 
   // 6. Initialize ModelRuntime with the payload and hooks
-  return initModelRuntimeWithUserPayload(provider, payload, { userId, workspaceId }, hooks);
+  // Providers whose models speak different protocols need the per-model sdk
+  // type (provider-sourced) plus any explicit user override to route correctly.
+  const routingOptions: Record<string, unknown> = {};
+  if (provider === ModelProvider.OpenCodeCodingPlan || provider === ModelProvider.OpenCodeZen) {
+    const models = await new AiModelModel(db, userId, workspaceId).getModelListByProviderId(
+      provider,
+    );
+    routingOptions.modelSdkTypes = Object.fromEntries(
+      models.filter((m) => m.settings?.sdkType).map((m) => [m.id, m.settings!.sdkType]),
+    );
+    routingOptions.modelSdkOverrides = Object.fromEntries(
+      models.filter((m) => m.config?.sdkType).map((m) => [m.id, m.config!.sdkType]),
+    );
+  }
+  return initModelRuntimeWithUserPayload(
+    provider,
+    payload,
+    {
+      userId,
+      workspaceId,
+      ...routingOptions,
+    },
+    hooks,
+  );
 };
 
 /**

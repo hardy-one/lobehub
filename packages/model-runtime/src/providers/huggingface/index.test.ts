@@ -709,8 +709,8 @@ describe('LobeHuggingFaceAI', () => {
       expect(models.length).toBeGreaterThan(0);
 
       const model = models[0];
-      // 应该从 novita provider 回退获取到 context_length
-      expect(model.contextWindowTokens).toBe(204800);
+      // model-bank 卡片优先：GLM-4.6 卡片自带 contextWindowTokens
+      expect(model.contextWindowTokens).toBe(200_000);
       // 应该从 zai-org provider 获取到 supports_tools
       expect(model.functionCall).toBe(true);
     });
@@ -962,8 +962,8 @@ describe('LobeHuggingFaceAI', () => {
       // 注意：processMultiProviderModelList 会转换 pricing 格式
       expect(model.pricing).toBeDefined();
       if (model.pricing && typeof model.pricing === 'object' && 'units' in model.pricing) {
-        // 经过转换的格式
-        expect((model.pricing as any).units).toHaveLength(2);
+        // 经过转换的格式（model-bank 卡片的定价包含 cacheRead 共三项）
+        expect((model.pricing as any).units).toHaveLength(3);
       } else {
         // 原始格式
         expect(model.pricing).toEqual({

@@ -15,6 +15,7 @@ import type {
   HandleCreateVideoWebhookResult,
   ILobeAgentRuntimeErrorType,
 } from '../../types';
+import type { ModelSdkRoutingOptions } from '../../utils/modelSdkRouting';
 import type {
   CreateImageOptions,
   CreateVideoOptions,
@@ -33,6 +34,9 @@ export interface ProviderIniOptions extends Record<string, any> {
   baseURLOrAccountID?: string;
   dangerouslyAllowBrowser?: boolean;
   modelIdMapping?: Record<string, string>;
+  modelSdkOverrides?: ModelSdkRoutingOptions['modelSdkOverrides'];
+  modelSdkTypes?: ModelSdkRoutingOptions['modelSdkTypes'];
+  providerSdkType?: ModelSdkRoutingOptions['providerSdkType'];
   region?: string;
   /** Optional Google HarmBlockThreshold override applied to Google / Vertex AI channels. */
   safetyBlockThreshold?: string;

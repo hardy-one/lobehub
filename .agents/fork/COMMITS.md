@@ -71,6 +71,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
+### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing
+
+- **Purpose**: Track full OpenCode Go and Zen model catalogs split by vendor and route each model through its actual wire protocol (Anthropic, Google, OpenAI Responses, or Chat Completions).
+- **Upstream**: OpenCode Go and Zen each use a single catalog file without `sdkType`; Zen statically mounts `zenModels` and lacks native Gemini routing; Go fetches `models.dev` synchronously; `modelParse.ts` matches exact IDs only with remote values taking precedence; model refresh skips `settings` merging and drops custom model metadata; `userEndpointHosts.test.ts` counts `handleCreateVideoWebhook`/`handlePollMusicStatus` as network-asking methods only because that route resolution fetches `models.dev`.
+- **Fork**: Splits Go (36 models) and Zen (85 models) into per-vendor files with `sdkType` and empties Zen's static `chatModels`; adds end-to-end `ModelSdkType` persistence and routing (`modelSdkRouting.ts`, single-flight `modelsDev.ts`, 4-way `opencodeGateway.ts` with native Gemini URL rewriting and `x-opencode-session`), injects per-model `modelSdkType`/`modelSdkOverrides` into server and client OpenCode runtime initialization, threads `modelSdkType` and a runtime-level `responseApiMode` option through `shouldUseResponsesAPI` (`apiMode.ts`, `factoryOptions.ts`, `openaiCompatible/index.ts`), and adds optional `apiMode` to `GenerateObjectPayload` plus the standalone `responseApiRoute.ts` routing helper; defines `LOBE_USER_AGENT` (`lobehub/<version>`) in `packages/const/src/version.ts` and sends it on Google requests; changes `modelParse.ts` to strip slash prefixes and prefer `model-bank` over remote fields; merges `settings` and empty/`id`-equal display names on refresh while preserving custom model metadata; omits missing Google display names/token limits. With no synchronous `models.dev` fetch on route resolution, the endpoint-host test's webhook and music payloads now exercise the providers' own network calls (webhook headers/raw body, a fal inference id) instead of relying on that fetch.
+
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis
 
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI

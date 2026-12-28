@@ -23,6 +23,13 @@ import {
   RequestTrigger,
 } from '@lobechat/types';
 
+import {
+  type ConclusionRecovery,
+  EmptyConclusionError,
+  type PersonalityConclusionRecoveryConfig,
+  resolveConclusionRecovery,
+  withConclusionRecovery,
+} from '../personality/conclusionRecovery';
 import { deriveFacetObservations } from '../personality/derive';
 import {
   appendLedgerWindow,
@@ -81,6 +88,7 @@ import type { PersonalityExtractorOptions, PersonalityExtractorTemplateProps } f
 import { buildGenerateObjectSchema } from '../utils/zod';
 import { BaseMemoryExtractor, type BaseMemoryExtractorConfig, parseModelOutput } from './base';
 
+export { PERSONALITY_CONCLUSION_RECOVERY } from '../personality/conclusionRecovery';
 export type { PersonalityIndicatorRoundSummary } from '../personality/windowJudgement';
 
 const indicatorGenerateObjectSchema = buildGenerateObjectSchema(indicatorJudgementStepSchema, {
@@ -172,6 +180,8 @@ export interface PersonalityExtractorConfig extends BaseMemoryExtractorConfig {
   conclusionModel?: string;
   /** Runtime that serves the conclusion call. Falls back to `modelRuntime`. */
   conclusionModelRuntime?: ModelRuntime;
+  /** Overrides `PERSONALITY_CONCLUSION_RECOVERY` (enabled, retries, delaysMs); defaults to two retries. */
+  conclusionRecovery?: PersonalityConclusionRecoveryConfig;
   /**
    * Overrides `PERSONALITY_INDICATOR_WINDOW_RECOVERY`: whether a window that omitted indicators is
    * asked again for just those ids, and how many times. Defaults to enabled with one retry.
@@ -636,6 +646,8 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
 > {
   private readonly conclusionModel: string;
   private readonly conclusionRuntime: ModelRuntime;
+  /** Bounded in-place retries for a failed conclusion call; see `PERSONALITY_CONCLUSION_RECOVERY`. */
+  private readonly conclusionRecovery: ConclusionRecovery;
   /** Calls A and B: the measurement model and runtime the round was constructed with. */
   private readonly measurementTarget: { model: string; runtime: ModelRuntime };
   /** Targeted retries for a window whose answer omitted indicators; see the exported default. */
@@ -646,6 +658,7 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     this.measurementTarget = { model: config.model, runtime: config.modelRuntime };
     this.conclusionModel = config.conclusionModel || config.model;
     this.conclusionRuntime = config.conclusionModelRuntime ?? config.modelRuntime;
+    this.conclusionRecovery = resolveConclusionRecovery(config.conclusionRecovery);
     this.windowRecovery = {
       enabled:
         config.indicatorWindowRecovery?.enabled ?? PERSONALITY_INDICATOR_WINDOW_RECOVERY.enabled,
@@ -987,23 +1000,33 @@ export class PersonalityExtractor extends BaseMemoryExtractor<
     input: PersonalityConclusionInput,
     options: PersonalityExtractorOptions,
   ): Promise<string> {
-    const raw = await this.callModel(
-      this.conclusionMessages(input, options),
-      options,
-      conclusionGenerateObjectSchema,
-      { model: this.conclusionModel, runtime: this.conclusionRuntime },
-    );
-    const parsed: ConclusionStep = parseModelOutput(
-      conclusionStepSchema,
-      raw,
-      this.agent,
-      this.conclusionModel,
-    );
-    const conclusion = parsed.conclusion.trim();
+    const messages = this.conclusionMessages(input, options);
+    const target = { model: this.conclusionModel, runtime: this.conclusionRuntime };
 
-    if (!conclusion) throw new Error('Personality conclusion was empty.');
+    return withConclusionRecovery(
+      async () => {
+        const raw = await this.callModel(messages, options, conclusionGenerateObjectSchema, target);
+        const parsed: ConclusionStep = parseModelOutput(
+          conclusionStepSchema,
+          raw,
+          this.agent,
+          this.conclusionModel,
+        );
+        const conclusion = parsed.conclusion.trim();
 
-    return conclusion;
+        if (!conclusion) throw new EmptyConclusionError();
+
+        return conclusion;
+      },
+      this.conclusionRecovery,
+      (attempt, error) => {
+        console.warn('[personality-extraction] conclusion call failed; retrying', {
+          attempt,
+          error: errorMessage(error),
+          model: this.conclusionModel,
+        });
+      },
+    );
   }
 
   /**

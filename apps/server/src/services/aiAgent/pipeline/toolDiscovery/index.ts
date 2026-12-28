@@ -57,7 +57,11 @@ import {
   getShareGrantedExtensionIds,
 } from '@/business/server/agent-share/gate';
 import { getDeploymentDisabledToolIds } from '@/business/server/deploymentToolGate';
-import { type ExecutionPlan, executionPlanToManifestExecutionEnv } from '@/helpers/executionTarget';
+import {
+  type ExecutionPlan,
+  executionPlanToManifestExecutionEnv,
+  isCredsExecutionCapable,
+} from '@/helpers/executionTarget';
 import { buildConnectorManifests } from '@/libs/mcp/buildConnectorManifests';
 import { getServerFeatureFlagsStateFromRuntimeConfig } from '@/server/featureFlags';
 import { goServesDevices } from '@/server/modules/GoAgentRuntime/configuration';
@@ -72,6 +76,7 @@ import { resolveUnsupportedMessageApis } from '@/server/services/bot/platforms/m
 import { deviceGateway } from '@/server/services/deviceGateway';
 import { buildPluginMcpParams } from '@/server/services/mcp/pluginParams';
 import { isSandboxAvailableForUser } from '@/server/services/sandbox/availability';
+import { getSandboxProviderKind } from '@/server/services/sandbox/deployment';
 import { listGatedToolIds } from '@/server/services/toolExecution/gatedToolIds';
 import { timePart } from '@/server/utils/workTimings';
 
@@ -639,7 +644,8 @@ export const discoverTools = async (
       onlineDevices,
       soleOwnDeviceId,
     });
-    executionPlan = devicePlan.executionPlan;
+    const resolvedPlan = devicePlan.executionPlan;
+    executionPlan = resolvedPlan;
     activeDeviceId = devicePlan.activeDeviceId;
     activeDeviceScope = devicePlan.activeDeviceScope;
     const { deviceCapable, deviceLocked, supportedDeviceTools } = devicePlan;
@@ -651,6 +657,37 @@ export const discoverTools = async (
         workspaceId: deps.workspaceId,
       })),
     );
+    // `lobe-creds` is only meaningful when this run can actually consume saved
+    // credentials: a Market cloud sandbox or a managed cloud device. Gate it
+    // here, before building either tool pool, so a non-capable plan removes it
+    // from the invocation set and the discovery pool alike (explicit activation
+    // cannot bring it back and no creds facts are read).
+    const routedDevice =
+      resolvedPlan.kind === 'device'
+        ? onlineDevices.find((device) => device.deviceId === resolvedPlan.deviceId)
+        : undefined;
+    let sandboxAvailableForUserPromise: Promise<boolean> | undefined;
+    const getSandboxAvailableForUser = () => {
+      sandboxAvailableForUserPromise ??= isSandboxAvailableForUser(deps.db, deps.userId);
+      return sandboxAvailableForUserPromise;
+    };
+    const sandboxProviderKind = getSandboxProviderKind();
+    const usesMarketSandboxForCreds =
+      sandboxProviderKind === 'market' &&
+      resolvedPlan.kind !== 'none' &&
+      (!activeDeviceId || resolvedPlan.target === 'auto');
+    const credsExecutionCapable = isCredsExecutionCapable({
+      activeDeviceId,
+      deviceManaged: routedDevice?.managed === true,
+      executionPlan: resolvedPlan,
+      sandboxAvailableForUser: usesMarketSandboxForCreds
+        ? await getSandboxAvailableForUser()
+        : undefined,
+      sandboxProviderKind,
+    });
+    const effectiveDisabledPluginIds = credsExecutionCapable
+      ? [...disabledPluginIds]
+      : [...disabledPluginIds, CredsIdentifier];
 
     const group = await resolveOperationGroup(deps, ctx, botContext);
     const { isGroupSupervisor } = group;
@@ -715,7 +752,7 @@ export const discoverTools = async (
       canUseDevice &&
       usesSandboxBrowser(executionPlan) &&
       !disabledPluginIds.includes(BrowserIdentifier) &&
-      (await isSandboxAvailableForUser(deps.db, deps.userId));
+      (await getSandboxAvailableForUser());
     const manifestContext: BuiltinToolResolveContext = {
       ...(botContext?.platform && {
         botPlatform: {
@@ -763,7 +800,7 @@ export const discoverTools = async (
           }
         : undefined,
       disableLocalSystem,
-      disabledPluginIds,
+      disabledPluginIds: effectiveDisabledPluginIds,
       executionPlan,
       globalMemoryEnabled,
       hasEnabledKnowledgeBases,
@@ -823,7 +860,7 @@ export const discoverTools = async (
       deviceCapable,
       disableLocalSystem,
       disabledPluginIds: [
-        ...disabledPluginIds,
+        ...effectiveDisabledPluginIds,
         ...runtimeManagedToolIds.filter((id) => !manifestMap.has(id)),
       ],
       enabledManifests: manifestMap,

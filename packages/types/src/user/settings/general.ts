@@ -62,6 +62,16 @@ export interface UserGeneralConfig {
    */
   fontAntialiasing?: boolean;
   fontSize: number;
+  /**
+   * Global system instruction appended after every conversational agent's own system role.
+   * Empty or whitespace-only text is treated as unset.
+   */
+  globalSystemRoleAppend?: string;
+  /**
+   * Global system instruction prepended before every conversational agent's own system role.
+   * Empty or whitespace-only text is treated as unset.
+   */
+  globalSystemRolePrepend?: string;
   highlighterTheme?: HighlighterProps['theme'];
   interfaceDensity?: InterfaceDensity;
   isLiteMode: boolean;

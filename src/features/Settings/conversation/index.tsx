@@ -4,6 +4,7 @@ import { ChatAssistForm } from '@/features/ServiceModel';
 import SettingHeader from '@/features/Settings/features/SettingHeader';
 
 import Display from './features/Display';
+import GlobalSystemRole from './features/GlobalSystemRole';
 import Reply from './features/Reply';
 import Sending from './features/Sending';
 import Themes from './features/Themes';
@@ -23,6 +24,7 @@ const Page = ({ showSettingHeader = true }: PageProps) => {
     <>
       {showSettingHeader && <SettingHeader title={t('tab.conversation')} />}
       <Reply />
+      <GlobalSystemRole />
       <ChatAssistForm />
       <Sending />
       <Display />

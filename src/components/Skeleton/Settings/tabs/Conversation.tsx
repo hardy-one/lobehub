@@ -57,6 +57,38 @@ export const ReplySectionSkeleton = () => {
 };
 
 /** Chat assist: the next message, follow-up suggestion and input completion rows. */
+/** Global system role: prepend and append text blocks wrapped around every agent. */
+export const GlobalSystemRoleSectionSkeleton = () => {
+  const text = useSkeletonText('setting');
+
+  return (
+    <SettingsFormSkeleton
+      groups={[
+        {
+          extra: SAVE_HINT,
+          items: [
+            {
+              control: { height: 112, radius: 8, width: '100%' },
+              desc: text('settingConversation.globalSystemRole.prepend.desc', 360, 12),
+              label: text('settingConversation.globalSystemRole.prepend.title', 120, 14),
+              layout: 'vertical',
+              minWidth: '100%',
+            },
+            {
+              control: { height: 112, radius: 8, width: '100%' },
+              desc: text('settingConversation.globalSystemRole.append.desc', 360, 12),
+              label: text('settingConversation.globalSystemRole.append.title', 120, 14),
+              layout: 'vertical',
+              minWidth: '100%',
+            },
+          ],
+          title: text('settingConversation.globalSystemRole.title', 96),
+        },
+      ]}
+    />
+  );
+};
+
 export const ChatAssistSectionSkeleton = () => {
   const nextMessageSuggestionAvailable = useNextMessageSuggestionAvailable();
   const text = useSkeletonText('setting');
@@ -215,6 +247,7 @@ export const ThemesSectionSkeleton = () => {
 const Body = () => (
   <>
     <ReplySectionSkeleton />
+    <GlobalSystemRoleSectionSkeleton />
     <ChatAssistSectionSkeleton />
     <SendingSectionSkeleton />
     <DisplaySectionSkeleton />

@@ -22,6 +22,8 @@ const mermaidTheme = (s: UserStore) => generalConfig(s).mermaidTheme;
 const transitionMode = (s: UserStore) => generalConfig(s).transitionMode;
 const animationMode = (s: UserStore) => generalConfig(s).animationMode;
 const responseLanguage = (s: UserStore) => generalConfig(s).responseLanguage;
+const globalSystemRoleAppend = (s: UserStore) => generalConfig(s).globalSystemRoleAppend;
+const globalSystemRolePrepend = (s: UserStore) => generalConfig(s).globalSystemRolePrepend;
 const currentResponseLanguage = (s: UserStore): Locales => {
   const locale = responseLanguage(s);
 
@@ -75,6 +77,8 @@ export const userGeneralSettingsSelectors = {
   enablePasteAutoConvert,
   enableVoiceMessage,
   followUpBehavior,
+  globalSystemRoleAppend,
+  globalSystemRolePrepend,
   fontAntialiasing,
   fontSize,
   highlighterTheme,

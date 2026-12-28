@@ -504,6 +504,18 @@ export type ExtendParamsType =
   | 'imageResolution2'
   | 'urlContext';
 
+export const REASONING_EXTEND_PARAMS: ReadonlySet<ExtendParamsType> = new Set([
+  'enableAdaptiveThinking',
+  'enableReasoning',
+  'preserveThinking',
+  'reasoningBudgetToken',
+  'reasoningBudgetToken32k',
+  'reasoningBudgetToken80k',
+  'reasoningMode',
+  'thinking',
+  'thinkingBudget',
+]);
+
 export type DisabledParamType = 'temperature' | 'top_p' | 'frequency_penalty' | 'presence_penalty';
 
 export interface AiModelSettings {

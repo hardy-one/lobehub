@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type {
   AiModelChatConfig,
   AiModelConfig,
@@ -15,6 +15,7 @@ import {
   migrateModelSettings,
   normalizeAiModelType,
   providerCardDeclaresEffort,
+  REASONING_EXTEND_PARAMS,
 } from 'model-bank';
 
 import type { AiModelSelectItem, NewAiModelItem } from '../schemas';
@@ -432,7 +433,11 @@ export class AiModelModel {
       });
   };
 
-  batchUpdateAiModels = async (providerId: string, models: AiProviderModelListItem[]) => {
+  batchUpdateAiModels = async (
+    providerId: string,
+    models: AiProviderModelListItem[],
+    options?: { explicitChatTypeIds?: Iterable<string> },
+  ) => {
     // Early return if models array is empty to prevent database insertion error
     if (this.isEmptyArray(models)) {
       return [];
@@ -536,6 +541,54 @@ export class AiModelModel {
       return record;
     });
 
+    // Models the gateway itself said are chat models (Magpie's `kind: 'chat'` rows and merged
+    // chat+drawer cards). Their `type = 'chat'` is an explicit answer, so it may replace an
+    // older image/video type. Every other caller keeps the `excluded.type != 'chat'` guard
+    // that protects image/video rows from the default chat type.
+    const explicitChatTypeIds = options?.explicitChatTypeIds
+      ? [...new Set(options.explicitChatTypeIds)]
+      : [];
+    const explicitChatTypeClause =
+      explicitChatTypeIds.length > 0
+        ? sql`
+            WHEN (ai_models.source = 'remote' OR ai_models.source = 'custom' OR ai_models.source IS NULL)
+              AND excluded.type = 'chat'
+              AND ${inArray(aiModels.id, explicitChatTypeIds)}
+            THEN excluded.type`
+        : sql``;
+
+    const reasoningExtendParams = sql.join(
+      [...REASONING_EXTEND_PARAMS].map((param) => sql`${param}`),
+      sql`, `,
+    );
+    const mergedSettings = sql`CASE
+      WHEN (ai_models.source = 'remote' OR ai_models.source = 'custom' OR ai_models.source IS NULL)
+        AND excluded.settings IS NOT NULL
+      THEN excluded.settings || COALESCE(ai_models.settings, '{}'::jsonb)
+        || CASE WHEN excluded.settings ? 'sdkType'
+          THEN jsonb_build_object('sdkType', excluded.settings->'sdkType') ELSE '{}'::jsonb END
+      ELSE ai_models.settings
+    END`;
+    const settingsWithoutReasoning = sql`(
+      CASE
+        WHEN jsonb_typeof(${mergedSettings} -> 'extendParams') = 'array'
+        THEN jsonb_set(
+          ${mergedSettings},
+          '{extendParams}',
+          COALESCE(
+            (
+              SELECT jsonb_agg(param.value ORDER BY param.ordinality)
+              FROM jsonb_array_elements_text(${mergedSettings} -> 'extendParams')
+                WITH ORDINALITY AS param(value, ordinality)
+              WHERE param.value NOT IN (${reasoningExtendParams})
+            ),
+            '[]'::jsonb
+          )
+        )
+        ELSE ${mergedSettings}
+      END
+    ) - 'reasoningEffort'`;
+
     return this.db
       .insert(aiModels)
       .values(records)
@@ -596,7 +649,7 @@ export class AiModelModel {
           END`,
           type: sql`CASE
             WHEN (ai_models.source = 'remote' OR ai_models.source = 'custom' OR ai_models.source IS NULL) AND excluded.type IS NOT NULL AND excluded.type != 'chat'
-            THEN excluded.type
+            THEN excluded.type${explicitChatTypeClause}
             WHEN ai_models.source = 'builtin' AND excluded.type IS NOT NULL
             THEN COALESCE(ai_models.type, excluded.type)
             ELSE ai_models.type
@@ -607,14 +660,11 @@ export class AiModelModel {
           // synced metadata stays clearable; clearRemoteModels then demotes
           // rows carrying a chatConfig instead of deleting them, so the
           // personal preference survives either way.
-          // Refresh provider defaults without overriding explicitly saved user preferences.
+          // Disabling reasoning clears settings that belong to the removed capability. Keep the
+          // cleanup outside the merge so it also covers refreshes that omit settings entirely.
           settings: sql`CASE
-            WHEN (ai_models.source = 'remote' OR ai_models.source = 'custom' OR ai_models.source IS NULL)
-              AND excluded.settings IS NOT NULL
-            THEN excluded.settings || COALESCE(ai_models.settings, '{}'::jsonb)
-              || CASE WHEN excluded.settings ? 'sdkType'
-                THEN jsonb_build_object('sdkType', excluded.settings->'sdkType') ELSE '{}'::jsonb END
-            ELSE ai_models.settings
+            WHEN excluded.abilities ->> 'reasoning' = 'false' THEN ${settingsWithoutReasoning}
+            ELSE ${mergedSettings}
           END`,
           source: sql`COALESCE(ai_models.source, excluded.source)`,
           updatedAt: sql`excluded.updated_at`,

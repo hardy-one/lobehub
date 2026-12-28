@@ -346,6 +346,9 @@ export const runMemoryActionAgent = async (
     });
     effectiveTopicId = topic?.id;
   }
+  if (!effectiveTopicId) {
+    return { detail: 'Failed to create hidden ownership topic.', status: 'failed' };
+  }
 
   // Persist the writer prompt as the thread's user message. The runtime
   // rebuilds `state.messages` from the DB after a tool step, so an in-memory-only
@@ -389,13 +392,14 @@ export const runMemoryActionAgent = async (
     },
     userId: options.userId,
   };
+  // This path calls AgentRuntimeService.createOperation directly, bypassing
+  // turnSetup, so suppressSignal here would never be read.
   const baseAppContext = {
     agentId: input.agentId,
     scope: 'chat',
     sourceMessageId: input.sourceMessageId,
-    suppressSignal: true,
     threadId: threadId ?? null,
-    topicId: effectiveTopicId ?? null,
+    topicId: effectiveTopicId,
     trigger: RequestTrigger.AgentSignal,
   };
 

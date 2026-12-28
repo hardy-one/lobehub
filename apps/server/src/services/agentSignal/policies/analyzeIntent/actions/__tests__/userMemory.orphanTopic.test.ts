@@ -125,7 +125,6 @@ describe('runMemoryActionAgent orphan ownership', () => {
     const createParams = mocks.createOperation.mock.calls[0][0];
     expect(createParams.appContext).toMatchObject({
       agentId: 'agent-1',
-      suppressSignal: true,
       threadId: null,
       topicId: 'tpc_hidden_memory',
       trigger: RequestTrigger.AgentSignal,
@@ -170,11 +169,29 @@ describe('runMemoryActionAgent orphan ownership', () => {
     );
     const createParams = mocks.createOperation.mock.calls[0][0];
     expect(createParams.appContext).toMatchObject({
-      suppressSignal: true,
       threadId: 'thd_isolation',
       topicId: 'topic_source',
     });
     expect(createParams.appContext.agentSignal).toEqual(marker);
     expect(result.status).toBe('applied');
+  });
+
+  it('fails without running when the hidden ownership topic creation returns empty', async () => {
+    const { messageModel, options, topicModel } = createOptions();
+    topicModel.create.mockResolvedValue(undefined);
+
+    const result = await runMemoryActionAgent(
+      { agentId: 'agent-1', message: 'remember I prefer tabs' },
+      options,
+    );
+
+    expect(topicModel.create).toHaveBeenCalledTimes(1);
+    expect(messageModel.create).not.toHaveBeenCalled();
+    expect(mocks.createOperation).not.toHaveBeenCalled();
+    expect(mocks.executeSync).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      detail: 'Failed to create hidden ownership topic.',
+      status: 'failed',
+    });
   });
 });

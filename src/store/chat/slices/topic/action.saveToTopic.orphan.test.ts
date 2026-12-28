@@ -101,7 +101,7 @@ describe('saveToTopic orphan draft regression', () => {
     expect(useChatStore.getState().creatingTopic).toBe(false);
   });
 
-  it('uses displayed ids when the raw draft bucket is absent', async () => {
+  it('uses displayed ids including tool result_msg_id when the raw draft bucket is absent', async () => {
     const { topicService } = await import('@/services/topic');
     const { result } = renderHook(() => useChatStore());
     vi.spyOn(result.current, 'summaryTopicTitle').mockResolvedValue(undefined as never);
@@ -111,8 +111,21 @@ describe('saveToTopic orphan draft regression', () => {
         id: 'msg_group',
         role: 'assistantGroup',
         children: [
-          { id: 'msg_assistant', role: 'assistant' },
-          { id: 'msg_tool', role: 'tool' },
+          {
+            id: 'msg_assistant',
+            role: 'assistant',
+            tools: [
+              {
+                id: 'tool-1',
+                identifier: 'test',
+                apiName: 'test',
+                arguments: '{}',
+                type: 'default',
+                result_msg_id: 'msg_tool',
+              },
+            ],
+          },
+          { id: 'msg_followup', role: 'assistant' },
         ],
       },
     ];
@@ -121,7 +134,9 @@ describe('saveToTopic orphan draft regression', () => {
     await result.current.saveToTopic();
 
     expect(topicService.createTopic).toHaveBeenCalledWith(
-      expect.objectContaining({ messages: ['msg_user', 'msg_group', 'msg_assistant', 'msg_tool'] }),
+      expect.objectContaining({
+        messages: ['msg_user', 'msg_group', 'msg_assistant', 'msg_tool', 'msg_followup'],
+      }),
     );
   });
 });

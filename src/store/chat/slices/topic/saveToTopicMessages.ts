@@ -17,24 +17,30 @@ export interface SaveToTopicDraft {
 }
 
 const collectDisplayedIds = (messages: UIChatMessage[]): string[] => {
-  const ids: string[] = [];
-  for (const message of messages) {
-    if (message.id) ids.push(message.id);
-    if (message.children?.length) {
-      for (const child of message.children) {
-        if (child.id) ids.push(child.id);
+  const ids = new Set<string>();
+  const collect = (items: UIChatMessage[]) => {
+    for (const message of items) {
+      if (message.id) ids.add(message.id);
+      if (message.children?.length) {
+        for (const child of message.children) {
+          if (child.id) ids.add(child.id);
+          if (child.tools?.length) {
+            for (const tool of child.tools) {
+              if (tool.result_msg_id) ids.add(tool.result_msg_id);
+            }
+          }
+        }
+      }
+      if (message.columns?.length) {
+        for (const column of message.columns) collect(column);
+      }
+      if (message.compressedMessages?.length) {
+        collect(message.compressedMessages);
       }
     }
-    if (message.columns?.length) {
-      for (const column of message.columns) {
-        ids.push(...collectDisplayedIds(column));
-      }
-    }
-    if (message.compressedMessages?.length) {
-      ids.push(...collectDisplayedIds(message.compressedMessages));
-    }
-  }
-  return ids;
+  };
+  collect(messages);
+  return [...ids];
 };
 
 export const resolveSaveToTopicDraft = (state: DraftMessageContext): SaveToTopicDraft => {

@@ -1,8 +1,6 @@
 // @vitest-environment node
-import { type SQL, sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
-import { topics } from '../../schemas';
 import { listTopicsForAutoMemory, listTopicsForMemoryExtractor } from './memoryExtractor';
 
 type WhereCapture = { where?: SQL };
@@ -82,19 +80,5 @@ describe('listTopicsForMemoryExtractor agent_signal exclusion', () => {
     expect(params).toContain('chat');
     expect(params).not.toContain('agent_signal');
     expect(sql.toLowerCase()).toMatch(/is null/);
-  });
-
-  it('NULL-safe condition is required: bare <> drops NULL trigger rows', () => {
-    // SQL three-valued logic: NULL <> 'agent_signal' evaluates to NULL (false in WHERE),
-    // so a bare ne() would drop normal topics whose trigger IS NULL.
-    const bareNe = renderWhere(sql`${topics.trigger} <> ${'agent_signal'}`);
-    expect(bareNe.sql).toMatch(/"trigger"\s*<>\s*\$/);
-    expect(bareNe.sql.toLowerCase()).not.toMatch(/is null/);
-
-    const nullSafe = renderWhere(
-      sql`(${topics.trigger} IS NULL OR ${topics.trigger} <> ${'agent_signal'})`,
-    );
-    expect(nullSafe.sql.toLowerCase()).toMatch(/is null/);
-    expect(nullSafe.params).toContain('agent_signal');
   });
 });

@@ -33,11 +33,13 @@ export const TopicTrigger = {
 
 /**
  * Triggers to exclude from the main chat sidebar so system-owned topics
- * (channel runs, cron jobs, evals, onboarding metadata, task runs, doc chats,
- * goal supervision) don't pollute the user's main history. Webhook topics are
- * deliberately not listed: they show in the sidebar with a webhook icon.
+ * (agent signals, channel runs, cron jobs, evals, onboarding metadata, task
+ * runs, doc chats, goal supervision) don't pollute the user's main history.
+ * Webhook topics are deliberately not listed: they show in the sidebar with a
+ * webhook icon.
  */
 export const MAIN_SIDEBAR_EXCLUDE_TRIGGERS: string[] = [
+  TopicTrigger.AgentSignal,
   TopicTrigger.Channel,
   TopicTrigger.Cron,
   TopicTrigger.Document,

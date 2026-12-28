@@ -235,6 +235,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: QQ uses generic access settings requiring manual openid entry and global `allowFrom`; `QQAdapter` handles only `@`-mentions, lacks `disconnect()`, and `BotMessageRouter.invalidateBot()` drops cache entries without shutting down old sockets; `AccessSection` hardcodes policy enums; `WakeRecords` takes a `source` object (`botWakeRecordsSource(botId)`) and `Body` disables records controls with the page's `disabled` flag.
 - **Fork**: Adds Redis Lua rate-limited 15-minute `/bind` owner binding with polling UI; adds QQ-specific DM (`open`/`pairing`/`disabled`), group (`open`/`pairing`/`admins`, with legacy `disabled` still accepted at runtime), and device (`owner` default, `allowlist` reusing `allowFrom`, `group` following the group policy) policies plus group `/approve` pairing and schema-driven UI; auto-migrates stored legacy QQ `allowlist` DM/group policies to `pairing` on read/save (`normalizeQqAccessSettings`, preserving stored `disabled`); supports `GROUP_MESSAGE_CREATE`, mention detection, hex openid stripping, and 3-second-timeout bot name lookup; implements `QQAdapter.disconnect()` and calls `chatBot.shutdown()` on invalidation or overwrite.
 
+### ✨ feat(bot): configure wake models and fall back from native decisions (#30)
+
+- **Purpose**: Allow self-hosted deployments to configure bot wake engine/model/provider via environment variables and fall back to structured-output emulation when native decision endpoints fail.
+- **Upstream**: Bot wake classifiers always use built-in defaults, and `ModelRuntime.decide()` throws immediately when native `decision` fails.
+- **Fork**: Adds `BOT_WAKE_ENGINE`, `BOT_WAKE_MODEL`, and `BOT_WAKE_PROVIDER`; retries native `decide()` failure once via `emulateDecision` (stripping `:decision`) when the error is not a caller/cancel/timeout/auth/rate-limit/quota/moderation error, rethrowing the original error if fallback also fails; records `decisionMode` (`native` / `emulated`) in generation trace metadata.
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

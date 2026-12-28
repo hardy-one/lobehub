@@ -49,6 +49,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Fork**: Paints `MobileNavLayout` with `cssVar.colorBgContainer`, fixes `SPAGlobalProvider` to prefer `serverConfig?.isMobile` before falling back to `__MOBILE__`, and exports `isMobileClient(userAgent)` in `clientMetadata.ts`.
 - **Dead code note**: `isMobileClient` has no production consumer at HEAD (only `packages/utils/src/server/__tests__/clientMetadata.test.ts` imports it).
 
+### ✨ feat(mobile): add fullscreen agent profile, new-topic button, and reorganized phone navigation
+
+- **Purpose**: Provide a dedicated mobile agent profile screen and chat header new-topic button while simplifying the phone bottom bar and moving secondary destinations into the Profile tab.
+- **Upstream**: Mobile `/agent/:aid/profile` reuses the desktop profile view; `AgentCategory` has been removed, with speaking/opening settings moved to the mobile character card and connectors to the tools page; mobile `ChatHeader` no longer has a `TopicEngineSwitcher` (removed by #26521) but keeps slot sizing that holds action buttons beside a long title cut with grid ellipsis, and has no new-topic button; the bottom `NavBar` shows three tabs (Chats, Market, Me) and Profile lacks Agents/Tasks/Market links.
+- **Fork**: Adds a dedicated fullscreen `MobileAgentProfile` route, adds `NewTopicButton` to the mobile `ChatHeader` while relying on upstream's revised header layout and title ellipsis, preserves upstream's removal of the obsolete `AgentCategory` and of `TopicEngineSwitcher`, trims the bottom `NavBar` to two tabs (renaming Chats to Agents and dropping Market), and adds Agents, Tasks, and Market entries under Profile.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis

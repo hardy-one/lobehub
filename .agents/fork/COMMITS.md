@@ -149,6 +149,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ---
 
+### 🐛 fix(cli): do not block login on the browser process
+
+- **Purpose**: Prevent `lh login` from hanging before device-code polling when the launched browser or URL handler stays open.
+- **Upstream**: `login.ts` awaits `openBrowser(verifyUrl)`, which uses `execFile` and waits for the child process to exit.
+- **Fork**: Fires `openBrowser` without blocking polling and switches to detached `spawn(..., { stdio: 'ignore' })` with `unref()`; updates `.gitignore` to ignore `.pi/`, `.pw-cache/`, and `.amp/*` while `!.amp/` and `!.amp/settings.json` un-ignore and keep the Amp settings file trackable (replacing the blanket `.amp/` ignore), and updates a chat-input draft lexical-reader mock while preserving upstream's mobile-surface mock.
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

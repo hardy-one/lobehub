@@ -34,6 +34,14 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `index.html`, `index.auth.html`, `index.workbench.html`, `apps/workbench/index.html`, and `AuthErrorBoundary` hardcode `#000` in dark mode; `index.html` lacks `<meta name="theme-color">` and system dark-mode CSS fallback.
 - **Fork**: Adds shared surface tokens (`#f8f8f8` / `#1a1b1d`), `ThemeColorMeta`, and `themeColor` helpers; updates the four HTML shells (`index.html`, `index.auth.html`, `index.workbench.html`, `apps/workbench/index.html`) and `AuthErrorBoundary` to `#1a1b1d`, and adds `theme-color` meta tags plus an inline first-paint sync script in `index.html`.
 
+### ✨ feat(pwa): make the app installable on phones
+
+- **Purpose**: Enable standalone mobile PWA installation without Android maskable icon cropping, stale root-scoped Service Workers trapping phones in the desktop shell, or repeated install prompts.
+- **Upstream**: `index.mobile.html` uses white (`#fff`) / black (`#000`) first-paint backgrounds and (while it already links `<link rel="manifest" href="/manifest.webmanifest" />`) lacks `apple-touch-icon`, `viewport-fit=cover`, mobile web-app meta tags, and `theme-color`; the Hono `/manifest.webmanifest` route (`apps/server/src/router-hono/spa/seoRoutes.ts`) advertises `maskable` icons and defaults to `#000000`; Workbox precaches `html` without copying SW assets to `public/_spa`; no SW cleanup/registration or mobile install prompt exists.
+- **Fork**: Adds mobile PWA meta tags, safe-area viewport, and `#1a1b1d` surface color; drops `maskable` icons from the Hono manifest route and sets the dark `#1a1b1d` default with `color_scheme_dark`; removes `html` from Workbox precaching, disables Workbox navigation fallback, and copies `sw.js`/`workbox-*.js` into `public/_spa/`; unregisters legacy `/` Service Workers on both web and mobile before registering `/_spa/sw.js` on mobile; mounts `ThemeColorMeta` and a dismissible mobile `PWAInstall` prompt.
+
+---
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis

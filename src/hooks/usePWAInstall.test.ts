@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { pwaInstallHandler } from 'pwa-install-handler';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,5 +75,40 @@ describe('usePWAInstall', () => {
     });
 
     expect(mockShowDialog).toHaveBeenCalledWith(true);
+  });
+
+  it('safely ignores install() before the pwa-install element is mounted', () => {
+    document.body.innerHTML = '';
+    vi.mocked(usePlatform).mockReturnValue({ isSupportInstallPWA: true, isPWA: false } as any);
+
+    const { result } = renderHook(() => usePWAInstall());
+
+    let installed: boolean | undefined;
+    act(() => {
+      installed = result.current.install();
+    });
+
+    expect(installed).toBe(false);
+    expect(result.current.canInstall).toBe(false);
+  });
+
+  it('recovers canInstall once the pwa-install element mounts later', async () => {
+    document.body.innerHTML = '';
+    vi.mocked(usePlatform).mockReturnValue({ isSupportInstallPWA: true, isPWA: false } as any);
+
+    const { result } = renderHook(() => usePWAInstall());
+
+    const listener = vi.mocked(pwaInstallHandler.addListener).mock.calls.at(-1)?.[0];
+    act(() => {
+      listener?.(true);
+    });
+
+    expect(result.current.canInstall).toBe(false);
+
+    document.body.innerHTML = `<div id="${PWA_INSTALL_ID}"></div>`;
+
+    await waitFor(() => {
+      expect(result.current.canInstall).toBe(true);
+    });
   });
 });

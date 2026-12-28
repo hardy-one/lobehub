@@ -111,6 +111,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Idle topics without a workspace avatar, creator avatar, running spinner, or source icon render an empty 16px transparent `<span>`.
 - **Fork**: Renders a muted `Hash` (`#`) placeholder icon for idle topics, keeping the empty `<span>` only during the active topic's masked running-tail window to avoid flicker.
 
+### 🐛 fix(editor): stop overwriting clipboard text/plain with escaped markdown
+
+- **Purpose**: Preserve native plain text when copying from `@lobehub/editor` instead of overwriting `text/plain` with escaped Markdown syntax.
+- **Upstream**: `@lobehub/editor`'s `COPY_COMMAND` handler unconditionally calls `clipboardData.setData('text/plain', markdown)` after Lexical populates clipboard data.
+- **Fork**: Adds `src/features/ChatInput/InputEditor/copyPlainText.test.ts` regression coverage for the `@lobehub/editor` patch: patch-file assertions for both published entry points (`es/plugins/markdown/plugin/index.js`, `es/headless.js`) and four copy scenarios exercised against the installed package. The patch file and `pnpm-workspace.yaml` entry themselves live in `c348e4b95b2`; this commit adds only the test and ledger entry. The actual installed/patched `@lobehub/editor` version is `7.7.0` (per `package.json`/`pnpm-workspace.yaml` catalog); the commit message still says `7.1.0` and is intentionally left untouched.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

@@ -991,4 +991,60 @@ describe('callLlmFinalizer', () => {
       [expect.objectContaining({ type: 'stream_end' })],
     ]);
   });
+
+  it('compresses reasoning before emitting the final result and persisting it', async () => {
+    const messages = createMessageTransport();
+    const stream = createStreamSink();
+    const llmStream = vi.fn(async () => ({ content: '压缩后的思考' }));
+    const baseHost = createHost(messages, stream);
+    const host: AgentRuntimeHost = {
+      ...baseHost,
+      transports: {
+        ...baseHost.transports,
+        compression: {
+          resolveReasoningModel: vi.fn(async () => ({ model: 'summary', provider: 'magpie' })),
+        } as any,
+        llm: { stream: llmStream } as any,
+      },
+    };
+    const state = AgentRuntime.createInitialState({
+      operationId: 'operation-1',
+      world: { agent: { chatConfig: { enableReasoningCompression: true } } },
+    });
+    const events: any[] = [];
+
+    const result = await finalizeCallLlmTurn({
+      assistantMessageId: 'assistant-1',
+      events,
+      host,
+      model: 'deepseek-v4.1-flash',
+      output: createOutput({ thinkingContent: '原始思考' }),
+      provider: 'magpie',
+      shouldReplayAssistantReasoning: true,
+      state,
+    });
+
+    expect(llmStream).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'summary', provider: 'magpie', stream: true }),
+      undefined,
+      expect.any(AbortSignal),
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        result: expect.objectContaining({ reasoning: '压缩后的思考' }),
+        type: 'llm_result',
+      }),
+    );
+    expect(stream.publishEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ reasoning: '压缩后的思考' }),
+        type: 'stream_end',
+      }),
+    );
+    expect(messages.update).toHaveBeenCalledWith(
+      'assistant-1',
+      expect.objectContaining({ reasoning: { content: '压缩后的思考' } }),
+    );
+    expect(result.newState.messages.at(-1)?.reasoning).toEqual({ content: '压缩后的思考' });
+  });
 });

@@ -122,6 +122,7 @@ export const DEFAULT_SYSTEM_AGENT_CONFIG: UserServiceModelConfig = {
   userMemoryEmbedding: DEFAULT_USER_MEMORY_EMBEDDING_SYSTEM_AGENT_ITEM,
   userMemoryPersonaWriter: DEFAULT_MINI_SYSTEM_AGENT_ITEM,
   promptRewrite: DEFAULT_PROMPT_REWRITE_SYSTEM_AGENT_ITEM,
+  reasoningCompression: DEFAULT_MINI_SYSTEM_AGENT_ITEM,
   thread: DEFAULT_MINI_SYSTEM_AGENT_ITEM,
   topic: DEFAULT_MINI_SYSTEM_AGENT_ITEM,
   topicAutoSummary: DEFAULT_TOPIC_AUTO_SUMMARY_SYSTEM_AGENT_ITEM,
@@ -153,6 +154,7 @@ export const SERVICE_MODEL_TIER_SLOTS: Record<ServiceModelTier, UserServiceModel
     'followUpAction',
     'contextCompression',
     'channelSummary',
+    'reasoningCompression',
     'agentSignalJudge',
   ],
   main: ['agentMeta', 'expertise', 'goal'],
@@ -220,3 +222,17 @@ export const resolveContextCompressionModel = (
   fallback: Partial<SystemAgentItem> = DEFAULT_SYSTEM_AGENT_CONFIG.contextCompression,
 ): SystemAgentItem =>
   firstModel([systemAgent?.contextCompression, systemAgent?.tiers?.flash, fallback]);
+
+/**
+ * The model that compresses reasoning segments before saving them. Follows
+ * the same fallback chain as context compression: the user's
+ * `reasoningCompression` pick, their Flash tier, then the system default.
+ */
+export const resolveReasoningCompressionModel = (
+  systemAgent?: {
+    reasoningCompression?: Partial<SystemAgentItem>;
+    tiers?: { flash?: Partial<ServiceModelTierItem> };
+  } | null,
+  fallback: Partial<SystemAgentItem> = DEFAULT_SYSTEM_AGENT_CONFIG.reasoningCompression,
+): SystemAgentItem =>
+  firstModel([systemAgent?.reasoningCompression, systemAgent?.tiers?.flash, fallback]);

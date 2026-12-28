@@ -248,6 +248,9 @@ export class AiModelModel {
   };
 
   update = async (id: string, providerId: string, value: Partial<AiModelSelectItem>) => {
+    // `settings.manualAbilities` records which abilities the user set by hand, so only the
+    // caller that knows the previous row may send it. Stamping every ability a save carries
+    // would pin values the user never touched and freeze them against later refreshes.
     const normalizedValue = this.normalizeAiModelValues(value);
 
     const set: Record<string, unknown> = { ...normalizedValue };
@@ -257,6 +260,36 @@ export class AiModelModel {
     // model-instance reasoning defaults.
     if (normalizedValue.config !== undefined && normalizedValue.config !== null) {
       set.config = sql`COALESCE(ai_models.config, '{}'::jsonb) || excluded.config`;
+    }
+    // `manualAbilities` merges key by key with what the row already stores: a key sent here
+    // wins (including an explicit `false`) while earlier keys stay. Carry the marker through
+    // any settings replacement so editing an unrelated field does not lose user choices.
+    if (normalizedValue.settings !== undefined) {
+      set.settings = sql`CASE
+        WHEN ai_models.settings ? 'manualAbilities' OR excluded.settings ? 'manualAbilities'
+        THEN jsonb_set(
+          COALESCE(excluded.settings, '{}'::jsonb),
+          '{manualAbilities}',
+          COALESCE(ai_models.settings -> 'manualAbilities', '{}'::jsonb)
+            || COALESCE(excluded.settings -> 'manualAbilities', '{}'::jsonb)
+        )
+        ELSE excluded.settings
+      END`;
+    }
+
+    // Keep explicit manual choices authoritative even when the row's abilities are replaced.
+    if (
+      normalizedValue.abilities !== undefined ||
+      normalizedValue.settings?.manualAbilities !== undefined
+    ) {
+      const incomingManualAbilities = normalizedValue.settings?.manualAbilities;
+      set.abilities = sql`COALESCE(excluded.abilities, ai_models.abilities, '{}'::jsonb)
+        || COALESCE(ai_models.settings -> 'manualAbilities', '{}'::jsonb)
+        || ${
+          incomingManualAbilities === undefined
+            ? sql`'{}'::jsonb`
+            : sql`${JSON.stringify(incomingManualAbilities)}::jsonb`
+        }`;
     }
 
     return this.db
@@ -441,8 +474,9 @@ export class AiModelModel {
         record.releasedAt = this.normalizeReleasedAt(input.releasedAt);
       }
 
-      // Only include abilities if it has at least one truthy capability
-      const hasAnyAbility = input.abilities && Object.values(input.abilities).some((v) => v);
+      // Preserve explicit `false` values as well: a remote list can deliberately turn off an
+      // ability, and dropping the whole object would make refresh fall back to stale data.
+      const hasAnyAbility = input.abilities && Object.keys(input.abilities).length > 0;
       if (hasAnyAbility) {
         record.abilities = input.abilities;
       } else if (input.abilities !== undefined) {
@@ -530,6 +564,7 @@ export class AiModelModel {
               AND excluded.abilities IS NOT NULL
               AND excluded.abilities != '{}'::jsonb
             THEN excluded.abilities
+              || COALESCE(ai_models.settings -> 'manualAbilities', '{}'::jsonb)
             ELSE ai_models.abilities
           END`,
           contextWindowTokens: sql`CASE

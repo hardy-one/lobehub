@@ -40,6 +40,7 @@ const FIRST_CHECK_DELAY = 30_000;
 /** CLI releases land several times a day; stable takes at most one of them a day. */
 const STABLE_CHECK_GAP = 24 * 60 * 60 * 1000;
 const LOAD_FAILURES_DIR = 'failed';
+const FULL_UPDATES_ONLY_REASON = 'hardy-full-updates-only';
 export const CLI_CHECK_REQUEST = 'check-request';
 export const CLI_LAST_CHECK = 'last-check.json';
 
@@ -63,9 +64,10 @@ const readVersion = (packageJson: string): string | null => {
 /**
  * The `cli` OTA component: keeps the embedded `lh` on the newest CLI release, independently
  * of the app. A new version is installed into its own dir and takes effect on the next CLI
- * call through one pointer write; the app never restarts for it. It runs on every channel,
- * including macOS stable (whose core takes full updates only), since a CLI update changes
- * neither the app's code nor its version.
+ * call through one pointer write; the app never restarts for it. It stays off on the HARDY
+ * channel (full app updates only), and otherwise runs on every channel, including macOS
+ * stable (whose core takes full updates only), since a CLI update changes neither the app's
+ * code nor its version.
  */
 export class CliUpdateManager {
   private readonly app: App;
@@ -81,6 +83,7 @@ export class CliUpdateManager {
     interval: CHECK_INTERVAL,
   });
   private activeChannel: OtaChannel;
+  private fullUpdatesOnly = false;
   private pointer: OtaPointer;
   private requestWatcher: FSWatcher | null = null;
   private checkTask: Promise<string | undefined> = Promise.resolve(undefined);
@@ -106,11 +109,14 @@ export class CliUpdateManager {
       hostApi: CLI_HOST_API,
       node: process.versions.node,
     };
-    this.activeChannel = otaChannelOf(
-      coerceStoredUpdateChannel(this.app.storeManager.get('updateChannel') ?? UPDATE_CHANNEL),
+    const updateChannel = coerceStoredUpdateChannel(
+      this.app.storeManager.get('updateChannel') ?? UPDATE_CHANNEL,
     );
+    this.fullUpdatesOnly = updateChannel === 'HARDY';
+    this.activeChannel = otaChannelOf(this.fullUpdatesOnly ? 'stable' : updateChannel);
     this.pointer = readPointer(this.otaRoot, CLI_POINTER_ABI);
     this.disabledReasons = [
+      this.fullUpdatesOnly && FULL_UPDATES_ONLY_REASON,
       !this.shell && 'missing-shell',
       this.shell && !this.shell.publicKey && 'missing-public-key',
       !FEED_BASE_URL && 'missing-server-url',
@@ -169,15 +175,30 @@ export class CliUpdateManager {
   };
 
   switchChannel = (channel: UpdateChannel) => {
-    const next = otaChannelOf(channel);
-    if (next === this.activeChannel) return;
+    const nextFullUpdatesOnly = channel === 'HARDY';
+    const next = otaChannelOf(nextFullUpdatesOnly ? 'stable' : channel);
+    if (next === this.activeChannel && nextFullUpdatesOnly === this.fullUpdatesOnly) return;
     logger.info('CLI OTA channel changed', { from: this.activeChannel, to: next });
     this.activeChannel = next;
-    if (!this.enabled) return;
+    this.setFullUpdatesOnly(nextFullUpdatesOnly);
+    if (!this.enabled) {
+      this.stop();
+      return;
+    }
     // Keep the installed CLI: the next check on the new channel only moves forward from it.
     this.savePointer({ channel: next });
-    if (this.scheduler.started) this.scheduler.start();
+    this.startScheduledChecks();
   };
+
+  private setFullUpdatesOnly(fullUpdatesOnly: boolean) {
+    this.fullUpdatesOnly = fullUpdatesOnly;
+    const index = this.disabledReasons.indexOf(FULL_UPDATES_ONLY_REASON);
+    if (fullUpdatesOnly) {
+      if (index === -1) this.disabledReasons.push(FULL_UPDATES_ONLY_REASON);
+    } else if (index !== -1) {
+      this.disabledReasons.splice(index, 1);
+    }
+  }
 
   getStatus = () => ({
     active: this.activeVersion,

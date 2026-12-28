@@ -1,7 +1,9 @@
 import type { UpdateChannel, UpdaterState } from '@lobechat/electron-client-ipc';
 
-import { UPDATE_CHANNEL } from '@/modules/updater/configs';
+import { BUILD_CHANNEL, UPDATE_CHANNEL } from '@/modules/updater/configs';
+import { resolveUpdateEngineKind } from '@/modules/updater/engine';
 import { createLogger } from '@/utils/logger';
+import { macOS } from '@/utils/platform';
 
 import { ControllerModule, IpcMethod } from './index';
 
@@ -69,10 +71,24 @@ export default class UpdaterCtr extends ControllerModule {
 
   @IpcMethod()
   async setUpdateChannel(channel: UpdateChannel): Promise<void> {
-    const validChannels = new Set<UpdateChannel>(['stable', 'canary']);
+    const validChannels = new Set<UpdateChannel>(['stable', 'canary', 'HARDY']);
     if (!validChannels.has(channel)) {
       logger.warn(`Invalid update channel: ${channel}, ignoring`);
       return;
+    }
+
+    if (macOS()) {
+      const buildEngineKind = resolveUpdateEngineKind(
+        BUILD_CHANNEL === 'HARDY' ? 'HARDY' : 'stable',
+      );
+      const targetEngineKind = resolveUpdateEngineKind(channel);
+
+      if (buildEngineKind !== targetEngineKind) {
+        logger.warn(
+          `Cannot switch from ${BUILD_CHANNEL} to ${channel}: update engines do not match`,
+        );
+        return;
+      }
     }
 
     logger.info(`Set update channel requested: ${channel}`);

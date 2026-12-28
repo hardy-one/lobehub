@@ -86,6 +86,10 @@ beforeEach(() => {
   require.cache[rescue] = {
     exports: {
       configureUpdater: vi.fn(),
+      isHardyChannel: (channel) =>
+        String(channel ?? '')
+          .trim()
+          .toLowerCase() === 'hardy',
       resolveChannel: () => 'stable',
       resolveFeedUrl: () => 'https://updates.test',
     },

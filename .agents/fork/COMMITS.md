@@ -62,6 +62,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Fork**: Removes the `CollapseGroup` header fill band on mobile in StyleX, adds a 10px top margin and secondary label color there, keeps hover at `colorFillSecondary`, and tightens the mobile header title to 13px/500; adds mobile-specific placeholders without hotkeys (`sendPlaceholderMobile`, `sendPlaceholderChatMobile` in en-US, zh-CN, and default chat bundles); renders heterogeneous CLI tags on mobile agent rows and search results; adds pin badges, dropdown row actions, and `useCreateGroupModal` to `AgentSearchList`; exposes `heterogeneousType` and `updatedAt` on `AgentRow`; adds the `heteroAgent.modelSelector.reasoning.minimal` / `.off` locale keys (en-US, zh-CN, default) and `heteroAgent.defaultName` (default bundle).
 - **Dead code note**: `AgentRow.heterogeneousType` and `AgentRow.updatedAt` in `useHomeAgentRows.ts` have no production consumer at HEAD (populated but never read by a component).
 
+### 🐛 fix(chat-input): project composer text via markdown writers without escaping
+
+- **Purpose**: Stop remark serialization from backslash-escaping ordinary characters, inflating blank lines, or leaving trailing spaces after full-width punctuation when sending or re-editing composer text, while preserving formatting and topic reference tags.
+- **Upstream**: `ChatInput` and `EditorModal` read content via `getDocument('markdown', { format: false })`, which runs remark escaping; `ReferTopicNode` has no `toTag()`; `groupOfBlock` in `messageIndex.ts` only indexes `assistantGroup` and omits `supervisor`.
+- **Fork**: Adds `readEditorText.ts` to serialize blocks directly through Lexical `markdownWriters` (joining non-empty blocks with `\n\n`, skipping cursor nodes, trimming trailing spaces after full-width punctuation, emitting `<refer_topic ... />` via `ReferTopicNode.toTag()`, and falling back to plain-text projection when markdown writers are absent); includes `supervisor` in `isTurnGroup` and adds optional `taskCompletions` to `UIChatMessage`.
+- **Dead code note**: `UIChatMessage.taskCompletions` in `packages/types/src/message/ui/chat.ts` has no consumer at HEAD (type field only).
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis

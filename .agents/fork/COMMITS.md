@@ -217,6 +217,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Fork**: Tightens frontend and server multimodal fallback to require `abilities?.audio === true` (returning `MULTIMODAL_MODEL_AUDIO_UNSUPPORTED` otherwise); introduces `resolveVoiceSendMode` with priority `native audio > configured ASR transcription > confirmed multimodal fallback`; restores the default-off `voice_dictation` feature flag (`evaluateFeatureFlag || ENABLE_BUSINESS_FEATURES`), exposes `serverConfigSelectors.enableVoiceDictation`, and switches `Dictation` to `serverConfigSelectors.enableVoiceDictationEntry`, which enables when the runtime flag is true or, on non-business self-hosted deployments only, when `VOICE_DICTATION_MODE` is pinned to `oneshot`/`realtime` (business deployments keep the flag authoritative); adds `VOICE_DICTATION_MODE` (`auto`/`realtime`/`oneshot`) to server config, `GlobalServerConfig.voiceDictationMode`, and `serverConfigSelectors.voiceDictationMode`, an `OneshotDictationClient` (16 kHz PCM WAV capped at 60 s / 3 MB, posted inline to `asr.transcribe`), and `useDictation` probing realtime once in `auto` mode and degrading to one-shot on admission or WebSocket handshake/transport failures, including connection timeouts and disconnects, while keeping account and quota errors (`AUTH_FAILED`, billing, session limits) on the realtime error path.
 - **Review integration**: Removes the leftover `useRealtimeDictation(editor)` call in `Dictation/index.tsx` so type-check passes. Moves the audio/video ability cases into `lobeAgent.mediaAbilities.test.ts` so `lobeAgent.test.ts` stays within the 1200-line limit.
 
+### 🐛 fix(qq): bind heartbeat timers to their socket
+
+- **Purpose**: Fix ghost heartbeat timers from closed QQ WebSocket connections triggering `Heartbeat ACK missed` and closing freshly reconnected sockets.
+- **Upstream**: `QQGatewayConnection` schedules the initial jitter heartbeat via an untracked `setTimeout` and closes global `this.ws` on timeout without binding timers, ACK state, or open errors to the specific socket; the initial jitter ping also omits resetting `heartbeatAcked`.
+- **Fork**: Tracks `heartbeatJitterTimer` and binds timers, ACK state, Identify/Resume, close cleanup, and open errors to each `WebSocket` instance, clearing stale timers immediately and resetting `heartbeatAcked = false` before the initial jitter ping.
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

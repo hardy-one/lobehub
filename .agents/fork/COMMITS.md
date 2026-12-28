@@ -155,6 +155,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Remote list refresh rebuilds abilities from remote data and overwrites user overrides on remote models, while generic updates replace the full settings object.
 - **Fork**: Adds `settings.manualAbilities` and records only ability keys whose values changed from the prior model row, including explicit `false`; rows without the marker are treated as having no manual overrides. Refresh merges abilities as `manualAbilities > remote > existing`, preserves explicit `false` and non-empty all-false ability maps instead of collapsing them to `null`, and carries manual choices through database updates and unrelated settings or name edits.
 
+### 🐛 fix(model-runtime): read model ids through a gateway's namespace
+
+- **Purpose**: Let OpenAI protocol detection recognize models served behind multi-segment gateway or routing prefixes (such as `remote-magpie/group/gpt-6-luna` or `workbuddy/gpt-6-luna`).
+- **Upstream**: `providers/openai/modelId.ts` only strips direct `codex/` or `openai/` prefixes and checks raw IDs against `responsesAPIModels`.
+- **Fork**: Adds `stripGatewayNamespace` to locate the first OpenAI model segment after `/` while preserving `codex/` (Responses) vs `openai/` (OpenRouter Chat Completions) semantics, and applies it across normalization and static rule lookups.
+
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis
 
 ### ⚡️ perf(context-engine): bucket document sizes to protect the prompt prefix

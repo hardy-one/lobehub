@@ -12,7 +12,7 @@ Use the bundled script to make classification deterministic. Treat cleanup as a 
 1. Run the audit from any worktree in the repository:
 
    ```bash
-   bash .agents/skills/cleanup-git-worktrees/scripts/cleanup.sh audit --fetch --gh --stale-days 15 --base origin/canary
+   bash .agents/skills/cleanup-git-worktrees/scripts/cleanup.sh audit --fetch --gh --stale-days 15 --base origin/next
    ```
 
    - `--fetch`: prune the remote first. Omit only when offline and say so.
@@ -25,7 +25,7 @@ Use the bundled script to make classification deterministic. Treat cleanup as a 
 
    | Classification                | Meaning                                                                        | Action                                 |
    | ----------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
-   | `protected-branch`            | `main`, `canary`, or the base ref                                              | never                                  |
+   | `protected-branch`            | `next`, upstream `main`/`canary`, or the base ref                              | never                                  |
    | `protect-current`             | the worktree running the command                                               | never                                  |
    | `protect-main`                | the repository's main worktree                                                 | never                                  |
    | `review-pr-done-dirty`        | PR MERGED/CLOSED but the tree has real (non-scratch) edits                     | keep and report the edits for approval |
@@ -52,7 +52,7 @@ Use the bundled script to make classification deterministic. Treat cleanup as a 
 
    ```bash
    bash .agents/skills/cleanup-git-worktrees/scripts/cleanup.sh clean \
-     --gh --stale-days 15 --base origin/canary \
+     --gh --stale-days 15 --base origin/next \
      --branch feat/example \
      --branch fix/example \
      --apply
@@ -66,7 +66,7 @@ Use the bundled script to make classification deterministic. Treat cleanup as a 
 
    ```bash
    nohup bash .agents/skills/cleanup-git-worktrees/scripts/cleanup.sh clean \
-     --gh --stale-days 15 --base origin/canary --branches-file /tmp/<unique>-targets.txt --apply \
+     --gh --stale-days 15 --base origin/next --branches-file /tmp/<unique>-targets.txt --apply \
      > /tmp/<unique>-clean.log 2>&1 < /dev/null & disown
    ```
 
@@ -81,7 +81,7 @@ Use the bundled script to make classification deterministic. Treat cleanup as a 
 
 A squash may leave the original commits off the base. Check the local tip against the **original merged PR head**. An exact match or a successful `git merge-base --is-ancestor refs/heads/<branch> <pr-head>` proves inclusion in that PR. Commit dates and subject matches cannot establish inclusion.
 
-For `review-pr-merged-ahead`, inspect `git log --oneline refs/heads/<branch> --not origin/canary --remotes=origin`. If the PR head is available, compare its history with the local branch. If it is missing or the histories diverge, keep any unaccounted-for local work for review. A zero `unpushed` count establishes remote reachability only.
+For `review-pr-merged-ahead`, inspect `git log --oneline refs/heads/<branch> --not origin/next --remotes=origin`. If the PR head is available, compare its history with the local branch. If it is missing or the histories diverge, keep any unaccounted-for local work for review. A zero `unpushed` count establishes remote reachability only.
 
 ## Broken registrations
 
@@ -95,7 +95,7 @@ For `review-pr-merged-ahead`, inspect `git log --oneline refs/heads/<branch> --n
 - A merged or closed PR alone cannot justify discarding local edits or unpublished commits. Report the exact files and commits for `review-*`. Keep them unless the user explicitly authorizes discarding that work. The script refuses these targets.
 - A failed Git status check stops cleanup. Inspect the error and re-audit before retrying.
 - Never use recursive deletion on a registered worktree. If Git partially removes a directory, stop and inspect the exact path before deciding how to recover.
-- Never delete `main`, `canary`, or the base branch.
+- Never delete `next` (this fork's trunk branch), upstream `main`/`canary`, or the base branch.
 - Preserve unrelated user changes and concurrent worktrees. The user's other sessions may be working in them.
 - The repo is a partial clone. Probing an object that is not local (an old PR head via `git cat-file`, `git log <pr-head>..`) silently fetches it from the remote, which turns a loop over 30 branches into tens of minutes. Export `GIT_NO_LAZY_FETCH=1` in ad-hoc loops, as the script does.
 - When writing ad-hoc verification loops, run them under `bash`, not the interactive `zsh`: zsh does not word-split `$var` in `for`/argument positions, so file lists collapse into one argument and checks silently pass.

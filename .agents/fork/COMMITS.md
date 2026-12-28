@@ -50,6 +50,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: No invitation-code env var, Better Auth plugin, or registration/sign-in UI gate exists.
 - **Fork**: Adds `AUTH_INVITATION_CODES`, `GlobalServerConfig.enableInvitationCode`, and the Better Auth `invitationCode()` plugin enforcing codes only during built-in account creation via header, 16-minute HttpOnly cookie, or 15-minute HMAC-SHA256 signed magic-link `callbackURL`; rejects tampered or expired signed decisions, permits existing users to request and verify Magic Link sign-in without a code, and never adds invitation state or cookies to OAuth/SSO; adds the invitation-code field to new-user email registration and reveals it on magic-link sign-in only after `check-user` identifies a new account.
 
+### 🐛 fix(memory): log processTopics WorkflowAbort at debug level (#2)
+
+- **Purpose**: Stop normal Upstash Workflow step-suspension aborts in `processTopics` from spamming `console.warn` in production logs.
+- **Upstream**: `processTopics.ts` logs `console.warn('workflow aborted:', error.message)` before rethrowing `WorkflowAbort`.
+- **Fork**: Logs through `debug('lobe-server:workflows:memory-user-memory:process-topics')` and rethrows unchanged.
+
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
 ### ✨ feat(theme): add Solarized and Catppuccin neutral presets

@@ -671,6 +671,66 @@ describe('AiModelAction', () => {
       expect(fetched.settings).toBeUndefined();
     });
 
+    it('should pass explicit chat ids from a gateway card to the batch update', async () => {
+      const mockRemoteModels = [
+        {
+          explicitChatType: true,
+          id: 'sapi-2/gpt-image-2',
+          imageOutput: true,
+          type: 'chat',
+        },
+        { id: 'openai/plain-chat', type: 'chat' },
+      ];
+
+      const { result } = renderHook(() => useStore());
+      act(() => {
+        useStore.setState({ activeAiProvider: 'magpie' });
+      });
+      const batchUpdateSpy = vi
+        .spyOn(aiModelService, 'batchUpdateAiModels')
+        .mockResolvedValue(undefined as any);
+
+      vi.resetModules();
+      vi.doMock('@/services/models', () => ({
+        modelsService: { getModels: vi.fn().mockResolvedValue(mockRemoteModels) },
+      }));
+
+      await act(async () => {
+        await result.current.fetchRemoteModelList('magpie');
+      });
+
+      const [id, models, options] = batchUpdateSpy.mock.calls[0];
+      expect(id).toBe('magpie');
+      expect(models.map((item) => item.id)).toEqual(['sapi-2/gpt-image-2', 'openai/plain-chat']);
+      expect(options).toEqual({ explicitChatTypeIds: ['sapi-2/gpt-image-2'] });
+      // The transport marker is not part of the model row payload.
+      expect(models[0]).not.toHaveProperty('explicitChatType');
+    });
+
+    it('should leave the batch update options out when no card names an explicit chat type', async () => {
+      const mockRemoteModels = [{ id: 'openai/plain-chat', type: 'chat' }];
+
+      const { result } = renderHook(() => useStore());
+      act(() => {
+        useStore.setState({ activeAiProvider: 'magpie' });
+      });
+      const batchUpdateSpy = vi
+        .spyOn(aiModelService, 'batchUpdateAiModels')
+        .mockResolvedValue(undefined as any);
+
+      vi.resetModules();
+      vi.doMock('@/services/models', () => ({
+        modelsService: { getModels: vi.fn().mockResolvedValue(mockRemoteModels) },
+      }));
+
+      await act(async () => {
+        await result.current.fetchRemoteModelList('magpie');
+      });
+
+      expect(batchUpdateSpy.mock.calls[0]).toHaveLength(2);
+      expect(batchUpdateSpy.mock.calls[0][1][0]).not.toHaveProperty('explicitChatType');
+    });
+
     it('should not update if remote service returns no data', async () => {
       const { result } = renderHook(() => useStore());
       const batchUpdateSpy = vi

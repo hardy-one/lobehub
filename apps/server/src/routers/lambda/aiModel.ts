@@ -116,6 +116,7 @@ export const aiModelRouter = router({
     .use(withScopedPermission('ai_model:update'))
     .input(
       z.object({
+        explicitChatTypeIds: z.array(z.string()).optional(),
         id: z.string(),
         // TODO: Complete validation schema
         models: z.array(z.any()),
@@ -128,7 +129,11 @@ export const aiModelRouter = router({
         });
         return settings ? { ...model, settings } : model;
       });
-      return ctx.aiModelModel.batchUpdateAiModels(input.id, models);
+      return input.explicitChatTypeIds?.length
+        ? ctx.aiModelModel.batchUpdateAiModels(input.id, models, {
+            explicitChatTypeIds: input.explicitChatTypeIds,
+          })
+        : ctx.aiModelModel.batchUpdateAiModels(input.id, models);
     }),
 
   // Model deletes are workspace-wide at the model layer (no per-user narrowing),

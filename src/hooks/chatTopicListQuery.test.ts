@@ -148,17 +148,18 @@ describe('deriveSidebarTopicListQuery', () => {
     expect(wantsChannelTopics({})).toBe(false);
   });
 
-  it('keeps the system trigger filter for a group session whatever sources are picked', () => {
-    expect(
-      deriveSidebarTopicListQuery({
-        channelsOff: false,
-        includeCompleted: false,
-        isGroupSession: true,
-        onlyMine: false,
-        sources: ['bot'],
-        topicGroupMode: 'byTime',
-      }).excludeTriggers,
-    ).toEqual(MAIN_SIDEBAR_EXCLUDE_TRIGGERS);
+  it('keeps the system trigger filter, including verify, for a group session', () => {
+    const query = deriveSidebarTopicListQuery({
+      channelsOff: false,
+      includeCompleted: false,
+      isGroupSession: true,
+      onlyMine: false,
+      sources: ['bot'],
+      topicGroupMode: 'byTime',
+    });
+
+    expect(query.excludeTriggers).toEqual(MAIN_SIDEBAR_EXCLUDE_TRIGGERS);
+    expect(query.excludeTriggers).toContain('verify');
   });
 
   it('drops the completed filter when the preference includes them', () => {

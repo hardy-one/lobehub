@@ -576,6 +576,7 @@ export const queryTopics = async (
   ctx: TopicModelContext,
   {
     deviceId,
+    excludeTriggers,
     statuses,
     pageSize = 200,
     withLastMessage,
@@ -587,6 +588,11 @@ export const queryTopics = async (
      * which applies the same precedence in memory.
      */
     deviceId?: string;
+    /**
+     * Exclude topics by trigger (e.g. `['verify']`). Applied in SQL before the
+     * page limit, so excluded rows never consume the caller's page.
+     */
+    excludeTriggers?: string[];
     pageSize?: number;
     statuses?: string[];
     withLastMessage?: boolean;
@@ -617,6 +623,9 @@ export const queryTopics = async (
     visibleParentWhere,
     statuses && statuses.length > 0
       ? inArray(topics.status, statuses as ChatTopicStatus[])
+      : undefined,
+    excludeTriggers && excludeTriggers.length > 0
+      ? or(isNull(topics.trigger), not(inArray(topics.trigger, excludeTriggers)))
       : undefined,
     deviceId
       ? sql`COALESCE(${topics.metadata} -> 'runningOperation' ->> 'deviceId', ${topics.metadata} ->> 'boundDeviceId') = ${deviceId}`

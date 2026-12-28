@@ -153,6 +153,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `TopicTrigger` has no `Verify` member, `SIDEBAR_HIDDEN_TRIGGERS` omits `verify`, and the Home/Recent server-side `SYSTEM_TOPIC_TRIGGERS` blacklist also omits it, allowing acceptance-check topics into both lists.
 - **Fork**: Defines `TopicTrigger.Verify`, adds it to `SIDEBAR_HIDDEN_TRIGGERS` for the existing sidebar filters and to `SYSTEM_TOPIC_TRIGGERS` for Home/Recent queries. Only list query filters change: all topics remain fully saved, without deletion or hidden-marker writes, and remain accessible through task pages and acceptance reports; the task-only source whitelist and Recent sidebar branch stay unchanged.
 
+### 🐛 fix(topic): hide verify sessions from remaining lists and nightly summary
+
+- **Purpose**: Keep background verify sessions out of project/group sidebars, the Home Inbox display, and nightly automatic-summary candidates while clarifying their saved-data access.
+- **Upstream**: The main sidebar exclusion list and topicSummary's local system-topic list omit verify, and the Inbox selector returns unfiltered replica rows; the sidebar comments do not explain verify access.
+- **Fork**: Adds verify to `MAIN_SIDEBAR_EXCLUDE_TRIGGERS` and topicSummary's local `SYSTEM_TOPIC_TRIGGERS`, excludes it via `excludeTriggers` before SQL `LIMIT` in the Home Inbox `queryTopics` fetch and also filters it in the Inbox display selector for cached rows while preserving undefined before initialization, and documents access through task detail and acceptance reports. All data remains fully saved; replica storage, writes, deletion and status logic are unchanged. The shared message-search blacklist is untouched, so message search remains unaffected.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

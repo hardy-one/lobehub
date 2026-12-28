@@ -748,6 +748,35 @@ describe('RealtimeDictationClient', () => {
     expect(sentControls(fixture.socket).map(({ type }) => type)).not.toContain('session.start');
   });
 
+  it('reports a WebSocket handshake timeout as a retryable provider timeout', async () => {
+    vi.useFakeTimers();
+    const socket = new FakeSocket();
+    const capture = mockCapture();
+    const client = new RealtimeDictationClient({
+      createCapture: vi.fn().mockResolvedValue(capture),
+      createSession: vi.fn().mockResolvedValue(session()),
+      createWebSocket: vi.fn(() => socket as unknown as RealtimeAsrWebSocket),
+      editor: createEditor(),
+      requestMicrophone: vi
+        .fn()
+        .mockResolvedValue({ getTracks: () => [] } as unknown as MediaStream),
+    });
+
+    const starting = client.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(
+      REALTIME_ASR_LIMITS.authTimeoutMs + REALTIME_ASR_LIMITS.providerConnectTimeoutMs,
+    );
+    await starting;
+
+    expect(client.getSnapshot()).toEqual({
+      errorCode: 'PROVIDER_TIMEOUT',
+      retryable: true,
+      status: 'error',
+    });
+    expect(capture.cancel).toHaveBeenCalledOnce();
+  });
+
   it('closes a connection that resolved before the microphone was denied', async () => {
     let deny!: (error: Error) => void;
     const fixture = createFixture(

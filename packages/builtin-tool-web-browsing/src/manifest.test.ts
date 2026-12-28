@@ -30,3 +30,9 @@ it('exposes 1-based offset paging on crawlSinglePage and forbids extra parameter
     type: 'integer',
   });
 });
+
+it('distinguishes temporary cached image links from direct origin links', () => {
+  expect(WebBrowsingManifest.systemRole).toContain('DeepSeek links expire in about 7 days');
+  expect(WebBrowsingManifest.systemRole).toContain('link directly to origin hosts');
+  expect(WebBrowsingManifest.systemRole).toContain('search again if an image fails to load');
+});

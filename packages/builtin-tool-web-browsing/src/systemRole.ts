@@ -13,19 +13,23 @@ const SYSTEM_PROMPT_RULES: readonly SystemPromptRule[] = [
   },
   {
     imageSearchOnly: true,
-    text: '- For an image the user uploaded, prefer its `image.ref` from `<files_info>` in image-to-image search instead of copying a long signed URL or constructing base64. To search with a network image found earlier, pass its `imgSrc` as `image.url`.',
+    text: '- For an image the user uploaded, prefer its `image.ref` from `<files_info>` in image-to-image search instead of copying a long signed URL or constructing base64. To chain an image-to-image search from an image found earlier, pass its `imgSrc` as `image.url`.',
   },
   {
     imageSearchOnly: true,
-    text: '- In image results, use `imgSrc` as the Markdown image source (`![](imgSrc)`) and `url` as the source-page link for attribution. Do not pass an image direct link to `crawlSinglePage` or `crawlMultiPages`.',
+    text: "- When the user asks for images, pick a few high-quality results that fit the request and show them in your reply with Markdown `![](imgSrc)`, citing each image's source page with `url`; do not answer with only a list of web links. In image results, `imgSrc` is the display image URL, `url` is the source page, and the entry text is a short summary of the image. Do not pass an image direct link to `crawlSinglePage` or `crawlMultiPages`.",
+  },
+  {
+    imageSearchOnly: true,
+    text: '- Use `imgSrc` and `thumbnail` exactly as returned: do not modify URL parameters or suffixes. Some providers return temporary cached links (for example, DeepSeek links expire in about 7 days), while others link directly to origin hosts; never promise permanent availability, and search again if an image fails to load.',
+  },
+  {
+    imageSearchOnly: true,
+    text: '- Avoid proactive image reading: unless the user explicitly asks to analyze or compare the actual visual details of a specific image, do not download or batch-read image results. Only then read or analyze that single requested image.',
   },
   {
     imageSearchOnly: true,
     text: '- Image-search availability depends on the search providers enabled in the environment; follow the `search` API description. If a mode returns `ImageSearchNotSupported` or an argument error, do not retry the same call unchanged. Switch to a supported mode or explain how the user can enable a provider that supports that image-search mode.',
-  },
-  {
-    imageSearchOnly: true,
-    text: '- Temporary image links returned by image search may expire after 7 days; do not promise permanent storage.',
   },
   {
     text: '- Clarify ambiguous queries before extensive searching.',

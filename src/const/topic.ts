@@ -16,8 +16,11 @@
  * `Webhook` marks a topic a generic inbound webhook call started. Unlike the
  * other triggers it stays in the agent's chat history (marked with the webhook
  * icon): the call is a conversation with the agent that has no other home.
+ * `AgentSignal` marks a system-owned memory/task signal topic; it never holds
+ * user chat history and is hidden from the sidebar and the source filter.
  */
 export const TopicTrigger = {
+  AgentSignal: 'agent_signal',
   Channel: 'channel',
   Cron: 'cron',
   Document: 'document',
@@ -73,6 +76,7 @@ export const DEFAULT_SIDEBAR_TOPIC_SOURCES: SidebarTopicSource[] = ['chat', 'cha
  * onboarding metadata, scheduled-task page).
  */
 export const SIDEBAR_HIDDEN_TRIGGERS: string[] = [
+  TopicTrigger.AgentSignal,
   TopicTrigger.Cron,
   TopicTrigger.Document,
   TopicTrigger.GoalSupervision,

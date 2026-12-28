@@ -33,6 +33,7 @@ const marker = { kind: 'memory', sourceId: 'source-1' } as const;
 const createOptions = () => {
   const messageModel = { create: vi.fn().mockResolvedValue({ id: 'msg-seed' }) };
   const threadModel = { create: vi.fn().mockResolvedValue({ id: 'thread-1' }) };
+  const topicModel = { create: vi.fn().mockResolvedValue({ id: 'topic-hidden' }) };
 
   return {
     messageModel,
@@ -48,10 +49,12 @@ const createOptions = () => {
       messageModel,
       pluginModel: { query: vi.fn().mockResolvedValue([]) },
       threadModel,
+      topicModel,
       userId: 'user-1',
       userModel: { getUserSettings: vi.fn().mockResolvedValue(undefined) },
     } as never,
     threadModel,
+    topicModel,
   };
 };
 
@@ -111,17 +114,26 @@ describe('runMemoryActionAgent seed prompt', () => {
     });
   });
 
-  it('keeps the seed in memory only when no isolation thread exists', async () => {
-    const { messageModel, options } = createOptions();
+  it('persists the writer prompt in the hidden ownership topic when no isolation thread exists', async () => {
+    const { messageModel, options, topicModel } = createOptions();
 
     await runMemoryActionAgent({ agentId: 'agent-1', message: 'remember I prefer tabs' }, options, {
       marker,
     });
 
-    expect(messageModel.create).not.toHaveBeenCalled();
+    expect(topicModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Agent Signal Memory', trigger: 'agent_signal' }),
+    );
+    expect(messageModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'user', topicId: 'topic-hidden' }),
+    );
 
     const params = mockCreateOperation.mock.calls[0][0];
-    expect(params.initialMessages).toEqual([{ content: expect.any(String), role: 'user' }]);
-    expect(params.initialContext.payload.parentMessageId).toBeUndefined();
+    expect(params.appContext.topicId).toBe('topic-hidden');
+    expect(params.initialMessages).toEqual([
+      expect.objectContaining({ id: 'msg-seed', role: 'user' }),
+    ]);
+    // The first assistant message hangs under the persisted seed.
+    expect(params.initialContext.payload.parentMessageId).toBe('msg-seed');
   });
 });

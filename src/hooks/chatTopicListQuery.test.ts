@@ -88,6 +88,7 @@ describe('deriveSidebarTopicListQuery', () => {
     ).toEqual({
       excludeStatuses: ['completed'],
       excludeTriggers: [
+        'agent_signal',
         'cron',
         'document',
         'goal_supervision',

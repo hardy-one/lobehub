@@ -73,6 +73,7 @@ import {
   topicListViewFields,
 } from './projection';
 import { type ChatTopicDispatch } from './reducer';
+import { resolveSaveToTopicDraft } from './saveToTopicMessages';
 import { topicSelectors } from './selectors';
 import { createTopicDetailSlice, type RunWatch, useTopicDetailSync } from './topicDetail';
 import { topicsToPrefetch } from './unreadPrefetch';
@@ -192,6 +193,7 @@ export class ChatTopicActionImpl {
   #staleRunningTopicCleanupInFlight = false;
 
   #summarizingTopicTitleIds = new Set<string>();
+  #savingToTopic = false;
 
   /**
    * Three local-first resources over the same entity, each owning ONE store
@@ -324,31 +326,29 @@ export class ChatTopicActionImpl {
   };
 
   saveToTopic = async (sessionId?: string): Promise<string | undefined> => {
-    // if there is no message, stop
-    const messages = displayMessageSelectors.activeDisplayMessages(this.#get());
-    if (messages.length === 0) return;
-
-    const { activeAgentId, summaryTopicTitle, internal_createTopic } = this.#get();
-    const targetSessionId = sessionId || activeAgentId;
-
-    // 1. create topic and bind these messages
-    const modelSnapshot = snapshotAgentModel(targetSessionId);
-    const reasoningSnapshot = await snapshotAgentReasoning(targetSessionId, modelSnapshot);
-    const topicId = await internal_createTopic({
-      ...modelSnapshot,
-      ...(reasoningSnapshot ? { metadata: reasoningSnapshot } : {}),
-      title: t('defaultTitle', { ns: 'topic' }),
-      messages: messages.map((m) => m.id),
-      sessionId: targetSessionId,
-    });
-
-    // 2. auto summary topic Title — fire-and-forget; the title streams into the
-    // row as it generates, no separate loading affordance needed.
-    void summaryTopicTitle(topicId, messages).catch((error) => {
-      console.error('[saveToTopic] Failed to summarize topic title:', error);
-    });
-
-    return topicId;
+    if (this.#savingToTopic) return;
+    const { messages, messageIds } = resolveSaveToTopicDraft(this.#get());
+    if (!messages.length) return;
+    this.#savingToTopic = true;
+    try {
+      const { activeAgentId, summaryTopicTitle, internal_createTopic } = this.#get();
+      const targetSessionId = sessionId || activeAgentId;
+      const modelSnapshot = snapshotAgentModel(targetSessionId);
+      const reasoningSnapshot = await snapshotAgentReasoning(targetSessionId, modelSnapshot);
+      const topicId = await internal_createTopic({
+        ...modelSnapshot,
+        ...(reasoningSnapshot ? { metadata: reasoningSnapshot } : {}),
+        title: t('defaultTitle', { ns: 'topic' }),
+        messages: messageIds,
+        sessionId: targetSessionId,
+      });
+      void summaryTopicTitle(topicId, messages).catch((error) => {
+        console.error('[saveToTopic] Failed to summarize topic title:', error);
+      });
+      return topicId;
+    } finally {
+      this.#savingToTopic = false;
+    }
   };
 
   duplicateTopic = async (id: string): Promise<void> => {

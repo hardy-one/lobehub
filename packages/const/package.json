@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./aiProvider": "./src/aiProvider.ts",
     "./apiKeyScope": "./src/apiKeyScope.ts",
     "./bot": "./src/bot.ts",
     "./currency": "./src/currency.ts",

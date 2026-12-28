@@ -1,0 +1,13 @@
+{
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797240955542,
+      "tag": "0000_fork_schema",
+      "breakpoints": true
+    }
+  ],
+  "version": "7"
+}

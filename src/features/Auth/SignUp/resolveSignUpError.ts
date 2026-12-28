@@ -1,5 +1,10 @@
 import type { TFunction } from 'i18next';
 
+import {
+  INVITATION_CODE_INVALID_CODE,
+  INVITATION_CODE_REQUIRED_CODE,
+} from '@/libs/better-auth/invitation-code';
+
 import { translateAuthError } from '../utils/translateAuthError';
 
 export interface SignUpErrorLike {
@@ -18,7 +23,7 @@ export interface ResolvedSignUpError {
    * Form field the error belongs to. Field errors render under that input and clear as
    * soon as the user edits it; errors without a field render next to the submit button.
    */
-  field?: 'email' | 'password';
+  field?: 'email' | 'invitationCode' | 'password';
   message: string;
 }
 
@@ -41,6 +46,12 @@ const PASSWORD_ERROR_CODES = new Set([
   'PASSWORD_TOO_SHORT',
 ]);
 
+/** Server rejections that the user fixes by correcting the invitation code */
+const INVITATION_CODE_ERROR_CODES = new Set([
+  INVITATION_CODE_INVALID_CODE,
+  INVITATION_CODE_REQUIRED_CODE,
+]);
+
 /**
  * Map a Better Auth sign-up rejection to copy that tells the user what to do next, and to
  * the form field it should sit under. Raw server messages are untranslated and often bare
@@ -58,6 +69,15 @@ export const resolveSignUpError = (
 
   if (error.code === 'INVALID_EMAIL' || error.message === 'Invalid email') {
     return { field: 'email', message: t('betterAuth.errors.signupEmailInvalid') };
+  }
+
+  // A rejected code is fixed in the field itself, so it never becomes a message next to
+  // the submit button.
+  if (error.code && INVITATION_CODE_ERROR_CODES.has(error.code)) {
+    return {
+      field: 'invitationCode',
+      message: translateAuthError(error, t) || t('betterAuth.errors.invitationCodeRequired'),
+    };
   }
 
   const translated = translateAuthError(error, t);

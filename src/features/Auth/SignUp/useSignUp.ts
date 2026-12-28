@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { BusinessSignupFomData } from '@/business/client/hooks/useBusinessSignup';
 import { useBusinessSignup } from '@/business/client/hooks/useBusinessSignup';
 import type { AuthFetchOptions } from '@/features/Auth/utils/authFetchOptions';
-import { withCaptchaToken } from '@/features/Auth/utils/authFetchOptions';
+import { withCaptchaToken, withInvitationCode } from '@/features/Auth/utils/authFetchOptions';
 import { useAuthAgreement } from '@/features/AuthShell/AuthAgreement';
 import { useAuthServerConfigStore } from '@/features/AuthShell/AuthServerConfigProvider';
 import { trackLoginOrSignupClicked } from '@/features/User/UserLoginOrSignup/trackLoginOrSignupClicked';
@@ -29,7 +29,7 @@ export const useSignUp = () => {
    */
   const [formError, setFormError] = useState('');
   const form = useForm<SignUpFormValues>({
-    initialValues: { confirmPassword: '', email: '', password: '' },
+    initialValues: { confirmPassword: '', email: '', invitationCode: '', password: '' },
     onValuesChange: () => setFormError(''),
     onSubmit: (values) =>
       continueWithAgreement(() => {
@@ -42,6 +42,9 @@ export const useSignUp = () => {
     useBusinessSignup(form);
   const enableEmailVerification = useAuthServerConfigStore(
     (s) => s.serverConfig.enableEmailVerification || false,
+  );
+  const enableInvitationCode = useAuthServerConfigStore(
+    (s) => s.serverConfig.enableInvitationCode || false,
   );
   const enableBusinessFeatures = useAuthServerConfigStore(
     (s) => s.serverConfig.enableBusinessFeatures || false,
@@ -67,7 +70,7 @@ export const useSignUp = () => {
       // threaded via the `callbackUrl` query param and restored on finish.
       const redirectUrl = buildOnboardingRedirectUrl(callbackUrl);
       const username = email.split('@')[0];
-      const fetchOptions = await getFetchOptions();
+      const fetchOptions = withInvitationCode(await getFetchOptions(), values.invitationCode);
 
       const submit = async (nextFetchOptions?: AuthFetchOptions) =>
         signUp.email({
@@ -116,6 +119,7 @@ export const useSignUp = () => {
     agreementChecked,
     businessElement,
     continueWithAgreement,
+    enableInvitationCode,
     form,
     formError,
     loading,

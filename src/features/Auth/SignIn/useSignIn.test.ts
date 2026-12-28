@@ -88,6 +88,7 @@ vi.mock('@/business/client/hooks/useBusinessSignin', () => ({
 }));
 
 let mockEnableBusinessFeatures = false;
+let mockEnableInvitationCode = false;
 let mockEnableMagicLink = false;
 vi.mock('@/features/AuthShell/AuthServerConfigProvider', () => ({
   useAuthServerConfigStore: (selector: (s: any) => any) =>
@@ -95,6 +96,7 @@ vi.mock('@/features/AuthShell/AuthServerConfigProvider', () => ({
       serverConfig: {
         disableEmailPassword: false,
         enableBusinessFeatures: mockEnableBusinessFeatures,
+        enableInvitationCode: mockEnableInvitationCode,
         enableMagicLink: mockEnableMagicLink,
         oAuthSSOProviders: ['google', 'github'],
       },
@@ -110,8 +112,18 @@ const mockForm = vi.hoisted(() => ({
   setValue: vi.fn(),
   validate: vi.fn(),
 }));
+const mockFormOptions = vi.hoisted(() => ({
+  current: undefined as
+    | {
+        onValuesChange?: (changed: { email?: string }, values: Record<string, unknown>) => void;
+      }
+    | undefined,
+}));
 vi.mock('@lobehub/ui/form', () => ({
-  useForm: () => mockForm,
+  useForm: (options: typeof mockFormOptions.current) => {
+    mockFormOptions.current = options;
+    return mockForm;
+  },
 }));
 
 const mockFetch = vi.fn();
@@ -126,7 +138,10 @@ describe('useSignIn', () => {
     mockLocalStorage.clear();
     mockSearchParamsGet.mockReturnValue(null);
     mockEnableBusinessFeatures = false;
+    mockEnableInvitationCode = false;
     mockEnableMagicLink = false;
+    mockForm.getValue.mockReset();
+    mockFormOptions.current = undefined;
     mockBusinessSignin.ssoProviders = [];
     mockBusinessSignin.getAdditionalData.mockResolvedValue({});
     mockBusinessSignin.preSocialSigninCheck.mockResolvedValue(true);
@@ -156,6 +171,15 @@ describe('useSignIn', () => {
       expect(result.current.socialLoading).toBeNull();
       expect(result.current.isSocialOnly).toBe(false);
       expect(result.current.disableEmailPassword).toBe(false);
+    });
+
+    it('does not show the invitation code field before checking a new user', () => {
+      mockEnableInvitationCode = true;
+      mockEnableMagicLink = true;
+
+      const { result } = renderHook(() => useSignIn());
+
+      expect(result.current.showInvitationCode).toBe(false);
     });
   });
 
@@ -605,6 +629,7 @@ describe('useSignIn', () => {
     });
 
     it('should call signIn.social for builtin providers', async () => {
+      mockEnableInvitationCode = true;
       mockSignInSocial.mockResolvedValue({ url: 'https://google.com/auth' });
 
       const { result } = renderHook(() => useSignIn());
@@ -619,6 +644,7 @@ describe('useSignIn', () => {
           provider: 'google',
         }),
       );
+      expect(mockSignInSocial.mock.calls[0][0]).not.toHaveProperty('fetchOptions');
       expect(mockMessageError).not.toHaveBeenCalled();
     });
 
@@ -860,7 +886,176 @@ describe('useSignIn', () => {
   });
 
   describe('magic link', () => {
+    it('should reset the invitation gate when the email changes and continue with password sign-in', async () => {
+      mockEnableInvitationCode = true;
+      mockEnableMagicLink = true;
+      mockFetch
+        .mockResolvedValueOnce({
+          json: async () => ({ exists: false }),
+          ok: true,
+        })
+        .mockResolvedValueOnce({
+          json: async () => ({ exists: true, hasPassword: true }),
+          ok: true,
+        });
+
+      const { result } = renderHook(() => useSignIn());
+
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'new@example.com' });
+      });
+      expect(result.current.showInvitationCode).toBe(true);
+
+      act(() => {
+        mockFormOptions.current?.onValuesChange?.(
+          { email: 'existing@example.com' },
+          {
+            email: 'existing@example.com',
+            invitationCode: 'OLD-CODE',
+            password: '',
+          },
+        );
+      });
+
+      expect(result.current.showInvitationCode).toBe(false);
+      expect(mockForm.setValue).toHaveBeenCalledWith('invitationCode', '');
+      expect(mockForm.setErrors).toHaveBeenCalledWith({ invitationCode: undefined });
+
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'existing@example.com' });
+      });
+
+      expect(result.current.step).toBe('password');
+      expect(mockSignInMagicLink).not.toHaveBeenCalled();
+    });
+
+    it('should send an existing user a magic link without the stale invitation code', async () => {
+      mockEnableInvitationCode = true;
+      mockEnableMagicLink = true;
+      mockSignInMagicLink.mockResolvedValue({ error: null });
+      mockForm.getValue.mockReturnValue(undefined);
+      mockFetch
+        .mockResolvedValueOnce({
+          json: async () => ({ exists: false }),
+          ok: true,
+        })
+        .mockResolvedValueOnce({
+          json: async () => ({ exists: true, hasPassword: false }),
+          ok: true,
+        });
+
+      const { result } = renderHook(() => useSignIn());
+
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'new@example.com' });
+      });
+      act(() => {
+        mockFormOptions.current?.onValuesChange?.(
+          { email: 'existing@example.com' },
+          {
+            email: 'existing@example.com',
+            invitationCode: 'OLD-CODE',
+            password: '',
+          },
+        );
+      });
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'existing@example.com' });
+      });
+
+      expect(mockSignInMagicLink).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'existing@example.com', fetchOptions: undefined }),
+      );
+      expect(result.current.step).toBe('emailSent');
+      expect(result.current.sentInfo).toEqual(
+        expect.objectContaining({ email: 'existing@example.com', type: 'magicLink' }),
+      );
+    });
+
+    it('should reveal the invitation code for a new user and send it with the magic link', async () => {
+      mockEnableInvitationCode = true;
+      mockEnableMagicLink = true;
+      mockSignInMagicLink.mockResolvedValue({ error: null });
+      mockForm.getValue.mockReturnValue(undefined);
+      mockFetch
+        .mockResolvedValueOnce({
+          json: async () => ({ exists: false }),
+          ok: true,
+        })
+        .mockResolvedValueOnce({
+          json: async () => ({ exists: false }),
+          ok: true,
+        });
+
+      const { result } = renderHook(() => useSignIn());
+
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'new@example.com' });
+      });
+
+      expect(result.current.showInvitationCode).toBe(true);
+      expect(mockSignInMagicLink).not.toHaveBeenCalled();
+
+      mockForm.getValue.mockImplementation((name: string) =>
+        name === 'invitationCode' ? '  INVITE-1  ' : undefined,
+      );
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'new@example.com' });
+      });
+
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(mockSignInMagicLink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'new@example.com',
+          fetchOptions: { headers: { 'x-invitation-code': 'INVITE-1' } },
+        }),
+      );
+      expect(result.current.step).toBe('emailSent');
+      expect(result.current.sentInfo).toEqual(
+        expect.objectContaining({ email: 'new@example.com', invitationCode: 'INVITE-1' }),
+      );
+    });
+
+    it('should keep a new user on the email step until the invitation code is provided', async () => {
+      mockEnableInvitationCode = true;
+      mockEnableMagicLink = true;
+      mockForm.getValue.mockReturnValue(undefined);
+      mockFetch.mockResolvedValueOnce({
+        json: async () => ({ exists: false }),
+        ok: true,
+      });
+
+      const { result } = renderHook(() => useSignIn());
+
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'new@example.com' });
+      });
+
+      expect(mockSignInMagicLink).not.toHaveBeenCalled();
+      expect(mockForm.setErrors).not.toHaveBeenCalled();
+      expect(result.current.showInvitationCode).toBe(true);
+      expect(result.current.step).toBe('email');
+    });
+
+    it('should still send new users to signup when the gate is off', async () => {
+      mockEnableMagicLink = true;
+      mockFetch.mockResolvedValueOnce({
+        json: async () => ({ exists: false }),
+        ok: true,
+      });
+
+      const { result } = renderHook(() => useSignIn());
+
+      await act(async () => {
+        await result.current.handleCheckUser({ email: 'new@example.com' });
+      });
+
+      expect(mockSignInMagicLink).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(expect.stringContaining('/signup?'));
+    });
+
     it('should land on email-sent state when a passwordless user triggers magic link', async () => {
+      mockEnableInvitationCode = true;
       mockEnableMagicLink = true;
       mockSignInMagicLink.mockResolvedValue({ error: null });
       mockFetch.mockResolvedValueOnce({
@@ -881,6 +1076,8 @@ describe('useSignIn', () => {
           newUserCallbackURL: `${originalLocation.origin}/onboarding`,
         }),
       );
+      expect(mockSignInMagicLink.mock.calls[0][0].fetchOptions).toBeUndefined();
+      expect(result.current.showInvitationCode).toBe(false);
       expect(result.current.step).toBe('emailSent');
       expect(result.current.sentInfo).toEqual(
         expect.objectContaining({ email: 'user@example.com', type: 'magicLink' }),

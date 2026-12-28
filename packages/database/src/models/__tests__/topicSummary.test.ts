@@ -290,6 +290,12 @@ describe('TopicSummaryModel', () => {
       { createdAt: new Date('2026-07-31T00:00:00Z'), id: 'regular', userId },
       {
         createdAt: new Date('2026-07-31T00:00:00Z'),
+        id: 'verify-check',
+        trigger: 'verify',
+        userId,
+      },
+      {
+        createdAt: new Date('2026-07-31T00:00:00Z'),
         id: 'evaluation',
         trigger: 'eval',
         userId,
@@ -302,6 +308,14 @@ describe('TopicSummaryModel', () => {
       },
     ]);
     await db.insert(messages).values([
+      {
+        content: 'verification report',
+        id: 'm-verify-check',
+        role: 'assistant',
+        topicId: 'verify-check',
+        updatedAt: new Date('2026-07-31T10:00:00Z'),
+        userId,
+      },
       {
         content: 'regular message',
         id: 'm-regular',

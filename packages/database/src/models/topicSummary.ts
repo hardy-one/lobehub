@@ -82,6 +82,7 @@ const SYSTEM_TOPIC_TRIGGERS = [
   'task_manager',
   'task',
   'document',
+  'verify',
 ];
 
 export const topicSummaryEligibleMessage = and(

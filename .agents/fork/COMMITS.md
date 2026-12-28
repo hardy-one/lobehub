@@ -12,6 +12,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
+### 🐛 fix(topic): hide verify sessions from remaining lists and nightly summary
+
+- **Purpose**: Keep background verify sessions out of project/group sidebars, the Home Inbox display, and nightly automatic-summary candidates while clarifying their saved-data access.
+- **Upstream**: The main sidebar exclusion list and topicSummary's local system-topic list omit verify, and the Inbox selector returns unfiltered replica rows; the sidebar comments do not explain verify access.
+- **Fork**: Adds verify to `MAIN_SIDEBAR_EXCLUDE_TRIGGERS` and topicSummary's local `SYSTEM_TOPIC_TRIGGERS`, filters it from the Inbox display selector while preserving undefined before initialization, and documents access through task detail and acceptance reports. All data remains fully saved; replica storage, writes, deletion and status logic are unchanged. The shared message-search blacklist is untouched, so message search remains unaffected.
+
 ### 🐛 fix(topic): hide verify check topics from sidebar and home lists
 
 - **Purpose**: Exclude acceptance-check topics from both the main agent sidebar and Home/Recent lists while fully preserving their saved data and access through task pages and acceptance reports.

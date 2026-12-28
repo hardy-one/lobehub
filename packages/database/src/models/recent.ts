@@ -49,10 +49,10 @@ export interface RecentDbItem {
   userId: string;
 }
 
-// Mirrors `MAIN_SIDEBAR_EXCLUDE_TRIGGERS` in `src/const/topic.ts` plus the
-// legacy `task_manager` trigger from the previous Task Manager panel, and
-// `webhook`, which the agent sidebar lists but Recent leaves to Inbox.
-// System-trigger topics live in their own surfaces and would clutter Recent.
+// Server-side system-trigger blacklist for Home/Recent queries; like the
+// sidebar filters in `src/const/topic.ts`, it excludes `verify` topics.
+// Also excludes legacy `task_manager` and `webhook`, which Recent leaves to Inbox.
+// These topics remain saved and accessible through their own surfaces.
 const SYSTEM_TOPIC_TRIGGERS = [
   CHANNEL_TOPIC_TRIGGER,
   'agent_signal',
@@ -62,6 +62,7 @@ const SYSTEM_TOPIC_TRIGGERS = [
   'task',
   'document',
   'goal_supervision',
+  'verify',
   'webhook',
 ];
 

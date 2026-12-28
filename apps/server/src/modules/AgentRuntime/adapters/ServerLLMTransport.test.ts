@@ -43,10 +43,15 @@ vi.mock('../llmRelay/resolveLlmExecutionSite', () => ({
   resolveLlmExecutionSite: vi.fn(async () => ({ site: 'server' })),
 }));
 
+const setupChat = () => {
+  const chat = vi.fn().mockImplementation(async () => new Response(''));
+  vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+  return chat;
+};
+
 describe('ServerLLMTransport.stream · conversation affinity', () => {
   it('retains the conversation ID across compression requests and runtime recreation', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     for (const topicId of ['topic-1', 'topic-1', 'topic-2']) {
       const ctx = { topicId, userId: 'user-1' } as RuntimeExecutorContext;
@@ -66,8 +71,7 @@ describe('ServerLLMTransport.stream · conversation affinity', () => {
   });
 
   it('tags compression requests with the context compression trigger', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     const ctx = { topicId: 'topic-1', userId: 'user-1' } as RuntimeExecutorContext;
     await new ServerLLMTransport(ctx).stream({
@@ -79,9 +83,23 @@ describe('ServerLLMTransport.stream · conversation affinity', () => {
     expect(chat.mock.calls[0][1].metadata.trigger).toBe(RequestTrigger.ContextCompression);
   });
 
+  it('applies the model provider thinking-off params to compression requests', async () => {
+    const chat = setupChat();
+
+    const ctx = { topicId: 'topic-1', userId: 'user-1' } as RuntimeExecutorContext;
+    await new ServerLLMTransport(ctx).stream({
+      disableThinking: true,
+      messages: [],
+      model: 'gpt-6-luna',
+      provider: 'openai',
+    });
+
+    expect(chat.mock.calls[0][0]).toMatchObject({ reasoning_effort: 'none' });
+    expect(chat.mock.calls[0][0]).not.toHaveProperty('disableThinking');
+  });
+
   it("bills a run's compression to its root agent, and a share visitor's to the share", async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     const compress = (ctx: Partial<RuntimeExecutorContext>) =>
       new ServerLLMTransport({
         topicId: 'topic-1',
@@ -171,8 +189,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('carries the frozen card deployment name for a compression model equal to the run model', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     const ctx = {
       loadAgentState: vi.fn(async () => ({
@@ -208,8 +225,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('resolves the deployment catalog live for a compression model outside the frozen cards', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockResolvedValue({
       deploymentName: 'deepseek-v4-pro-ga-260813',
       model: 'deepseek-v4-pro-ga',
@@ -242,8 +258,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('keeps the bare model id when the deployment catalog cannot resolve it', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockRejectedValue(
       new Error('The selected server model is not available'),
     );
@@ -266,8 +281,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('does not touch deploymentName for providers outside the deployment catalog', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     const ctx = {
       loadAgentState: vi.fn(async () => undefined),
@@ -287,8 +301,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('strips the frozen card deployment name for a non-consuming provider (qwen)', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     const ctx = {
       loadAgentState: vi.fn(async () => ({
@@ -329,8 +342,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('freezes the absence of an alias when the frozen card has no deploymentName', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockResolvedValue({
       deploymentName: 'bundled-azure-endpoint',
       model: 'my-custom-model',
@@ -369,8 +381,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('prefers the user-configured alias over the deployment catalog for a custom model', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     findByIdAndProviderMock.mockResolvedValue({
       config: { deploymentName: 'my-custom-azure-endpoint' },
       id: 'my-custom-model',
@@ -402,8 +413,7 @@ describe('ServerLLMTransport.stream · deployment name', () => {
   });
 
   it('falls back to the deployment catalog when the user row has no alias', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     findByIdAndProviderMock.mockResolvedValue(null);
     vi.mocked(resolveServerModel).mockResolvedValue({
       deploymentName: 'bundled-azure-endpoint',
@@ -478,8 +488,7 @@ describe('ServerLLMTransport.runAttempt · deployment name without frozen model 
     }) as unknown as LLMAttemptInput;
 
   it('resolves the deployment catalog live when the operation has no modelFacts', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockResolvedValue({
       deploymentName: 'deepseek-v4-pro-ga-260813',
       model: 'deepseek-v4-pro-ga',
@@ -494,8 +503,7 @@ describe('ServerLLMTransport.runAttempt · deployment name without frozen model 
   });
 
   it('shares one live resolution across attempts instead of paying one per attempt', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockResolvedValue({
       deploymentName: 'deepseek-v4-pro-ga-260813',
       model: 'deepseek-v4-pro-ga',
@@ -511,8 +519,7 @@ describe('ServerLLMTransport.runAttempt · deployment name without frozen model 
   });
 
   it('keeps the bare model id when the live catalog cannot resolve the model', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockRejectedValue(
       new Error('The selected server model is not available'),
     );
@@ -524,8 +531,7 @@ describe('ServerLLMTransport.runAttempt · deployment name without frozen model 
   });
 
   it('resolves the user-configured alias live when the operation has no modelFacts', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     findByIdAndProviderMock.mockResolvedValue({
       config: { deploymentName: 'my-custom-azure-endpoint' },
       id: 'my-custom-model',
@@ -542,8 +548,7 @@ describe('ServerLLMTransport.runAttempt · deployment name without frozen model 
   });
 
   it('freezes the absence of an alias on the attempt path too', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveServerModel).mockResolvedValue({
       deploymentName: 'deepseek-v4-pro-ga-260813',
       model: 'deepseek-v4-pro-ga',
@@ -573,8 +578,7 @@ describe('ServerLLMTransport.runAttempt · deployment name without frozen model 
   });
 
   it('strips the frozen card deployment name for a non-consuming provider (qwen)', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     const input = createAttemptInput({
       modelRuntimeConfig: {
@@ -693,8 +697,7 @@ describe('ServerLLMTransport · provider Responses API preference', () => {
     }) as unknown as LLMAttemptInput;
 
   it('forwards the switch onto the attempt payload', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveProviderResponseApiMode).mockResolvedValue('responses');
 
     const transport = new ServerLLMTransport(createAttemptCtx());
@@ -711,8 +714,7 @@ describe('ServerLLMTransport · provider Responses API preference', () => {
   });
 
   it('keeps the model default when the provider has no explicit preference', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveProviderResponseApiMode).mockResolvedValue(undefined);
 
     const transport = new ServerLLMTransport(createAttemptCtx());
@@ -722,8 +724,7 @@ describe('ServerLLMTransport · provider Responses API preference', () => {
   });
 
   it('resolves the preference once per provider across attempts', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveProviderResponseApiMode).mockResolvedValue('chatCompletion');
 
     const transport = new ServerLLMTransport(createAttemptCtx());
@@ -738,8 +739,7 @@ describe('ServerLLMTransport · provider Responses API preference', () => {
   });
 
   it('applies the same preference to compression streams', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     vi.mocked(resolveProviderResponseApiMode).mockResolvedValue('responses');
 
     const ctx = { topicId: 'topic-1', userId: 'user-1' } as RuntimeExecutorContext;
@@ -908,8 +908,7 @@ describe('ServerLLMTransport.runAttempt · step output cap', () => {
     cards: Array<Record<string, unknown>>;
     modelParameters?: Record<string, unknown>;
   }) => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
 
     await new ServerLLMTransport(createAttemptCtx()).runAttempt({
       assistantMessageId: 'msg-1',
@@ -1109,8 +1108,7 @@ describe('ServerLLMTransport.streamWithContext · warm-prefix compression', () =
   });
 
   it('sends the attempt request unchanged with only the summary instruction appended', async () => {
-    const chat = vi.fn().mockImplementation(async () => new Response(''));
-    vi.mocked(initModelRuntimeFromDB).mockImplementation(async () => new ModelRuntime({ chat }));
+    const chat = setupChat();
     const ctx = {
       operationId: 'op-1',
       serverDB: {},

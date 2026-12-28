@@ -16,6 +16,8 @@ import type { ContextBuildOutput } from './context';
 
 export interface LLMStreamPayload {
   [key: string]: unknown;
+  /** Ask the host to send the model's provider-specific thinking-off parameters. */
+  disableThinking?: boolean;
   messages: OpenAIChatMessage[] | CallLLMPayload['messages'];
   model: string;
   provider: string;

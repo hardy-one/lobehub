@@ -103,6 +103,7 @@ function expected(): Array<
     ['mintWorkspaceConnectToken', 'mutation', 10],
     ['moveProjectFiles', 'mutation', 15],
     ['openTunnel', 'mutation', 12],
+    ['probeHeterogeneousThinkingLevels', 'query', 12],
     ['pullGitBranch', 'mutation', 12],
     ['pushGitBranch', 'mutation', 12],
     ['readExternalAssetForPublish', 'query', 15],

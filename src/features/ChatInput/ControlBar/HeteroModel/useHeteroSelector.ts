@@ -8,12 +8,13 @@ import type {
   HeteroSelectorCapability,
   ListHeterogeneousAgentModelsParams,
 } from '@lobechat/types';
-import { applyHeteroSelection } from '@lobechat/types';
+import { applyHeteroSelection, HETEROGENEOUS_AGENT_DEFAULT_SELECTION } from '@lobechat/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { buildSelectorView, resolveModelSwitchSelection } from './selectorView';
 import { useTargetModelCatalog } from './useTargetModelCatalog';
+import { useThinkingLevels } from './useThinkingLevels';
 
 export interface UseHeteroSelectorParams {
   agentId?: string;
@@ -44,7 +45,7 @@ export const useHeteroSelector = ({
   topicScoped,
 }: UseHeteroSelectorParams) => {
   const { t } = useTranslation('chat');
-  const { data, isLoading } = useTargetModelCatalog({
+  const { cwd, data, deviceId, isLoading, targetReady } = useTargetModelCatalog({
     agentId,
     enabled:
       !!capability.speed ||
@@ -54,6 +55,17 @@ export const useHeteroSelector = ({
     type: provider.type as ListHeterogeneousAgentModelsParams['type'],
   });
   const models = data?.models;
+
+  const probesLevels = capability.effort?.source === 'runtime';
+  // Only probe while the menu is open on a target that can answer: the probe
+  // costs a CLI process start, and a device target keeps the static list.
+  const { levels: runtimeEffortLevels } = useThinkingLevels({
+    cwd,
+    deviceId,
+    enabled: open && probesLevels && targetReady,
+    provider,
+    type: provider.type as ListHeterogeneousAgentModelsParams['type'],
+  });
 
   /**
    * Picks not yet saved, layered over the stored config. After a save lands the
@@ -113,6 +125,17 @@ export const useHeteroSelector = ({
     [agentId],
   );
 
+  // A level the model does not serve would be clamped by the CLI, leaving the
+  // menu claiming a setting the run never used — drop it once we know better.
+  const effort = capability.effort?.resolve(shownProvider);
+  useEffect(() => {
+    if (!runtimeEffortLevels || !effort || effort === HETEROGENEOUS_AGENT_DEFAULT_SELECTION)
+      return;
+    if (runtimeEffortLevels.includes(effort)) return;
+
+    write({ effort: HETEROGENEOUS_AGENT_DEFAULT_SELECTION });
+  }, [effort, runtimeEffortLevels, write]);
+
   const view = useMemo(
     () =>
       buildSelectorView({
@@ -120,11 +143,21 @@ export const useHeteroSelector = ({
         modelLocked,
         models,
         provider: shownProvider,
+        runtimeEffortLevels,
         t,
         topicPin,
         topicScoped,
       }),
-    [capability, modelLocked, models, shownProvider, t, topicPin, topicScoped],
+    [
+      capability,
+      modelLocked,
+      models,
+      runtimeEffortLevels,
+      shownProvider,
+      t,
+      topicPin,
+      topicScoped,
+    ],
   );
 
   const select = useCallback(

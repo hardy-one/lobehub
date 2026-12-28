@@ -242,6 +242,7 @@ const {
   piRpcSessionCloseMock,
   piRpcSessionConstructMock,
   piRpcSessionRebindMock,
+  piRpcSessionSetThinkingLevelMock,
   piRpcSessionRunMock,
 } = vi.hoisted(() => ({
   claudeSdkSessionAfterSpawnMock: vi.fn(async () => {}),
@@ -286,6 +287,7 @@ const {
   piRpcSessionCloseMock: vi.fn(),
   piRpcSessionConstructMock: vi.fn(),
   piRpcSessionRebindMock: vi.fn(),
+  piRpcSessionSetThinkingLevelMock: vi.fn(),
   piRpcSessionRunMock: vi.fn(),
 }));
 
@@ -582,6 +584,7 @@ vi.mock('@lobechat/heterogeneous-agents/spawn', async (importOriginal) => {
 vi.mock('@lobechat/heterogeneous-agents/rpc', async (importOriginal) => {
   class MockPiRpcSession {
     isReusable = true;
+    thinkingLevel?: string;
     constructor(private readonly options: any) {
       piRpcSessionConstructMock(options);
     }
@@ -598,9 +601,16 @@ vi.mock('@lobechat/heterogeneous-agents/rpc', async (importOriginal) => {
       piRpcSessionRebindMock(callbacks);
     }
 
+    async setThinkingLevel(level: string) {
+      this.thinkingLevel = level;
+      piRpcSessionSetThinkingLevelMock(level);
+    }
+
     async run(prompt: { text: string }) {
-      const result = piRpcSessionRunMock(this.options, prompt);
-      if (result) return result;
+      if (piRpcSessionRunMock.getMockImplementation()) {
+        return piRpcSessionRunMock(this.options, prompt);
+      }
+      piRpcSessionRunMock(this.options, prompt);
       const now = Date.now();
       this.options.onSessionId('pi_sess_1');
       await this.options.onEvents([
@@ -827,6 +837,7 @@ describe('HeterogeneousAgentCtr', () => {
     piRpcSessionCloseMock.mockReset();
     piRpcSessionConstructMock.mockReset();
     piRpcSessionRebindMock.mockReset();
+    piRpcSessionSetThinkingLevelMock.mockReset();
     piRpcSessionRunMock.mockReset();
     droidAcpSessionCloseMock.mockReset();
     droidAcpSessionConstructMock.mockReset();
@@ -4399,6 +4410,7 @@ describe('HeterogeneousAgentCtr', () => {
         agentType: 'pi',
         command: 'pi',
         env: { ...env, LOBEHUB_OPERATION_ID: 'op-1' },
+        initialThinkingLevel: 'low',
       });
       await ctr.sendPrompt({ operationId: 'op-1', prompt: 'first', sessionId: first.sessionId });
       await ctr.stopSession({ sessionId: first.sessionId });
@@ -4409,12 +4421,14 @@ describe('HeterogeneousAgentCtr', () => {
         agentType: 'pi',
         command: 'pi',
         env: { ...env, LOBEHUB_OPERATION_ID: 'op-2' },
+        initialThinkingLevel: 'high',
         resumeSessionId: 'pi_sess_1',
       });
       await ctr.sendPrompt({ operationId: 'op-2', prompt: 'second', sessionId: second.sessionId });
       await ctr.stopSession({ sessionId: second.sessionId });
 
       expect(piRpcSessionConstructMock).toHaveBeenCalledTimes(1);
+      expect(piRpcSessionSetThinkingLevelMock.mock.calls).toEqual([['low'], ['high']]);
       expect(piRpcSessionRunMock.mock.calls[1][1]).toEqual({ text: 'second' });
       expect(piRpcSessionConstructMock.mock.calls[0][0].shellOperationId).toBe('op-1');
       expect(piRpcSessionRebindMock.mock.calls[0][0].shellOperationId).toBe('op-2');

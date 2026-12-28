@@ -4,7 +4,10 @@ import {
   defaultSearchProjectFiles,
   type DeviceControlDeps,
 } from '@lobechat/device-control';
-import { listHeterogeneousAgentModels } from '@lobechat/heterogeneous-agents/models';
+import {
+  listHeterogeneousAgentModels,
+  probeHeterogeneousThinkingLevels,
+} from '@lobechat/heterogeneous-agents/models';
 
 import { listDeviceMcpTools, readDeviceMcpUiResource } from '../../device/mcp';
 import { visitorFences } from '../../device/visitorFence';
@@ -19,6 +22,8 @@ export const connectionlessDeviceControlDeps = {
   // A server that can't reach an MCP server itself lists its tools here
   listMcpTools: listDeviceMcpTools,
   listVisitorDirectories: (params) => visitorFences.list(params),
+  probeHeterogeneousThinkingLevels: (params) =>
+    probeHeterogeneousThinkingLevels({ ...params, env: { ...process.env, ...params.env } }),
   // ...and reads the MCP Apps view of a result its call produced here
   readMcpUiResource: readDeviceMcpUiResource,
   removeVisitorDirectory: (target) => visitorFences.clear(target),

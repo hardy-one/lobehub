@@ -15,6 +15,11 @@ export {
 export { PiRpcClient, PiRpcConnectionError, PiRpcResponseError } from './client';
 export { preparePiRpcInput } from './prepareInput';
 export {
+  type PiThinkingLevelsResult,
+  probePiThinkingLevels,
+  type ProbePiThinkingLevelsParams,
+} from './probePiThinkingLevels';
+export {
   PI_RPC_DEFAULT_REQUEST_TIMEOUT_MS,
   PI_RPC_HANDSHAKE_TIMEOUT_MS,
   PI_RPC_MIN_CLI_VERSION,
@@ -32,10 +37,12 @@ export {
   type PiRpcPromptResponseData,
   type PiRpcResponse,
   type PiRpcStateData,
+  type PiRpcThinkingLevelsData,
   type PiSessionEvent,
   type PiStreamingBehavior,
 } from './protocol';
 export {
+  type PiRpcBackgroundTaskWait,
   type PiRpcPromptInput,
   PiRpcSession,
   type PiRpcSessionCallbacks,

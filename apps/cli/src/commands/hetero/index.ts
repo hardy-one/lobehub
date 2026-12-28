@@ -16,11 +16,7 @@ import {
 } from '@lobechat/heterogeneous-agents/codexHostedLogin';
 import { HETERO_EXEC_INHERIT_PROCESS_GROUP_ENV } from '@lobechat/heterogeneous-agents/protocol';
 import { resolveHeteroSpawnCommand } from '@lobechat/heterogeneous-agents/resolveCliCommand';
-import {
-  createPiRpcAgentHandle,
-  type PiRpcStartupControl,
-  preparePiRpcInput,
-} from '@lobechat/heterogeneous-agents/rpc';
+import type { PiRpcStartupControl } from '@lobechat/heterogeneous-agents/rpc';
 import type {
   AgentStreamEvent,
   UploadHeterogeneousImage,
@@ -55,6 +51,7 @@ import { callerToolSpawnArgs, callerToolSpawnEnv, resolveBrainScratchCwd } from 
 import { dispatchedModeSpawnOptions } from './dispatchedModes';
 import { registerHeteroInspectSubcommands } from './inspect';
 import { startInterventionRelay } from './interventionRelay';
+import { createPiSpawnRuntime } from './piRuntime';
 import { type ResolvedPrompt, resolvePrompt } from './prompt';
 import { RawStreamDump } from './rawStreamDump';
 import { isAgentOutputEvent, shouldRetryWithoutResume } from './resumeRetry';
@@ -90,22 +87,7 @@ const spawnRuntimeRegistry: Partial<
     ) => Promise<Awaited<ReturnType<typeof spawnAgent>>>
   >
 > = {
-  pi: async (spawnOpts, lifecycle) =>
-    createPiRpcAgentHandle({
-      ...(await preparePiRpcInput(spawnOpts.prompt, {
-        args: spawnOpts.extraArgs ?? [],
-        lobeHubContext: !!spawnOpts.env?.LOBEHUB_TOPIC_ID && spawnOpts.lobeHubCli !== false,
-      })),
-      commandPath: spawnOpts.command!,
-      cwd: spawnOpts.cwd ?? process.cwd(),
-      detached: spawnOpts.detached,
-      env: { ...process.env, ...spawnOpts.env },
-      operationId: spawnOpts.operationId,
-      onRawStdout: lifecycle?.onRawStdout,
-      onStartupControl: lifecycle?.onStartupControl,
-      resumeSessionId: spawnOpts.resumeSessionId,
-      uploadImage: spawnOpts.uploadImage,
-    }),
+  pi: createPiSpawnRuntime,
 };
 
 /**
@@ -973,6 +955,7 @@ const exec = async (options: ExecOptions): Promise<void> => {
     // receives text while the process is running, not only the terminal assistant snapshot.
     includePartialMessages: options.type === 'claude-code',
     initialModel: usesHeterogeneousSessionInitialModel(options.type) ? options.model : undefined,
+    initialThinkingLevel: options.type === 'pi' ? options.effort : undefined,
     // Keep Claude Code's stdin open while it can still use input: closing it
     // early makes print mode kill background tasks after 10 minutes.
     liveInput: options.type === 'claude-code',

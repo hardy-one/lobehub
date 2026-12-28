@@ -18,6 +18,7 @@ import { nanoid } from '@lobechat/utils';
 import { MessageModel } from '@/database/models/message';
 import { PluginModel } from '@/database/models/plugin';
 import { ThreadModel } from '@/database/models/thread';
+import { TopicModel } from '@/database/models/topic';
 import { UserModel } from '@/database/models/user';
 import type { LobeChatDatabase } from '@/database/type';
 import {
@@ -80,6 +81,7 @@ export interface UserMemoryActionHandlerOptions {
   messageModel?: Pick<MessageModel, 'create'>;
   pluginModel?: Pick<PluginModel, 'query'>;
   threadModel?: Pick<ThreadModel, 'create'>;
+  topicModel?: Pick<TopicModel, 'create'>;
   userId: string;
   userModel?: Pick<UserModel, 'getUserSettings'>;
   workspaceId?: string;
@@ -235,8 +237,7 @@ export const runMemoryActionAgent = async (
     };
   }
 
-  const model =
-    LOCKED_MEMORY_WRITER_MODEL?.model ?? modelConfig?.model ?? agentConfig?.model;
+  const model = LOCKED_MEMORY_WRITER_MODEL?.model ?? modelConfig?.model ?? agentConfig?.model;
   const provider =
     LOCKED_MEMORY_WRITER_MODEL?.provider ?? modelConfig?.provider ?? agentConfig?.provider;
 
@@ -331,6 +332,24 @@ export const runMemoryActionAgent = async (
     }
   }
 
+  // Synchronous self-iteration callers pass no topicId. Give the memory writer
+  // its own hidden ownership topic so the seed user message and every runtime
+  // message have a valid topic_id instead of landing in the blank draft view.
+  let effectiveTopicId = input.topicId;
+  if (!effectiveTopicId) {
+    const topicModel =
+      options.topicModel ?? new TopicModel(options.db, options.userId, options.workspaceId);
+    const topic = await topicModel.create({
+      agentId: input.agentId,
+      title: 'Agent Signal Memory',
+      trigger: RequestTrigger.AgentSignal,
+    });
+    effectiveTopicId = topic?.id;
+  }
+  if (!effectiveTopicId) {
+    return { detail: 'Failed to create hidden ownership topic.', status: 'failed' };
+  }
+
   // Persist the writer prompt as the thread's user message. The runtime
   // rebuilds `state.messages` from the DB after a tool step, so an in-memory-only
   // seed would vanish and the next LLM call would start with an assistant
@@ -341,15 +360,15 @@ export const runMemoryActionAgent = async (
     content: seedContent,
     role: 'user',
   };
-  if (threadId && input.topicId) {
+  if (effectiveTopicId) {
     const messageModel =
       options.messageModel ?? new MessageModel(options.db, options.userId, options.workspaceId);
     const seedRow = await messageModel.create({
       agentId: input.agentId,
       content: seedContent,
       role: 'user',
-      threadId,
-      topicId: input.topicId,
+      ...(threadId ? { threadId } : {}),
+      topicId: effectiveTopicId,
     });
     seedMessage = { ...seedMessage, id: seedRow.id };
   }
@@ -373,12 +392,14 @@ export const runMemoryActionAgent = async (
     },
     userId: options.userId,
   };
+  // This path calls AgentRuntimeService.createOperation directly, bypassing
+  // turnSetup, so suppressSignal here would never be read.
   const baseAppContext = {
     agentId: input.agentId,
     scope: 'chat',
     sourceMessageId: input.sourceMessageId,
     threadId: threadId ?? null,
-    topicId: input.topicId ?? null,
+    topicId: effectiveTopicId,
     trigger: RequestTrigger.AgentSignal,
   };
 

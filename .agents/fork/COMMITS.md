@@ -83,6 +83,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: No shared UA constant exists; `openaiCompatible` sends no default UA, while other clients either omit it or hardcode inconsistent strings such as `LobeChat/1.0` or `LobeHub/<version>`.
 - **Fork**: Consumes `LOBE_USER_AGENT` from `@lobechat/const` (defined by the earlier `a1c2d2ea766` model-bank commit), injects it by default via `withLobeUserAgent` in `openaiCompatible` (overridable by provider headers), and adopts it across Azure OpenAI, ChatGPT, GitHub Copilot, Ollama, Replicate, Vertex AI, Volcengine, `uriParser`, and `kimiCode/quotaSampler`; also extends `listOpenAICompatibleModels` to extract remote model metadata (`context_length` -> `contextWindowTokens`, `max_tokens`/`max_output_tokens` -> `maxOutput`, `name` -> `displayName`) as fallback fields under `model-bank` cards for known models and for unknown models.
 
+### 🔇 fix(model-runtime): stop warning when Gemini schema is sanitised
+
+- **Purpose**: Remove noisy `console.warn` output during routine Gemini tool and structured-output schema sanitization.
+- **Upstream**: `sanitizeGeminiSchema` logs `console.warn` whenever stripping invalid `enum` or `required` fields.
+- **Fork**: Strips those invalid fields silently without logging warnings.
+
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis
 
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI

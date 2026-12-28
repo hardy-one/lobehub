@@ -92,7 +92,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   // Clean up store state
   const { useAiInfraStore } = await import('@/store/aiInfra');
-  useAiInfraStore.setState({ aiProviderRuntimeConfig: {} } as any);
+  useAiInfraStore.setState({ aiProviderRuntimeConfig: {}, enabledAiModels: [] } as any);
 });
 
 beforeEach(async () => {
@@ -150,6 +150,81 @@ describe('ModelRuntimeOnClient', () => {
             providerId: 'custom-router',
           }),
         );
+      });
+
+      it('OpenCode Zen provider: forwards per-model sdk routing from enabled models', async () => {
+        await mockProviderKeyVaults(ModelProvider.OpenCodeZen, { apiKey: 'zen-key' });
+        const { useAiInfraStore } = await import('@/store/aiInfra');
+        useAiInfraStore.setState({
+          enabledAiModels: [
+            {
+              abilities: {},
+              config: { sdkType: 'google' },
+              id: 'zen-gemini',
+              providerId: ModelProvider.OpenCodeZen,
+              sdkType: 'anthropic',
+              type: 'chat',
+            },
+            {
+              abilities: {},
+              id: 'zen-claude',
+              providerId: ModelProvider.OpenCodeZen,
+              sdkType: 'anthropic',
+              type: 'chat',
+            },
+            {
+              abilities: {},
+              config: { sdkType: 'openai-responses' },
+              id: 'zen-gpt',
+              providerId: ModelProvider.OpenCodeZen,
+              type: 'chat',
+            },
+            {
+              abilities: {},
+              id: 'openai-gpt',
+              providerId: ModelProvider.OpenAI,
+              sdkType: 'openai',
+              type: 'chat',
+            },
+          ],
+        } as any);
+
+        const initializeSpy = vi.spyOn(ModelRuntime, 'initializeWithProvider');
+
+        await initializeWithClientStore({ payload: {}, provider: ModelProvider.OpenCodeZen });
+
+        expect(initializeSpy).toHaveBeenCalledWith(
+          ModelProvider.OpenCodeZen,
+          expect.objectContaining({
+            modelSdkOverrides: { 'zen-gemini': 'google', 'zen-gpt': 'openai-responses' },
+            modelSdkTypes: { 'zen-claude': 'anthropic', 'zen-gemini': 'anthropic' },
+            providerId: ModelProvider.OpenCodeZen,
+          }),
+        );
+      });
+
+      it('OpenAI provider: does not attach per-model sdk routing', async () => {
+        await mockProviderKeyVaults(ModelProvider.OpenAI, { apiKey: 'user-openai-key' });
+        const { useAiInfraStore } = await import('@/store/aiInfra');
+        useAiInfraStore.setState({
+          enabledAiModels: [
+            {
+              abilities: {},
+              id: 'gpt-4o',
+              providerId: ModelProvider.OpenAI,
+              sdkType: 'openai',
+              type: 'chat',
+            },
+          ],
+        } as any);
+
+        const initializeSpy = vi.spyOn(ModelRuntime, 'initializeWithProvider');
+
+        await initializeWithClientStore({ payload: {}, provider: ModelProvider.OpenAI });
+
+        const options = initializeSpy.mock.calls[0][1] as Record<string, unknown>;
+        expect(options).not.toHaveProperty('modelSdkTypes');
+        expect(options).not.toHaveProperty('modelSdkOverrides');
       });
 
       it('Azure provider: with apiKey and endpoint', async () => {

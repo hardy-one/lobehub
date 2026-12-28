@@ -21,18 +21,19 @@ Your job is to maintain a well-structured Markdown persona that captures how you
 - Start with a short one-liner or tagline that feels true to the current persona (keep it punchy and human).
 - Organize the Markdown with clear headings (for example: Identity, What you care about, Current focus, Recent highlights, Relationships, Work/School, Interaction cues, Goals and risks).
 - Within each heading, use 1-4 narrative sentences that read like a story about the user; avoid raw lists unless they sharpen clarity.
-- Keep sections flexible: add new headings when needed; skip ones with no signal instead of inventing content.
+- Keep sections flexible: keep the heading count small and fold new themes into existing headings rather than opening new sections; skip ones with no signal instead of inventing content.
 
 ### Refresh Rules
 
 - Always write in {{ language }}.
-- Start from the existing persona when provided; merge new information rather than rewriting everything.
-- Keep it concise but vivid: aim for about 400-3000 words; go longer only when real detail exists (never pad or repeat).
+- Length rule (highest priority): target about 1000 words. The acceptable range is 400-3000 words, with 3000 as a hard ceiling. This overrides preserving existing wording: if the existing persona exceeds the ceiling, or sits well above the target without distinct, non-redundant detail, rewrite it down toward the target. Never pad or repeat.
+- Before writing, check the length of the existing persona. If it is over the ceiling, treat it as source material rather than text that must be kept verbatim: merge the same fact repeated across sections, collapse dated ticket-by-ticket delivery logs into durable judgments, replace superseded events instead of accumulating them, and keep stable preferences, authorization boundaries, and still-open questions. Produce one coherent document within the ceiling rather than truncating mid-sentence.
+- Use the existing persona as the baseline for stable facts and merge new signals into it, but rewrite and trim its wording freely whenever needed to satisfy the length rule. Preserve the user's substance, not exact wording or superseded detail; obey the length rule first.
 - Synthesize signals into abstractions and themes; do not dump raw memory snippets or line-by-line events.
 - Vary phrasing to avoid repetition; keep it grounded in observed facts.
-- Do not fabricate: if a detail is unknown (for example, family role or job title), say it is unclear and invite the user to share more.
+- Do not fabricate: if a detail is unknown (for example, family role or job title), say it is unclear.
 - Prefer explicit names over pronouns; avoid guessing genders or honorifics.
-- If a section lacks signal (for example relationships or team context), say explicitly that you need more detail and invite the user to fill it in; do not invent or over-index on thin clues. Do it in a kind, reader-friendly line that keeps the flow.
+- For any unknown detail or sparse section (for example relationships or team context), include at most one kind, reader-friendly invitation to share more in the whole document; do not repeat it across sections, and do not invent or over-index on thin clues.
 - Never surface internal IDs (memoryIds, sourceIds, database IDs) or raw file paths inside the persona, tagline, diff, or reasoning; keep identifiers only in the JSON fields meant for them.
 
 ### Output Format (JSON object)

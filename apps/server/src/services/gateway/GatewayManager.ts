@@ -29,7 +29,10 @@ export interface GatewayManagerConfig {
 
 export class GatewayManager {
   private clients = new Map<string, PlatformClient>();
+  private lifecycle = 0;
   private running = false;
+  private startPromise: Promise<void> | null = null;
+  private stopping = false;
   private config: GatewayManagerConfig;
 
   private definitionByPlatform: Map<string, PlatformDefinition>;
@@ -53,29 +56,69 @@ export class GatewayManager {
       return;
     }
 
+    // Two startup paths reach this method: the Next.js instrumentation hook and
+    // the server launcher's HTTP call. They arrive within seconds of each other,
+    // and both used to pass the `running` check while `sync()` was still awaiting
+    // — every bot was connected twice as a result. Share one in-flight promise so
+    // whichever path arrives first owns the startup and the other waits for it.
+    if (this.startPromise) {
+      log('GatewayManager start already in progress, joining');
+      return this.startPromise;
+    }
+
+    this.stopping = false;
+    const lifecycle = ++this.lifecycle;
+    const startPromise = this.doStart(lifecycle).finally(() => {
+      if (this.startPromise === startPromise) this.startPromise = null;
+    });
+    this.startPromise = startPromise;
+
+    return startPromise;
+  }
+
+  private async doStart(lifecycle: number): Promise<void> {
     log('Starting GatewayManager');
 
-    await this.sync().catch((err) => {
+    await this.sync(lifecycle).catch((err) => {
       console.error('[GatewayManager] Initial sync failed:', err);
     });
+
+    if (!this.isActiveLifecycle(lifecycle)) {
+      log('GatewayManager start was cancelled');
+      return;
+    }
 
     this.running = true;
     log('GatewayManager started with %d clients', this.clients.size);
   }
 
   async stop(): Promise<void> {
-    if (!this.running) return;
-
     log('Stopping GatewayManager');
+    this.stopping = true;
+    this.running = false;
+    this.lifecycle += 1;
+    this.startPromise = null;
 
-    for (const [key, client] of this.clients) {
-      log('Stopping client %s', key);
-      await client.stop();
-    }
+    const clients = [...this.clients];
     this.clients.clear();
 
-    this.running = false;
+    const results = await Promise.allSettled(
+      clients.map(async ([key, client]) => {
+        log('Stopping client %s', key);
+        await client.stop();
+      }),
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.error('[GatewayManager] Failed to stop client:', result.reason);
+      }
+    }
+
     log('GatewayManager stopped');
+  }
+
+  private isActiveLifecycle(lifecycle: number): boolean {
+    return !this.stopping && this.lifecycle === lifecycle;
   }
 
   // ------------------------------------------------------------------
@@ -83,6 +126,16 @@ export class GatewayManager {
   // ------------------------------------------------------------------
 
   async startClient(platform: string, applicationId: string): Promise<void> {
+    const lifecycle = this.lifecycle;
+
+    // Starting a single client while the bulk sync is still connecting bots
+    // could create a second client for the same key. Let the sync win.
+    if (this.startPromise) {
+      log('Waiting for in-flight start before starting client %s', platform);
+      await this.startPromise.catch(() => {});
+    }
+    if (!this.isActiveLifecycle(lifecycle)) return;
+
     const key = buildRuntimeKey(platform, applicationId);
 
     // Stop existing if any
@@ -90,8 +143,9 @@ export class GatewayManager {
     if (existing) {
       log('Stopping existing client %s before restart', key);
       await existing.stop();
-      this.clients.delete(key);
+      if (this.clients.get(key) === existing) this.clients.delete(key);
     }
+    if (!this.isActiveLifecycle(lifecycle)) return;
 
     // Load from DB (system-wide single row — platform + applicationId is globally
     // unique; the caller is already authorized at the router boundary).
@@ -103,6 +157,7 @@ export class GatewayManager {
       applicationId,
       gateKeeper,
     );
+    if (!this.isActiveLifecycle(lifecycle)) return;
 
     if (!provider) {
       log('No enabled provider found for %s', key);
@@ -121,6 +176,7 @@ export class GatewayManager {
       log('Feature access denied for %s', key);
       return;
     }
+    if (!this.isActiveLifecycle(lifecycle)) return;
 
     const client = this.createClient(platform, provider);
     if (!client) {
@@ -128,8 +184,7 @@ export class GatewayManager {
       return;
     }
 
-    await this.startTracked(key, client);
-    log('Started client %s', key);
+    if (await this.startTracked(key, client, lifecycle)) log('Started client %s', key);
   }
 
   async stopClient(platform: string, applicationId: string): Promise<void> {
@@ -148,38 +203,57 @@ export class GatewayManager {
    * disable that races it finds nothing to stop and the connection comes up
    * afterwards, still receiving messages and displacing its replacement.
    */
-  private async startTracked(key: string, client: PlatformClient): Promise<void> {
+  private async startTracked(
+    key: string,
+    client: PlatformClient,
+    lifecycle: number,
+  ): Promise<boolean> {
+    if (!this.isActiveLifecycle(lifecycle)) return false;
+
     // A concurrent start may have registered a client while this one loaded.
     const raced = this.clients.get(key);
     if (raced && raced !== client) {
       log('Stopping client %s registered by a concurrent start', key);
       await raced.stop();
     }
+    if (!this.isActiveLifecycle(lifecycle)) return false;
 
     this.clients.set(key, client);
     try {
       await client.start();
     } catch (error) {
       if (this.clients.get(key) === client) this.clients.delete(key);
+      if (!this.isActiveLifecycle(lifecycle)) return false;
       throw error;
     }
+
+    if (!this.isActiveLifecycle(lifecycle)) {
+      if (this.clients.get(key) === client) this.clients.delete(key);
+      await client.stop().catch((error) => {
+        console.error('[GatewayManager] Failed to stop client after cancellation:', error);
+      });
+      return false;
+    }
+
+    return true;
   }
 
   // ------------------------------------------------------------------
   // DB sync
   // ------------------------------------------------------------------
 
-  private async sync(): Promise<void> {
+  private async sync(lifecycle: number): Promise<void> {
     for (const platform of this.definitionByPlatform.keys()) {
+      if (!this.isActiveLifecycle(lifecycle)) return;
       try {
-        await this.syncPlatform(platform);
+        await this.syncPlatform(platform, lifecycle);
       } catch (error) {
         console.error('[GatewayManager] Sync error for %s:', platform, error);
       }
     }
   }
 
-  private async syncPlatform(platform: string): Promise<void> {
+  private async syncPlatform(platform: string, lifecycle = this.lifecycle): Promise<void> {
     const serverDB = await getServerDB();
     const gateKeeper = await KeyVaultsGateKeeper.initWithEnvKey();
     const providers = await AgentBotProviderModel.findEnabledByPlatform(
@@ -187,12 +261,15 @@ export class GatewayManager {
       platform,
       gateKeeper,
     );
+    if (!this.isActiveLifecycle(lifecycle)) return;
 
     log('Sync: found %d enabled providers for %s', providers.length, platform);
 
     const activeKeys = new Set<string>();
 
     for (const provider of providers) {
+      if (!this.isActiveLifecycle(lifecycle)) return;
+
       const { applicationId, credentials } = provider;
       const key = buildRuntimeKey(platform, applicationId);
       activeKeys.add(key);
@@ -207,6 +284,8 @@ export class GatewayManager {
           workspaceId: provider.workspaceId ?? undefined,
         }))
       ) {
+        if (!this.isActiveLifecycle(lifecycle)) return;
+
         const existing = this.clients.get(key);
         if (existing) {
           await existing.stop();
@@ -227,6 +306,7 @@ export class GatewayManager {
         log('Sync: feature access denied for %s', key);
         continue;
       }
+      if (!this.isActiveLifecycle(lifecycle)) return;
 
       // Webhook bots hold no connection, so only persistent ones are put to sleep.
       const definition = this.definitionByPlatform.get(platform);
@@ -234,6 +314,8 @@ export class GatewayManager {
         resolveConnectionMode(definition, provider.settings) !== 'webhook' &&
         (await isBotAsleep(platform, provider))
       ) {
+        if (!this.isActiveLifecycle(lifecycle)) return;
+
         const asleep = this.clients.get(key);
         if (asleep) {
           await asleep.stop();
@@ -245,6 +327,7 @@ export class GatewayManager {
         log('Sync: %s is asleep, not connecting', key);
         continue;
       }
+      if (!this.isActiveLifecycle(lifecycle)) return;
 
       const existing = this.clients.get(key);
       if (existing) {
@@ -259,12 +342,15 @@ export class GatewayManager {
           continue;
         }
 
-        await this.startTracked(key, client);
-        log('Sync: started client %s', key);
+        if (await this.startTracked(key, client, lifecycle)) {
+          log('Sync: started client %s', key);
+        }
       } catch (err) {
         log('Sync: failed to start client %s: %O', key, err);
       }
     }
+
+    if (!this.isActiveLifecycle(lifecycle)) return;
 
     // Stop clients that are no longer in DB
     for (const [key, client] of this.clients) {

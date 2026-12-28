@@ -223,6 +223,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `QQGatewayConnection` schedules the initial jitter heartbeat via an untracked `setTimeout` and closes global `this.ws` on timeout without binding timers, ACK state, or open errors to the specific socket; the initial jitter ping also omits resetting `heartbeatAcked`.
 - **Fork**: Tracks `heartbeatJitterTimer` and binds timers, ACK state, Identify/Resume, close cleanup, and open errors to each `WebSocket` instance, clearing stale timers immediately and resetting `heartbeatAcked = false` before the initial jitter ping.
 
+### 🐛 fix(gateway): connect each bot once when startup races
+
+- **Purpose**: Prevent concurrent `GatewayManager.start()` calls during boot from creating duplicate bot connections (which QQ rejects with `code=4903`).
+- **Upstream**: `this.running = true` is set only after `await this.sync()`, allowing overlapping startup callers to connect every bot twice; `stop()` does not cancel an in-flight `sync()` and `startClient()` can continue after `stop()` with no stopping/lifecycle guard.
+- **Fork**: Coalesces concurrent `start()` calls with `startPromise` (cleared in `finally`) and adds a `stopping` flag plus monotonic `lifecycle` counter: `stop()` sets `stopping`, clears `running`/`startPromise`, increments `lifecycle`, and immediately stops already-registered clients without waiting for an in-flight `startPromise` to finish connecting, relying on the `stopping`/`lifecycle` checks to cancel the in-flight startup; `sync`, `syncPlatform`, `startClient` and `startTracked` re-check the active lifecycle after awaits so a cancelled startup exits without leaving clients running or resetting `running`; `startClient()` still waits on an in-flight `startPromise` before starting a point-to-point client and refuses to start when the lifecycle changed.
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

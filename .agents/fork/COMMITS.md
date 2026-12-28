@@ -99,6 +99,14 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI
 
+### ✨ feat(heterogeneous): add Pi thinking-level probing, steering, background wait, and PWD sync
+
+- **Purpose**: Complete Pi heterogeneous-agent UX with model-specific thinking levels and background-task waiting, and fix `PWD` mismatch for daemon-spawned CLIs.
+- **Upstream**: Pi adapter/RPC exists without thinking-level probing or switching, or background-task waiting/notification rendering; heterogeneous CLI launchers set `cwd` without updating POSIX `PWD`; connectionless CLI device-control deps are centralized in `connectionlessDeviceControlDeps`.
+- **Fork**: Probes supported thinking levels per model via short-lived `pi --mode rpc` across device-control (registered through `connectionlessDeviceControlDeps`), server TRPC (aligned with current catalog types including `antigravity` / `deepseek-harness` and `auth_required`), desktop IPC, and 5-minute SWR cache, applying the chosen level via `set_thinking_level` RPC; renders `background-task-notification` in `PiAdapter` and adds CLI-side background task waiting; synchronizes POSIX `PWD` via `withWorkingDirectoryEnv` across all heterogeneous launchers.
+
+---
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

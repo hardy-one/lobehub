@@ -12,6 +12,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
+### 🐛 fix(topic): hide verify check topics from sidebar and home lists
+
+- **Purpose**: Exclude acceptance-check topics from both the main agent sidebar and Home/Recent lists while fully preserving their saved data and access through task pages and acceptance reports.
+- **Upstream**: `TopicTrigger` has no `Verify` member, `SIDEBAR_HIDDEN_TRIGGERS` omits `verify`, and the Home/Recent server-side `SYSTEM_TOPIC_TRIGGERS` blacklist also omits it, allowing acceptance-check topics into both lists.
+- **Fork**: Defines `TopicTrigger.Verify`, adds it to `SIDEBAR_HIDDEN_TRIGGERS` for the existing sidebar filters and to `SYSTEM_TOPIC_TRIGGERS` for Home/Recent queries. Only list query filters change: all topics remain fully saved, without deletion or hidden-marker writes, and remain accessible through task pages and acceptance reports; the task-only source whitelist and Recent sidebar branch stay unchanged.
+
 ### ✨ feat(theme): add Solarized and Catppuccin neutral presets
 
 - **Purpose**: Reduce dark-mode glare from near-black backgrounds by adding Solarized and Catppuccin neutral palettes with distinct page, container, and elevated surface steps.

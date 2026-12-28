@@ -1,4 +1,5 @@
 export * from './contextEngineering';
+export { composeSystemRoleWithGlobals, type GlobalSystemRoleConfig } from './globalSystemRole';
 export * from './modelParams';
 export type {
   AgentConfigResolverContext,

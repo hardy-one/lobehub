@@ -483,7 +483,7 @@ describe('resolveAgentConfig', () => {
       expect(result.plugins).toEqual([]);
     });
 
-    it('should pass context parameters to getAgentRuntimeConfig', () => {
+    it('should pass context parameters to getAgentRuntimeConfig without the locale', () => {
       const getAgentRuntimeConfigSpy = vi
         .spyOn(builtinAgents, 'getAgentRuntimeConfig')
         .mockReturnValue({
@@ -508,9 +508,9 @@ describe('resolveAgentConfig', () => {
           model: 'gpt-4-turbo',
           plugins: ['input-plugin'],
           targetAgentConfig,
-          userLocale: undefined,
         }),
       );
+      expect(getAgentRuntimeConfigSpy.mock.calls[0][1]).not.toHaveProperty('userLocale');
     });
 
     it('should merge runtime chatConfig with base chatConfig', () => {

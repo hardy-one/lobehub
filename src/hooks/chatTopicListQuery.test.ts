@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   MAIN_SIDEBAR_EXCLUDE_TRIGGERS,
+  matchesTopicTriggerFilter,
   normalizeSidebarTopicSources,
   type SidebarTopicSource,
   sidebarTopicTriggerFilter,
@@ -74,6 +75,13 @@ vi.mock('@/store/user/selectors', () => ({
   },
 }));
 
+describe('MAIN_SIDEBAR_EXCLUDE_TRIGGERS', () => {
+  it('hides hidden agent_signal topics from the sidebar default filter', () => {
+    expect(MAIN_SIDEBAR_EXCLUDE_TRIGGERS).toContain('agent_signal');
+    expect(matchesTopicTriggerFilter('agent_signal', {})).toBe(false);
+  });
+});
+
 describe('deriveSidebarTopicListQuery', () => {
   it('hides completed topics and keeps the sidebar trigger filter by default', () => {
     expect(
@@ -88,6 +96,7 @@ describe('deriveSidebarTopicListQuery', () => {
     ).toEqual({
       excludeStatuses: ['completed'],
       excludeTriggers: [
+        'agent_signal',
         'cron',
         'document',
         'goal_supervision',

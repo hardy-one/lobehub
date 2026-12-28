@@ -49,6 +49,8 @@ const run = (agentConfig: object = agent) =>
       agentService: { getAgentConfig: vi.fn().mockResolvedValue(agentConfig) },
       db: {} as never,
       pluginModel: { query: vi.fn().mockResolvedValue([]) },
+      messageModel: { create: vi.fn().mockResolvedValue({ id: 'msg-seed' }) },
+      topicModel: { create: vi.fn().mockResolvedValue({ id: 'topic-hidden' }) },
       userId: 'user-1',
       userModel: { getUserSettings: vi.fn().mockResolvedValue(undefined) },
     } as never,

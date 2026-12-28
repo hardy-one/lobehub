@@ -62,6 +62,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Compose files and `setup.sh` use official `lobehub/*` images without a bundled queue (except `eval` using Upstash QStash).
 - **Fork**: Switches `lobehub` and `lobehub-gateway` images to `hardyone/*`, adds `hardyone/rustash` with health checks to `deploy`/`dev`/`grafana`, and replaces QStash in `eval`. `docker-compose/setup.sh` defaults `SOURCE_URL` to the fork repository (`hardy-one/lobehub`) on `next` so running it without `--url` downloads fork compose/env files (`hardyone/*` images, bundled rustash); `--url` override still works. On first run, `setup.sh` replaces the three Rustash/QStash placeholders in `.env` with independent random hex values and preserves existing non-placeholder values on later runs.
 
+### 🐛 fix(task): align on-topic-complete webhook timeout and retry budget (#121)
+
+- **Purpose**: Keep slow task settlements alive through the queue delivery and give redeliveries enough retry budget to outlast the 10-minute settle lease instead of dead-lettering after about 3 minutes.
+- **Upstream**: `createTaskRunHooks` registers the `on-topic-complete` QStash webhook without a timeout or retry count, so `deliverWebhook` publishes it with the 30s default timeout; the `409 in-progress` response carries no `Retry-After`, and `agentHookWebhookSchema` has no `retries` field.
+- **Fork**: Adds optional `retries` (0–100) to `agentHookWebhookSchema` and forwards it to QStash `publishJSON` only when set; configures the `on-topic-complete` webhook with `timeout: 300` and `retries: 11`, and returns `Retry-After: 60` on the `409 in-progress` response (status and body unchanged), so retries span 11 × 60s = 660s past the 10-minute lease on self-hosted rustash as well as managed QStash. The `SETTLED` delivery dedup marker TTL is 14 days (covering rustash default backoff across 11 retries, which caps at 24h per retry after the first few delays), not 3 days.
+
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
 ### ✨ feat(theme): add Solarized and Catppuccin neutral presets

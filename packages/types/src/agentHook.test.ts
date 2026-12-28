@@ -23,6 +23,7 @@ describe('serialized hook contract', () => {
         ...control.webhook,
         allowedEnvVars: ['HOOK_KEY'],
         headers: { Authorization: 'Bearer ${HOOK_KEY}' },
+        retries: 5,
         timeout: 2,
         onError: 'block',
         fallback: 'none',
@@ -65,6 +66,10 @@ describe('serialized hook contract', () => {
       { timeout: -1 },
       { timeout: Infinity },
       { timeout: 2_147_484 },
+      { retries: -1 },
+      { retries: 1.5 },
+      { retries: 101 },
+      { retries: '5' },
       { url: 'file:///etc/passwd' },
       { url: '//evil.example/path' },
       { url: 'https://name:password@example.com' },
@@ -132,8 +137,8 @@ describe('flat tool response parser', () => {
   ])('ignores a notification response without a top-level decision %#', (body) => {
     expect(parseToolCallHookResponse(body)).toEqual({ status: 'ignored' });
   });
-  it.each([
-    ...[
+  it.each(
+    [
       { decision: 'block' },
       { decision: 'ask' },
       { decision: 'defer' },
@@ -142,7 +147,7 @@ describe('flat tool response parser', () => {
       { decision: 'deny', reason: 3 },
       { decision: 'deny', reason: null },
     ].map(response),
-  ])('rejects an explicitly invalid decision %#', (body) => {
+  )('rejects an explicitly invalid decision %#', (body) => {
     expect(parseToolCallHookResponse(body)).toEqual({ code: 'invalid_response', status: 'error' });
   });
   it.each(['allow', 'deny'])(

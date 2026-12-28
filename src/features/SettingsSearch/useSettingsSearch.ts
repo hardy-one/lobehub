@@ -137,6 +137,7 @@ export const useSettingsSearch = (
   const { hideDocs, showAiImage } = useServerConfigStore(featureFlagsSelectors);
   const enableBusinessFeatures = useServerConfigStore(serverConfigSelectors.enableBusinessFeatures);
   const enableGoApi = useServerConfigStore(serverConfigSelectors.enableGoApi);
+  const enableNightlyReview = useServerConfigStore(serverConfigSelectors.enableNightlyReview);
   const enableChannels = useChannelsEnabled();
   const enableComposio = useServerConfigStore(serverConfigSelectors.enableComposio);
   const enableNextMessageSuggestion = useServerConfigStore(
@@ -157,6 +158,7 @@ export const useSettingsSearch = (
       disableEmailPassword: !!disableEmailPassword,
       enableBusinessFeatures: !!enableBusinessFeatures,
       enableGoApi,
+      enableNightlyReview: !!enableNightlyReview,
       enableChannels,
       enableComposio: !!enableComposio,
       enableNextMessageSuggestion,
@@ -312,6 +314,7 @@ export const useSettingsSearch = (
     disableEmailPassword,
     enableBusinessFeatures,
     enableGoApi,
+    enableNightlyReview,
     enableChannels,
     enableComposio,
     enableNextMessageSuggestion,

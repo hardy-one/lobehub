@@ -368,7 +368,7 @@ describe('AgentModel', () => {
   });
 
   describe('getAgentSnapshotForTaskCreate', () => {
-    it('reports the native model provider without changing the Agent snapshot', async () => {
+    it('reports the native runtime default snapshot', async () => {
       await serverDB.insert(agents).values({
         agencyConfig: { heterogeneousProvider: { authMode: 'subscription', type: 'codex' } },
         id: 'native-task-snapshot',
@@ -378,7 +378,7 @@ describe('AgentModel', () => {
       });
       expect(await agentModel.getAgentSnapshotForTaskCreate('native-task-snapshot')).toMatchObject({
         modelOverrideProvider: 'codex',
-        snapshot: { model: 'codex', provider: 'openai' },
+        snapshot: { model: 'default', provider: 'codex' },
       });
     });
 
@@ -402,7 +402,7 @@ describe('AgentModel', () => {
         await agentModel.getAgentSnapshotForTaskCreate('api-bound-task-snapshot'),
       ).toMatchObject({
         modelOverrideProvider: 'personal-provider',
-        snapshot: { model: 'codex', provider: 'openai' },
+        snapshot: { model: 'gpt-5.4', provider: 'personal-provider' },
       });
     });
 

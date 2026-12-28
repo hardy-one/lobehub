@@ -1,6 +1,7 @@
 export * from './agencyConfig';
 export * from './agentConfig';
 export * from './agentIntervention';
+export * from './agentTaskModelSnapshot';
 export * from './chatConfig';
 export type * from './deleteImpact';
 export * from './displayName';

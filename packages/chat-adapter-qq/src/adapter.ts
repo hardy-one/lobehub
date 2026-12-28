@@ -33,6 +33,7 @@ import {
 import type {
   QQAdapterConfig,
   QQAttachment,
+  QQAuthor,
   QQRawMessage,
   QQSendMessageResponse,
   QQThreadId,
@@ -55,6 +56,9 @@ const BOT_MENTION_EVENT_TYPES = new Set<string>([
   QQ_EVENT_TYPES.GROUP_AT_MESSAGE_CREATE,
 ]);
 
+const getQQAuthorId = (author?: QQAuthor) =>
+  author?.id ?? author?.user_openid ?? author?.member_openid;
+
 export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
   readonly name = 'qq';
   private readonly api: QQApiClient;
@@ -67,6 +71,8 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
   private _botUserId?: string;
   private chat!: ChatInstance;
   private logger!: Logger;
+  /** The live WebSocket gateway created by `startGatewayListener`, if any. */
+  private gateway: QQGatewayConnection | null = null;
 
   get userName(): string {
     return this._userName;
@@ -197,6 +203,7 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
     if (!eventType) return false;
     return (
       eventType === QQ_EVENT_TYPES.GROUP_AT_MESSAGE_CREATE ||
+      eventType === QQ_EVENT_TYPES.GROUP_MESSAGE_CREATE ||
       eventType === QQ_EVENT_TYPES.C2C_MESSAGE_CREATE ||
       eventType === QQ_EVENT_TYPES.AT_MESSAGE_CREATE ||
       eventType === QQ_EVENT_TYPES.DIRECT_MESSAGE_CREATE
@@ -207,13 +214,15 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
     if (!eventType) return null;
 
     switch (eventType) {
-      case QQ_EVENT_TYPES.GROUP_AT_MESSAGE_CREATE: {
+      case QQ_EVENT_TYPES.GROUP_AT_MESSAGE_CREATE:
+      case QQ_EVENT_TYPES.GROUP_MESSAGE_CREATE: {
         if (!data.group_openid) return null;
         return this.encodeThreadId({ id: data.group_openid, type: 'group' });
       }
       case QQ_EVENT_TYPES.C2C_MESSAGE_CREATE: {
-        if (!data.author?.id) return null;
-        return this.encodeThreadId({ id: data.author.id, type: 'c2c' });
+        const authorId = getQQAuthorId(data.author);
+        if (!authorId) return null;
+        return this.encodeThreadId({ id: authorId, type: 'c2c' });
       }
       case QQ_EVENT_TYPES.AT_MESSAGE_CREATE: {
         if (!data.channel_id) return null;
@@ -255,9 +264,35 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
       webhookUrl,
     });
 
+    // Keep the instance so `disconnect()` (invoked by Chat#shutdown on bot
+    // invalidation) can close the socket. Without this reference the gateway
+    // keeps running with the settings snapshot it was created with, so a
+    // freshly approved group is still judged by the stale connection.
+    this.gateway = gateway;
+
     const gatewayTask = gateway.connect();
     options.waitUntil(gatewayTask);
     await gatewayTask;
+  }
+
+  /**
+   * Close the QQ WebSocket gateway when the owning Chat instance is shut down.
+   *
+   * `Chat#shutdown()` awaits `disconnect()` on every adapter that implements it
+   * (collected with `Promise.allSettled`), so this is the hook that actually
+   * tears down the socket on bot invalidation / instance replacement. Clearing
+   * the reference first makes repeated calls a no-op and drops the only handle
+   * to the connection, so the reconnect loop can no longer revive it.
+   */
+  disconnect(): Promise<void> {
+    const gateway = this.gateway;
+    if (!gateway) return Promise.resolve();
+
+    this.gateway = null;
+    this.logger?.info('QQ adapter disconnect: closing gateway socket');
+    gateway.close();
+
+    return Promise.resolve();
   }
 
   // ------------------------------------------------------------------
@@ -525,20 +560,23 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
     }
 
     const attachments = this.mapQQAttachments(raw.attachments);
+    const authorName = raw.author.username?.trim() || raw.author.id;
 
     return new Message({
       attachments,
       author: {
-        fullName: 'Unknown',
+        fullName: authorName,
         isBot: false,
         isMe: false,
         userId: raw.author.id,
-        userName: 'unknown',
+        userName: authorName,
       },
       formatted,
       id: raw.id,
-      // A group message can only reach the bot through GROUP_AT_MESSAGE_CREATE, so it is always a
-      // mention; a guild message keeps the `<@!id>` marker in its raw content.
+      // A group message reaches the bot through GROUP_AT_MESSAGE_CREATE when it @-mentions the
+      // bot, and through GROUP_MESSAGE_CREATE once the owner turns on full access. This path has
+      // no event type to consult, so it falls back to `group_openid` and the content marker; a
+      // guild message keeps the `<@!id>` marker in its raw content.
       isMention: !!raw.group_openid || this.contentMentionsBot(raw.content),
       metadata: {
         dateSent: new Date(raw.timestamp),
@@ -559,34 +597,61 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
     return new RegExp(`<@!?${escapedId}>`).test(content);
   }
 
+  /**
+   * Whether this event @-mentions the bot. Group messages that arrive only because the bot
+   * mentions it carry no marker to read — QQ strips the prefix — so the mention has to come from
+   * the payload's `mentions` list instead. Which field identifies the bot varies: an explicit
+   * `is_you` flag, or an id that matches `/users/@me`.
+   */
+  private eventMentionsBot(data: QQWebhookEventData, content: string): boolean {
+    const mentioned = (data.mentions ?? []).some(
+      (user) =>
+        user.is_you === true ||
+        [user.id, user.member_openid, user.user_openid].some(
+          (id) => !!id && id === this._botUserId,
+        ),
+    );
+
+    return mentioned || this.contentMentionsBot(content);
+  }
+
   private async parseRawEvent(
     data: QQWebhookEventData,
     threadId: string,
     eventType: string,
   ): Promise<Message<QQRawMessage>> {
     const content = data.content || '';
-    const cleanText = this.formatConverter.cleanMentions(content);
+    // Drop the markers this event names by id first, then the ones the pattern recognises.
+    const mentionedIds = (data.mentions ?? [])
+      .flatMap((user) => [user.id, user.member_openid, user.user_openid])
+      .filter((id): id is string => !!id);
+    const cleanText = this.formatConverter.cleanMentions(content, mentionedIds);
     const formatted = parseMarkdown(cleanText);
 
-    const authorId = data.author?.id || 'unknown';
+    const authorId = getQQAuthorId(data.author) ?? 'unknown';
+    // QQ reports the sender's nickname on group events, and leaves it blank on some payloads.
+    // Fall back to the openid so a nameless event still identifies its sender.
+    const authorName = data.author?.username?.trim() || authorId;
     const isBot = false; // Webhook events are from users
 
     const author: Author = {
-      fullName: authorId,
+      fullName: authorName,
       isBot,
       isMe: isBot && authorId === this._botUserId,
       userId: authorId,
-      userName: authorId,
+      userName: authorName,
     };
 
     const raw: QQRawMessage = {
       attachments: data.attachments,
-      author: data.author || { id: 'unknown' },
+      author: { ...data.author, id: authorId },
       channel_id: data.channel_id,
       content,
       group_openid: data.group_openid,
       guild_id: data.guild_id,
       id: data.id || '',
+      // Carried through so a consumer can re-derive who a full group message mentioned.
+      mentions: data.mentions,
       timestamp: data.timestamp || new Date().toISOString(),
     };
 
@@ -597,9 +662,11 @@ export class QQAdapter implements Adapter<QQThreadId, QQRawMessage> {
       author,
       formatted,
       id: data.id || '',
-      // Both AT_MESSAGE_CREATE (guild) and GROUP_AT_MESSAGE_CREATE only reach the bot when it was
-      // @-mentioned — see BOT_MENTION_EVENT_TYPES. c2c / dms are DMs, which chat-sdk marks itself.
-      isMention: BOT_MENTION_EVENT_TYPES.has(eventType),
+      // AT_MESSAGE_CREATE (guild) and GROUP_AT_MESSAGE_CREATE only reach the bot when it was
+      // @-mentioned — see BOT_MENTION_EVENT_TYPES. GROUP_MESSAGE_CREATE delivers every group
+      // message, so there the mention has to be read from the payload. c2c / dms are DMs, which
+      // chat-sdk marks itself.
+      isMention: BOT_MENTION_EVENT_TYPES.has(eventType) || this.eventMentionsBot(data, content),
       metadata: {
         dateSent: new Date(data.timestamp || Date.now()),
         edited: false,

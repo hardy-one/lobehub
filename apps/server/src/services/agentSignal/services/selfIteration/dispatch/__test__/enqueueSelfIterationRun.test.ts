@@ -22,7 +22,7 @@ vi.mock('@/server/services/aiAgent', () => ({
 }));
 
 describe('enqueueSelfIterationRun', () => {
-  const db = {} as any;
+  const db = { query: { userSettings: { findFirst: vi.fn().mockResolvedValue({}) } } } as any;
 
   beforeEach(() => {
     vi.clearAllMocks();

@@ -97,6 +97,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `AgentDocumentInjector` formats exact character counts / 1-decimal sizes and dynamically computes `sizeWidth` from the widest row; the Go `go/pkg/contextengine/provider_documents.go` document index mirrors that exact formatting.
 - **Fork**: Buckets `formatSize` into six order-of-magnitude labels (`empty`, `<1k`, `~1k`, `~10k`, `~100k`, `~1M`) and fixes `SIZE_COLUMN_WIDTH` to `5`; `go/pkg/contextengine/provider_documents.go` mirrors the same buckets and fixed SIZE width while keeping `formatChangeSize` exact for change notes, and the bothEngines document fixture expects the bucketed value.
 
+### ✨ feat(agent-signal): resolve user model settings for intent judges and self-evolution runs
+
+- **Purpose**: Honor user-configured models for Agent Signal intent classifiers, feedback-triggered memory actions, self-evolution memory writes, and background self-iteration runs instead of hardcoded defaults or target agent models.
+- **Upstream**: `orchestrator.ts` instantiates intent judges with hardcoded `DEFAULT_MINI_SYSTEM_AGENT_ITEM`; `runMemoryActionAgent` uses the reviewed agent's model; `enqueueSelfIterationRun` starts from the builtin `slug` and only forwards optional caller-provided `input.model` / `input.provider` (used by the skill curator dispatch to pin `DEFAULT_MODEL`).
+- **Fork**: Adds `systemAgent.agentSignalJudge` for the three intent classifiers, passes `resolveExpertiseModelConfig` (`systemAgent.expertise`) into `runMemoryActionAgent`, resolves the same `systemAgent.expertise` model and provider for `handleUserMemoryAction` feedback-triggered memory actions and self-evolution memory writes, resolves `expertise` `model` and `provider` into `execAgent` in `enqueueSelfIterationRun` as the fallback for callers without explicit overrides (`input.model ?? model`, `input.provider ?? provider`), and adds the matching `systemAgent.agentSignalJudge` setting locale keys (en-US, zh-CN, default) plus the zh-CN rename of `systemAgent.expertise.title` from `Agent 自进化` to `Agent 自进化写入`.
+
 ## 3. Voice Dictation, QQ & Bot Gateway, Heterogeneous Agents & CLI
 
 ### ✨ feat(heterogeneous): add Pi thinking-level probing, steering, background wait, and PWD sync

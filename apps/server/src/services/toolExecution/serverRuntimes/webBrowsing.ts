@@ -1,10 +1,25 @@
-import { WebBrowsingApiName, WebBrowsingManifest } from '@lobechat/builtin-tool-web-browsing';
+import {
+  buildImageRefCandidates,
+  IMAGE_TO_IMAGE_MAX_BYTES,
+  matchImageRef,
+  resolveCurrentUserMessageId,
+  WebBrowsingApiName,
+  WebBrowsingManifest,
+} from '@lobechat/builtin-tool-web-browsing';
 import { WebBrowsingExecutionRuntime } from '@lobechat/builtin-tool-web-browsing/executionRuntime';
-import { agentShareDocumentAccessScope, ordinaryDocumentAccessScope } from '@lobechat/types';
+import {
+  agentShareDocumentAccessScope,
+  ordinaryDocumentAccessScope,
+  ordinaryFileAccessScope,
+} from '@lobechat/types';
 
 import { isShareBlockedBuiltinDispatch } from '@/business/server/agent-share/gate';
+import { FileModel } from '@/database/models/file';
+import { MessageModel } from '@/database/models/message';
 import { AgentDocumentsService } from '@/server/services/agentDocuments';
+import { FileService } from '@/server/services/file';
 import { SearchService } from '@/server/services/search';
+import { sniffImageMediaType } from '@/server/services/search/downloadSearchImage';
 import { getUserChannelPreferences } from '@/server/services/search/userChannels';
 import { WebBrowsingDocumentService } from '@/server/services/webBrowsing';
 
@@ -30,10 +45,97 @@ export const webBrowsingRuntime: ServerRuntimeRegistration = {
     // service falls back to the server default channel order.
     const userChannels =
       userId && serverDB ? await getUserChannelPreferences(serverDB, userId) : undefined;
+    const resolveImageRef = async (ref: string): Promise<{ url?: string; base64?: string }> => {
+      if (agentShareVisitor) {
+        throw new Error(
+          'Image attachment references are unavailable to share visitors. Provide a public image.url instead.',
+        );
+      }
+      if (!serverDB || !userId) {
+        throw new Error(
+          'Unable to resolve image.ref without server database access; provide a public image.url instead.',
+        );
+      }
+
+      if (!topicId && !context.threadId && !context.groupId) {
+        throw new Error(
+          'Unable to resolve image.ref without the current topic, thread, or group context; provide a public image.url instead.',
+        );
+      }
+
+      const messageModel = new MessageModel(serverDB, userId, workspaceId);
+      const messages = await messageModel.query({
+        ...(context.groupId ? { groupId: context.groupId } : {}),
+        ...(topicId ? { topicId } : {}),
+        ...(context.threadId ? { threadId: context.threadId } : {}),
+      });
+      const candidate = matchImageRef({
+        currentMessageId: resolveCurrentUserMessageId(messages, context.messageId),
+        messages,
+        ref,
+      });
+
+      if (!candidate) {
+        const availableRefs = [
+          ...new Set(buildImageRefCandidates(messages).map((item) => item.ref)),
+        ];
+        throw new Error(
+          `Image ref "${ref}" was not found. Available refs: ${availableRefs.length > 0 ? availableRefs.join(', ') : '(none)'}`,
+        );
+      }
+
+      const fileId = candidate.item.id;
+      const fileService = new FileService(serverDB, userId, workspaceId);
+
+      if (fileId) {
+        const fileModel = new FileModel(serverDB, userId, workspaceId);
+        const file = await fileModel.findById(fileId, {
+          accessScope: ordinaryFileAccessScope,
+        });
+        if (!file) {
+          throw new Error(`Image ref "${ref}" is not accessible in this scope.`);
+        }
+
+        const bytes = await fileService.getFileByteArray(file.url, {
+          maxBytes: IMAGE_TO_IMAGE_MAX_BYTES,
+        });
+        const buffer = Buffer.from(bytes);
+        if (!sniffImageMediaType(buffer)) {
+          throw new Error(`Image ref "${ref}" does not point to a supported image file.`);
+        }
+
+        return { base64: buffer.toString('base64') };
+      }
+
+      const externalUrl = candidate.item.url?.trim();
+      let parsedUrl: URL | undefined;
+      if (externalUrl) {
+        try {
+          parsedUrl = new URL(externalUrl);
+        } catch {
+          parsedUrl = undefined;
+        }
+      }
+
+      if (
+        !externalUrl ||
+        !parsedUrl ||
+        (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') ||
+        parsedUrl.username ||
+        parsedUrl.password
+      ) {
+        throw new Error(
+          `Image ref "${ref}" has no accessible image file. Provide a public http(s) image.url instead.`,
+        );
+      }
+
+      return { url: externalUrl };
+    };
 
     return new WebBrowsingExecutionRuntime({
       canCrawlSinglePage,
       canUseBrowserSkill: Boolean(context.deviceCapable),
+      resolveImageRef,
       documentService:
         userId && serverDB && topicId
           ? {

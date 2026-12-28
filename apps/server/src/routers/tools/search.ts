@@ -1,4 +1,5 @@
 import { hasApiKeyScope, isFullAccessApiKey } from '@lobechat/const/apiKeyScope';
+import type { SearchQuery } from '@lobechat/types';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
@@ -31,6 +32,72 @@ const requireModelInvokeForRestrictedKeys = trpc.middleware(async ({ ctx, next }
 
 const searchProcedure = authedProcedure.use(requireModelInvokeForRestrictedKeys);
 
+export const SEARCH_IMAGE_BASE64_MAX_LENGTH = 16 * 1024 * 1024;
+
+const searchImageRegionSchema = z
+  .object({
+    x_max: z.number().min(0).max(1).optional(),
+    x_min: z.number().min(0).max(1).optional(),
+    y_max: z.number().min(0).max(1).optional(),
+    y_min: z.number().min(0).max(1).optional(),
+  })
+  .refine(
+    (region) => {
+      const xMin = region.x_min ?? 0;
+      const xMax = region.x_max ?? 1;
+      const yMin = region.y_min ?? 0;
+      const yMax = region.y_max ?? 1;
+      return xMax > xMin && yMax > yMin;
+    },
+    { message: 'image.region requires x_max > x_min and y_max > y_min' },
+  );
+
+const searchImageUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => /^https?:\/\//i.test(value), {
+    message: 'image.url must use http or https',
+  })
+  .refine(
+    (value) => {
+      try {
+        const parsed = new URL(value);
+        return !parsed.username && !parsed.password;
+      } catch {
+        return false;
+      }
+    },
+    { message: 'image.url must not contain credentials' },
+  );
+
+const searchImageSchema = z
+  .object({
+    base64: z
+      .string()
+      .max(SEARCH_IMAGE_BASE64_MAX_LENGTH, {
+        message: 'image.base64 exceeds the 16 MB limit',
+      })
+      .regex(/^[A-Za-z0-9+/=\s]*$/, { message: 'image.base64 must be valid base64' })
+      .optional(),
+    region: searchImageRegionSchema.optional(),
+    url: searchImageUrlSchema.optional(),
+  })
+  .refine((image) => Boolean(image.url || image.base64?.trim()), {
+    message: 'image requires either url or base64',
+  });
+
+const webSearchInputSchema = z.object({
+  query: z.string(),
+  searchCategories: z.array(z.string()).optional(),
+  searchEngines: z.array(z.string()).optional(),
+  searchTimeRange: z.string().optional(),
+});
+
+const webSearchWithImageInputSchema = webSearchInputSchema.extend({
+  image: searchImageSchema,
+  query: z.string().optional(),
+});
+
 /**
  * Build a per-request search service seeded with the caller's ordered channel
  * preferences (search providers / crawler impls).
@@ -50,6 +117,11 @@ const createUserSearchService = async (userId: string) => {
     // No server database configured — fall back to the server default order.
   }
   return new SearchService({ userChannels });
+};
+
+const runWebSearch = async (userId: string, input: SearchQuery) => {
+  const searchService = await createUserSearchService(userId);
+  return searchService.webSearch(input);
 };
 
 export const searchRouter = router({
@@ -102,17 +174,18 @@ export const searchRouter = router({
       return await searchService.query(input.query, input.optionalParams);
     }),
 
-  webSearch: searchProcedure
-    .input(
-      z.object({
-        query: z.string(),
-        searchCategories: z.array(z.string()).optional(),
-        searchEngines: z.array(z.string()).optional(),
-        searchTimeRange: z.string().optional(),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const searchService = await createUserSearchService(ctx.userId);
-      return await searchService.webSearch(input);
+  webSearch: searchProcedure.input(webSearchInputSchema).query(async ({ ctx, input }) => {
+    return runWebSearch(ctx.userId, input);
+  }),
+
+  /**
+   * Image searches may carry large base64 payloads, which do not fit in a GET
+   * URL. Keep the legacy GET `webSearch` contract intact and use POST only for
+   * requests that include a reference image.
+   */
+  webSearchWithImage: searchProcedure
+    .input(webSearchWithImageInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      return runWebSearch(ctx.userId, { ...input, query: input.query ?? '' });
     }),
 });

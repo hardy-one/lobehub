@@ -1,4 +1,7 @@
+import { IMAGE_TO_IMAGE_MAX_BYTES } from '@lobechat/builtin-tool-web-browsing';
 import type {
+  ImageSearchMode,
+  SearchImageInput,
   SearchParams,
   SearchQuery,
   UniformSearchResponse,
@@ -10,6 +13,7 @@ import pMap from 'p-map';
 
 import { toolsEnv } from '@/envs/tools';
 
+import { describeWebImageFetchError, downloadImage } from './downloadSearchImage';
 import { type SearchImplType, type SearchServiceImpl } from './impls';
 import { createSearchServiceImpl } from './impls';
 
@@ -60,7 +64,10 @@ export const DEFAULT_SEARCH_IMPLS = ['searxng'];
 const parseImplEnv = (envString: string = '') => {
   // Handle full-width commas and extra whitespace
   const envValue = envString.replaceAll('，', ',').trim();
-  return envValue.split(',').filter(Boolean);
+  return envValue
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
 };
 
 /**
@@ -114,6 +121,13 @@ const buildSearchParams = ({
   }
 
   return Object.keys(params).length > 0 ? params : undefined;
+};
+
+const stripBase64DataUri = (base64: string): string =>
+  base64.replace(/^data:image\/[^;]+;base64,/i, '');
+
+type ImageCapableSearchImpl = SearchServiceImpl & {
+  readonly imageSearchModes?: readonly ImageSearchMode[];
 };
 
 const getMemorySnapshot = () => {
@@ -175,6 +189,16 @@ export class SearchService {
       impls.length > 0
         ? impls.map((impl) => createSearchServiceImpl(impl))
         : [createSearchServiceImpl()];
+  }
+
+  getSupportedImageSearchModes(): ImageSearchMode[] {
+    const modes = new Set<ImageSearchMode>();
+
+    for (const impl of this.searchImpList as ImageCapableSearchImpl[]) {
+      for (const mode of impl.imageSearchModes ?? []) modes.add(mode);
+    }
+
+    return [...modes];
   }
 
   /**
@@ -343,19 +367,111 @@ export class SearchService {
     return this.queryWithImpl(this.searchImpList[0], query, params);
   }
 
-  async webSearch({ query, searchCategories, searchEngines, searchTimeRange }: SearchQuery) {
+  async webSearch({ image, query, searchCategories, searchEngines, searchTimeRange }: SearchQuery) {
+    const queryText = typeof query === 'string' ? query : '';
+    const imageSearchMode: ImageSearchMode | undefined = image
+      ? 'image_to_image'
+      : searchCategories?.includes('images')
+        ? 'text_to_image'
+        : undefined;
+
     try {
       if (log.enabled) {
         log(
           'webSearch:start providers=%d q=%d c=%d e=%d mem=%s',
           this.searchImpList.length,
-          query.length,
+          queryText.length,
           searchCategories?.length || 0,
           searchEngines?.length || 0,
           getMemorySnapshot(),
         );
       }
     } catch {}
+
+    if (imageSearchMode !== 'image_to_image' && queryText.trim().length === 0) {
+      return {
+        costTime: 0,
+        errorDetail:
+          imageSearchMode === 'text_to_image'
+            ? 'Image search requires a non-empty query.'
+            : 'Web search requires a non-empty query.',
+        query: queryText,
+        resultNumbers: 0,
+        results: [],
+      };
+    }
+
+    if (imageSearchMode) {
+      const candidates = (this.searchImpList as ImageCapableSearchImpl[]).filter((impl) =>
+        impl.imageSearchModes?.includes(imageSearchMode),
+      );
+
+      if (candidates.length === 0) {
+        const providerExamples =
+          imageSearchMode === 'image_to_image' ? 'deepseek' : 'deepseek or searxng';
+        return {
+          costTime: 0,
+          errorDetail: `ImageSearchNotSupported: no enabled search provider supports this image search mode (enable a provider with image search support in SEARCH_PROVIDERS, such as ${providerExamples})`,
+          query: queryText,
+          resultNumbers: 0,
+          results: [],
+        };
+      }
+
+      let preparedImage: SearchImageInput | undefined = image;
+
+      if (preparedImage?.base64) {
+        preparedImage = {
+          ...preparedImage,
+          base64: stripBase64DataUri(preparedImage.base64),
+        };
+      }
+      if (preparedImage?.url && /^data:image\/[^;]+;base64,/i.test(preparedImage.url)) {
+        preparedImage = {
+          ...(preparedImage.region ? { region: preparedImage.region } : {}),
+          base64: stripBase64DataUri(preparedImage.url),
+        };
+      } else if (preparedImage?.url && process.env.LLM_VISION_IMAGE_USE_BASE64 === '1') {
+        try {
+          const { buffer } = await downloadImage(preparedImage.url, {
+            maxBytes: IMAGE_TO_IMAGE_MAX_BYTES,
+            op: 'searchImageBase64',
+          });
+          preparedImage = {
+            ...(preparedImage.region ? { region: preparedImage.region } : {}),
+            base64: buffer.toString('base64'),
+          };
+        } catch (error) {
+          const message = describeWebImageFetchError(error);
+          return {
+            costTime: 0,
+            errorDetail: `Failed to download image.url for base64 conversion: ${message}`,
+            query: queryText,
+            resultNumbers: 0,
+            results: [],
+          };
+        }
+      }
+
+      const effectiveParams: SearchParams = {
+        ...(searchCategories ? { searchCategories } : {}),
+        ...(searchEngines ? { searchEngines } : {}),
+        ...(searchTimeRange ? { searchTimeRange } : {}),
+        ...(preparedImage ? { image: preparedImage } : {}),
+      };
+
+      let lastEmpty: UniformSearchResponse | undefined;
+      let lastError: UniformSearchResponse | undefined;
+
+      for (const impl of candidates) {
+        const data = await this.queryWithImpl(impl, queryText, effectiveParams);
+        if (data.results.length > 0) return data;
+        if (data.errorDetail) lastError = data;
+        else lastEmpty = data;
+      }
+
+      return lastEmpty ?? lastError!;
+    }
 
     let lastSuccessfulEmpty: UniformSearchResponse | undefined;
 
@@ -376,7 +492,7 @@ export class SearchService {
         searchTimeRange,
       });
       while (true) {
-        const data = await this.queryWithImpl(impl, query, currentParams);
+        const data = await this.queryWithImpl(impl, queryText, currentParams);
 
         if (data.errorDetail) break;
         if (data.results.length > 0) return data;
@@ -407,7 +523,7 @@ export class SearchService {
       errorDetail: this.hasConfiguredProvider
         ? SEARCH_PROVIDERS_FAILED
         : SEARCH_NO_PROVIDER_CONFIGURED,
-      query,
+      query: queryText,
       resultNumbers: 0,
       results: [],
     };

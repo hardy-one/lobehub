@@ -110,6 +110,8 @@ export {
   type ApplyModelExtendParamsContext,
   type ModelExtendParams,
   resolveDefaultEnableAdaptiveThinkingForModel,
+  resolveDisabledThinkingExtendParams,
+  resolveDisabledThinkingParams,
   resolveEffectiveReasoningChatConfig,
   type ResolveEffectiveReasoningChatConfigContext,
 } from './utils/modelExtendParams';

@@ -125,6 +125,11 @@ export interface CompressionTransport {
    * `modelRuntimeConfig.compressionModel` on the run takes precedence.
    */
   resolveModel?: () => Promise<CompressionModelConfig | undefined>;
+  /**
+   * Model used to compress reasoning segments before they are saved to the
+   * conversation. Follows the Flash tier when the user has no explicit pick.
+   */
+  resolveReasoningModel?: () => Promise<CompressionModelConfig | undefined>;
   rollbackGroup?: (input: CompressionGroupRollbackInput) => Promise<CompressionGroupRollbackResult>;
   updateGroup?: (input: CompressionGroupUpdateInput) => void;
 }

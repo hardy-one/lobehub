@@ -12,7 +12,11 @@ import type {
   CompressionTransport,
   RunIdentity,
 } from '@lobechat/agent-runtime';
-import { resolveContextCompressionModel, USD_TO_CNY } from '@lobechat/const';
+import {
+  resolveContextCompressionModel,
+  resolveReasoningCompressionModel,
+  USD_TO_CNY,
+} from '@lobechat/const';
 import { getModelPropertyWithFallback } from '@lobechat/model-runtime';
 import { chainCompressContext, compressContextPrefixInstruction } from '@lobechat/prompts';
 import type { UIChatMessage, UserSettings } from '@lobechat/types';
@@ -63,6 +67,16 @@ export class ServerCompressionTransport implements CompressionTransport {
     const { model, provider } = resolveContextCompressionModel(
       settings?.systemAgent as UserSettings['systemAgent'] | undefined,
       parseSystemAgent(appEnv.SYSTEM_AGENT).contextCompression,
+    );
+
+    return { model, provider };
+  }
+
+  async resolveReasoningModel(): Promise<CompressionModelConfig | undefined> {
+    const settings = await new UserModel(this.serverDB, this.userId).getUserSettings();
+    const { model, provider } = resolveReasoningCompressionModel(
+      settings?.systemAgent as UserSettings['systemAgent'] | undefined,
+      parseSystemAgent(appEnv.SYSTEM_AGENT).reasoningCompression,
     );
 
     return { model, provider };

@@ -28,6 +28,7 @@ export const TopicTrigger = {
   GoalSupervision: 'goal_supervision',
   Onboarding: 'onboarding',
   RunTask: 'task',
+  Verify: 'verify',
   Webhook: 'webhook',
 } as const;
 
@@ -83,6 +84,7 @@ export const SIDEBAR_HIDDEN_TRIGGERS: string[] = [
   TopicTrigger.Document,
   TopicTrigger.GoalSupervision,
   TopicTrigger.Onboarding,
+  TopicTrigger.Verify,
 ];
 
 /** Selectable sources that map one-to-one to a `topic.trigger` value of a listed topic. */

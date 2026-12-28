@@ -366,6 +366,13 @@ export interface UIChatMessage {
    */
   targetId?: string | null;
   /**
+   * Completion blocks a supervisor turn folds into its own row.
+   *
+   * They render inside the turn like `children` but keep their own ids, so a
+   * `#<message-id>` deep link can still reach a block the turn swallowed.
+   */
+  taskCompletions?: AssistantContentBlock[];
+  /**
    * Task execution details for role='task' messages
    * Retrieved from the associated Thread via sourceMessageId
    */

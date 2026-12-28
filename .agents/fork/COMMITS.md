@@ -321,6 +321,14 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `DeviceSystemInfo` reports OS, arch, shell, and directories; `systemRole.ts` omits hostname and hardware capacity.
 - **Fork**: Collects static `cpuCount`, `cpuModel`, `memoryTotalBytes`, and `diskTotalBytes` once on CLI/desktop connect, injects `**Device:** {{hostname}}` and `**Hardware:** {{hardware}}` into `local-system`'s system prompt on the server, and provides safe fallbacks outside server rendering.
 
+### 🐛 fix(task): snapshot heterogeneous runtime model instead of wrapper model (#122)
+
+- **Purpose**: Prevent heterogeneous Agent Tasks from inheriting the Agent row's legacy wrapper `model` as a CLI `--model` override, which overrides `heterogeneousProvider` defaults and causes gateway 404s.
+- **Upstream**: `getAgentSnapshotForTaskCreate` and `TaskRunnerService.runTask` backfill `task.config` from `agents.model` / `agents.provider`; heterogeneous Agents keep their executable selection in `agencyConfig.heterogeneousProvider`, so a legacy wrapper model is copied into the Task and dispatched to Codex/Pi.
+- **Fork**: Adds `resolveAgentTaskModelSnapshot` in `@lobechat/types` and uses it from both Task creation and execution backfill: subscription/local heterogeneous Agents snapshot the resolved `heterogeneousProvider` model (defaulting to `default`) with the runtime provider, personal API Agents snapshot `apiConfig.model` with its bound provider, unavailable API bindings stay unset, and regular Agents keep their wrapper snapshot unchanged.
+
+---
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

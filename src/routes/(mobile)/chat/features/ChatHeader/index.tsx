@@ -10,6 +10,7 @@ import ShareButton from '@/routes/(main)/agent/features/Conversation/Header/Shar
 
 import CharacterCardLink from './CharacterCardLink';
 import ChatHeaderTitle from './ChatHeaderTitle';
+import { NewTopicButton } from './NewTopicButton';
 
 const MobileHeader = memo(() => {
   const router = useQueryRoute();
@@ -22,6 +23,7 @@ const MobileHeader = memo(() => {
       left={<CharacterCardLink />}
       right={
         <Flexbox horizontal align={'center'} gap={4}>
+          <NewTopicButton />
           <TopicCommentButton mobile />
           <ShareButton mobile open={open} setOpen={setOpen} />
         </Flexbox>

@@ -25,7 +25,7 @@ fi
 
 # Arg: --url
 # Determine the source URL to download files
-SOURCE_URL="https://raw.githubusercontent.com/lobehub/lobehub/main"
+SOURCE_URL="https://raw.githubusercontent.com/hardy-one/lobehub/next"
 
 # Arg: --host
 # Determine the server host
@@ -223,10 +223,10 @@ show_message() {
         tips_generating_gateway_secrets)
             case $LANGUAGE in
                 zh_CN)
-                    echo "正在生成 JWKS_KEY 与网关 Token（本机没有 Node.js 时会借助 lobehub/lobehub 镜像生成）..."
+                    echo "正在生成 JWKS_KEY 与网关 Token（本机没有 Node.js 时会借助 hardyone/lobehub 镜像生成）..."
                 ;;
                 *)
-                    echo "Generating JWKS_KEY and the gateway token (uses the lobehub/lobehub image when Node.js is not installed)..."
+                    echo "Generating JWKS_KEY and the gateway token (uses the hardyone/lobehub image when Node.js is not installed)..."
                 ;;
             esac
         ;;
@@ -762,7 +762,7 @@ generate_jwks_key_pair() {
     fi
     # Fall back to the Node.js runtime inside the LobeHub image
     if [[ "$keys" != '{"keys":'* ]] && command -v docker &> /dev/null ; then
-        keys=$(docker run --rm --entrypoint /bin/node lobehub/lobehub -e "$script" 2>/dev/null)
+        keys=$(docker run --rm --entrypoint /bin/node hardyone/lobehub:latest -e "$script" 2>/dev/null)
     fi
     if [[ "$keys" != '{"keys":'*$'\n''{"keys":'* ]]; then
         return 1
@@ -791,6 +791,35 @@ section_generate_gateway_secrets() {
     fi
 }
 section_generate_gateway_secrets
+
+section_generate_qstash_secrets() {
+    local key placeholder current spec value
+
+    for spec in \
+        "QSTASH_TOKEN:YOUR_QSTASH_TOKEN" \
+        "QSTASH_CURRENT_SIGNING_KEY:YOUR_QSTASH_CURRENT_SIGNING_KEY" \
+        "QSTASH_NEXT_SIGNING_KEY:YOUR_QSTASH_NEXT_SIGNING_KEY"
+    do
+        key="${spec%%:*}"
+        placeholder="${spec#*:}"
+        current=$(sed -n "s/^${key}=//p" .env)
+        if [[ -n "$current" && "$current" != "$placeholder" ]]; then
+            continue
+        fi
+
+        value=$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+        if [[ -z "$value" ]]; then
+            echo $(show_message "security_secrect_regenerate_failed") "$key"
+            continue
+        fi
+
+        sed "${SED_INPLACE_ARGS[@]}" "s#^${key}=.*#${key}=${value}#" .env
+        if [ $? -ne 0 ]; then
+            echo $(show_message "security_secrect_regenerate_failed") "$key in \`.env\`"
+        fi
+    done
+}
+section_generate_qstash_secrets
 
 section_init_database() {
     if ! command -v docker &> /dev/null ; then

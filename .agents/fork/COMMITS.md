@@ -56,6 +56,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `processTopics.ts` logs `console.warn('workflow aborted:', error.message)` before rethrowing `WorkflowAbort`.
 - **Fork**: Logs through `debug('lobe-server:workflows:memory-user-memory:process-topics')` and rethrows unchanged.
 
+### 🔧 chore(docker): switch self-hosted compose to hardyone images and rustash
+
+- **Purpose**: Point repository Docker Compose stacks and setup script to `hardyone/*` images and replace QStash with self-hosted `hardyone/rustash`.
+- **Upstream**: Compose files and `setup.sh` use official `lobehub/*` images without a bundled queue (except `eval` using Upstash QStash).
+- **Fork**: Switches `lobehub` and `lobehub-gateway` images to `hardyone/*`, adds `hardyone/rustash` with health checks to `deploy`/`dev`/`grafana`, and replaces QStash in `eval`. `docker-compose/setup.sh` defaults `SOURCE_URL` to the fork repository (`hardy-one/lobehub`) on `next` so running it without `--url` downloads fork compose/env files (`hardyone/*` images, bundled rustash); `--url` override still works. On first run, `setup.sh` replaces the three Rustash/QStash placeholders in `.env` with independent random hex values and preserves existing non-placeholder values on later runs.
+
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
 ### ✨ feat(theme): add Solarized and Catppuccin neutral presets

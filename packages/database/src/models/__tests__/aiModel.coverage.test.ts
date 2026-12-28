@@ -117,5 +117,147 @@ describe('AiModelModel coverage edges', () => {
       expect(inserted.parameters).toBeNull();
       expect((await findRow('aimcov-empty-params'))?.parameters).toBeNull();
     });
+
+    it('clears stale reasoning settings when reasoning is disabled and the sync omits settings', async () => {
+      await model.batchUpdateAiModels(providerId, [
+        {
+          abilities: { reasoning: true },
+          id: 'aimcov-reasoning-disabled-without-settings',
+          settings: {
+            disabledParams: ['temperature'],
+            extendParams: [
+              'reasoningBudgetToken',
+              'reasoningBudgetToken32k',
+              'reasoningBudgetToken80k',
+              'reasoningMode',
+              'enableReasoning',
+              'preserveThinking',
+              'urlContext',
+              'textVerbosity',
+            ],
+            reasoningEffort: { default: 'high', levels: ['low', 'high'] },
+            searchImpl: 'params',
+            searchProvider: 'gateway',
+            ttsVoice: 'Kore',
+          },
+          source: 'remote',
+        } as any,
+      ]);
+
+      await model.batchUpdateAiModels(providerId, [
+        {
+          abilities: { reasoning: false },
+          id: 'aimcov-reasoning-disabled-without-settings',
+          source: 'remote',
+        } as any,
+      ]);
+
+      const row = await findRow('aimcov-reasoning-disabled-without-settings');
+      expect(row?.abilities).toEqual({ reasoning: false });
+      expect(row?.settings).toEqual({
+        disabledParams: ['temperature'],
+        extendParams: ['urlContext', 'textVerbosity'],
+        searchImpl: 'params',
+        searchProvider: 'gateway',
+        ttsVoice: 'Kore',
+      });
+    });
+
+    it('clears stale reasoning settings while merging a sync that sends other settings', async () => {
+      await model.batchUpdateAiModels(providerId, [
+        {
+          abilities: { reasoning: true },
+          id: 'aimcov-reasoning-disabled-with-settings',
+          settings: {
+            disabledParams: ['temperature'],
+            extendParams: ['reasoningMode', 'urlContext'],
+            reasoningEffort: { default: 'high', levels: ['low', 'high'] },
+            searchImpl: 'params',
+            searchProvider: 'old-gateway',
+          },
+          source: 'remote',
+        } as any,
+      ]);
+
+      await model.batchUpdateAiModels(providerId, [
+        {
+          abilities: { reasoning: false },
+          id: 'aimcov-reasoning-disabled-with-settings',
+          settings: {
+            extendParams: ['reasoningBudgetToken', 'urlContext'],
+            searchImpl: 'internal',
+            ttsVoice: 'Alloy',
+          },
+          source: 'remote',
+        } as any,
+      ]);
+
+      const row = await findRow('aimcov-reasoning-disabled-with-settings');
+      expect(row?.settings).toEqual({
+        disabledParams: ['temperature'],
+        extendParams: ['urlContext'],
+        searchImpl: 'params',
+        searchProvider: 'old-gateway',
+        ttsVoice: 'Alloy',
+      });
+    });
+
+    it('keeps reasoning settings when reasoning is still enabled', async () => {
+      const settings = {
+        extendParams: ['reasoningMode', 'urlContext'],
+        reasoningEffort: { default: 'high', levels: ['low', 'high'] },
+        searchImpl: 'params',
+      };
+      await model.batchUpdateAiModels(providerId, [
+        {
+          abilities: { reasoning: true },
+          id: 'aimcov-reasoning-still-enabled',
+          settings,
+          source: 'remote',
+        } as any,
+      ]);
+
+      await model.batchUpdateAiModels(providerId, [
+        {
+          abilities: { reasoning: true },
+          id: 'aimcov-reasoning-still-enabled',
+          source: 'remote',
+        } as any,
+      ]);
+
+      const row = await findRow('aimcov-reasoning-still-enabled');
+      expect(row?.settings).toEqual(settings);
+    });
+
+    it('lets explicit chat ids replace an image type while other rows keep theirs', async () => {
+      await model.batchUpdateAiModels(providerId, [
+        { id: 'aimcov-chat-now', type: 'image' },
+        { id: 'aimcov-still-image', type: 'image' },
+      ] as any);
+
+      await model.batchUpdateAiModels(
+        providerId,
+        [
+          { id: 'aimcov-chat-now', source: 'remote', type: 'chat' },
+          { id: 'aimcov-still-image', source: 'remote', type: 'chat' },
+        ] as any,
+        { explicitChatTypeIds: ['aimcov-chat-now'] },
+      );
+
+      expect((await findRow('aimcov-chat-now'))?.type).toBe('chat');
+      expect((await findRow('aimcov-still-image'))?.type).toBe('image');
+    });
+
+    it('keeps an image type when a chat row is not listed as explicit chat', async () => {
+      await model.batchUpdateAiModels(providerId, [
+        { id: 'aimcov-implicit-chat', type: 'image' },
+      ] as any);
+
+      await model.batchUpdateAiModels(providerId, [
+        { id: 'aimcov-implicit-chat', source: 'remote', type: 'chat' },
+      ] as any);
+
+      expect((await findRow('aimcov-implicit-chat'))?.type).toBe('image');
+    });
   });
 });

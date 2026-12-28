@@ -166,11 +166,18 @@ export class AiModelActionImpl {
     await this.#get().refreshAiModelList();
   };
 
-  batchUpdateAiModels = async (models: AiProviderModelListItem[]): Promise<void> => {
+  batchUpdateAiModels = async (
+    models: AiProviderModelListItem[],
+    options?: { explicitChatTypeIds?: string[] },
+  ): Promise<void> => {
     const { activeAiProvider: id } = this.#get();
     if (!id) return;
 
-    await aiModelService.batchUpdateAiModels(id, models);
+    if (options?.explicitChatTypeIds?.length) {
+      await aiModelService.batchUpdateAiModels(id, models, options);
+    } else {
+      await aiModelService.batchUpdateAiModels(id, models);
+    }
     await this.#get().refreshAiModelList();
   };
 
@@ -197,11 +204,21 @@ export class AiModelActionImpl {
       const currentModels = this.#get().aiModelListMap[providerId] ?? [];
       const currentModelMap = new Map(currentModels.map((item) => [item.id, item]));
 
-      const remoteModels = data.map<AiProviderModelListItem>((model) => {
+      // A gateway that stated the chat type (Magpie marks those cards) lets the sync
+      // overwrite an image/video type the row already carries.
+      const explicitChatTypeIds: string[] = [];
+
+      const remoteModels = data.map<AiProviderModelListItem>((rawModel) => {
+        const { explicitChatType, ...model } = rawModel as typeof rawModel & {
+          explicitChatType?: boolean;
+        };
+        if (explicitChatType) explicitChatTypeIds.push(model.id);
+
         const existingModel = currentModelMap.get(model.id);
         const isCustom = existingModel?.source === 'custom';
 
         const hasAnyAbility =
+          model.audio !== undefined ||
           model.files !== undefined ||
           model.functionCall !== undefined ||
           model.imageOutput !== undefined ||
@@ -213,6 +230,7 @@ export class AiModelActionImpl {
         const remoteAbilities = hasAnyAbility
           ? Object.fromEntries(
               Object.entries({
+                audio: model.audio,
                 files: model.files,
                 functionCall: model.functionCall,
                 imageOutput: model.imageOutput,
@@ -254,8 +272,9 @@ export class AiModelActionImpl {
           );
         })();
 
-        // Priority during fetch action: model-bank (in model) > custom (existing) > remote
-        // model contains model-bank metadata when known; if custom model has properties, preserve them
+        // Priority during fetch action: the abilities the user set by hand, then
+        // what the pull came back with, then the row as it was. A gateway's card
+        // already carries its own answer over model-bank's for the models it serves.
         return {
           ...model,
           abilities: isCustom ? existingModel?.abilities : mergedAbilities,
@@ -280,7 +299,11 @@ export class AiModelActionImpl {
       });
       const { duplicateIds, models, removedCount } = deduplicateRemoteModels(remoteModels);
 
-      await this.#get().batchUpdateAiModels(models);
+      if (explicitChatTypeIds.length > 0) {
+        await this.#get().batchUpdateAiModels(models, { explicitChatTypeIds });
+      } else {
+        await this.#get().batchUpdateAiModels(models);
+      }
 
       if (removedCount > 0) {
         const visibleDuplicateIds = duplicateIds.slice(0, MAX_DUPLICATE_MODEL_IDS_IN_WARNING);

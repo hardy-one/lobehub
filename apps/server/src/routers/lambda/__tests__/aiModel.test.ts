@@ -288,6 +288,27 @@ describe('aiModelRouter', () => {
     expect(mockBatchUpdate).not.toHaveBeenCalled();
   });
 
+  it('should forward explicit chat type ids to the model batch update', async () => {
+    const mockBatchUpdate = vi.fn().mockResolvedValue([]);
+    vi.mocked(AiModelModel).mockImplementation(function () {
+      return {
+        batchUpdateAiModels: mockBatchUpdate,
+      } as any;
+    });
+
+    const caller = aiModelRouter.createCaller(mockCtx);
+
+    await caller.batchUpdateAiModels({
+      explicitChatTypeIds: ['model-1'],
+      id: 'magpie',
+      models: [{ id: 'model-1', type: 'chat' }],
+    });
+
+    expect(mockBatchUpdate).toHaveBeenCalledWith('magpie', [{ id: 'model-1', type: 'chat' }], {
+      explicitChatTypeIds: ['model-1'],
+    });
+  });
+
   it('should clear models by provider', async () => {
     const mockClear = vi.fn().mockResolvedValue(true);
     vi.mocked(AiModelModel).mockImplementation(function () {

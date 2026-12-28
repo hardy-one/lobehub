@@ -145,6 +145,7 @@ export const aiModelRouter = router({
     .use(withScopedPermission('ai_model:update'))
     .input(
       z.object({
+        explicitChatTypeIds: z.array(z.string()).optional(),
         id: z.string(),
         models: z.array(BatchUpdateAiModelWriteSchema),
       }),
@@ -157,10 +158,18 @@ export const aiModelRouter = router({
         );
         return settings ? { ...model, settings } : model;
       });
-      return ctx.aiModelModel.batchUpdateAiModels(
-        input.id,
-        models as unknown as AiProviderModelListItem[],
-      );
+      return input.explicitChatTypeIds?.length
+        ? ctx.aiModelModel.batchUpdateAiModels(
+            input.id,
+            models as unknown as AiProviderModelListItem[],
+            {
+              explicitChatTypeIds: input.explicitChatTypeIds,
+            },
+          )
+        : ctx.aiModelModel.batchUpdateAiModels(
+            input.id,
+            models as unknown as AiProviderModelListItem[],
+          );
     }),
 
   // Model deletes are workspace-wide at the model layer (no per-user narrowing),

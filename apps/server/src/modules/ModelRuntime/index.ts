@@ -1,4 +1,5 @@
 import { type GoogleGenAIOptions } from '@google/genai';
+import { isResponsesApiSupportedSdkType } from '@lobechat/const/aiProvider';
 import type { ServerDefaultHeterogeneousAgentType } from '@lobechat/heterogeneous-agents';
 import { SERVER_DEFAULT_HETEROGENEOUS_AGENT_TYPES } from '@lobechat/heterogeneous-agents';
 import {
@@ -681,10 +682,14 @@ export const initModelRuntimeFromDB = async (
 
   let sdkType: string | undefined;
   let keyVaults: ProviderKeyVaults;
+  let enableResponseApi: boolean | undefined;
+  let providerSettings: AiProviderSettings | null | undefined;
 
   if (readProviderConfig) {
     const providerConfig = await readProviderConfig();
     sdkType = providerConfig?.settings?.sdkType;
+    enableResponseApi = providerConfig?.config?.enableResponseApi;
+    providerSettings = providerConfig?.settings;
     keyVaults = providerConfig?.keyVaults
       ? ((await KeyVaultsGateKeeper.getUserKeyVaults(providerConfig.keyVaults, userId).catch(
           () => ({}),
@@ -697,6 +702,8 @@ export const initModelRuntimeFromDB = async (
       KeyVaultsGateKeeper.getUserKeyVaults,
     );
     sdkType = providerConfig?.settings?.sdkType;
+    enableResponseApi = providerConfig?.config?.enableResponseApi;
+    providerSettings = providerConfig?.settings;
     keyVaults = (providerConfig?.keyVaults || {}) as ProviderKeyVaults;
   }
 
@@ -751,6 +758,18 @@ export const initModelRuntimeFromDB = async (
       models.filter((m) => m.config?.sdkType).map((m) => [m.id, m.config!.sdkType]),
     );
   }
+
+  // The provider's Responses API switch, for the structured-output calls that build their own
+  // payload. A chat payload carries `apiMode` per request (browser: `services/chat`, gateway
+  // run: `ServerLLMTransport`), but `generateObject` has no such field from its caller, so the
+  // runtime holds the provider's answer and applies it there.
+  const responseApiMode =
+    typeof enableResponseApi === 'boolean'
+      ? enableResponseApi && providerSupportsResponsesApi(provider, providerSettings)
+        ? 'responses'
+        : 'chatCompletion'
+      : undefined;
+
   return initModelRuntimeWithUserPayload(
     provider,
     payload,
@@ -758,6 +777,7 @@ export const initModelRuntimeFromDB = async (
       userId,
       workspaceId,
       ...routingOptions,
+      ...(responseApiMode && { responseApiMode }),
     },
     hooks,
   );
@@ -777,6 +797,23 @@ export const initModelRuntimeFromDB = async (
  */
 export type ProviderResponseApiMode = 'responses' | 'chatCompletion';
 
+/**
+ * Whether the provider can speak the Responses contract: its built-in card declares it, the
+ * provider row says so, or — for a custom provider — its SDK type is one whose endpoint does.
+ * The settings page offers the switch on the same rule.
+ */
+const providerSupportsResponsesApi = (
+  provider: string,
+  settings?: AiProviderSettings | null,
+): boolean => {
+  if (settings?.supportResponsesApi === true) return true;
+
+  const card = getDefaultModelProviderList().find((item) => item.id === provider);
+  if (card) return card.settings?.supportResponsesApi === true;
+
+  return isResponsesApiSupportedSdkType(settings?.sdkType);
+};
+
 export const resolveProviderResponseApiMode = async (
   db: LobeChatDatabase,
   userId: string,
@@ -792,8 +829,15 @@ export const resolveProviderResponseApiMode = async (
     const enableResponseApi = providerConfig?.config?.enableResponseApi;
 
     if (typeof enableResponseApi !== 'boolean') return undefined;
+    if (!enableResponseApi) return 'chatCompletion';
 
-    return enableResponseApi ? 'responses' : 'chatCompletion';
+    // The switch can outlive the provider module that offered it (a partner SDK change, an
+    // imported row). Only a provider whose card declares the Responses contract keeps it;
+    // everyone else falls back explicitly, so the call still goes out on the wire protocol the
+    // provider actually speaks instead of failing on an endpoint it does not serve.
+    return providerSupportsResponsesApi(provider, providerConfig?.settings)
+      ? 'responses'
+      : 'chatCompletion';
   } catch (error) {
     // A provider-config read must never fail a run: fall back to the model default.
     console.error('[ModelRuntime] Failed to resolve provider response api mode:', error);

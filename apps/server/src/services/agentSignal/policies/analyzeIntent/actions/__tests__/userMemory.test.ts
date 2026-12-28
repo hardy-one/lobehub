@@ -10,7 +10,16 @@ import {
   runMemoryActionAgent,
 } from '../userMemory';
 
+const mocks = vi.hoisted(() => ({
+  resolveExpertiseModelConfig: vi.fn(),
+}));
+
+vi.mock('@/server/services/expertise/modelConfig', () => ({
+  resolveExpertiseModelConfig: mocks.resolveExpertiseModelConfig,
+}));
+
 const memoryActionRunner = vi.fn();
+const expertiseModelConfig = { model: 'expertise-model', provider: 'expertise-provider' };
 
 const context = {
   now: () => 1,
@@ -24,6 +33,7 @@ const context = {
 describe('defineUserMemoryActionHandler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.resolveExpertiseModelConfig.mockResolvedValue(expertiseModelConfig);
   });
 
   it('runs the memory action through the injected memory agent runner', async () => {
@@ -70,6 +80,7 @@ describe('defineUserMemoryActionHandler', () => {
       evidence: [{ cue: 'going forward', excerpt: 'Keep code review comments concise.' }],
       feedbackHint: 'not_satisfied',
       message: 'Going forward, keep code review comments concise and file-specific.',
+      modelConfig: expertiseModelConfig,
       reason: 'durable future preference for code review',
       serializedContext: '{"surface":"chat"}',
       sourceHints: { intents: ['memory'] },
@@ -77,6 +88,40 @@ describe('defineUserMemoryActionHandler', () => {
     });
     expect(result?.status).toBe('applied');
     expect(context.runtimeState.touchGuardState).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves the configured expertise model and passes it to the memory agent', async () => {
+    const configuredModelConfig = { model: 'custom-expertise', provider: 'custom-provider' };
+    mocks.resolveExpertiseModelConfig.mockResolvedValue(configuredModelConfig);
+    memoryActionRunner.mockResolvedValue({ status: 'applied' });
+
+    const handler = defineUserMemoryActionHandler({
+      db: {} as never,
+      memoryActionRunner,
+      userId: 'user_1',
+    });
+
+    await handler.handle(
+      {
+        actionId: 'act_memory_expertise_model',
+        actionType: 'action.user-memory.handle',
+        chain: { chainId: 'chain_1', rootSourceId: 'source_1' },
+        payload: {
+          agentId: 'agent_1',
+          idempotencyKey: 'source_1:memory:expertise-model',
+          message: 'Remember that I prefer concise answers.',
+        },
+        signal: { signalId: 'sig_1', signalType: 'signal.feedback.domain.memory' },
+        source: { sourceId: 'source_1', sourceType: 'agent.user.message' },
+        timestamp: 1,
+      },
+      context,
+    );
+
+    expect(mocks.resolveExpertiseModelConfig).toHaveBeenCalledWith({}, 'user_1');
+    expect(memoryActionRunner).toHaveBeenCalledWith(
+      expect.objectContaining({ modelConfig: configuredModelConfig }),
+    );
   });
 
   it('isolates the memory-agent thread on the user message id when no assistant boundary exists', async () => {

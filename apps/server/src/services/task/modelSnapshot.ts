@@ -7,7 +7,8 @@ import { isHeterogeneousAgentModelId } from '@lobechat/const';
  * - Creating a Task or backfilling a legacy model-only Task before execution.
  *
  * Expects:
- * - An unchanged Agent wrapper snapshot and the resolved model override provider.
+ * - The Agent's Task model snapshot, already resolved from the wrapper columns
+ *   for regular Agents or from `heterogeneousProvider` for heterogeneous Agents.
  * - Null override provider for API auth that cannot supply a personal binding.
  *
  * Returns:

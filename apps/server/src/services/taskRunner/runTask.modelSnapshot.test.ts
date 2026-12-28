@@ -1,3 +1,8 @@
+import {
+  buildHeteroExecArgs,
+  resolveCodexModel,
+  resolveHeterogeneousModelOverride,
+} from '@lobechat/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskModel } from '@/database/models/task';
@@ -99,6 +104,7 @@ describe('TaskRunnerService.runTask model snapshot backfill', () => {
 
   it('snapshots the Agent model when the Task has none', async () => {
     setupTask({});
+    mocks.getAgentAgencyConfig.mockResolvedValue({});
 
     await new TaskRunnerService(db, 'user-1').runTask({ taskId: 'T-1' });
 
@@ -109,6 +115,84 @@ describe('TaskRunnerService.runTask model snapshot backfill', () => {
     expect(mocks.execAgent).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'codex', provider: 'openai' }),
     );
+  });
+
+  it.each([
+    ['codex', 'deepseek-flash'],
+    ['pi', 'deepseek-flash'],
+  ] as const)(
+    'snapshots the %s default instead of the wrapper model',
+    async (type, wrapperModel) => {
+      setupTask({});
+      mocks.getAgentModelConfig.mockResolvedValue({
+        model: wrapperModel,
+        provider: type,
+      });
+      mocks.getAgentAgencyConfig.mockResolvedValue({
+        heterogeneousProvider: { model: 'default', type },
+      });
+
+      await new TaskRunnerService(db, 'user-1').runTask({ taskId: 'T-1' });
+
+      expect(taskModel.updateTaskConfig).toHaveBeenCalledWith('task-1', {
+        model: 'default',
+        provider: type,
+      });
+      expect(mocks.execAgent).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'default', provider: type }),
+      );
+      expect(mocks.execAgent.mock.calls[0][0]).not.toMatchObject({ model: wrapperModel });
+
+      const override = resolveHeterogeneousModelOverride(
+        { model: 'default', type },
+        { model: 'default', provider: type },
+      );
+      expect(override).toEqual({ model: 'default', provider: type });
+      expect(buildHeteroExecArgs({ model: override?.model, type }) ?? []).not.toContain('--model');
+      if (type === 'codex') {
+        expect(resolveCodexModel({ model: 'default' })).toBe('default');
+      }
+    },
+  );
+
+  it('snapshots a specific heterogeneous model when the Task has none', async () => {
+    setupTask({});
+    mocks.getAgentModelConfig.mockResolvedValue({
+      model: 'deepseek-flash',
+      provider: 'codex',
+    });
+    mocks.getAgentAgencyConfig.mockResolvedValue({
+      heterogeneousProvider: { model: 'gpt-5.5', type: 'codex' },
+    });
+
+    await new TaskRunnerService(db, 'user-1').runTask({ taskId: 'T-1' });
+
+    expect(taskModel.updateTaskConfig).toHaveBeenCalledWith('task-1', {
+      model: 'gpt-5.5',
+      provider: 'codex',
+    });
+  });
+
+  it('snapshots a personal API binding when the Task has none', async () => {
+    setupTask({});
+    mocks.getAgentModelConfig.mockResolvedValue({
+      model: 'deepseek-flash',
+      provider: 'codex',
+    });
+    mocks.getAgentAgencyConfig.mockResolvedValue({
+      heterogeneousProvider: {
+        apiConfig: { model: 'gpt-5.5', providerId: 'openai-personal' },
+        authMode: 'api',
+        type: 'codex',
+      },
+    });
+
+    await new TaskRunnerService(db, 'user-1').runTask({ taskId: 'T-1' });
+
+    expect(taskModel.updateTaskConfig).toHaveBeenCalledWith('task-1', {
+      model: 'gpt-5.5',
+      provider: 'openai-personal',
+    });
   });
   // ROOT CAUSE:
   // API auth has no native provider; falling back to codex/openai's wrapper

@@ -14,6 +14,7 @@ const webContext: SettingsSearchContext = {
   disableEmailPassword: false,
   enableBusinessFeatures: true,
   enableGoApi: true,
+  enableNightlyReview: true,
   enableChannels: false,
   enableComposio: true,
   enableNextMessageSuggestion: true,
@@ -34,6 +35,20 @@ describe('settings search index', () => {
 
     expect(item.visible?.({ ...webContext, enableChannels: false }) ?? true).toBe(false);
     expect(item.visible?.({ ...webContext, enableChannels: true }) ?? true).toBe(true);
+  });
+
+  it('offers the nightly review search item where the nightly job runs', () => {
+    const item = SETTINGS_SEARCH_ITEMS.find((entry) => entry.anchor === 'memory-nightly-review')!;
+
+    expect(
+      item.visible?.({ ...webContext, enableBusinessFeatures: false, enableNightlyReview: true }),
+    ).toBe(true);
+    expect(
+      item.visible?.({ ...webContext, enableBusinessFeatures: true, enableNightlyReview: true }),
+    ).toBe(true);
+    expect(
+      item.visible?.({ ...webContext, enableBusinessFeatures: false, enableNightlyReview: false }),
+    ).toBe(false);
   });
 
   it('indexes the conversation settings under the Conversation tab only', () => {

@@ -7,6 +7,7 @@ import { TRPCError } from '@trpc/server';
 import debug from 'debug';
 import urlJoin from 'url-join';
 
+import { normalizeSearchScore } from '../../score';
 import { type SearchServiceImpl } from '../type';
 import { type AnspireResponse, type AnspireSearchParameters } from './type';
 
@@ -117,11 +118,12 @@ export class AnspireImpl implements SearchServiceImpl {
       log('Parsed Anspire response: %o', anspireResponse);
 
       const mappedResults = (anspireResponse.results || []).map((result): UniformSearchResult => ({
+        authority: -1,
         category: 'general', // Default category
         content: result.content || '', // Prioritize content
         engines: ['anspire'], // Use 'anspire' as the engine name
         parsedUrl: result.url ? new URL(result.url).hostname : '', // Basic URL parsing
-        score: result.score || 0, // Default score to 0 if undefined
+        score: normalizeSearchScore(result.score),
         title: result.title || '',
         url: result.url,
       }));

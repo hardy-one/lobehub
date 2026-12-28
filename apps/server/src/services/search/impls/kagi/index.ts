@@ -93,11 +93,12 @@ export class KagiImpl implements SearchServiceImpl {
       log('Parsed Kagi response: %o', kagiResponse);
 
       const mappedResults = (kagiResponse.data || []).map((result): UniformSearchResult => ({
+        authority: -1,
         category: 'general', // Default category
         content: result.snippet || '', // Prioritize content
         engines: ['kagi'], // Use 'kagi' as the engine name
         parsedUrl: result.url ? new URL(result.url).hostname : '', // Basic URL parsing
-        score: 1, // Default score to 1
+        score: -1,
         title: result.title || '',
         url: result.url,
       }));

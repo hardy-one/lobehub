@@ -63,11 +63,12 @@ describe('JinaImpl', () => {
       resultNumbers: 1,
       results: [
         {
+          authority: -1,
           category: 'general',
           content: 'Example description',
           engines: ['jina'],
           parsedUrl: 'example.com',
-          score: 1,
+          score: -1,
           title: 'Example title',
           url: 'https://example.com/page',
         },

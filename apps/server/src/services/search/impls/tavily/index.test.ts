@@ -61,13 +61,14 @@ describe('TavilyImpl', () => {
       expect(result.resultNumbers).toBe(2);
       expect(result.results).toHaveLength(2);
       expect(result.results[0]).toMatchObject({
-        title: 'Example Title',
-        url: 'https://example.com/page',
+        authority: -1,
+        category: 'general',
         content: 'Example content text',
         engines: ['tavily'],
-        category: 'general',
-        score: 0.9,
         parsedUrl: 'example.com',
+        score: 2.7,
+        title: 'Example Title',
+        url: 'https://example.com/page',
       });
     });
 
@@ -232,7 +233,7 @@ describe('TavilyImpl', () => {
       });
     });
 
-    it('should default score to 0 when not provided', async () => {
+    it('should default score and authority to -1 when not provided', async () => {
       const tavilyResults = [
         {
           title: 'No Score',
@@ -245,7 +246,7 @@ describe('TavilyImpl', () => {
 
       const result = await impl.query('test');
 
-      expect(result.results[0].score).toBe(0);
+      expect(result.results[0]).toMatchObject({ authority: -1, score: -1 });
     });
 
     it('should use topic as category in mapped results', async () => {

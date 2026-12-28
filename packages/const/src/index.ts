@@ -3,6 +3,7 @@ export * from './agentDocument';
 export * from './agentDocumentDrag';
 export * from './agentName';
 export * from './agentShare';
+export * from './aiProvider';
 export * from './apiKeyScope';
 export * from './bot';
 export * from './builtinToolIds';

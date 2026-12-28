@@ -52,6 +52,21 @@ describe('getChatCompletion apiMode', () => {
     expect(payload.apiMode).toBe('chatCompletion');
   });
 
+  it('follows the switch for a custom OpenAI-compatible provider', async () => {
+    useAiInfraStore.setState({
+      aiProviderRuntimeConfig: {
+        'my-gateway': {
+          config: { enableResponseApi: true },
+          keyVaults: {},
+          settings: { sdkType: 'openai' },
+        },
+      },
+    } as any);
+
+    const payload = await sentPayload('my-gateway', 'gpt-5.6-luna');
+    expect(payload.apiMode).toBe('responses');
+  });
+
   it('sends the logical Volcengine id next to its endpoint', async () => {
     useAiInfraStore.setState({
       enabledAiModels: [

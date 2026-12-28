@@ -1,12 +1,11 @@
-import { type AiProviderSDKType, type AiProviderSettings } from '@/types/aiProvider';
+import {
+  isResponsesApiSupportedSdkType,
+  RESPONSE_API_SUPPORTED_SDK_TYPES,
+} from '@lobechat/const/aiProvider';
 
-const RESPONSE_API_SUPPORTED_SDK_TYPES = new Set<AiProviderSDKType>(['openai', 'router']);
+import { type AiProviderSettings } from '@/types/aiProvider';
 
-export const isResponsesApiSupportedSdkType = (sdkType?: AiProviderSDKType) => {
-  if (!sdkType) return false;
-
-  return RESPONSE_API_SUPPORTED_SDK_TYPES.has(sdkType);
-};
+export { isResponsesApiSupportedSdkType, RESPONSE_API_SUPPORTED_SDK_TYPES };
 
 interface NormalizeProviderSettingsParams {
   nextSettings?: AiProviderSettings;

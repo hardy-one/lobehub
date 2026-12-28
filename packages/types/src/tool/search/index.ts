@@ -1,6 +1,32 @@
 import type { CrawlMultiPagesQuery, CrawlUniformResult } from '../crawler';
 
+export type ImageSearchMode = 'text_to_image' | 'image_to_image';
+
+declare module '../resolveContext' {
+  interface BuiltinToolResolveContext {
+    /**
+     * Image-search modes supported by the enabled search providers. Omitted when
+     * the caller does not know the server-side provider capabilities yet.
+     */
+    searchImageModes?: readonly ImageSearchMode[];
+  }
+}
+
+export interface SearchImageRegion {
+  x_max?: number;
+  x_min?: number;
+  y_max?: number;
+  y_min?: number;
+}
+
+export interface SearchImageInput {
+  base64?: string;
+  region?: SearchImageRegion;
+  url?: string;
+}
+
 export interface SearchParams {
+  image?: SearchImageInput;
   searchCategories?: string[];
   searchEngines?: string[];
   searchTimeRange?: string;
@@ -15,7 +41,12 @@ export const SEARCH_SEARXNG_NOT_CONFIG = 'SearXNG is not configured';
 export interface SearchContent {
   authority?: number | null;
   content?: string;
+  /** Alt text describing the image itself. */
+  imageAlt?: string;
+  /** Legacy snake_case image URL kept for SearXNG consumers. */
   img_src?: string;
+  /** Display image URL. */
+  imgSrc?: string;
   publishedDate?: string | null;
   score?: number | null;
   thumbnail?: string | null;
@@ -60,6 +91,7 @@ export interface SearchServiceImpl {
     params: CrawlMultiPagesQuery,
     options?: { signal?: AbortSignal },
   ) => Promise<{ results: CrawlUniformResult[] }>;
+  readonly imageSearchModes?: readonly ImageSearchMode[];
   webSearch: (
     params: SearchQuery,
     options?: { signal?: AbortSignal },

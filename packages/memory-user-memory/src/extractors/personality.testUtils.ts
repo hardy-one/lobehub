@@ -232,7 +232,9 @@ export const createRuntime = (plan: RuntimePlan) => {
 
 export const extractorFor = (
   runtime: ModelRuntime,
-  config: Partial<Pick<PersonalityExtractorConfig, 'indicatorWindowRecovery'>> = {},
+  config: Partial<
+    Pick<PersonalityExtractorConfig, 'conclusionRecovery' | 'indicatorWindowRecovery'>
+  > = {},
 ) =>
   new PersonalityExtractor({
     agent: 'layer-personality',

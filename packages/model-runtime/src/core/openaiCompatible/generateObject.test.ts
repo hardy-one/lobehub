@@ -88,6 +88,168 @@ describe('isResponseFormatUnsupportedError', () => {
   });
 });
 
+describe('generateObject tool-calling fallback plain-text recovery', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const createInstance = () => new TestRuntime({ apiKey: 'test' });
+  const getCreateMock = (instance: any) => instance.client.chat.completions.create as Mock;
+  const deepseekPayload = { ...generateObjectPayload, model: 'deepseek-v4-flash' };
+
+  const contentResponse = (content: string, extra: Record<string, unknown> = {}) => ({
+    id: 'resp_text',
+    choices: [{ finish_reason: 'stop', message: { content } }],
+    ...extra,
+  });
+
+  it('should accept plain-text JSON content that satisfies the schema', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue(
+      contentResponse('{"summary":"Task completed","title":"Done"}') as any,
+    );
+
+    const result = await instance.generateObject(deepseekPayload);
+
+    expect(result).toEqual({ summary: 'Task completed', title: 'Done' });
+    expect(getCreateMock(instance)).toHaveBeenCalledTimes(1);
+  });
+
+  it('should accept fenced JSON content within parseStructuredOutputText tolerance', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue(
+      contentResponse('```json\n{"summary":"Task completed","title":"Done"}\n```') as any,
+    );
+
+    await expect(instance.generateObject(deepseekPayload)).resolves.toEqual({
+      summary: 'Task completed',
+      title: 'Done',
+    });
+  });
+
+  it.each([
+    ['missing required field', '{"title":"Done"}'],
+    ['extra field with additionalProperties: false', '{"extra":"x","summary":"s","title":"t"}'],
+    ['wrong field type', '{"summary":42,"title":"Done"}'],
+    ['root array instead of object', '[{"summary":"s","title":"t"}]'],
+  ])('should reject content that violates the schema (%s)', async (_label, content) => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue(
+      contentResponse(content) as any,
+    );
+
+    let caught: any;
+    try {
+      await instance.generateObject(deepseekPayload);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toMatchObject({
+      context: {
+        fallbackReason: expect.any(String),
+        finishReason: 'stop',
+        hasTextContent: true,
+        model: 'deepseek-v4-flash',
+        provider: 'testprovider',
+        responseId: 'resp_text',
+      },
+      name: 'StructuredOutputError',
+      reason: 'no tool calls returned',
+    });
+    expect(getCreateMock(instance)).toHaveBeenCalledTimes(1);
+  });
+
+  it('should pass strict to the tool definition only when requested', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue(
+      toolCallResponse as any,
+    );
+
+    await instance.generateObject({
+      ...deepseekPayload,
+      schema: { ...deepseekPayload.schema, strict: true },
+    });
+
+    const requestPayload = getCreateMock(instance).mock.calls[0][0];
+    expect(requestPayload.tools[0].function.strict).toBe(true);
+  });
+
+  it.each([
+    [
+      'optional property',
+      {
+        additionalProperties: false,
+        properties: { summary: { type: 'string' }, title: { type: 'string' } },
+        required: ['title'],
+        type: 'object' as const,
+      },
+    ],
+    [
+      'unsupported minLength constraint',
+      {
+        additionalProperties: false,
+        properties: { title: { minLength: 1, type: 'string' } },
+        required: ['title'],
+        type: 'object' as const,
+      },
+    ],
+    [
+      'missing additionalProperties: false',
+      {
+        properties: { title: { type: 'string' } },
+        required: ['title'],
+        type: 'object' as const,
+      },
+    ],
+  ])('should omit strict when the schema is not strict-compatible (%s)', async (_label, schema) => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue(
+      toolCallResponse as any,
+    );
+
+    await instance.generateObject({
+      ...deepseekPayload,
+      schema: { name: 'task_topic_handoff', schema, strict: true },
+    });
+
+    const requestPayload = getCreateMock(instance).mock.calls[0][0];
+    expect(requestPayload.tools[0].function).not.toHaveProperty('strict');
+  });
+
+  it('should omit strict from the tool definition when the schema does not set it', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue(
+      toolCallResponse as any,
+    );
+
+    await instance.generateObject(deepseekPayload);
+
+    const requestPayload = getCreateMock(instance).mock.calls[0][0];
+    expect(requestPayload.tools[0].function).not.toHaveProperty('strict');
+  });
+
+  it('should keep the tool_call path unchanged even when content is invalid JSON', async () => {
+    const instance = createInstance();
+    vi.spyOn((instance as any).client.chat.completions, 'create').mockResolvedValue({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            content: 'not json at all',
+            tool_calls: toolCallResponse.choices[0].message.tool_calls,
+          },
+        },
+      ],
+    } as any);
+
+    await expect(instance.generateObject(deepseekPayload)).resolves.toEqual({
+      summary: 'Task completed',
+      title: 'Done',
+    });
+  });
+});
+
 describe('generateObject tool-calling fallback', () => {
   afterEach(() => {
     vi.clearAllMocks();

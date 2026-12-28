@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -144,7 +144,7 @@ describe('deploy docker-compose optional Elasticsearch', () => {
   });
 
   it('runs backfill and continuous sync from the official LobeHub image', () => {
-    expect(reindex.image).toBe('lobehub/lobehub');
+    expect(reindex.image).toBe('hardyone/lobehub:latest');
     expect(reindex.restart).toBe('no');
     // The image ENTRYPOINT is `/bin/node`, and `docker compose run <service> <args>` replaces the
     // whole command, so the script must live in the entrypoint for `run ... --apply` to work.
@@ -162,7 +162,7 @@ describe('deploy docker-compose optional Elasticsearch', () => {
       'ES_REINDEX_STATE_DIR=/app/.elasticsearch-reindex',
     );
 
-    expect(sync.image).toBe('lobehub/lobehub');
+    expect(sync.image).toBe('hardyone/lobehub:latest');
     expect(sync.restart).toBe('always');
     expect(sync.entrypoint).toEqual(['/bin/node', '/app/fts-search-elasticsearch-sync.cjs']);
     expect(sync.command).toEqual([
@@ -258,6 +258,7 @@ describe('deploy docker-compose first start', () => {
 
 describe('setup.sh one-click install', () => {
   const awkPath = execFileSync('/bin/sh', ['-c', 'command -v awk'], { encoding: 'utf8' }).trim();
+  const sedPath = execFileSync('/bin/sh', ['-c', 'command -v sed'], { encoding: 'utf8' }).trim();
 
   const extractFunction = (name: string) => {
     const match = setupScript.match(new RegExp(`^${name}\\(\\) \\{\\n[\\s\\S]*?\\n\\}`, 'm'));
@@ -278,15 +279,26 @@ describe('setup.sh one-click install', () => {
   };
 
   const runInBash = (script: string, bin: string) =>
-    execFileSync('/bin/bash', ['-c', script], {
+    execFileSync('/bin/bash', ['--noprofile', '--norc', '-c', script], {
       cwd: bin,
       encoding: 'utf8',
+      // --norc is required: when bash sources rc files on Fedora (/etc/bashrc -> profile.d),
+      // missing grep/gettext/find on the stub-only PATH makes command_not_found_handle recurse.
       env: { PATH: bin },
     }).trim();
 
   it('downloads the templates from the branch the released image is built from', () => {
     expect(setupScript).toContain(
-      'SOURCE_URL="https://raw.githubusercontent.com/lobehub/lobehub/main"',
+      'SOURCE_URL="https://raw.githubusercontent.com/hardy-one/lobehub/next"',
+    );
+  });
+
+  it('resolves the default download URL to the fork next branch deploy directory', () => {
+    const sourceUrl = /^SOURCE_URL="([^"]+)"/m.exec(setupScript)?.[1];
+    const subDir = /^SUB_DIR="([^"]+)"/m.exec(setupScript)?.[1];
+
+    expect(`${sourceUrl}/${subDir}/docker-compose.yml`).toBe(
+      'https://raw.githubusercontent.com/hardy-one/lobehub/next/docker-compose/deploy/docker-compose.yml',
     );
   });
 
@@ -361,6 +373,58 @@ describe('setup.sh one-click install', () => {
     expect(gateway.environment?.join('\n')).not.toMatch(/\$\{JWKS_KEY\b/);
     for (const envExample of envExamples) {
       expect(envExample).toContain('JWKS_PUBLIC_KEY=YOUR_JWKS_PUBLIC_KEY\n');
+    }
+  });
+
+  it('generates independent Rustash secrets once and preserves them on rerun', () => {
+    const bin = createStubPath({
+      openssl: `state=".openssl-calls"
+count=0
+if [ -f "$state" ]; then read -r count < "$state"; fi
+count=$((count + 1))
+printf '%s\\n' "$count" > "$state"
+printf '%064x\\n' "$count"`,
+    });
+    symlinkSync(sedPath, path.join(bin, 'sed'));
+
+    try {
+      const envPath = path.join(bin, '.env');
+      writeFileSync(
+        envPath,
+        [
+          'QSTASH_TOKEN=YOUR_QSTASH_TOKEN',
+          'QSTASH_CURRENT_SIGNING_KEY=YOUR_QSTASH_CURRENT_SIGNING_KEY',
+          'QSTASH_NEXT_SIGNING_KEY=YOUR_QSTASH_NEXT_SIGNING_KEY',
+          'UNRELATED=keep-me',
+        ].join('\n') + '\n',
+      );
+
+      const sedInplaceArgs = process.platform === 'darwin' ? "('-i' '')" : "('-i')";
+      const script = `SED_INPLACE_ARGS=${sedInplaceArgs}
+show_message() { printf '%s' "$1"; }
+${extractFunction('section_generate_qstash_secrets')}
+section_generate_qstash_secrets`;
+
+      runInBash(script, bin);
+      const first = readFileSync(envPath, 'utf8');
+      const values = [
+        ...first.matchAll(/^QSTASH_(?:TOKEN|CURRENT_SIGNING_KEY|NEXT_SIGNING_KEY)=(.+)$/gm),
+      ].map((match) => match[1]);
+
+      expect(values).toHaveLength(3);
+      for (const value of values) {
+        expect(value).not.toBe('');
+        expect(value).not.toMatch(/^YOUR_QSTASH/);
+        expect(value).toMatch(/^[0-9a-f]{64}$/);
+      }
+      expect(new Set(values).size).toBe(3);
+      expect(first).toContain('UNRELATED=keep-me\n');
+
+      runInBash(script, bin);
+      expect(readFileSync(envPath, 'utf8')).toBe(first);
+      expect(readFileSync(path.join(bin, '.openssl-calls'), 'utf8').trim()).toBe('3');
+    } finally {
+      rmSync(bin, { force: true, recursive: true });
     }
   });
 });

@@ -405,7 +405,9 @@ describe('AiAgentService.execAgent - agent plugin entries (on / off / disabled)'
     expect(agentConfigPluginsArg()).toEqual([]);
 
     expect(disabledPluginIdsArg()).not.toContain('plugin-a');
-    expect(disabledPluginIdsArg()).not.toContain('lobe-creds');
+    // No Market sandbox or managed device in this fixture: the creds capability
+    // gate keeps `lobe-creds` out of the run.
+    expect(disabledPluginIdsArg()).toContain('lobe-creds');
   });
 
   it('injects the mentioned plugin while other inherited plugins stay discoverable', async () => {

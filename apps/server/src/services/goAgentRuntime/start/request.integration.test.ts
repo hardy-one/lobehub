@@ -90,6 +90,13 @@ vi.mock('@/server/services/deviceGateway/scopedDevices', async (original) => ({
 vi.mock('@/server/services/market/listCredentialFacts', () => ({
   listCredentialFacts: vi.fn(async () => []),
 }));
+// These cases cover a creds-capable run: a Market sandbox the user can reach.
+// The gate that keeps `lobe-creds` out of sandbox-less runs has its own tests
+// in `toolDiscovery/index.branches.test.ts` and `executionTarget.credsGate.test.ts`.
+vi.mock('@/server/services/sandbox/availability', async (original) => ({
+  ...(await original<object>()),
+  isSandboxAvailableForUser: vi.fn(async () => true),
+}));
 vi.mock('@/server/utils/scheduleAfterResponse', async (original) => ({
   ...(await original<object>()),
   afterUnscoped: vi.fn(),

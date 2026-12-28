@@ -52,7 +52,7 @@ describe('taskRunDelivery', () => {
     await taskRunDelivery.markSettled('op-1');
 
     expect(client.set).toHaveBeenCalledWith('task_run_delivery:v1:op-1', 'settled', {
-      px: 3 * 24 * 60 * 60 * 1000,
+      px: 14 * 24 * 60 * 60 * 1000,
     });
   });
 

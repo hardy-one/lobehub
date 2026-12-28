@@ -27,8 +27,8 @@ vi.mock('@/server/services/redis', () => ({
 }));
 
 const makeContext = (body: Record<string, unknown>) => {
-  const json = vi.fn(function (payload, status = 200) {
-    return { payload, status };
+  const json = vi.fn(function (payload, status = 200, headers?: Record<string, string>) {
+    return { headers, payload, status };
   });
   return {
     context: { json, req: { json: vi.fn().mockResolvedValue(body) } } as any,
@@ -189,7 +189,9 @@ describe('onTopicComplete webhook', () => {
       await onTopicComplete(context);
 
       expect(lifecycleOnTopicComplete).not.toHaveBeenCalled();
-      expect(json).toHaveBeenCalledWith({ skipped: 'in-progress' }, 409);
+      expect(json).toHaveBeenCalledWith({ skipped: 'in-progress' }, 409, {
+        'Retry-After': '60',
+      });
     });
 
     it('gives the claim back when the settle fails so the retry can finish it', async () => {

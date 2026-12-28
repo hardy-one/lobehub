@@ -351,14 +351,15 @@ const SYSTEM_STRINGS: Partial<Record<BotReplyLocale, SystemStrings>> = {
     cmdStopRequested: 'Stop requested.',
     cmdStopUnable: 'Unable to stop the current execution.',
     cmdUnknown: (name) => `Unknown command: /${name}`,
-    cmdWhoami: ({ isOperator, userId, userName }) => {
+    cmdWhoami: ({ isOperator, ownerBindingEnabled, userId, userName }) => {
       const lines = [`Your platform user ID: \`${userId}\``];
       if (userName) lines.push(`Display name: ${userName}`);
-      lines.push(
-        isOperator
-          ? 'This ID is already set as the bot operator in Advanced Settings.'
-          : 'Paste it into Advanced Settings → "Your Platform User ID" on the bot channel page so AI tools can reach you and pairing approvals work.',
-      );
+      const guidance = isOperator
+        ? 'This ID is already set as the bot operator in Advanced Settings.'
+        : ownerBindingEnabled
+          ? 'Generate an owner binding code in QQ channel settings, then send `/bind <code>` to the bot in a private chat.'
+          : 'Paste it into Advanced Settings → "Your Platform User ID" on the bot channel page so AI tools can reach you and pairing approvals work.';
+      lines.push(guidance);
       return lines.join('\n');
     },
     cmdWhoamiUnavailable:
@@ -505,14 +506,15 @@ const SYSTEM_STRINGS: Partial<Record<BotReplyLocale, SystemStrings>> = {
     cmdStopRequested: '已发出停止请求。',
     cmdStopUnable: '无法停止当前执行。',
     cmdUnknown: (name) => `未知命令：/${name}`,
-    cmdWhoami: ({ isOperator, userId, userName }) => {
+    cmdWhoami: ({ isOperator, ownerBindingEnabled, userId, userName }) => {
       const lines = [`你的平台用户 ID：\`${userId}\``];
       if (userName) lines.push(`显示名称：${userName}`);
-      lines.push(
-        isOperator
-          ? '该 ID 已经是这个机器人「高级设置」中配置的管理员 ID。'
-          : '把它填到机器人渠道页「高级设置 → 你的平台用户 ID」，AI 工具就能主动联系你，配对审批也会生效。',
-      );
+      const guidance = isOperator
+        ? '该 ID 已经是这个机器人「高级设置」中配置的管理员 ID。'
+        : ownerBindingEnabled
+          ? 'QQ 无需手动填写此 ID：请在渠道设置中生成绑定码，再在与机器人的私聊中发送 `/bind <code>`。'
+          : '把它填到机器人渠道页「高级设置 → 你的平台用户 ID」，AI 工具就能主动联系你，配对审批也会生效。';
+      lines.push(guidance);
       return lines.join('\n');
     },
     cmdWhoamiUnavailable: '无法从这条消息中读取你的用户 ID —— 平台没有提供发送者 ID。',
@@ -973,6 +975,7 @@ export function renderGuestTruncated(limit: number, lng?: BotReplyLocale): strin
 export interface WhoamiReplyParams {
   /** True when the caller's ID already matches the bot's configured `settings.userId`. */
   isOperator: boolean;
+  ownerBindingEnabled?: boolean;
   userId: string;
   userName?: string;
 }
@@ -1076,6 +1079,14 @@ export function renderGroupRejected(
   const strings = getSystemStrings(lng);
   return reason === 'disabled' ? strings.groupRejectedDisabled : strings.groupRejectedAllowlist;
 }
+
+export type { OwnerBindingReplyKind } from './ownerBindingReplies';
+export {
+  renderGroupPairing,
+  renderOwnerBindingReply,
+  renderPairingApplicantApproved,
+  renderQqGroupAdminRejected,
+} from './ownerBindingReplies';
 
 export function renderGuestRejected(
   reason: 'disabled' | 'allowlist',

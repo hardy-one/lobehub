@@ -31,6 +31,7 @@ import {
 import { mcpDeviceRelay } from './mcpDeviceRelay';
 import { modelWait } from './modelWait';
 import { openapi } from './openapi';
+import { ownerBinding } from './ownerBinding';
 import { pageCollab } from './pageCollab';
 import { qqPassive } from './qqPassive';
 import { sandboxContext } from './sandboxContext';
@@ -77,6 +78,7 @@ export const redisService = {
   openapi,
   ownCredentialRun,
   ownHandExecEnv,
+  ownerBinding,
   pageCollab,
   qqPassive,
   sandboxContext,

@@ -79,6 +79,8 @@ export interface HeterogeneousAgentModelCatalogFailure {
 export type HeterogeneousAgentModelCatalog =
   HeterogeneousAgentModelCatalogFailure | HeterogeneousAgentModelCatalogSuccess;
 
+export * from './heterogeneousThinkingLevels';
+
 /** Authentication source used by a heterogeneous agent CLI. */
 export type HeterogeneousAuthMode = 'api' | 'subscription';
 

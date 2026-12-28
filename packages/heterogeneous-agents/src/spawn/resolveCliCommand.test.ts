@@ -188,6 +188,7 @@ describe('resolveCliCommand', () => {
       const status = await detectHeterogeneousCliCommand('opencode', 'opencode');
 
       expect(status).toMatchObject(version ? { available: true, version } : { available: false });
+      expect(status.path).toBe(version ? '/Users/x/.opencode/bin/opencode' : undefined);
     });
 
     it('validates Kimi Code using its bare semver and stream-json capabilities', async () => {

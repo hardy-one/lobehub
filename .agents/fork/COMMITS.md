@@ -44,6 +44,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Runtime `UpdateChannel` only supports `stable` and `canary`, macOS always uses Sparkle, and non-macOS-Stable channels load external Core OTA bundles; `UpdaterManager` instantiates one engine at startup and never switches engines on `switchChannel()`; `electronUpdaterEngine` passes uppercase `'HARDY'` directly to `autoUpdater.channel`.
 - **Fork**: Adds `HARDY` across desktop types, normalization, settings UI, packaging (`LobeHub-Hardy` / `lobehub-desktop-hardy`, `hardy-one/lobe-release`), rescue updater, macOS engine selection (skipping Sparkle for `electron-updater`), and disables Core OTA for `HARDY` (`hardy-full-updates-only`, component feeds use `stable`); extends `UpdaterCtr` valid channels and `CliUpdateManager` (disables CLI OTA on HARDY with `hardy-full-updates-only`, toggling/restarting scheduled checks on channel switch); updates `apps/desktop/shell/{core-loader,main,rescue/index}.js` and `scripts/electronWorkflow/{buildDesktopChannel,setDesktopVersion}.ts` for HARDY local builds; adds `resolveUpdateEngineKind(channel)`, caches engines per kind in `UpdaterManager` with serialized switching on init and update checks, and lowercases `'HARDY'` to `'hardy'` via `toUpdaterChannel`.
 
+### 🔐 feat(auth): add invitation-code registration gate with magic-link support
+
+- **Purpose**: Gate built-in self-hosted account creation behind `AUTH_INVITATION_CODES`, covering email/password registration and new-user magic-link registration while leaving OAuth/SSO and existing-user sign-in unrestricted.
+- **Upstream**: No invitation-code env var, Better Auth plugin, or registration/sign-in UI gate exists.
+- **Fork**: Adds `AUTH_INVITATION_CODES`, `GlobalServerConfig.enableInvitationCode`, and the Better Auth `invitationCode()` plugin enforcing codes only during built-in account creation via header, 16-minute HttpOnly cookie, or 15-minute HMAC-SHA256 signed magic-link `callbackURL`; rejects tampered or expired signed decisions, permits existing users to request and verify Magic Link sign-in without a code, and never adds invitation state or cookies to OAuth/SSO; adds the invitation-code field to new-user email registration and reveals it on magic-link sign-in only after `check-user` identifies a new account.
+
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
 ### ✨ feat(theme): add Solarized and Catppuccin neutral presets

@@ -236,6 +236,8 @@ export interface GlobalServerConfig {
    * can a user choose it in Labs.
    */
   enableGoApi?: boolean;
+  /** Whether `AUTH_INVITATION_CODES` is set, so sign-up asks for the code. */
+  enableInvitationCode?: boolean;
   /** Passkeys bound to a former RP ID still work, so the sign-in page offers them separately. */
   enableLegacyPasskey?: boolean;
   enableLobehubSkill?: boolean;

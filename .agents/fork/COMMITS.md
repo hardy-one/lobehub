@@ -123,6 +123,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `@lobehub/editor`'s `COPY_COMMAND` handler unconditionally calls `clipboardData.setData('text/plain', markdown)` after Lexical populates clipboard data.
 - **Fork**: Adds `src/features/ChatInput/InputEditor/copyPlainText.test.ts` regression coverage for the `@lobehub/editor` patch: patch-file assertions for both published entry points (`es/plugins/markdown/plugin/index.js`, `es/headless.js`) and four copy scenarios exercised against the installed package. The patch file and `pnpm-workspace.yaml` entry themselves live in `c348e4b95b2`; this commit adds only the test and ledger entry. The actual installed/patched `@lobehub/editor` version is `7.7.0` (per `package.json`/`pnpm-workspace.yaml` catalog); the commit message still says `7.1.0` and is intentionally left untouched.
 
+### ✨ feat(model-icons): add plant icons for routed model groups
+
+- **Purpose**: Give custom routed model groups (`maple`, `sage`, `fern`, `moss`, listed with or without `group/`) dedicated icons that scale stroke weight cleanly across sizes and themes.
+- **Upstream**: `LobeIcons` only matches brand models and `@lobehub/icons` entries.
+- **Fork**: Adds `plantModel.ts` and `PlantModelIcon.tsx` with four 48x48 SVGs, light/dark palettes, and size-adaptive stroke widths, intercepted in `ModelIcon`; matches the four names case-insensitively both bare (Magpie bare model IDs) and as `group/<name>`, leaving other `provider/<name>` ids alone.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

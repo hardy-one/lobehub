@@ -48,6 +48,10 @@ describe('resolveWebBrowsingManifest', () => {
 
     expect(search.description).toContain('image.ref');
     expect(search.description).toContain('searchCategories: ["images"]');
+    expect(search.description).toContain('![](imgSrc)');
+    expect(search.description).toContain('DeepSeek cached links expire in about 7 days');
+    expect(search.description).toContain('direct links to origin hosts');
+    expect(search.description).toContain('search again if an image fails to load');
     expect(search.parameters.properties.image).toBeDefined();
     expect(search.parameters.properties.searchCategories.items.enum).toContain('images');
     expect(search.parameters.required).toBeUndefined();
@@ -59,6 +63,7 @@ describe('resolveWebBrowsingManifest', () => {
     );
 
     expect(search.description).toContain('Image-to-image search is not supported');
+    expect(search.description).toContain('![](imgSrc)');
     expect(search.parameters.properties.image).toBeUndefined();
     expect(search.parameters.properties.searchCategories.items.enum).toContain('images');
     expect(search.parameters.required).toEqual(['query']);
@@ -69,6 +74,7 @@ describe('resolveWebBrowsingManifest', () => {
     const search = getSearchApi(resolved);
 
     expect(search.description).toContain('Text-to-image search is not supported');
+    expect(search.description).toContain('![](imgSrc)');
     expect(search.parameters.properties.image).toBeDefined();
     expect(search.parameters.properties.searchCategories.items.enum).not.toContain('images');
     expect(search.parameters.required).toBeUndefined();
@@ -95,6 +101,8 @@ describe('resolveWebBrowsingManifest', () => {
     const search = getSearchApi(resolveWebBrowsingManifest({})!);
 
     expect(search.description).toContain('ImageSearchNotSupported');
+    expect(search.description).toContain('![](imgSrc)');
+    expect(search.description).toContain('Markdown');
     expect(search.parameters.properties.image).toBeDefined();
     expect(search.parameters.properties.searchCategories.items.enum).toContain('images');
   });

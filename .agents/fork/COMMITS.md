@@ -247,6 +247,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Bot wake classifiers always use built-in defaults, and `ModelRuntime.decide()` throws immediately when native `decision` fails.
 - **Fork**: Adds `BOT_WAKE_ENGINE`, `BOT_WAKE_MODEL`, and `BOT_WAKE_PROVIDER`; retries native `decide()` failure once via `emulateDecision` (stripping `:decision`) when the error is not a caller/cancel/timeout/auth/rate-limit/quota/moderation error, rethrowing the original error if fallback also fails; records `decisionMode` (`native` / `emulated`) in generation trace metadata.
 
+### ✨ feat(local-system): name the device and its capacity in the prompt (#32)
+
+- **Purpose**: Tell agents which local device and static hardware capacity they are operating on without injecting dynamic load metrics that would bust prompt caches.
+- **Upstream**: `DeviceSystemInfo` reports OS, arch, shell, and directories; `systemRole.ts` omits hostname and hardware capacity.
+- **Fork**: Collects static `cpuCount`, `cpuModel`, `memoryTotalBytes`, and `diskTotalBytes` once on CLI/desktop connect, injects `**Device:** {{hostname}}` and `**Hardware:** {{hardware}}` into `local-system`'s system prompt on the server, and provides safe fallbacks outside server rendering.
+
 ## 9. Global System Role
 
 ## 11. Image Search Thumbnails and Gallery Guidance

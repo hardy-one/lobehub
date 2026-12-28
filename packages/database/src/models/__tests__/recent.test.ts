@@ -216,6 +216,13 @@ describe('RecentModel', () => {
           { id: 'topic-cron', userId, agentId: 'agent-inbox', trigger: 'cron', updatedAt: now() },
           { id: 'topic-eval', userId, agentId: 'agent-inbox', trigger: 'eval', updatedAt: now() },
           {
+            id: 'topic-verify',
+            userId,
+            agentId: 'agent-inbox',
+            trigger: 'verify',
+            updatedAt: now(),
+          },
+          {
             id: 'topic-agent-signal',
             userId,
             agentId: 'agent-inbox',
@@ -252,7 +259,7 @@ describe('RecentModel', () => {
           },
         ]);
 
-        const result = await recentModel.queryRecent();
+        const result = await recentModel.queryRecent(10, ['topic']);
         expect(result.map((r) => r.id)).toEqual(['topic-chat']);
       });
 

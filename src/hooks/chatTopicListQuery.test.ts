@@ -101,6 +101,7 @@ describe('deriveSidebarTopicListQuery', () => {
         'document',
         'goal_supervision',
         'onboarding',
+        'verify',
         'channel',
         'webhook',
         'api',
@@ -334,5 +335,28 @@ describe('normalizeSidebarTopicSources', () => {
 
   it('keeps the Channel source on its own', () => {
     expect(normalizeSidebarTopicSources(['channel'])).toEqual(['channel']);
+  });
+});
+
+describe('sidebarTopicTriggerFilter', () => {
+  it.each<SidebarTopicSource[]>([['chat'], ['chat', 'channel', 'bot']])(
+    'excludes verify check topics when chat is picked: %j',
+    (...sources) => {
+      const filter = sidebarTopicTriggerFilter(sources);
+
+      expect(filter.includeTriggers).toBeUndefined();
+      expect(filter.excludeTriggers).toContain('verify');
+      expect(matchesTopicTriggerFilter('verify', filter)).toBe(false);
+      expect(matchesTopicTriggerFilter(null, filter)).toBe(true);
+    },
+  );
+
+  it('includes only task topics when task is picked without chat', () => {
+    const filter = sidebarTopicTriggerFilter(['task']);
+
+    expect(filter).toEqual({ includeTriggers: ['task'] });
+    expect(filter.includeTriggers).not.toContain('verify');
+    expect(matchesTopicTriggerFilter('verify', filter)).toBe(false);
+    expect(matchesTopicTriggerFilter('task', filter)).toBe(true);
   });
 });

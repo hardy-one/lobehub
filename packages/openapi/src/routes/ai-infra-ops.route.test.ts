@@ -215,8 +215,8 @@ describe('POST /models/batch', () => {
 
     expect((await ownerModel('r-vision'))?.abilities).toEqual({ functionCall: true, vision: true });
     // An explicit `abilities` entry wins over the top-level flag; a set with no
-    // true capability is stored as no abilities at all.
-    expect((await ownerModel('r-explicit'))?.abilities).toBeNull();
+    // true capability keeps its explicit `false` values.
+    expect((await ownerModel('r-explicit'))?.abilities).toEqual({ vision: false });
   });
 
   it('rejects an invalid body with 400', async () => {

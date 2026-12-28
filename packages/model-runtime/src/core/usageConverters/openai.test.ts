@@ -720,6 +720,46 @@ describe('convertOpenAIImageUsage', () => {
       cost: 0.16647, // Based on pricing: 14 * 5/1M + 0 * 10/1M + 4160 * 40/1M = 0.00007 + 0 + 0.1664 = 0.16647
     });
   });
+
+  it('should count all input as text when the usage omits the token breakdown', () => {
+    // Some OpenAI-compatible gateways return only the totals for image models.
+    const usageWithoutDetails = {
+      input_tokens: 14,
+      output_tokens: 343,
+      total_tokens: 357,
+    } as OpenAI.Images.ImagesResponse.Usage;
+
+    const result = convertOpenAIImageUsage(usageWithoutDetails);
+
+    expect(result).toEqual({
+      inputImageTokens: 0,
+      inputTextTokens: 14,
+      outputImageTokens: 343,
+      totalInputTokens: 14,
+      totalOutputTokens: 343,
+      totalTokens: 357,
+    });
+  });
+
+  it('should subtract image tokens from the text fallback when only image_tokens is reported', () => {
+    const partialDetails = {
+      input_tokens: 100,
+      input_tokens_details: { image_tokens: 60 },
+      output_tokens: 0,
+      total_tokens: 100,
+    } as OpenAI.Images.ImagesResponse.Usage;
+
+    const result = convertOpenAIImageUsage(partialDetails);
+
+    expect(result).toEqual({
+      inputImageTokens: 60,
+      inputTextTokens: 40,
+      outputImageTokens: 0,
+      totalInputTokens: 100,
+      totalOutputTokens: 0,
+      totalTokens: 100,
+    });
+  });
 });
 
 describe('convertOpenAITranscriptionUsage', () => {

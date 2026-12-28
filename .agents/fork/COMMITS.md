@@ -22,6 +22,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
+### ✨ feat(theme): add Solarized and Catppuccin neutral presets
+
+- **Purpose**: Reduce dark-mode glare from near-black backgrounds by adding Solarized and Catppuccin neutral palettes with distinct page, container, and elevated surface steps.
+- **Upstream**: `ThemeSwatchesNeutral` exposes only `@lobehub/ui`'s five built-in neutral palettes regardless of appearance mode, and `AppTheme` passes `neutralColor` directly without mode filtering.
+- **Fork**: Registers five 13-step neutral scales (`solarized`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, plus light-mode `catppuccin-latte`) via `registerLobeNeutral`, filters the swatch picker by active appearance mode, and falls back to `defaultNeutralColor` when switching to an incompatible appearance.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis

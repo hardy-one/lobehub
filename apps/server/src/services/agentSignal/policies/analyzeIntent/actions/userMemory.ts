@@ -14,10 +14,12 @@ import {
 } from '@lobechat/prompts';
 import { RequestTrigger, ThreadType } from '@lobechat/types';
 import { nanoid } from '@lobechat/utils';
+import debug from 'debug';
 
 import { MessageModel } from '@/database/models/message';
 import { PluginModel } from '@/database/models/plugin';
 import { ThreadModel } from '@/database/models/thread';
+import { TopicModel } from '@/database/models/topic';
 import { UserModel } from '@/database/models/user';
 import type { LobeChatDatabase } from '@/database/type';
 import {
@@ -54,6 +56,8 @@ import {
   resolveMemoryActionTargetFromState,
 } from './memoryActionResult';
 
+const log = debug('lobe-server:agent-signal:user-memory-action');
+
 const MEMORY_AGENT_MAX_STEPS = 8;
 
 // Backward-compatible re-export: the memory finalState helpers + result types
@@ -81,6 +85,7 @@ export interface UserMemoryActionHandlerOptions {
   messageModel?: Pick<MessageModel, 'create'>;
   pluginModel?: Pick<PluginModel, 'query'>;
   threadModel?: Pick<ThreadModel, 'create'>;
+  topicModel?: Pick<TopicModel, 'create'>;
   userId: string;
   userModel?: Pick<UserModel, 'getUserSettings'>;
   workspaceId?: string;
@@ -311,24 +316,49 @@ export const runMemoryActionAgent = async (
 
   // Create a child thread under the triggering assistant message so that
   // memory-agent messages are isolated from the main topic conversation
-  // instead of being flattened into it.
+  // instead of being flattened into it. Once a real topic is given, isolation
+  // is mandatory: failing closed keeps the internal seed prompt out of the
+  // user's main conversation.
   let threadId: string | undefined;
-  if (input.topicId && input.sourceMessageId) {
+  if (input.topicId) {
     try {
-      const threadModel =
-        options.threadModel ?? new ThreadModel(options.db, options.userId, options.workspaceId);
-      const thread = await threadModel.create({
-        agentId: input.agentId,
-        metadata: { operationId },
-        sourceMessageId: input.sourceMessageId,
-        title: 'Agent Signal Memory',
-        topicId: input.topicId,
-        type: ThreadType.Isolation,
-      });
-      threadId = thread?.id;
-    } catch {
-      // Non-fatal: fall back to writing into the main topic if thread creation fails.
+      if (input.sourceMessageId) {
+        const threadModel =
+          options.threadModel ?? new ThreadModel(options.db, options.userId, options.workspaceId);
+        const thread = await threadModel.create({
+          agentId: input.agentId,
+          metadata: { operationId },
+          sourceMessageId: input.sourceMessageId,
+          title: 'Agent Signal Memory',
+          topicId: input.topicId,
+          type: ThreadType.Isolation,
+        });
+        threadId = thread?.id;
+      }
+    } catch (error) {
+      log('failed to create the memory isolation thread for topic %s: %O', input.topicId, error);
     }
+    if (!threadId) {
+      return { detail: 'Failed to create the memory isolation thread.', status: 'failed' };
+    }
+  }
+
+  // Synchronous self-iteration callers pass no topicId. Give the memory writer
+  // its own hidden ownership topic so the seed user message and every runtime
+  // message have a valid topic_id instead of landing in the blank draft view.
+  let effectiveTopicId = input.topicId;
+  if (!effectiveTopicId) {
+    const topicModel =
+      options.topicModel ?? new TopicModel(options.db, options.userId, options.workspaceId);
+    const topic = await topicModel.create({
+      agentId: input.agentId,
+      title: 'Agent Signal Memory',
+      trigger: RequestTrigger.AgentSignal,
+    });
+    effectiveTopicId = topic?.id;
+  }
+  if (!effectiveTopicId) {
+    return { detail: 'Failed to create hidden ownership topic.', status: 'failed' };
   }
 
   // Persist the writer prompt as the thread's user message. The runtime
@@ -341,15 +371,15 @@ export const runMemoryActionAgent = async (
     content: seedContent,
     role: 'user',
   };
-  if (threadId && input.topicId) {
+  if (effectiveTopicId) {
     const messageModel =
       options.messageModel ?? new MessageModel(options.db, options.userId, options.workspaceId);
     const seedRow = await messageModel.create({
       agentId: input.agentId,
       content: seedContent,
       role: 'user',
-      threadId,
-      topicId: input.topicId,
+      ...(threadId ? { threadId } : {}),
+      topicId: effectiveTopicId,
     });
     seedMessage = { ...seedMessage, id: seedRow.id };
   }
@@ -373,12 +403,14 @@ export const runMemoryActionAgent = async (
     },
     userId: options.userId,
   };
+  // This path calls AgentRuntimeService.createOperation directly, bypassing
+  // turnSetup, so suppressSignal here would never be read.
   const baseAppContext = {
     agentId: input.agentId,
     scope: 'chat',
     sourceMessageId: input.sourceMessageId,
     threadId: threadId ?? null,
-    topicId: input.topicId ?? null,
+    topicId: effectiveTopicId,
     trigger: RequestTrigger.AgentSignal,
   };
 

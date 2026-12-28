@@ -216,6 +216,13 @@ describe('RecentModel', () => {
           { id: 'topic-cron', userId, agentId: 'agent-inbox', trigger: 'cron', updatedAt: now() },
           { id: 'topic-eval', userId, agentId: 'agent-inbox', trigger: 'eval', updatedAt: now() },
           {
+            id: 'topic-agent-signal',
+            userId,
+            agentId: 'agent-inbox',
+            trigger: 'agent_signal',
+            updatedAt: now(),
+          },
+          {
             id: 'topic-task',
             userId,
             agentId: 'agent-inbox',
@@ -247,6 +254,31 @@ describe('RecentModel', () => {
 
         const result = await recentModel.queryRecent();
         expect(result.map((r) => r.id)).toEqual(['topic-chat']);
+      });
+
+      it('excludes agent_signal from the home/tray blacklist branch', async () => {
+        await serverDB.insert(agents).values({ id: 'agent-inbox', userId, slug: 'inbox' });
+        await serverDB.insert(topics).values([
+          {
+            id: 'topic-hidden-memory',
+            userId,
+            agentId: 'agent-inbox',
+            title: 'Agent Signal Memory',
+            trigger: 'agent_signal',
+            updatedAt: now(),
+          },
+          {
+            id: 'topic-normal',
+            userId,
+            agentId: 'agent-inbox',
+            title: 'Normal chat',
+            trigger: 'chat',
+            updatedAt: minutesAgo(1),
+          },
+        ]);
+
+        const result = await recentModel.queryRecent(10, ['topic']);
+        expect(result.map((r) => r.id)).toEqual(['topic-normal']);
       });
 
       it('keeps archived topics unless excludeArchived is set', async () => {

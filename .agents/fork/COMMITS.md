@@ -331,6 +331,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ## 9. Global System Role
 
+### ✨ feat(agent): add global system role prepend and append settings (#123)
+
+- **Purpose**: Let users define one prepend and one append text block in `user_settings.general` (with a Settings UI entry) that wrap every conversational agent's resolved system role without a database migration.
+- **Upstream**: `UserGeneralConfig` has no global system instruction fields, `resolveAgentConfig` only merges builtin runtime roles, reply-language instructions, page/task roles, and per-run instructions, and the conversation settings page has no global system role section.
+- **Fork**: Adds optional `globalSystemRolePrepend` / `globalSystemRoleAppend` to `UserGeneralConfig` (no migration), a shared `composeSystemRoleWithGlobals` helper in `@lobechat/mecha` (trims blocks, treats blank as unset, returns the original role untouched when both are empty, joins non-empty parts with `\n\n` in Prepend → agent role → Append order, and keeps the reply-language instruction after Append while page/task roles remain part of the agent-role segment), carries the fields on `AgentConfigSnapshot` for both server and client resolvers (including page/task merged roles and builtin runtime roles, with group supervisor globals applied once to the final role), reads the same settings identity as the reply language in `resolveRunAgentConfig` so share visitors use their own instructions and isolated visitor snapshots never inherit the owner's, appends per-run `instructions` after the locale instruction, and passes the composed role through to heterogeneous CLI runs while preserving the explicit no-system-prompt contract for `bareRuntime` non-appending runtimes. Adds the `GlobalSystemRole` conversation settings section and `useGlobalSystemRole` autosave hook with two rich-text / Markdown source editor fields reading and writing the two fields through `setSettings` with debounced autosave plus blur flush, matching loading skeleton rows (without duplicate Chat Assist skeleton), settings-search anchors, and hand-written en-US / zh-CN `settingConversation.globalSystemRole.*` copy stating that regular, built-in, and heterogeneous CLI conversation agents are covered while background tasks such as memory and title generation are not.
+- **Rebase note**: On upstream `3bd7029b50c` (next-message suggestion), `ChatAssistSectionSkeleton` also renders the conditional `nextMessageSuggestion` row; keep it alongside `GlobalSystemRoleSectionSkeleton` when resolving conflicts in `src/components/Skeleton/Settings/tabs/Conversation.tsx`.
+
 ## 11. Image Search Thumbnails and Gallery Guidance
 
 ## 13. Memory Writer Orphan Topic

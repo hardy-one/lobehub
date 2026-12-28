@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as activeWorkspaceSlugModule from '@/business/client/hooks/useActiveWorkspaceSlug';
 import type * as ConstVersionModule from '@/const/version';
 import { ServerConfigStoreProvider } from '@/store/serverConfig/Provider';
 import { useUserStore } from '@/store/user';
@@ -34,6 +35,7 @@ vi.mock('@/const/version', async (importOriginal) => {
 
 afterEach(() => {
   mockNavigate.mockReset();
+  vi.restoreAllMocks();
 });
 
 describe('useCategory', () => {
@@ -50,6 +52,9 @@ describe('useCategory', () => {
       expect(items.some((item) => item.key === 'setting')).toBe(true);
       expect(items.some((item) => item.key === 'docs')).toBe(true);
       expect(items.some((item) => item.key === 'feedback')).toBe(true);
+      expect(items.some((item) => item.key === 'agents')).toBe(true);
+      expect(items.some((item) => item.key === 'tasks')).toBe(true);
+      expect(items.some((item) => item.key === 'marketplace')).toBe(true);
       expect(items.some((item) => item.key === 'changelog')).toBe(true);
     });
   });
@@ -70,5 +75,58 @@ describe('useCategory', () => {
       expect(items.some((item) => item.key === 'feedback')).toBe(true);
       expect(items.some((item) => item.key === 'changelog')).toBe(true);
     });
+  });
+
+  it('prefixes the secondary navigation entries with the active workspace slug', () => {
+    vi.spyOn(activeWorkspaceSlugModule, 'getActiveWorkspaceSlug').mockReturnValue('acme');
+    act(() => {
+      useUserStore.setState({ isSignedIn: true });
+    });
+
+    const { result } = renderHook(() => useCategory(), { wrapper });
+    const getItem = (key: string) => result.current.find((item) => item.key === key);
+
+    getItem('agents')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/acme/agents');
+
+    getItem('tasks')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/acme/tasks');
+
+    getItem('marketplace')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/acme/marketplace');
+  });
+
+  it('keeps personal entries unprefixed while a workspace is active', () => {
+    vi.spyOn(activeWorkspaceSlugModule, 'getActiveWorkspaceSlug').mockReturnValue('acme');
+    act(() => {
+      useUserStore.setState({ isSignedIn: true });
+    });
+
+    const { result } = renderHook(() => useCategory(), { wrapper });
+    const getItem = (key: string) => result.current.find((item) => item.key === key);
+
+    getItem('profile')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/me/profile');
+
+    getItem('setting')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/me/settings');
+  });
+
+  it('keeps the secondary navigation entries at the root in personal mode', () => {
+    act(() => {
+      useUserStore.setState({ isSignedIn: true });
+    });
+
+    const { result } = renderHook(() => useCategory(), { wrapper });
+    const getItem = (key: string) => result.current.find((item) => item.key === key);
+
+    getItem('agents')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/agents');
+
+    getItem('tasks')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/tasks');
+
+    getItem('marketplace')?.onClick?.();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/marketplace');
   });
 });

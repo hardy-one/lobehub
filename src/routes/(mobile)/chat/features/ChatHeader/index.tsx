@@ -12,6 +12,7 @@ import { useChatStore } from '@/store/chat';
 
 import CharacterCardLink from './CharacterCardLink';
 import ChatHeaderTitle from './ChatHeaderTitle';
+import { NewTopicButton } from './NewTopicButton';
 
 const MobileHeader = memo(() => {
   const router = useQueryRoute();
@@ -26,6 +27,7 @@ const MobileHeader = memo(() => {
       right={
         <Flexbox horizontal align={'center'} gap={4}>
           <TopicEngineSwitcher agentId={agentId} topicId={topicId} />
+          <NewTopicButton />
           <TopicCommentButton mobile />
           <ShareButton mobile open={open} setOpen={setOpen} />
         </Flexbox>

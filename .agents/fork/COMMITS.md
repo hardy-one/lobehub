@@ -42,6 +42,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 
 ---
 
+### ✨ feat(mobile): paint MobileNavLayout container surface and fix isMobile precedence
+
+- **Purpose**: Give mobile scroll areas a distinct container background surface and prevent desktop bundle flags from overriding server-reported mobile state.
+- **Upstream**: `MobileNavLayout` leaves its background transparent to `body`; `SPAGlobalProvider` evaluates `(serverConfig?.isMobile ?? typeof __MOBILE__ !== 'undefined') ? __MOBILE__ : false`, which returns `false` whenever `__MOBILE__` is `false`; `clientMetadata.ts` does not export `isMobileClient`.
+- **Fork**: Paints `MobileNavLayout` with `cssVar.colorBgContainer`, fixes `SPAGlobalProvider` to prefer `serverConfig?.isMobile` before falling back to `__MOBILE__`, and exports `isMobileClient(userAgent)` in `clientMetadata.ts`.
+- **Dead code note**: `isMobileClient` has no production consumer at HEAD (only `packages/utils/src/server/__tests__/clientMetadata.test.ts` imports it).
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis

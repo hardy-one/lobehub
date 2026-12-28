@@ -7,9 +7,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { agentDocumentService } from '@/services/agentDocument';
 import { webBrowsingService } from '@/services/webBrowsing';
+import { messageMapKey } from '@/store/chat/utils/messageMapKey';
 
 import { type BuiltinToolContext } from '../../types';
 import { webBrowsing } from '../lobe-web-browsing';
+
+const chatState = vi.hoisted(() => ({
+  activeDbMessages: [] as any[],
+  dbMessagesMap: {} as Record<string, any[]>,
+}));
+
+vi.mock('@/store/chat', () => ({
+  getChatStoreState: () => ({
+    activeDbMessages: chatState.activeDbMessages,
+    dbMessagesMap: chatState.dbMessagesMap,
+  }),
+}));
 
 vi.mock('@/services/agentDocument', () => ({
   agentDocumentService: { associateDocument: vi.fn() },
@@ -38,6 +51,8 @@ describe('WebBrowsingExecutor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    chatState.activeDbMessages = [];
+    chatState.dbMessagesMap = {};
   });
 
   describe('identifier', () => {
@@ -125,6 +140,72 @@ describe('WebBrowsingExecutor', () => {
       expect(result.success).toBe(false);
       expect(result.error?.type).toBe('PluginServerError');
       expect(result.error?.message).toBe('Search failed');
+    });
+
+    it('resolves image_N shorthand from the calling conversation instead of the active one', async () => {
+      const ctx = createContext({
+        agentId: 'agent-a',
+        messageId: 'msg_assistant_a',
+        topicId: 'topic-a',
+      });
+      chatState.dbMessagesMap[messageMapKey({ agentId: 'agent-a', topicId: 'topic-a' })] = [
+        {
+          id: 'msg_user_a',
+          imageList: [{ id: 'file_a', url: 'https://example.com/topic-a.png' }],
+          role: 'user',
+        },
+        { id: 'msg_assistant_a', role: 'assistant' },
+      ];
+      chatState.activeDbMessages = [
+        {
+          id: 'msg_user_b',
+          imageList: [{ id: 'file_b', url: 'https://example.com/topic-b.png' }],
+          role: 'user',
+        },
+      ];
+      mockSearch.mockResolvedValue({
+        costTime: 1,
+        query: '',
+        resultNumbers: 0,
+        results: [],
+      });
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.search,
+        { image: { ref: 'image_1' }, query: '' },
+        ctx,
+      );
+
+      expect(result.success).toBe(true);
+      expect(mockSearch).toHaveBeenCalledWith(
+        { image: { url: 'https://example.com/topic-a.png' }, query: '' },
+        { signal: undefined },
+      );
+    });
+
+    it('does not fall back to the active conversation when the calling message cache is missing', async () => {
+      chatState.activeDbMessages = [
+        {
+          id: 'msg_user_b',
+          imageList: [{ id: 'file_b', url: 'https://example.com/topic-b.png' }],
+          role: 'user',
+        },
+      ];
+
+      const result = await webBrowsing.invoke(
+        WebBrowsingApiName.search,
+        { image: { ref: 'image_1' }, query: '' },
+        createContext({
+          agentId: 'agent-a',
+          messageId: 'msg_assistant_a',
+          topicId: 'topic-a',
+        }),
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.content).toContain("requires this conversation's message cache");
+      expect(result.content).toContain('Use a public image.url');
+      expect(mockSearch).not.toHaveBeenCalled();
     });
 
     it('should return error when response has errorDetail', async () => {

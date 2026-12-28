@@ -77,6 +77,8 @@ import { deviceGateway } from '@/server/services/deviceGateway';
 import { buildPluginMcpParams } from '@/server/services/mcp/pluginParams';
 import { isSandboxAvailableForUser } from '@/server/services/sandbox/availability';
 import { getSandboxProviderKind } from '@/server/services/sandbox/deployment';
+import { SearchService } from '@/server/services/search';
+import { getUserChannelPreferences } from '@/server/services/search/userChannels';
 import { listGatedToolIds } from '@/server/services/toolExecution/gatedToolIds';
 import { timePart } from '@/server/utils/workTimings';
 
@@ -753,6 +755,13 @@ export const discoverTools = async (
       usesSandboxBrowser(executionPlan) &&
       !disabledPluginIds.includes(BrowserIdentifier) &&
       (await getSandboxAvailableForUser());
+    let searchImageModes: BuiltinToolResolveContext['searchImageModes'];
+    try {
+      const userChannels = await getUserChannelPreferences(deps.db, deps.userId);
+      searchImageModes = new SearchService({ userChannels }).getSupportedImageSearchModes();
+    } catch {
+      searchImageModes = new SearchService().getSupportedImageSearchModes();
+    }
     const manifestContext: BuiltinToolResolveContext = {
       ...(botContext?.platform && {
         botPlatform: {
@@ -770,6 +779,7 @@ export const discoverTools = async (
       isSubAgent: appContext?.isSubAgent,
       libraryToolsMerged,
       sandboxBrowser: sandboxBrowserReady,
+      searchImageModes,
       scope: appContext?.scope ?? undefined,
     };
 

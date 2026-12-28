@@ -17,6 +17,10 @@ vi.mock('@lobechat/builtin-tool-web-browsing', () => ({
   WebBrowsingManifest: {
     identifier: 'lobe-web-browsing',
   },
+  resolveWebBrowsingManifest: () => ({
+    api: [],
+    identifier: 'lobe-web-browsing',
+  }),
 }));
 
 vi.mock('@/store/chat/selectors', () => ({

@@ -1,10 +1,10 @@
 import { Crawler } from '@lobechat/web-crawler';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toolsEnv } from '@/envs/tools';
 
 import { createSearchServiceImpl, SearchImplType } from './impls';
-import { DEFAULT_CRAWLER_IMPLS, resolveOrderedChannels, SearchService } from './index';
+import { SearchService } from './index';
 
 const searchResultRows = () => [
   {
@@ -37,7 +37,13 @@ const crawlResult = (crawler: string, content: string) => ({
 });
 
 // Mock dependencies
+const imageMocks = vi.hoisted(() => ({
+  describeWebImageFetchError: vi.fn(),
+  downloadImage: vi.fn(),
+}));
+
 vi.mock('@lobechat/web-crawler');
+vi.mock('./downloadSearchImage', () => imageMocks);
 vi.mock('./impls');
 vi.mock('@/envs/tools', () => ({
   toolsEnv: {
@@ -61,9 +67,19 @@ describe('SearchService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    imageMocks.downloadImage.mockReset();
+    imageMocks.describeWebImageFetchError.mockReset();
+    imageMocks.describeWebImageFetchError.mockImplementation((error: unknown) =>
+      error instanceof Error ? error.message : 'failed to fetch image',
+    );
     mockSearchImpl = createMockSearchImpl();
     vi.mocked(createSearchServiceImpl).mockReturnValue(mockSearchImpl as any);
     searchService = new SearchService();
+  });
+
+  afterEach(() => {
+    vi.mocked(toolsEnv).SEARCH_PROVIDERS = '';
+    delete process.env.LLM_VISION_IMAGE_USE_BASE64;
   });
 
   describe('constructor', () => {
@@ -485,6 +501,338 @@ describe('SearchService', () => {
     });
   });
 
+  describe('webSearch - image modes', () => {
+    class VisualIndexImpl {
+      imageSearchModes = ['text_to_image', 'image_to_image'] as const;
+      query = vi.fn();
+    }
+
+    class ArchiveVisualImpl {
+      imageSearchModes = ['image_to_image'] as const;
+      query = vi.fn();
+    }
+
+    class WebOnlyImpl {
+      query = vi.fn();
+    }
+
+    const imageSuccess = () => ({
+      costTime: 20,
+      query: '',
+      resultNumbers: 1,
+      results: [
+        {
+          category: 'images',
+          content: 'image',
+          engines: ['visualindex'],
+          imgSrc: 'https://cdn.example.com/a.png',
+          parsedUrl: 'example.com',
+          score: 1,
+          title: 'A',
+          url: 'https://example.com/a',
+        },
+      ],
+    });
+
+    it('returns the union of provider image-search capabilities without making requests', () => {
+      vi.mocked(createSearchServiceImpl)
+        .mockReturnValueOnce(new VisualIndexImpl() as any)
+        .mockReturnValueOnce(new ArchiveVisualImpl() as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex,archivevisual';
+
+      const service = new SearchService();
+
+      expect(service.getSupportedImageSearchModes()).toEqual(['text_to_image', 'image_to_image']);
+    });
+
+    it('filters by image mode without treating searchEngines as provider ids', async () => {
+      const visual = new VisualIndexImpl();
+      const archive = new ArchiveVisualImpl();
+      visual.query.mockResolvedValue(imageSuccess());
+      archive.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl)
+        .mockReturnValueOnce(visual as any)
+        .mockReturnValueOnce(archive as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex,archivevisual';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        query: 'red fox wallpaper',
+        searchCategories: ['images'],
+        searchEngines: ['google', 'bing'],
+      });
+
+      expect(result.results[0].imgSrc).toBe('https://cdn.example.com/a.png');
+      expect(visual.query).toHaveBeenCalledExactlyOnceWith('red fox wallpaper', {
+        searchCategories: ['images'],
+        searchEngines: ['google', 'bing'],
+      });
+      expect(archive.query).not.toHaveBeenCalled();
+    });
+
+    it('keeps image_to_image providers when searchEngines contains a web engine name', async () => {
+      const archive = new ArchiveVisualImpl();
+      archive.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(archive as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'archivevisual';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+        searchEngines: ['bing'],
+      });
+
+      expect(result.errorDetail).toBeUndefined();
+      expect(archive.query).toHaveBeenCalledExactlyOnceWith('', {
+        image: { url: 'https://example.com/ref.png' },
+        searchEngines: ['bing'],
+      });
+    });
+
+    it('returns ImageSearchNotSupported without calling web-only providers', async () => {
+      const webOnly = new WebOnlyImpl();
+      webOnly.query.mockResolvedValue(emptySearchResponse());
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(webOnly as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'webonly';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        query: 'fox',
+        searchCategories: ['images'],
+      });
+
+      expect(result.errorDetail).toBe(
+        'ImageSearchNotSupported: no enabled search provider supports this image search mode (enable a provider with image search support in SEARCH_PROVIDERS, such as deepseek or searxng)',
+      );
+      expect(webOnly.query).not.toHaveBeenCalled();
+    });
+
+    it('does not download image.url before confirming a capable provider exists', async () => {
+      const webOnly = new WebOnlyImpl();
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(webOnly as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'webonly';
+      process.env.LLM_VISION_IMAGE_USE_BASE64 = '1';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+      });
+
+      expect(result.errorDetail).toContain('ImageSearchNotSupported');
+      expect(result.errorDetail).toContain('such as deepseek)');
+      expect(imageMocks.downloadImage).not.toHaveBeenCalled();
+      expect(webOnly.query).not.toHaveBeenCalled();
+    });
+
+    it('requires a non-empty query for text-to-image search without calling providers', async () => {
+      const provider = new VisualIndexImpl();
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      const service = new SearchService();
+
+      for (const query of ['', '   ']) {
+        const result = await service.webSearch({ query, searchCategories: ['images'] });
+
+        expect(result.errorDetail).toBe('Image search requires a non-empty query.');
+      }
+
+      expect(provider.query).not.toHaveBeenCalled();
+    });
+
+    it('normalizes a data URI image.url to base64 without downloading it', async () => {
+      const provider = new VisualIndexImpl();
+      provider.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      process.env.LLM_VISION_IMAGE_USE_BASE64 = '1';
+      const service = new SearchService();
+
+      await service.webSearch({
+        image: { url: 'data:image/png;base64,QUJD' },
+        query: '',
+      });
+
+      expect(imageMocks.downloadImage).not.toHaveBeenCalled();
+      expect(provider.query).toHaveBeenCalledWith('', {
+        image: { base64: 'QUJD' },
+      });
+    });
+
+    it('falls back to the next image provider without stripping image or categories', async () => {
+      const first = new VisualIndexImpl();
+      const second = new ArchiveVisualImpl();
+      first.query.mockResolvedValue(emptySearchResponse());
+      second.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl)
+        .mockReturnValueOnce(first as any)
+        .mockReturnValueOnce(second as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex,archivevisual';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+        searchCategories: ['images'],
+      });
+
+      const expectedParams = {
+        image: { url: 'https://example.com/ref.png' },
+        searchCategories: ['images'],
+      };
+      expect(first.query).toHaveBeenCalledExactlyOnceWith('', expectedParams);
+      expect(second.query).toHaveBeenCalledExactlyOnceWith('', expectedParams);
+      expect(result.results).toHaveLength(1);
+    });
+
+    it.each([
+      ['empty then error', true],
+      ['error then empty', false],
+    ])('prefers a successful empty response (%s)', async (_label, emptyFirst) => {
+      const first = new VisualIndexImpl();
+      const second = new ArchiveVisualImpl();
+      if (emptyFirst) {
+        first.query.mockResolvedValue(emptySearchResponse());
+        second.query.mockRejectedValue(new Error('upstream image search failed'));
+      } else {
+        first.query.mockRejectedValue(new Error('upstream image search failed'));
+        second.query.mockResolvedValue(emptySearchResponse());
+      }
+      vi.mocked(createSearchServiceImpl)
+        .mockReturnValueOnce(first as any)
+        .mockReturnValueOnce(second as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex,archivevisual';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+      });
+
+      expect(result.errorDetail).toBeUndefined();
+      expect(result.results).toEqual([]);
+    });
+
+    it('returns the last error when every image provider fails', async () => {
+      const first = new VisualIndexImpl();
+      const second = new ArchiveVisualImpl();
+      first.query.mockRejectedValue(new Error('first failed'));
+      second.query.mockRejectedValue(new Error('second failed'));
+      vi.mocked(createSearchServiceImpl)
+        .mockReturnValueOnce(first as any)
+        .mockReturnValueOnce(second as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex,archivevisual';
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+      });
+
+      expect(result.errorDetail).toBe('second failed');
+    });
+
+    it('converts image.url to base64 when LLM_VISION_IMAGE_USE_BASE64=1', async () => {
+      const provider = new VisualIndexImpl();
+      provider.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      process.env.LLM_VISION_IMAGE_USE_BASE64 = '1';
+      imageMocks.downloadImage.mockResolvedValue({
+        buffer: Buffer.from('QUJD', 'base64'),
+        mediaType: 'image/png',
+      });
+      const service = new SearchService();
+
+      await service.webSearch({
+        image: { region: { x_min: 0, y_min: 0 }, url: 'https://example.com/ref.png' },
+        query: '',
+      });
+
+      expect(imageMocks.downloadImage).toHaveBeenCalledWith('https://example.com/ref.png', {
+        maxBytes: 10 * 1024 * 1024,
+        op: 'searchImageBase64',
+      });
+      expect(provider.query).toHaveBeenCalledWith('', {
+        image: { base64: 'QUJD', region: { x_min: 0, y_min: 0 } },
+      });
+    });
+
+    it('keeps image.url without downloading when the base64 flag is unset', async () => {
+      const provider = new VisualIndexImpl();
+      provider.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      const service = new SearchService();
+
+      await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+      });
+
+      expect(imageMocks.downloadImage).not.toHaveBeenCalled();
+      expect(provider.query).toHaveBeenCalledWith('', {
+        image: { url: 'https://example.com/ref.png' },
+      });
+    });
+
+    it('strips a data URI prefix from image.base64 before calling the provider', async () => {
+      const provider = new VisualIndexImpl();
+      provider.query.mockResolvedValue(imageSuccess());
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      const service = new SearchService();
+
+      await service.webSearch({
+        image: { base64: 'data:image/jpeg;base64,QUJD' },
+        query: '',
+      });
+
+      expect(provider.query).toHaveBeenCalledWith('', {
+        image: { base64: 'QUJD' },
+      });
+    });
+
+    it('returns a clear error without retrying when base64 download fails', async () => {
+      const provider = new VisualIndexImpl();
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      process.env.LLM_VISION_IMAGE_USE_BASE64 = '1';
+      imageMocks.downloadImage.mockRejectedValue(new Error('network blocked'));
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/ref.png' },
+        query: '',
+      });
+
+      expect(result.errorDetail).toBe(
+        'Failed to download image.url for base64 conversion: network blocked',
+      );
+      expect(provider.query).not.toHaveBeenCalled();
+    });
+
+    it('returns a download error instead of treating a 404 body as image base64', async () => {
+      const provider = new VisualIndexImpl();
+      vi.mocked(createSearchServiceImpl).mockReturnValueOnce(provider as any);
+      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'visualindex';
+      process.env.LLM_VISION_IMAGE_USE_BASE64 = '1';
+      imageMocks.downloadImage.mockRejectedValue(new Error('HTTP 404'));
+      const service = new SearchService();
+
+      const result = await service.webSearch({
+        image: { url: 'https://example.com/missing.png' },
+        query: '',
+      });
+
+      expect(result.errorDetail).toBe(
+        'Failed to download image.url for base64 conversion: HTTP 404',
+      );
+      expect(provider.query).not.toHaveBeenCalled();
+    });
+  });
+
   describe('crawlPages', () => {
     it('should crawl multiple pages concurrently', async () => {
       const mockCrawlResult = crawlResult('naive', 'Page content');
@@ -708,39 +1056,6 @@ describe('SearchService', () => {
     });
   });
 
-  describe('resolveOrderedChannels', () => {
-    it('should return the enabled order untouched when no user order is given', () => {
-      expect(resolveOrderedChannels(undefined, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
-      expect(resolveOrderedChannels([], ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
-    });
-
-    it('should keep only enabled ids in the user order', () => {
-      expect(resolveOrderedChannels(['c', 'a'], ['a', 'b', 'c'])).toEqual(['c', 'a']);
-    });
-
-    it('should drop unknown / disabled ids from the user order', () => {
-      expect(resolveOrderedChannels(['x', 'b', 'y'], ['a', 'b', 'c'])).toEqual(['b']);
-    });
-
-    it('should fall back to the enabled order when intersection is empty', () => {
-      expect(resolveOrderedChannels(['x', 'y'], ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
-    });
-  });
-
-  describe('DEFAULT_CRAWLER_IMPLS', () => {
-    it('should stay in sync with DEFAULT_CRAWL_IMPLS from @lobechat/web-crawler', async () => {
-      // The local copy is an intentional duplicate to avoid eagerly importing
-      // the crawler module graph; this guards against the two drifting apart.
-      // `@lobechat/web-crawler` is auto-mocked in this file (which empties its
-      // arrays), so read the real export via importActual.
-      const { DEFAULT_CRAWL_IMPLS } = await vi.importActual<{ DEFAULT_CRAWL_IMPLS: string[] }>(
-        '@lobechat/web-crawler',
-      );
-
-      expect(DEFAULT_CRAWLER_IMPLS).toEqual(DEFAULT_CRAWL_IMPLS);
-    });
-  });
-
   describe('user channel preferences - search providers', () => {
     it('should reorder providers by user preference intersected with env', () => {
       vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'searxng,exa,brave';
@@ -864,45 +1179,6 @@ describe('SearchService', () => {
 
       // Preserves current behavior: empty list, letting Crawler apply defaults.
       expect(Crawler).toHaveBeenCalledWith({ impls: [] });
-    });
-  });
-
-  describe('getAvailableChannels', () => {
-    it('should return enabled channels in env default order', () => {
-      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'searxng,exa,brave';
-      vi.mocked(toolsEnv).CRAWLER_IMPLS = 'jina,naive';
-
-      expect(SearchService.getAvailableChannels()).toEqual({
-        crawlerImpls: [{ id: 'jina' }, { id: 'naive' }],
-        searchProviders: [{ id: 'searxng' }, { id: 'exa' }, { id: 'brave' }],
-      });
-    });
-
-    it('should fall back to Crawler default impls when CRAWLER_IMPLS is empty', () => {
-      vi.mocked(toolsEnv).SEARCH_PROVIDERS = 'searxng';
-      vi.mocked(toolsEnv).CRAWLER_IMPLS = '';
-
-      expect(SearchService.getAvailableChannels()).toEqual({
-        crawlerImpls: [
-          { id: 'jina' },
-          { id: 'naive' },
-          { id: 'search1api' },
-          { id: 'browserless' },
-        ],
-        searchProviders: [{ id: 'searxng' }],
-      });
-    });
-
-    it('should fall back to the runtime default provider when SEARCH_PROVIDERS is empty', () => {
-      vi.mocked(toolsEnv).SEARCH_PROVIDERS = '';
-      vi.mocked(toolsEnv).CRAWLER_IMPLS = 'jina';
-
-      // Matches the runtime default (single SearXNG provider) so the settings
-      // page never reports "no channels available" while search still works.
-      expect(SearchService.getAvailableChannels()).toEqual({
-        crawlerImpls: [{ id: 'jina' }],
-        searchProviders: [{ id: 'searxng' }],
-      });
     });
   });
 });

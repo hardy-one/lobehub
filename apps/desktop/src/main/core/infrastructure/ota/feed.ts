@@ -12,9 +12,14 @@ export type OtaChannel = 'stable' | 'beta' | 'canary' | 'nightly';
 export const FEED_BASE_URL =
   UPDATE_SERVER_URL?.replace(/\/(stable|nightly|canary|beta)\/?$/, '').replace(/\/$/, '') || '';
 
-/** A beta build follows the beta feeds when the user picks the canary channel. */
-export const otaChannelOf = (channel: UpdateChannel): OtaChannel =>
-  BUILD_CHANNEL === 'beta' && channel === 'canary' ? 'beta' : channel;
+/**
+ * A beta build follows the beta feeds when the user picks the canary channel.
+ * HARDY takes full app updates only, so its component feeds use stable.
+ */
+export const otaChannelOf = (channel: UpdateChannel): OtaChannel => {
+  if (channel === 'HARDY') return 'stable';
+  return BUILD_CHANNEL === 'beta' && channel === 'canary' ? 'beta' : channel;
+};
 
 /** A skipped check: not a failure, the outcome is the message. */
 export class SkipCheck extends Error {}

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, nativeTheme, net } = require('electron');
 
-const { configureUpdater, resolveChannel, resolveFeedUrl } = require('../rescue');
+const { configureUpdater, isHardyChannel, resolveChannel, resolveFeedUrl } = require('../rescue');
 
 const ACTION = 'shell:update-action';
 const STATE = 'shell:update-state';
@@ -182,7 +182,7 @@ async function runUpdateWindow({ check, reason, updateChannel, validateInstaller
               userData: app.getPath('userData'),
             });
           const feedUrl = resolveFeedUrl({ channel, resourcesPath: process.resourcesPath });
-          if (process.platform === 'darwin') {
+          if (process.platform === 'darwin' && !isHardyChannel(channel)) {
             updater = require('../rescue/sparkle').createSparkleUpdater({
               app,
               feedUrl,

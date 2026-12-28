@@ -24,7 +24,8 @@ vi.mock('@/modules/updater/configs', () => ({
   BUILD_CHANNEL: 'stable',
   UPDATE_CHANNEL: 'stable',
   UPDATE_SERVER_URL: 'https://updates.test/stable',
-  coerceStoredUpdateChannel: (channel?: string) => (channel === 'canary' ? 'canary' : 'stable'),
+  coerceStoredUpdateChannel: (channel?: string) =>
+    channel === 'canary' ? 'canary' : channel === 'HARDY' ? 'HARDY' : 'stable',
 }));
 vi.mock('@/modules/cliEmbedding', () => ({
   CLI_POINTER_ABI: 'cli-host-api-1',
@@ -345,6 +346,30 @@ describe('CliUpdateManager', () => {
       expect(pointer().current).toBe('1.2.0');
     });
 
+    it('stops on HARDY and resumes scheduled checks after switching back', async () => {
+      serve(release('1.1.0', {}, 'canary'));
+      const manager = await loadManager({ channel: 'canary' });
+      managers.push(manager);
+      manager.startScheduledChecks();
+      const pass = async (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        await (manager as unknown as { checkTask: Promise<unknown> }).checkTask;
+      };
+      await pass(30_000);
+      expect(pointer().current).toBe('1.1.0');
+
+      manager.switchChannel('HARDY');
+      expect((manager as unknown as { requestWatcher: unknown }).requestWatcher).toBeNull();
+      serve(release('1.2.0', {}, 'canary'));
+      await pass(2 * HOUR);
+      expect(pointer().current).toBe('1.1.0');
+
+      manager.switchChannel('canary');
+      expect((manager as unknown as { requestWatcher: unknown }).requestWatcher).not.toBeNull();
+      await pass(30_000);
+      expect(pointer().current).toBe('1.2.0');
+    });
+
     it('retries a failed stable check within the hour', async () => {
       serve({ ...release('1.1.0'), version: '9.9.9' });
       const pass = await launch();
@@ -387,5 +412,21 @@ describe('CliUpdateManager', () => {
     expect(manager.getStatus().disabledReasons).toContain('missing-shell');
     expect(await manager.checkForUpdates()).toBeUndefined();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('stays disabled on HARDY and re-enables when switching back to stable', async () => {
+    const manager = await loadManager({ channel: 'HARDY' });
+    expect(manager.getStatus().enabled).toBe(false);
+    expect(manager.getStatus().disabledReasons).toContain('hardy-full-updates-only');
+    expect(await manager.checkForUpdates()).toBeUndefined();
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    manager.switchChannel('stable');
+    expect(manager.getStatus().enabled).toBe(true);
+    expect(manager.getStatus().disabledReasons).not.toContain('hardy-full-updates-only');
+
+    manager.switchChannel('HARDY');
+    expect(manager.getStatus().enabled).toBe(false);
+    expect(manager.getStatus().disabledReasons).toContain('hardy-full-updates-only');
   });
 });

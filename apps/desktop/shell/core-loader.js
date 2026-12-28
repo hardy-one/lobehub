@@ -8,6 +8,11 @@ const VERSION_NAME = /^[\w.+-]{1,64}$/;
 const UNSAFE_SEGMENT = /^\.\.?$/;
 const MAIN_ENTRY = 'dist/main/index.js';
 const RENDERER_PREFIX = 'dist/renderer/';
+const normalizeChannel = (channel) =>
+  String(channel ?? '')
+    .trim()
+    .toLowerCase();
+const channelsMatch = (left, right) => normalizeChannel(left) === normalizeChannel(right);
 
 const canonicalJson = (value) => {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -85,6 +90,7 @@ function resolveCore({
   publicKey,
   deferBoot = false,
   platform = process.platform,
+  resourcesPath = process.resourcesPath,
 }) {
   const otaRoot = path.join(userData, 'core-ota');
   const bootFile = path.join(otaRoot, 'boot.json');
@@ -116,8 +122,28 @@ function resolveCore({
   const updateChannel =
     readJson(path.join(userData, 'lobehub-settings.json'))?.updateChannel ??
     builtinManifest?.channel;
-  if (platform === 'darwin' && updateChannel !== 'canary' && updateChannel !== 'beta') {
-    log.push('macOS Stable uses full updates only; ignoring external core');
+  let isHardy = normalizeChannel(updateChannel) === 'hardy';
+  if (!isHardy && resourcesPath) {
+    try {
+      isHardy = /owner:\s*['"]?hardy-one\b/.test(
+        fs.readFileSync(path.join(resourcesPath, 'app-update.yml'), 'utf8'),
+      );
+    } catch {
+      // A missing app-update.yml cannot identify a Hardy build; use the stored channel.
+    }
+  }
+  const normalizedUpdateChannel = normalizeChannel(updateChannel);
+  if (
+    isHardy ||
+    (platform === 'darwin' &&
+      normalizedUpdateChannel !== 'canary' &&
+      normalizedUpdateChannel !== 'beta')
+  ) {
+    log.push(
+      isHardy
+        ? 'Hardy uses full updates only; ignoring external core'
+        : 'macOS Stable uses full updates only; ignoring external core',
+    );
     savePointer({ channel: 'stable', current: null, previous: null, staged: null });
   }
   const builtinSeq = typeof builtinManifest?.seq === 'number' ? builtinManifest.seq : null;
@@ -129,7 +155,7 @@ function resolveCore({
   // seq counters are per channel: a full release ships a builtin core with a seq above every
   // published core of its own channel, so older external cores of that channel must not outlive it.
   const rejectReason = (manifest) => {
-    if (channel && manifest.channel && manifest.channel !== channel)
+    if (channel && manifest.channel && !channelsMatch(manifest.channel, channel))
       return `channel ${manifest.channel} != ${channel}`;
     // v4 seq counters restart for each shell version. A full update must not keep
     // an older shell's core just because that namespace had a higher seq.
@@ -142,7 +168,7 @@ function resolveCore({
       return `app version ${manifest.version} does not belong to ${builtinManifest.version}`;
     if (
       builtinSeq !== null &&
-      manifest.channel === builtinManifest.channel &&
+      channelsMatch(manifest.channel, builtinManifest.channel) &&
       typeof manifest.seq === 'number' &&
       manifest.seq <= builtinSeq
     )

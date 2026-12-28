@@ -3,6 +3,11 @@ const path = require('node:path');
 const { app, BrowserWindow, dialog, shell } = require('electron');
 
 const CHECK_TIMEOUT_MS = 30_000;
+const normalizeChannel = (channel) =>
+  String(channel ?? '')
+    .trim()
+    .toLowerCase();
+const isHardyChannel = (channel) => normalizeChannel(channel) === 'hardy';
 
 const readJson = (file) => {
   try {
@@ -14,18 +19,22 @@ const readJson = (file) => {
 
 const resolveChannel = ({ resourcesPath, userData }) => {
   const stored = readJson(path.join(userData, 'lobehub-settings.json'))?.updateChannel;
-  if (stored != null) return stored === 'canary' ? 'canary' : 'stable';
-  let built = readJson(path.join(resourcesPath, 'core.asar', 'manifest.json'))?.channel;
-  if (built == null) {
-    try {
-      built = /\/(stable|nightly|canary|beta)\/?['"]?\s*$/m.exec(
-        fs.readFileSync(path.join(resourcesPath, 'app-update.yml'), 'utf8'),
-      )?.[1];
-    } catch {
-      // A missing core still has its packaged feed; without either, use Stable.
-    }
+  if (isHardyChannel(stored)) return 'HARDY';
+  if (stored != null) return normalizeChannel(stored) === 'canary' ? 'canary' : 'stable';
+  let appUpdateYml;
+  try {
+    appUpdateYml = fs.readFileSync(path.join(resourcesPath, 'app-update.yml'), 'utf8');
+  } catch {
+    // A missing app-update.yml is handled by the packaged core manifest below.
   }
-  return built === 'canary' || built === 'beta' ? 'canary' : 'stable';
+  if (appUpdateYml && /owner:\s*['"]?hardy-one\b/.test(appUpdateYml)) return 'HARDY';
+  let built = readJson(path.join(resourcesPath, 'core.asar', 'manifest.json'))?.channel;
+  if (built == null) built = appUpdateYml;
+  if (isHardyChannel(built)) return 'HARDY';
+  if (typeof built === 'string')
+    built = /\/(stable|nightly|canary|beta|hardy)\/?['"]?\s*$/im.exec(built)?.[1] ?? built;
+  const channel = normalizeChannel(built);
+  return channel === 'canary' || channel === 'beta' ? 'canary' : 'stable';
 };
 
 const resolveFeedUrl = ({ channel, resourcesPath }) => {
@@ -33,7 +42,10 @@ const resolveFeedUrl = ({ channel, resourcesPath }) => {
     const yml = fs.readFileSync(path.join(resourcesPath, 'app-update.yml'), 'utf8');
     const url = /^url:\s*['"]?([^\s'"]+)/m.exec(yml)?.[1];
     if (!url) return undefined;
-    return `${url.replace(/\/(stable|nightly|canary|beta)\/?$/, '').replace(/\/$/, '')}/${channel}`;
+    const normalizedChannel = normalizeChannel(channel) || 'stable';
+    return `${url
+      .replace(/\/(stable|nightly|canary|beta|hardy)\/?$/i, '')
+      .replace(/\/$/, '')}/${normalizedChannel}`;
   } catch {
     return undefined;
   }
@@ -43,9 +55,13 @@ const configureUpdater = (autoUpdater, { channel, feedUrl, logger }) => {
   autoUpdater.logger = logger;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  autoUpdater.allowPrerelease = channel !== 'stable';
-  if (feedUrl) {
-    autoUpdater.channel = channel;
+  const normalizedChannel = normalizeChannel(channel) || 'stable';
+  autoUpdater.allowPrerelease = normalizedChannel !== 'stable';
+  if (normalizedChannel === 'hardy') {
+    autoUpdater.channel = normalizedChannel;
+    autoUpdater.setFeedURL({ owner: 'hardy-one', provider: 'github', repo: 'lobe-release' });
+  } else if (feedUrl) {
+    autoUpdater.channel = normalizedChannel;
     autoUpdater.setFeedURL({ provider: 'generic', url: feedUrl });
   }
   // The channel setter flips allowDowngrade; republishing an older yml is how a broken
@@ -147,7 +163,7 @@ function runRescue({ downloadUrl, error, fallback, log = [] }) {
     .whenReady()
     .then(() => {
       let autoUpdater;
-      if (process.platform === 'darwin') {
+      if (process.platform === 'darwin' && !isHardyChannel(channel)) {
         autoUpdater = require('./sparkle').createSparkleUpdater({
           app,
           feedUrl,
@@ -235,4 +251,4 @@ function runRescue({ downloadUrl, error, fallback, log = [] }) {
     });
 }
 
-module.exports = { configureUpdater, resolveChannel, resolveFeedUrl, runRescue };
+module.exports = { configureUpdater, isHardyChannel, resolveChannel, resolveFeedUrl, runRescue };

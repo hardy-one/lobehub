@@ -81,6 +81,48 @@ afterEach(() => {
 });
 
 describe('resolveCore', () => {
+  it('uses the builtin core for Hardy builds before settings are initialized', () => {
+    const resourcesPath = path.join(tmp, 'resources');
+    fs.mkdirSync(resourcesPath, { recursive: true });
+    fs.writeFileSync(
+      path.join(resourcesPath, 'app-update.yml'),
+      'provider: github\nowner: hardy-one\nrepo: lobe-release\n',
+    );
+    writePointer({ channel: 'stable', current: 'external', previous: null, staged: null });
+
+    const result = resolveCore({
+      abi: ABI,
+      builtinDir,
+      platform: 'linux',
+      publicKey: publicKeyPem,
+      resourcesPath,
+      userData,
+    });
+
+    expect(result.source).toBe('builtin');
+    expect(result.log).toContain('Hardy uses full updates only; ignoring external core');
+  });
+
+  it.each(['HARDY', 'hardy', 'Hardy', ' hardy '])(
+    'normalizes the stored %s channel before rejecting external cores',
+    (updateChannel) => {
+      writeExternal('1.1.0');
+      writePointer({ channel: 'stable', current: '1.1.0' });
+      writeJson(path.join(userData, 'lobehub-settings.json'), { updateChannel });
+
+      const result = resolveCore({
+        abi: ABI,
+        builtinDir,
+        platform: 'darwin',
+        publicKey: publicKeyPem,
+        userData,
+      });
+
+      expect(result.source).toBe('builtin');
+      expect(result.log).toContain('Hardy uses full updates only; ignoring external core');
+    },
+  );
+
   it('drops an older shell namespace after a full update even when its OTA seq is higher', () => {
     writeCore(builtinDir, '1.0.2-canary.1', { channel: 'canary', seq: 0, schemaVersion: 4 });
     writeExternal('1.0.1-canary.1-core.101', { channel: 'canary', seq: 101, schemaVersion: 4 });
@@ -391,6 +433,17 @@ describe('resolveCore', () => {
     expect(core.source).toBe('builtin');
     expect(core.log).toContain('core 1.1.0 channel canary != stable');
     expect(readPointer()).toMatchObject({ channel: 'stable', current: null, previous: null });
+  });
+
+  it('compares pointer, builtin, and candidate manifest channels case-insensitively', () => {
+    writeCore(builtinDir, '1.0.0', { channel: 'Canary', seq: 0 });
+    writeExternal('1.1.0', { channel: 'CANARY', seq: 1 });
+    writePointer({ channel: 'canary', current: '1.1.0' });
+
+    const core = resolve();
+
+    expect(core.source).toBe('external');
+    expect(core.manifest.version).toBe('1.1.0');
   });
 
   it('does not let a builtin from another channel supersede the selected channel core', () => {

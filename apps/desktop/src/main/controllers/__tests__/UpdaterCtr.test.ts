@@ -5,17 +5,34 @@ import type { App } from '@/core/App';
 import UpdaterCtr from '../UpdaterCtr';
 
 vi.mock('@/modules/updater/configs', () => ({
+  get BUILD_CHANNEL() {
+    return updaterConfigMock.BUILD_CHANNEL;
+  },
   UPDATE_CHANNEL: 'stable',
 }));
 
-const { ipcMainHandleMock } = vi.hoisted(() => ({
-  ipcMainHandleMock: vi.fn(),
-}));
+const { ipcMainHandleMock, isMacOSMock, resolveUpdateEngineKindMock, updaterConfigMock } =
+  vi.hoisted(() => ({
+    ipcMainHandleMock: vi.fn(),
+    isMacOSMock: vi.fn(() => false),
+    resolveUpdateEngineKindMock: vi.fn((channel: 'canary' | 'stable' | 'HARDY') =>
+      channel === 'HARDY' ? 'electron-updater' : 'sparkle',
+    ),
+    updaterConfigMock: {
+      BUILD_CHANNEL: 'stable',
+    },
+  }));
 
 vi.mock('electron', () => ({
   ipcMain: {
     handle: ipcMainHandleMock,
   },
+}));
+vi.mock('@/modules/updater/engine', () => ({
+  resolveUpdateEngineKind: resolveUpdateEngineKindMock,
+}));
+vi.mock('@/utils/platform', () => ({
+  macOS: isMacOSMock,
 }));
 
 // Mock App and its dependencies
@@ -60,6 +77,9 @@ describe('UpdaterCtr', () => {
     ipcMainHandleMock.mockClear();
     mockStoreGet.mockReset();
     mockStoreSet.mockReset();
+    isMacOSMock.mockReturnValue(false);
+    resolveUpdateEngineKindMock.mockClear();
+    updaterConfigMock.BUILD_CHANNEL = 'stable';
     updaterCtr = new UpdaterCtr(mockApp);
   });
 
@@ -110,6 +130,43 @@ describe('UpdaterCtr', () => {
       expect(mockStoreSet).toHaveBeenCalledWith('updateChannel', 'canary');
       expect(mockRendererSwitchChannel).toHaveBeenCalledWith('canary');
       expect(mockCliSwitchChannel).toHaveBeenCalledWith('canary');
+      expect(mockSwitchChannel).toHaveBeenCalledWith('canary');
+    });
+
+    it('should accept Hardy channel', async () => {
+      await updaterCtr.setUpdateChannel('HARDY');
+
+      expect(mockStoreSet).toHaveBeenCalledWith('updateChannel', 'HARDY');
+      expect(mockSwitchChannel).toHaveBeenCalledWith('HARDY');
+    });
+
+    it('should reject a cross-engine channel on macOS', async () => {
+      isMacOSMock.mockReturnValue(true);
+
+      await updaterCtr.setUpdateChannel('HARDY');
+
+      expect(mockStoreSet).not.toHaveBeenCalled();
+      expect(mockRendererSwitchChannel).not.toHaveBeenCalled();
+      expect(mockCliSwitchChannel).not.toHaveBeenCalled();
+      expect(mockSwitchChannel).not.toHaveBeenCalled();
+    });
+
+    it('should reject a Sparkle channel on a macOS HARDY build', async () => {
+      isMacOSMock.mockReturnValue(true);
+      updaterConfigMock.BUILD_CHANNEL = 'HARDY';
+
+      await updaterCtr.setUpdateChannel('stable');
+
+      expect(mockStoreSet).not.toHaveBeenCalled();
+      expect(mockSwitchChannel).not.toHaveBeenCalled();
+    });
+
+    it('should allow a same-engine channel switch on macOS', async () => {
+      isMacOSMock.mockReturnValue(true);
+
+      await updaterCtr.setUpdateChannel('canary');
+
+      expect(mockStoreSet).toHaveBeenCalledWith('updateChannel', 'canary');
       expect(mockSwitchChannel).toHaveBeenCalledWith('canary');
     });
 

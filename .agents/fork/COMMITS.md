@@ -38,6 +38,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Only `packages/database/migrations` exists and `drizzle.config.ts` scans all of `packages/database/src/schemas`.
 - **Fork**: Adds `hardy` schema (`schemas/hardy.ts`), `drizzle.fork.config.ts`, `packages/database/migrations-fork/` (`0000_fork_schema.sql`), and `db:generate:fork`; excludes `hardy.ts` from `drizzle.config.ts`; updates server, Docker, and test DB migration runners to apply upstream migrations first and fork migrations second under `__lobehub_fork_migrations`; adds `AUTH_INVITATION_CODES=""` to `Dockerfile` and `@codesandbox/nodebox` / `katex` to root `package.json`.
 
+### ✨ feat(desktop): add the HARDY channel with full-package updates
+
+- **Purpose**: Publish a fork-specific desktop `HARDY` release channel backed by `hardy-one/lobe-release` with distinct app identifiers and full-package updates only (no Core OTA), and pick the updater engine each channel actually uses while matching lowercase `-hardy.` GitHub release tags.
+- **Upstream**: Runtime `UpdateChannel` only supports `stable` and `canary`, macOS always uses Sparkle, and non-macOS-Stable channels load external Core OTA bundles; `UpdaterManager` instantiates one engine at startup and never switches engines on `switchChannel()`; `electronUpdaterEngine` passes uppercase `'HARDY'` directly to `autoUpdater.channel`.
+- **Fork**: Adds `HARDY` across desktop types, normalization, settings UI, packaging (`LobeHub-Hardy` / `lobehub-desktop-hardy`, `hardy-one/lobe-release`), rescue updater, macOS engine selection (skipping Sparkle for `electron-updater`), and disables Core OTA for `HARDY` (`hardy-full-updates-only`, component feeds use `stable`); extends `UpdaterCtr` valid channels and `CliUpdateManager` (disables CLI OTA on HARDY with `hardy-full-updates-only`, toggling/restarting scheduled checks on channel switch); updates `apps/desktop/shell/{core-loader,main,rescue/index}.js` and `scripts/electronWorkflow/{buildDesktopChannel,setDesktopVersion}.ts` for HARDY local builds; adds `resolveUpdateEngineKind(channel)`, caches engines per kind in `UpdaterManager` with serialized switching on init and update checks, and lowercases `'HARDY'` to `'hardy'` via `toUpdaterChannel`.
+
 ## 1. Mobile, PWA, Theme, Editor & UI Rendering
 
 ### ✨ feat(theme): add Solarized and Catppuccin neutral presets

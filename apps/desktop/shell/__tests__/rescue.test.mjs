@@ -147,6 +147,13 @@ describe('rescue config', () => {
   })();
 
   it.each([
+    ['HARDY', undefined, 'HARDY'],
+    ['hardy', undefined, 'HARDY'],
+    ['Hardy', undefined, 'HARDY'],
+    [' hardy ', undefined, 'HARDY'],
+    [undefined, 'HARDY', 'HARDY'],
+    [undefined, 'hardy', 'HARDY'],
+    [undefined, 'Hardy', 'HARDY'],
     ['canary', undefined, 'canary'],
     ['stable', 'canary', 'stable'],
     ['nightly', undefined, 'stable'],
@@ -191,6 +198,21 @@ describe('rescue config', () => {
       url: 'https://f/canary',
     });
   });
+
+  it.each(['HARDY', 'hardy', 'Hardy'])(
+    'configures %s with the private GitHub Releases provider',
+    (channel) => {
+      const updater = fakeUpdater();
+      configureUpdater(updater, { channel, logger: {} });
+      expect(updater.channel).toBe('hardy');
+      expect(updater.allowPrerelease).toBe(true);
+      expect(updater.setFeedURL).toHaveBeenCalledWith({
+        owner: 'hardy-one',
+        provider: 'github',
+        repo: 'lobe-release',
+      });
+    },
+  );
 });
 
 describe('runRescue', () => {
@@ -321,6 +343,26 @@ describe('vendored electron-updater', () => {
 });
 
 describe('macOS Sparkle rescue', () => {
+  it('repairs a HARDY core through electron-updater without building a Sparkle feed', async () => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    writeJson(path.join(userData, 'lobehub-settings.json'), { updateChannel: 'Hardy' });
+    const electron = fakeElectron({ response: 2 });
+    const updater = fakeUpdater({ check: async () => ({ isUpdateAvailable: false }) });
+
+    await run(electron, updater);
+
+    expect(updater.channel).toBe('hardy');
+    expect(updater.allowPrerelease).toBe(true);
+    expect(updater.setFeedURL).toHaveBeenCalledWith({
+      owner: 'hardy-one',
+      provider: 'github',
+      repo: 'lobe-release',
+    });
+    expect(updater.setFeedURL).not.toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'generic' }),
+    );
+  });
+
   it('repairs a broken Canary core through Sparkle without loading electron-updater', async () => {
     Object.defineProperty(process, 'platform', { value: 'darwin' });
     const electron = fakeElectron();

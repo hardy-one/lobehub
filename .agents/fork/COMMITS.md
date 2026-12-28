@@ -87,6 +87,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Fork**: Adds `readEditorText.ts` to serialize blocks directly through Lexical `markdownWriters` (joining non-empty blocks with `\n\n`, skipping cursor nodes, trimming trailing spaces after full-width punctuation, emitting `<refer_topic ... />` via `ReferTopicNode.toTag()`, and falling back to plain-text projection when markdown writers are absent); includes `supervisor` in `isTurnGroup` and adds optional `taskCompletions` to `UIChatMessage`.
 - **Dead code note**: `UIChatMessage.taskCompletions` in `packages/types/src/message/ui/chat.ts` has no consumer at HEAD (type field only).
 
+### ✨ feat(markdown): keep streaming formulas intact and copy them as LaTeX source
+
+- **Purpose**: Prevent unclosed LaTeX delimiters during streaming from letting regex preprocessing rewrite Markdown table pipes (`|`) into `\vert{}` and silence strict-mode KaTeX warnings during streaming validation; let users copying rendered math formulas from chat messages get editable `$...$` / `$$...$$` LaTeX source instead of broken rendered glyphs.
+- **Upstream**: `@lobehub/ui`'s `useMarkdownContent` preprocesses the entire streaming string regardless of unclosed formula delimiters; `@lobehub/streamdown` validates LaTeX with default/warn KaTeX strictness; `MarkdownMessage` renders KaTeX formulas without loading `katex/contrib/copy-tex`; `@lobehub/editor`'s `COPY_COMMAND` unconditionally overwrites `text/plain` with serialized Markdown.
+- **Fork**: Adds patch files `patches/@lobehub__ui.patch`, `patches/@lobehub__streamdown.patch`, and `patches/@lobehub__editor.patch` and registers all three in `pnpm-workspace.yaml`; patches `@lobehub/ui` with `findSafeBoundary` so LaTeX preprocessing stops before unclosed `\(`, `\[`, `$$`, or code fences (leaving single `$` untouched), patches `@lobehub/streamdown` to set `strict: false` in streaming formula validation, and patches `@lobehub/editor` (plugin and headless builds) to keep Lexical's selection text in `text/plain` unless the selection has none (such as image-only selections), keeping serialized Markdown in `text/markdown`; adds `MarkdownMessage`'s mount hook and `latexCopy.ts` using a retryable `loadOnce` helper that lazy-loads `katex/contrib/copy-tex` once to intercept formula copy events.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

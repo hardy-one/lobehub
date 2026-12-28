@@ -1,0 +1,159 @@
+diff --git a/es/hooks/useMarkdown/useMarkdownContent.mjs b/es/hooks/useMarkdown/useMarkdownContent.mjs
+index 329bf32266e7198d4f29971aeac9f5af0e5b4b31..c53a41fafc12ac4590bbb3ef958d3827833ed92a 100644
+--- a/es/hooks/useMarkdown/useMarkdownContent.mjs
++++ b/es/hooks/useMarkdown/useMarkdownContent.mjs
+@@ -3,6 +3,117 @@ import { useMemo } from "react";
+ import { useMarkdownContext } from "../../Markdown/components/MarkdownProvider.mjs";
+ import { addToCache, contentCache, preprocessMarkdownContent } from "./utils.mjs";
+ // src/hooks/useMarkdown/useMarkdownContent.ts
++/**
++ * Index of the first character up to which `text` is structurally complete.
++ *
++ * `preprocessMarkdownContent` -> `preprocessLaTeX` (provided by @lobehub/streamdown)
++ * is a chain of regex rewrites that assume the input's delimiters are fully
++ * balanced (e.g. `\(...\)` -> `$...$`, and `|` -> `\vert{}` inside a `$...$`
++ * span). During streaming the input is a prefix of the final text, so an unclosed
++ * `\(` / `\[` / `$$` / fenced block lets a non-greedy regex reach across a
++ * neighbouring markdown table's `|` and rewrite it into a literal `\vert{}`,
++ * corrupting the whole message. Rendering the still-open tail as raw text for a
++ * frame is far less harmful than turning the table pipes into `\vert{}`.
++ *
++ * Returns the offset just before the earliest still-open delimiter, or the full
++ * length when everything is balanced. Single `$` are deliberately not tracked:
++ * they are ambiguous (currency vs. math) and `escapeCurrencyDollars` already
++ * special-cases them in complete content, so treating a lone `$` as "open" would
++ * regress finished messages that contain e.g. `$100`.
++ */
++const findSafeBoundary = (text) => {
++  let firstOpen = -1;
++  const stack = [];
++  let i = 0;
++  const n = text.length;
++  const findClosingFence = (from, fenceLength) => {
++    let lineStart = text.indexOf("\n", from);
++    if (lineStart === -1) return -1;
++    lineStart += 1;
++    while (lineStart <= n) {
++      let lineEnd = text.indexOf("\n", lineStart);
++      if (lineEnd === -1) lineEnd = n;
++      let cursor = lineStart;
++      let indent = 0;
++      while (cursor < lineEnd && text[cursor] === " " && indent < 4) {
++        cursor++;
++        indent++;
++      }
++      if (indent <= 3) {
++        const fenceStart = cursor;
++        while (cursor < lineEnd && text[cursor] === "`") cursor++;
++        if (cursor - fenceStart >= fenceLength) {
++          while (cursor < lineEnd && (text[cursor] === " " || text[cursor] === "\t")) cursor++;
++          if (cursor === lineEnd) return lineEnd === n ? n : lineEnd + 1;
++        }
++      }
++      lineStart = lineEnd + 1;
++    }
++    return -1;
++  };
++  while (i < n) {
++    const ch = text[i];
++    if (ch === "\\" && i + 1 < n) {
++      const next = text[i + 1];
++      if (next === "(" || next === "[") {
++        stack.push({ close: next === "(" ? ")" : "]", start: i });
++        if (firstOpen < 0) firstOpen = i;
++      } else if (next === ")" || next === "]") {
++        const top = stack[stack.length - 1];
++        if (top && top.close === next) {
++          stack.pop();
++          if (stack.length === 0) firstOpen = -1;
++        }
++      }
++      i += 2;
++      continue;
++    }
++    if (ch === "$" && text[i + 1] === "$") {
++      let run = 0;
++      while (i + run < n && text[i + run] === "$") run++;
++      if (run >= 2) {
++        const top = stack[stack.length - 1];
++        if (top && top.close === "$$") {
++          stack.pop();
++          if (stack.length === 0) firstOpen = -1;
++        } else {
++          stack.push({ close: "$$", start: i });
++          if (firstOpen < 0) firstOpen = i;
++        }
++      }
++      i += run;
++      continue;
++    }
++    if (ch === "`") {
++      let run = 0;
++      while (i + run < n && text[i + run] === "`") run++;
++      if (run >= 3) {
++        const closeEnd = findClosingFence(i + run, run);
++        if (closeEnd === -1) {
++          stack.push({ close: "```", start: i });
++          if (firstOpen < 0) firstOpen = i;
++          break;
++        }
++        i = closeEnd;
++        continue;
++      }
++      // Inline code span: math markers inside it are literal text, so the span must not
++      // open a delimiter. Otherwise a message that documents an escaped bracket pins the
++      // boundary there and the formulas that follow never render.
++      const closer = "`".repeat(run);
++      const closeIdx = text.indexOf(closer, i + run);
++      if (closeIdx === -1) {
++        stack.push({ close: "`", start: i });
++        if (firstOpen < 0) firstOpen = i;
++        break;
++      }
++      i = closeIdx + run;
++      continue;
++    }
++    i++;
++  }
++  return firstOpen < 0 ? text.length : firstOpen;
++};
+ const useMarkdownContent = (children) => {
+ 	const { enableLatex = true, enableCustomFootnotes, citations } = useMarkdownContext();
+ 	const citationsLength = citations?.length || 0;
+@@ -14,11 +125,22 @@ const useMarkdownContent = (children) => {
+ 	]);
+ 	return useMemo(() => {
+ 		if (contentCache.has(cacheKey)) return contentCache.get(cacheKey);
+-		const processedContent = preprocessMarkdownContent(children, {
+-			citationsLength,
+-			enableCustomFootnotes,
+-			enableLatex
+-		});
++		let processedContent;
++		if (enableLatex) {
++			const boundary = findSafeBoundary(children);
++			processedContent =
++				preprocessMarkdownContent(children.slice(0, boundary), {
++					citationsLength,
++					enableCustomFootnotes,
++					enableLatex
++				}) + children.slice(boundary);
++		} else {
++			processedContent = preprocessMarkdownContent(children, {
++				citationsLength,
++				enableCustomFootnotes,
++				enableLatex
++			});
++		}
+ 		addToCache(cacheKey, processedContent);
+ 		return processedContent;
+ 	}, [
+@@ -29,6 +151,6 @@ const useMarkdownContent = (children) => {
+ 		citationsLength
+ 	]);
+ };
+-export { useMarkdownContent };
++export { findSafeBoundary, useMarkdownContent };
+ 
+ //# sourceMappingURL=useMarkdownContent.mjs.map
+\ No newline at end of file

@@ -147,6 +147,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: After the Next.js removal, `apps/server/src/router-hono/spa/publicFile.ts` marks only `/_spa*/assets/` immutable and revalidates every other public file with `public, max-age=0, must-revalidate`; `vercel.json` no longer exists.
 - **Fork**: Extends the Hono `servePublicFile` hashed-asset matcher to all six content-hashed SPA directories (`assets`, `devtools`, `i18n`, `model-bank`, `shiki`, `vendor`) across the `_spa*` entry prefixes, so hashed files get `public, max-age=31536000, immutable` while `sw.js` and other unhashed files keep revalidating.
 
+### 🐛 fix(topic): hide verify check topics from sidebar and home lists
+
+- **Purpose**: Exclude acceptance-check topics from both the main agent sidebar and Home/Recent lists while fully preserving their saved data and access through task pages and acceptance reports.
+- **Upstream**: `TopicTrigger` has no `Verify` member, `SIDEBAR_HIDDEN_TRIGGERS` omits `verify`, and the Home/Recent server-side `SYSTEM_TOPIC_TRIGGERS` blacklist also omits it, allowing acceptance-check topics into both lists.
+- **Fork**: Defines `TopicTrigger.Verify`, adds it to `SIDEBAR_HIDDEN_TRIGGERS` for the existing sidebar filters and to `SYSTEM_TOPIC_TRIGGERS` for Home/Recent queries. Only list query filters change: all topics remain fully saved, without deletion or hidden-marker writes, and remain accessible through task pages and acceptance reports; the task-only source whitelist and Recent sidebar branch stay unchanged.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

@@ -138,4 +138,26 @@ describe('TopicModel - listTopicsForMemoryExtractor', () => {
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe('t1');
   });
+
+  it('excludes agent_signal topics from both list and count while keeping NULL and chat triggers', async () => {
+    await serverDB.insert(topics).values([
+      { id: 't-null', createdAt: new Date('2023-01-01'), metadata: {}, userId },
+      { id: 't-chat', createdAt: new Date('2023-01-02'), metadata: {}, trigger: 'chat', userId },
+      {
+        id: 't-signal',
+        createdAt: new Date('2023-01-03'),
+        metadata: {},
+        trigger: 'agent_signal',
+        userId,
+      },
+    ]);
+
+    for (const ignoreExtracted of [false, true]) {
+      const list = await topicModel.listTopicsForMemoryExtractor({ ignoreExtracted });
+      const count = await topicModel.countTopicsForMemoryExtractor({ ignoreExtracted });
+
+      expect(list.map((row) => row.id).sort()).toEqual(['t-chat', 't-null']);
+      expect(count).toBe(list.length);
+    }
+  });
 });

@@ -22,6 +22,13 @@ import { notChannelTopic } from '../../utils/topicVisibility';
 import type { TopicModelContext } from './context';
 import type { ListTopicsForMemoryExtractorCursor } from './types';
 
+/**
+ * Hidden `agent_signal` ownership topics carry memory-writer prompts/tool chains,
+ * not the user's own conversation. Keep the `IS NULL` branch so normal untagged
+ * chats are not dropped by SQL's NULL <> comparison.
+ */
+const notMemoryWriterTopic = () => or(isNull(topics.trigger), ne(topics.trigger, 'agent_signal'));
+
 export const listTopicsForMemoryExtractor = async (
   ctx: TopicModelContext,
   options: {
@@ -60,6 +67,7 @@ export const listTopicsForMemoryExtractor = async (
       notChannelTopic(),
       // Eval dialogue is a test script, not the user's own speech.
       notEvalTopic(),
+      notMemoryWriterTopic(),
       options.startDate ? gte(topics.createdAt, options.startDate) : undefined,
       options.endDate ? lte(topics.createdAt, options.endDate) : undefined,
       options.ignoreExtracted
@@ -90,6 +98,7 @@ export const countTopicsForMemoryExtractor = async (
         ctx.notShareVisitor(),
         notChannelTopic(),
         notEvalTopic(),
+        notMemoryWriterTopic(),
         options.startDate ? gte(topics.createdAt, options.startDate) : undefined,
         options.endDate ? lte(topics.createdAt, options.endDate) : undefined,
         options.ignoreExtracted

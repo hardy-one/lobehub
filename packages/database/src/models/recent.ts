@@ -55,6 +55,7 @@ export interface RecentDbItem {
 // System-trigger topics live in their own surfaces and would clutter Recent.
 const SYSTEM_TOPIC_TRIGGERS = [
   CHANNEL_TOPIC_TRIGGER,
+  'agent_signal',
   'cron',
   'eval',
   'task_manager',

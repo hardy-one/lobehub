@@ -130,7 +130,7 @@ const requestsOf = (provider: string, chatModels: string[]): [string, ...unknown
   ]),
   ...modelsOf(provider, 'text2music').flatMap((model): [string, ...unknown[]][] => [
     ['createMusic', { model, params: { lyrics: 'la', prompt: 'a song' } }],
-    ['handlePollMusicStatus', 'task', model],
+    ['handlePollMusicStatus', 'fal-ai/minimax-music/requests/req-1', model],
   ]),
   ...['speech-02', ...modelsOf(provider, 'tts')].map((model): [string, ...unknown[]] => [
     'textToSpeech',
@@ -152,7 +152,18 @@ const requestsOf = (provider: string, chatModels: string[]): [string, ...unknown
   ['embeddings', { dimensions: 8, input: 'hello', model: 'm' }],
   [
     'handleCreateVideoWebhook',
-    { body: { file_id: 'file', id: 'task', status: 'success', task_id: 'task' } },
+    {
+      body: { file_id: 'file', id: 'task', status: 'success', task_id: 'task' },
+      headers: {
+        'webhook-id': 'msg_1',
+        'webhook-signature': 'v1a,AAAA',
+        // Read when the call is made: the handler rejects a stale timestamp.
+        get 'webhook-timestamp'() {
+          return String(Math.floor(Date.now() / 1000));
+        },
+      },
+      rawBody: '{"id":"task"}',
+    },
   ],
   ['models'],
   ['pullModel', { model: 'm' }],

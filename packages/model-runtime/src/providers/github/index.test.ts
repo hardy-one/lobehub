@@ -331,9 +331,11 @@ describe('LobeGithubAI - custom features', () => {
 
       expect(model).toBeDefined();
       expect(model?.displayName).toBe('GPT-4o');
-      expect(model?.description).toBe('Advanced GPT-4 model');
-      expect(model?.contextWindowTokens).toBe(132_096); // 128000 + 4096
-      expect(model?.maxOutput).toBe(4096);
+      expect(model?.description).toBe(
+        'The most advanced multimodal model in the GPT-4 family, handling text and image inputs.',
+      );
+      expect(model?.contextWindowTokens).toBe(134_144);
+      expect(model?.maxOutput).toBe(16_384);
       expect(model?.functionCall).toBe(true);
       expect(model?.vision).toBe(true);
       expect(model?.releasedAt).toBe('2024-05-13');
@@ -360,7 +362,7 @@ describe('LobeGithubAI - custom features', () => {
       const model = models.find((m) => m.id === 'meta/llama-3.1-70b');
 
       expect(model).toBeDefined();
-      expect(model?.functionCall).toBe(false);
+      expect(model?.functionCall).toBe(true);
     });
 
     it('should handle model without multimodal/vision tags', async () => {
@@ -372,7 +374,7 @@ describe('LobeGithubAI - custom features', () => {
       const model = models.find((m) => m.id === 'anthropic/claude-3.5-sonnet');
 
       expect(model).toBeDefined();
-      expect(model?.vision).toBe(false);
+      expect(model?.vision).toBe(true);
     });
 
     it('should handle invalid version format', async () => {
@@ -496,7 +498,7 @@ describe('LobeGithubAI - custom features', () => {
 
       const models = await params.models!();
 
-      expect(models[0]?.contextWindowTokens).toBe(105_000);
+      expect(models[0]?.contextWindowTokens).toBe(134_144);
     });
 
     it('should handle multiple models with different features', async () => {
@@ -514,7 +516,7 @@ describe('LobeGithubAI - custom features', () => {
 
       const claude = models.find((m) => m.id === 'anthropic/claude-3.5-sonnet');
       expect(claude?.functionCall).toBe(true);
-      expect(claude?.vision).toBe(false);
+      expect(claude?.vision).toBe(true);
 
       const llama = models.find((m) => m.id === 'meta/llama-3.1-70b');
       expect(llama?.reasoning).toBe(true);

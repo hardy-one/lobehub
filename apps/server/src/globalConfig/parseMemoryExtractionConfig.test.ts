@@ -1,3 +1,5 @@
+import { DEFAULT_MINI_PROVIDER } from '@lobechat/business-const';
+import { DEFAULT_MINI_MODEL } from '@lobechat/const';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { parseMemoryExtractionConfig } from './parseMemoryExtractionConfig';
@@ -36,5 +38,53 @@ describe('parseMemoryExtractionConfig', () => {
     process.env[WORKFLOW_PARALLELISM_ENV] = 'abc';
 
     expect(parseMemoryExtractionConfig().workflow?.processUserTopicsParallelism).toBe(25);
+  });
+});
+
+const PERSONA_WRITER_ENV_KEYS = [
+  'MEMORY_USER_MEMORY_GATEKEEPER_MODEL',
+  'MEMORY_USER_MEMORY_PERSONA_WRITER_BASE_URL',
+  'MEMORY_USER_MEMORY_PERSONA_WRITER_MODEL',
+  'MEMORY_USER_MEMORY_PERSONA_WRITER_PROVIDER',
+] as const;
+
+const originalPersonaWriterEnv = Object.fromEntries(
+  PERSONA_WRITER_ENV_KEYS.map((key) => [key, process.env[key]]),
+);
+
+const restorePersonaWriterEnv = () => {
+  for (const key of PERSONA_WRITER_ENV_KEYS) {
+    const value = originalPersonaWriterEnv[key];
+    if (value === undefined) {
+      delete process.env[key];
+      continue;
+    }
+    process.env[key] = value;
+  }
+};
+
+describe('parseMemoryExtractionConfig persona writer model', () => {
+  afterEach(restorePersonaWriterEnv);
+
+  it('falls back to the default mini model when nothing is configured', () => {
+    for (const key of PERSONA_WRITER_ENV_KEYS) delete process.env[key];
+
+    expect(parseMemoryExtractionConfig().agentPersonaWriter).toMatchObject({
+      model: DEFAULT_MINI_MODEL,
+      provider: DEFAULT_MINI_PROVIDER,
+    });
+  });
+
+  it('reads the writer model, provider and base URL from env', () => {
+    delete process.env.MEMORY_USER_MEMORY_GATEKEEPER_MODEL;
+    process.env.MEMORY_USER_MEMORY_PERSONA_WRITER_MODEL = 'writer-env-model';
+    process.env.MEMORY_USER_MEMORY_PERSONA_WRITER_PROVIDER = 'writer-env-provider';
+    process.env.MEMORY_USER_MEMORY_PERSONA_WRITER_BASE_URL = 'https://writer.example.com/v1';
+
+    expect(parseMemoryExtractionConfig().agentPersonaWriter).toMatchObject({
+      baseURL: 'https://writer.example.com/v1',
+      model: 'writer-env-model',
+      provider: 'writer-env-provider',
+    });
   });
 });

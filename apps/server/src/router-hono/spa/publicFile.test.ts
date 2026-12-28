@@ -110,12 +110,21 @@ describe('servePublicFile', () => {
   });
 
   it('marks hashed SPA assets immutable and makes other files revalidate', async () => {
-    const hashed = servePublicFile(request(), script, '/_spa/assets/index-abc123.js');
+    for (const prefix of ['/_spa', '/_spa-auth']) {
+      for (const dir of ['assets', 'devtools', 'i18n', 'model-bank', 'shiki', 'vendor']) {
+        const hashed = servePublicFile(request(), script, `${prefix}/${dir}/chunk-abc123.js`);
+
+        expect(hashed.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+        await hashed.body?.cancel();
+      }
+    }
+
+    const sw = servePublicFile(request(), script, '/_spa/sw.js');
     const other = servePublicFile(request(), image, '/logo.png');
 
-    expect(hashed.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(sw.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
     expect(other.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
-    await hashed.body?.cancel();
+    await sw.body?.cancel();
     await other.body?.cancel();
   });
 

@@ -21,7 +21,11 @@ const PUBLIC_FILE_MIMES = {
 const COMPRESSIBLE_TYPE =
   /^(?:text\/(?!event-stream)|application\/(?:javascript|json|manifest\+json|wasm|xml)|image\/svg\+xml)/i;
 const MIN_COMPRESS_BYTES = 1024;
-const HASHED_ASSET = /^\/_spa[^/]*\/assets\//;
+// Only these SPA build directories carry a content hash in every file name.
+// Everything else under the entry prefix (`sw.js`, favicons) keeps its name
+// across deploys and must revalidate instead of being pinned as immutable.
+const HASHED_DIRS = 'assets|devtools|i18n|model-bank|shiki|vendor';
+const HASHED_ASSET = new RegExp(`^/_spa[^/]*/(?:${HASHED_DIRS})/`);
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'public, max-age=0, must-revalidate';

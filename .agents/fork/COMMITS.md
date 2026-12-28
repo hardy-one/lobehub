@@ -129,6 +129,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `LobeIcons` only matches brand models and `@lobehub/icons` entries.
 - **Fork**: Adds `plantModel.ts` and `PlantModelIcon.tsx` with four 48x48 SVGs, light/dark palettes, and size-adaptive stroke widths, intercepted in `ModelIcon`; matches the four names case-insensitively both bare (Magpie bare model IDs) and as `group/<name>`, leaving other `provider/<name>` ids alone.
 
+### ⚡️ perf(shell): cache SPA assets from the app itself
+
+- **Purpose**: Apply proper SPA asset caching headers on self-hosted deployments without caching unhashed files like `sw.js` as `immutable`.
+- **Upstream**: After the Next.js removal, `apps/server/src/router-hono/spa/publicFile.ts` marks only `/_spa*/assets/` immutable and revalidates every other public file with `public, max-age=0, must-revalidate`; `vercel.json` no longer exists.
+- **Fork**: Extends the Hono `servePublicFile` hashed-asset matcher to all six content-hashed SPA directories (`assets`, `devtools`, `i18n`, `model-bank`, `shiki`, `vendor`) across the `_spa*` entry prefixes, so hashed files get `public, max-age=31536000, immutable` while `sw.js` and other unhashed files keep revalidating.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

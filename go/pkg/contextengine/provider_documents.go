@@ -165,6 +165,22 @@ func formatSize(length float64) string {
 	case length == 0:
 		return "empty"
 	case length < 1000:
+		return "<1k"
+	case length < 10_000:
+		return "~1k"
+	case length < 100_000:
+		return "~10k"
+	case length < 1_000_000:
+		return "~100k"
+	}
+	return "~1M"
+}
+
+func formatChangeSize(length float64) string {
+	switch {
+	case length == 0:
+		return "empty"
+	case length < 1000:
 		return text(length)
 	case length < 10_000:
 		return js.Fixed(length/1000, 1) + "k"
@@ -305,7 +321,7 @@ func indexTable(docs []any, started float64) string {
 		}
 		rows = append(rows, []string{title, text(first(d.Get("id"), "")), formatSize(documentLength(d)), dayOrDash(d.Get("updatedAt"))})
 	}
-	return table(rows)
+	return table(rows, 0, 0, 5)
 }
 
 func folderTable(folders []*folder, started float64) string {
@@ -426,7 +442,7 @@ func documentChanges(changes []any) string {
 		size, updated := "—", "—"
 		if c.Get("kind") != "deleted" {
 			if length, ok := number(c.Get("contentCharCount")); ok {
-				size = formatSize(length)
+				size = formatChangeSize(length)
 			}
 			if at, ok := isString(c.Get("updatedAt")); ok {
 				updated = js.Head(at, 10)

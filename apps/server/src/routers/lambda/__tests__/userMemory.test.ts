@@ -19,6 +19,7 @@ const mockDeleteAll = vi.fn();
 const mockDeletePersona = vi.fn();
 const mockEnsureBackingDocument = vi.fn();
 const mockGetLatestPersonaDocument = vi.fn();
+const mockDeletePersonality = vi.fn();
 const mockGetStory = vi.fn();
 const mockListStories = vi.fn();
 const mockListPersonaVersions = vi.fn();
@@ -93,6 +94,14 @@ vi.mock('@/server/services/memory/userMemory/persona/document', () => ({
       ensureBackingDocument: mockEnsureBackingDocument,
       listVersions: mockListPersonaVersions,
       restoreVersion: mockRestorePersonaVersion,
+    };
+  }),
+}));
+
+vi.mock('@/database/models/userMemory/personality', () => ({
+  UserPersonalityModel: vi.fn(function () {
+    return {
+      delete: mockDeletePersonality,
     };
   }),
 }));
@@ -358,6 +367,7 @@ describe('userMemoryRouter.deleteAll', () => {
   it('purges all user memories through the aggregate model', async () => {
     mockDeleteAll.mockResolvedValue(undefined);
     mockDeletePersona.mockResolvedValue(undefined);
+    mockDeletePersonality.mockResolvedValue(undefined);
     mockResetMemoryExtractStatus.mockResolvedValue(undefined);
 
     const caller = createCaller();
@@ -365,6 +375,7 @@ describe('userMemoryRouter.deleteAll', () => {
 
     expect(mockDeleteAll).toHaveBeenCalledOnce();
     expect(mockDeletePersona).toHaveBeenCalledOnce();
+    expect(mockDeletePersonality).toHaveBeenCalledOnce();
     expect(mockResetMemoryExtractStatus).toHaveBeenCalledOnce();
     expect(result).toEqual({ success: true });
   });

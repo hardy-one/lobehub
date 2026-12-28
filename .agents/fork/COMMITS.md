@@ -55,6 +55,13 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: Mobile `/agent/:aid/profile` reuses the desktop profile view; `AgentCategory` has been removed, with speaking/opening settings moved to the mobile character card and connectors to the tools page; mobile `ChatHeader` has a `TopicEngineSwitcher` and revised slot sizing that keeps action buttons beside a long title cut with grid ellipsis, but has no new-topic button; the bottom `NavBar` shows three tabs (Chats, Market, Me) and Profile lacks Agents/Tasks/Market links.
 - **Fork**: Adds a dedicated fullscreen `MobileAgentProfile` route, adds `NewTopicButton` beside upstream's `TopicEngineSwitcher` in mobile `ChatHeader` while relying on upstream's revised header layout and title ellipsis, preserves upstream's removal of the obsolete `AgentCategory` rather than restoring it, trims the bottom `NavBar` to two tabs (renaming Chats to Agents and dropping Market), and adds Agents, Tasks, and Market entries under Profile.
 
+### ✨ feat(mobile): refine phone session list, placeholders, CLI tags, and search actions
+
+- **Purpose**: Tighten mobile session list typography, remove desktop hotkey hints from mobile input placeholders, and add CLI badges and row actions to mobile agent lists and search results.
+- **Upstream**: Mobile `CollapseGroup` headers use a filled background band; `ListItem` headings lack explicit typography constraints; mobile input placeholders display desktop `<hotkey>` hints; mobile agent lists and `AgentSearchList` omit heterogeneous CLI badges, pin indicators, action menus, and a working create-group modal.
+- **Fork**: Removes the header fill band and refines heading typography; adds mobile-specific placeholders without hotkeys (`sendPlaceholderMobile`, `sendPlaceholderChatMobile` in en-US, zh-CN, and default chat bundles); renders heterogeneous CLI tags on mobile agent rows and search results; adds pin badges, dropdown row actions, and `useCreateGroupModal` to `AgentSearchList`; exposes `heterogeneousType` and `updatedAt` on `AgentRow`; adds the `heteroAgent.modelSelector.reasoning.minimal` / `.off` locale keys (en-US, zh-CN, default) and `heteroAgent.defaultName` (default bundle).
+- **Dead code note**: `AgentRow.heterogeneousType` and `AgentRow.updatedAt` in `useHomeAgentRows.ts` have no production consumer at HEAD (populated but never read by a component).
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ## 5. Self-Evolution, Context & Memory Performance, and Personality Analysis

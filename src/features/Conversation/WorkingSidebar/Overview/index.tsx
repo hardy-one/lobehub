@@ -42,7 +42,6 @@ import { withoutListedPullRequests } from './overviewData';
 import { OverviewGroup, OverviewGroups, Reveal } from './OverviewGroup';
 import OverviewHeader from './OverviewHeader';
 import { ChevronRight, OverviewRow } from './OverviewRow';
-import PortSwitcher from './PortSwitcher';
 import PullRequestRow from './PullRequestRow';
 import PullRequestRowMenu from './PullRequestRowMenu';
 import { SimulatorRow } from './SimulatorRow';
@@ -316,17 +315,6 @@ const Overview = memo<OverviewProps>(
             <Reveal>
               {/* The bound machine's live state, as its device card shows it. */}
               {statusDeviceId && <DeviceStatusSection active={active} deviceId={statusDeviceId} />}
-            </Reveal>
-            <Reveal>
-              {/* A dev server runs in plain folders too, and without a folder at all. */}
-              {otherDeviceId && (
-                <PortSwitcher
-                  active={active}
-                  deviceId={otherDeviceId}
-                  topicId={topicId ?? undefined}
-                  workingDirectory={workingDirectory}
-                />
-              )}
             </Reveal>
           </OverviewGroup>
 

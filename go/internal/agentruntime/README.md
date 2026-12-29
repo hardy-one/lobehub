@@ -39,13 +39,14 @@ each process with only its own secrets. Never expose them in client config.
 | `DATABASE_URL`                                               | Worker, watchdog                         | LobeHub's database. Use an account of its own with the rights in [grants.sql](store/grants.sql): the rows of all tables, like LobeHub Server, but not the tables themselves. Apply it as the role that creates the tables. It covers later tables too; its earlier versions did not        |
 | `AGENT_RUNTIME_RELEASE`                                      | Worker, watchdog, gateway                | Equal for all replicas of one rollout. Turns that a worker leaves behind avoid its release for a while. The logs and metrics name it                                                                                                                                                       |
 | `AGENT_RUNTIME_S3_*`                                         | Worker                                   | Private bucket for the recordings of running turns: `ENDPOINT`, `REGION`, `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` and optionally `ENABLE_PATH_STYLE`. Recordings expire, so the bucket must hold nothing else                                                                       |
+| `AGENT_RUNTIME_S3_INTERNAL_ENDPOINT`                         | Worker                                   | Optional internal base for the recordings bucket, e.g. `http://rustfs:9000`. It only changes where the worker reaches recordings, which may use plain HTTP on a private network; the public `AGENT_RUNTIME_S3_ENDPOINT` still needs HTTPS or loopback                                      |
 | `S3_*`                                                       | Worker                                   | The bucket where LobeHub has always kept its traces, with the values and defaults of the host. Finished traces are written there and never removed                                                                                                                                         |
 | `AGENT_RUNTIME_GATEWAY_ADDR`                                 | Gateway                                  | Private listen address with every route, defaults to `:8081`                                                                                                                                                                                                                               |
 | `AGENT_RUNTIME_GATEWAY_ALLOWED_ORIGINS`                      | Gateway                                  | Comma-separated exact browser origins including scheme and port                                                                                                                                                                                                                            |
 | `AGENT_RUNTIME_GATEWAY_URL`                                  | Host                                     | Where clients follow turns, only when they reach this gateway themselves. By default they use `AGENT_GATEWAY_URL`, which has to be bridged to it                                                                                                                                           |
 | `AGENT_RUNTIME_WORKER_URL`                                   | Host                                     | Worker base URL                                                                                                                                                                                                                                                                            |
 | `AGENT_RUNTIME_DEPLOYMENT_ID`                                | Host, workers, watchdog, gateways        | Only for several deployments that share a Redis or a database. The default is `lobehub`. It is stored with every turn, so do not change it later                                                                                                                                           |
-| `AGENT_RUNTIME_REDIS_URL`                                    | Workers, watchdog, local device gateways | Required private Redis endpoint, TLS outside loopback. See [durable execution](#durable-execution)                                                                                                                                                                                         |
+| `AGENT_RUNTIME_REDIS_URL`                                    | Workers, watchdog, local device gateways | Required private Redis endpoint. `rediss://` anywhere; plaintext `redis://` only for loopback and private (RFC 1918 / ULA) addresses, including hostnames that resolve only to them. See [durable execution](#durable-execution)                                                           |
 | `AGENT_RUNTIME_GATEWAY_ADMIN_TOKEN`                          | Gateway, operator                        | Optional private admin credential                                                                                                                                                                                                                                                          |
 | `AGENT_RUNTIME_ADMIN_TOKEN`                                  | Host, operator                           | Separate credential for persistent administrative commands                                                                                                                                                                                                                                 |
 | `AGENT_RUNTIME_DEVICE_GATEWAY_INTERNAL_URL`                  | Host                                     | Private base of the gateway that serves devices, when devices connect to another address                                                                                                                                                                                                   |
@@ -56,6 +57,10 @@ each process with only its own secrets. Never expose them in client config.
 
 Without `AGENT_RUNTIME_S3_*` nothing is recorded, whatever `S3_*` says. With it the
 worker does not start unless `S3_*` is complete and names another bucket.
+
+`AGENT_RUNTIME_S3_INTERNAL_ENDPOINT` only changes where the worker reaches the
+recordings bucket; the public `AGENT_RUNTIME_S3_ENDPOINT` must still be an HTTPS
+or loopback root address.
 
 `internal/agentruntime/modelclient` sends the model requests and reads variables of the
 LobeHub server. Give the worker the values the host has:
@@ -138,7 +143,10 @@ port, so the addresses can change one after the other.
 ## Durable execution
 
 Use a private Redis 7+ or Valkey with enough headroom for concurrent working
-sets, and `rediss://` outside loopback. LobeHub may use the same instance. Every
+sets. `rediss://` works anywhere; plaintext `redis://` is accepted only for
+loopback and private (RFC 1918 / ULA) addresses, including hostnames whose every
+resolved address is private or loopback, and each new connection validates the
+resolved address before dialing it. LobeHub may use the same instance. Every
 key and channel of the agent engine starts with `agent:`, so give it an account of
 its own that reaches `agent:*` and nothing else, or make sure that no other
 program uses this prefix. The second part says what a key is for: these services
@@ -312,8 +320,10 @@ model request or tool write to run again.
 
 The worker records running turns in the bucket of `AGENT_RUNTIME_S3_*` under
 `agent-traces/v1/`, next to the [large contents](#durable-execution), and writes finished ones to the bucket of `S3_*`
-in the format and place LobeHub has always used. Endpoints need HTTPS outside
-loopback. Limit the credentials of the first bucket to these two prefixes. They
+in the format and place LobeHub has always used. Public endpoints need HTTPS
+outside loopback; `AGENT_RUNTIME_S3_INTERNAL_ENDPOINT` may point the worker's
+recordings bucket at a private HTTP address.
+Limit the credentials of the first bucket to these two prefixes. They
 need to read, write, list and delete. Use a store
 with atomic `If-None-Match: *` writes and SHA-256 checksums, and configure
 lifecycle expiry as a backstop. Temporary storage failures delay the recording

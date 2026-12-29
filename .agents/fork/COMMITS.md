@@ -159,6 +159,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: The main sidebar exclusion list and topicSummary's local system-topic list omit verify, and the Inbox selector returns unfiltered replica rows; the sidebar comments do not explain verify access.
 - **Fork**: Adds verify to `MAIN_SIDEBAR_EXCLUDE_TRIGGERS` and topicSummary's local `SYSTEM_TOPIC_TRIGGERS`, excludes it via `excludeTriggers` before SQL `LIMIT` in the Home Inbox `queryTopics` fetch and also filters it in the Inbox display selector for cached rows while preserving undefined before initialization, and documents access through task detail and acceptance reports. All data remains fully saved; replica storage, writes, deletion and status logic are unchanged. The shared message-search blacklist is untouched, so message search remains unaffected.
 
+### 💄 style(chat): hide port tunnel switcher from working overview
+
+- **Purpose**: Keep the port tunnel switcher out of Working Overview so self-hosted gateways where tunnel listing is unavailable do not surface a broken control (avoids `listTunnels` 404s), without removing tunnel functionality.
+- **Upstream**: `WorkingSidebar/Overview` renders `PortSwitcher` inside the environment group of the overview.
+- **Fork**: Removes the `PortSwitcher` import and its mount point from `src/features/Conversation/WorkingSidebar/Overview/index.tsx`; tunnel services, tunnel IPC/API handlers, and saved tunnel data are unchanged.
+
 ## 2. Model Catalog, Magpie Gateway & Model Runtime
 
 ### ✨ feat(model-bank): expand OpenCode Go/Zen catalogs and add per-model sdkType routing

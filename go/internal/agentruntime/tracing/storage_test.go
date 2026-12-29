@@ -58,23 +58,66 @@ func TestTheEnvironmentNamesTheBuckets(t *testing.T) {
 		env  func(string) string
 		want string
 	}{
-		"none of LobeHub's": {with(theirs...), "S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY"},
-		"no key":            {with("S3_ACCESS_KEY_ID", ""), "missing: S3_ACCESS_KEY_ID"},
-		"parts of both":     {with("AGENT_RUNTIME_S3_REGION", "", "S3_BUCKET", ""), "missing: AGENT_RUNTIME_S3_REGION, S3_BUCKET"},
-		"plain http":        {with("AGENT_RUNTIME_S3_ENDPOINT", "http://store.example"), "invalid AGENT_RUNTIME_S3_*"},
-		"a path":            {with("AGENT_RUNTIME_S3_ENDPOINT", "https://store.example/files"), "invalid AGENT_RUNTIME_S3_*"},
-		"no address":        {with("S3_ENDPOINT", "hidden-store"), "invalid S3_*"},
-		"no boolean":        {with("AGENT_RUNTIME_S3_ENABLE_PATH_STYLE", "maybe"), "ENABLE_PATH_STYLE"},
-		"the same bucket":   {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "https://STORE.example/"), "different buckets"},
-		"with its port":     {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "https://store.example:443"), "different buckets"},
-		"from the inside":   {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "http://localhost:9000", "S3_INTERNAL_ENDPOINT", "http://localhost:9000"), "different buckets"},
-		"from the outside":  {with("AGENT_RUNTIME_S3_BUCKET", "files", "S3_INTERNAL_ENDPOINT", "http://store:9000"), "different buckets"},
+		"none of LobeHub's":         {with(theirs...), "S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY"},
+		"no key":                    {with("S3_ACCESS_KEY_ID", ""), "missing: S3_ACCESS_KEY_ID"},
+		"parts of both":             {with("AGENT_RUNTIME_S3_REGION", "", "S3_BUCKET", ""), "missing: AGENT_RUNTIME_S3_REGION, S3_BUCKET"},
+		"plain http":                {with("AGENT_RUNTIME_S3_ENDPOINT", "http://store.example"), "invalid AGENT_RUNTIME_S3_*"},
+		"a path":                    {with("AGENT_RUNTIME_S3_ENDPOINT", "https://store.example/files"), "invalid AGENT_RUNTIME_S3_*"},
+		"no address":                {with("S3_ENDPOINT", "hidden-store"), "invalid S3_*"},
+		"no boolean":                {with("AGENT_RUNTIME_S3_ENABLE_PATH_STYLE", "maybe"), "ENABLE_PATH_STYLE"},
+		"the same bucket":           {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "https://STORE.example/"), "different buckets"},
+		"with its port":             {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "https://store.example:443"), "different buckets"},
+		"from the inside":           {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "http://localhost:9000", "S3_INTERNAL_ENDPOINT", "http://localhost:9000"), "different buckets"},
+		"from the outside":          {with("AGENT_RUNTIME_S3_BUCKET", "files", "S3_INTERNAL_ENDPOINT", "http://store:9000"), "different buckets"},
+		"plain http with an inside": {with("AGENT_RUNTIME_S3_ENDPOINT", "http://store.example", "AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "http://rustfs:9000"), "invalid AGENT_RUNTIME_S3_*"},
+		"inside without scheme":     {with("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "nowhere"), "invalid AGENT_RUNTIME_S3_*"},
+		"inside with userinfo":      {with("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "http://user@rustfs:9000"), "invalid AGENT_RUNTIME_S3_*"},
+		"inside with query":         {with("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "http://rustfs:9000?x=1"), "invalid AGENT_RUNTIME_S3_*"},
+		"inside with fragment":      {with("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "http://rustfs:9000#x"), "invalid AGENT_RUNTIME_S3_*"},
+		"inside with whitespace":    {with("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "http://rustfs:9000 "), "invalid AGENT_RUNTIME_S3_*"},
+		"inside with other scheme":  {with("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "ftp://rustfs:9000"), "invalid AGENT_RUNTIME_S3_*"},
+		"inside meets the archive": {with("AGENT_RUNTIME_S3_ENDPOINT", "https://recordings.example", "AGENT_RUNTIME_S3_BUCKET", "files",
+			"AGENT_RUNTIME_S3_INTERNAL_ENDPOINT", "http://rustfs:9000", "S3_ENDPOINT", "https://files.example",
+			"S3_INTERNAL_ENDPOINT", "http://rustfs:9000"), "different buckets"},
 		"twice in AWS": {with("AGENT_RUNTIME_S3_BUCKET", "files", "AGENT_RUNTIME_S3_ENDPOINT", "https://s3.us-east-2.amazonaws.com",
 			"S3_ENDPOINT", "https://s3.amazonaws.com"), "different buckets"},
 	} {
 		if _, _, err := FromEnv(test.env); err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(err.Error(), "store") {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestRuntimeS3InternalEndpoint(t *testing.T) {
+	env := map[string]string{
+		"AGENT_RUNTIME_S3_ENDPOINT":          "https://s3.hardynio.xyz",
+		"AGENT_RUNTIME_S3_REGION":            "auto",
+		"AGENT_RUNTIME_S3_BUCKET":            "recordings",
+		"AGENT_RUNTIME_S3_ACCESS_KEY_ID":     "id",
+		"AGENT_RUNTIME_S3_SECRET_ACCESS_KEY": "secret",
+		"S3_ENDPOINT":                        "https://files.hardynio.xyz",
+		"S3_BUCKET":                          "files",
+		"S3_ACCESS_KEY_ID":                   "file-id",
+		"S3_SECRET_ACCESS_KEY":               "file-secret",
+	}
+	get := func(name string) string { return env[name] }
+	recordings, _, err := FromEnv(get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recordings.Endpoint != "https://s3.hardynio.xyz" {
+		t.Fatalf("without an internal endpoint: %s", recordings.Endpoint)
+	}
+	env["AGENT_RUNTIME_S3_INTERNAL_ENDPOINT"] = "http://rustfs:9000"
+	recordings, _, err = FromEnv(get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recordings.Endpoint != "http://rustfs:9000" {
+		t.Fatalf("with an internal endpoint: %s", recordings.Endpoint)
+	}
+	if base := newSegments(*recordings).client.Options().BaseEndpoint; base == nil || *base != "http://rustfs:9000" {
+		t.Fatalf("recording client base endpoint: %v", base)
 	}
 }
 

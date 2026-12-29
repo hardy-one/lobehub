@@ -416,10 +416,17 @@ func FromEnv(env func(string) string) (recordings, snapshots *Bucket, err error)
 		}
 	}
 	snapshots.PathStyle = env("S3_ENABLE_PATH_STYLE") == "1"
+	if !recordings.private() {
+		return nil, nil, errors.New("invalid AGENT_RUNTIME_S3_* configuration")
+	}
 	if err := checkPair(recordings, snapshots); err != nil {
 		return nil, nil, err
 	}
-	// Services reach the store through this one, and browsers through the other.
+	// Workers reach the recordings inside their network, and services reach LobeHub's
+	// files through the other internal address. Browsers keep the public endpoints.
+	if inside := env("AGENT_RUNTIME_S3_INTERNAL_ENDPOINT"); inside != "" {
+		recordings.Endpoint = inside
+	}
 	if inside := env("S3_INTERNAL_ENDPOINT"); inside != "" {
 		snapshots.Endpoint = inside
 	}
@@ -427,10 +434,11 @@ func FromEnv(env func(string) string) (recordings, snapshots *Bucket, err error)
 }
 
 // checkPair refuses a pair that would lose traces: recordings are deleted, the
-// snapshots must stay.
+// snapshots must stay. The public address of the recordings is checked private
+// before an internal endpoint replaces it.
 func checkPair(recordings, snapshots *Bucket) error {
 	switch {
-	case !recordings.valid() || !recordings.private():
+	case !recordings.valid():
 		return errors.New("invalid AGENT_RUNTIME_S3_* configuration")
 	case !snapshots.valid():
 		return errors.New("invalid S3_* configuration")

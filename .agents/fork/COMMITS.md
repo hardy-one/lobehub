@@ -123,6 +123,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Fork**: Adds `readEditorText.ts` to serialize blocks directly through Lexical `markdownWriters` (joining non-empty blocks with `\n\n`, skipping cursor nodes, trimming trailing spaces after full-width punctuation, emitting `<refer_topic ... />` via `ReferTopicNode.toTag()`, and falling back to plain-text projection when markdown writers are absent); includes `supervisor` in `isTurnGroup` and adds optional `taskCompletions` to `UIChatMessage`.
 - **Dead code note**: `UIChatMessage.taskCompletions` in `packages/types/src/message/ui/chat.ts` has no consumer at HEAD (type field only).
 
+### 🐛 fix(markdown): render unreferenced chat footnotes as lists
+
+- **Purpose**: Keep footnote definitions visible in chat messages when their labels are not referenced in the message body, while preserving the existing behavior for referenced footnotes.
+- **Upstream**: `@lobehub/ui` relies on `mdast-util-to-hast`, which drops `footnoteDefinition` nodes, and emits footer footnotes only for identifiers collected from body `footnoteReference` nodes.
+- **Fork**: Adds a pure remark plugin for both assistant and user message Markdown pipelines that collects references across the entire mdast tree, converts only unreferenced definitions in place into ordered list items with adjacent definitions merged, preserves their child markup, and removes the replaced identifiers from `file.data.footnoteLinks` so mixed messages do not leak unreferenced links into the footer citation cards; footnote-like text in code blocks and inline code is untouched.
+
 ### ✨ feat(markdown): keep streaming formulas intact and copy them as LaTeX source
 
 - **Purpose**: Prevent unclosed LaTeX delimiters during streaming from letting regex preprocessing rewrite Markdown table pipes (`|`) into `\vert{}` and silence strict-mode KaTeX warnings during streaming validation; let users copying rendered math formulas from chat messages get editable `$...$` / `$$...$$` LaTeX source instead of broken rendered glyphs.

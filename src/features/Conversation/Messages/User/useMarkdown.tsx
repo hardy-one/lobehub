@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 import { useMemo } from 'react';
 
 import { markdownElements } from '../../Markdown/plugins';
+import { remarkUnreferencedFootnotes } from '../../Markdown/plugins/remarkPlugins/remarkUnreferencedFootnotes';
 import ContentPreview from './components/ContentPreview';
 import { shouldPreviewLongMessage } from './longMessage';
 
@@ -11,10 +12,13 @@ const rehypePlugins = markdownElements
   .map((element) => element.rehypePlugin)
   .filter(Boolean);
 
-const remarkPlugins = markdownElements
-  .filter((s) => s.scope !== 'assistant')
-  .map((element) => element.remarkPlugin)
-  .filter(Boolean);
+const remarkPlugins = [
+  ...markdownElements
+    .filter((s) => s.scope !== 'assistant')
+    .map((element) => element.remarkPlugin)
+    .filter(Boolean),
+  remarkUnreferencedFootnotes,
+];
 
 export const useMarkdown = (id: string): Partial<MarkdownProps> => {
   const components = useMemo(

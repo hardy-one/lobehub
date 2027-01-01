@@ -11,6 +11,7 @@ import { userGeneralSettingsSelectors } from '@/store/user/selectors';
 import { turnTextCommitted } from '@/utils/turnBrowserTiming';
 
 import { type MarkdownElement, markdownElements } from '../Markdown/plugins';
+import { remarkUnreferencedFootnotes } from '../Markdown/plugins/remarkPlugins/remarkUnreferencedFootnotes';
 
 // Honor each plugin's declared `scope`: this hook renders assistant / grouped
 // messages, so user-only constructs (skill, tool, action, mention, …) must not
@@ -22,9 +23,12 @@ const assistantMarkdownElements = markdownElements.filter((s) => s.scope !== 'us
 const rehypePlugins = assistantMarkdownElements
   .map((element: MarkdownElement) => element.rehypePlugin)
   .filter(Boolean);
-const remarkPlugins = assistantMarkdownElements
-  .map((element: MarkdownElement) => element.remarkPlugin)
-  .filter(Boolean);
+const remarkPlugins = [
+  ...assistantMarkdownElements
+    .map((element: MarkdownElement) => element.remarkPlugin)
+    .filter(Boolean),
+  remarkUnreferencedFootnotes,
+];
 
 /**
  * Length of the text each message id has already shown. The stream renderer

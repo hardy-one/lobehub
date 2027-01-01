@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { markdownElements } from '../Markdown/plugins';
+import { remarkUnreferencedFootnotes } from '../Markdown/plugins/remarkPlugins/remarkUnreferencedFootnotes';
 import { useChatMarkdown } from './useChatMarkdown';
 
 // The hook reads a general-settings slice for the fade-in transition; stub it so
@@ -57,6 +58,12 @@ describe('useChatMarkdown (assistant / grouped message pipeline)', () => {
     const { result } = renderHook(() => useChatMarkdown({ id: 'a3', isGenerating: false }));
 
     expect(result.current.markdownProps.showFootnotes).toBe(true);
+  });
+
+  it('includes the unreferenced footnotes plugin', () => {
+    const { result } = renderHook(() => useChatMarkdown({ id: 'a3b', isGenerating: false }));
+
+    expect(result.current.markdownProps.remarkPlugins).toContain(remarkUnreferencedFootnotes);
   });
 
   it('keeps animated disabled when streaming is disabled even during generation', () => {

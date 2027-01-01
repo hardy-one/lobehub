@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { markdownElements } from '../../Markdown/plugins';
+import { remarkUnreferencedFootnotes } from '../../Markdown/plugins/remarkPlugins/remarkUnreferencedFootnotes';
 import { useMarkdown } from './useMarkdown';
 
 // The hook only wires plugins/components; stub the long-content preview so the
@@ -38,5 +39,11 @@ describe('useMarkdown (user message pipeline)', () => {
     );
     expect(assistantScoped).toBeTruthy();
     expect(remarkPlugins).not.toContain(assistantScoped!.remarkPlugin);
+  });
+
+  it('includes the unreferenced footnotes plugin', () => {
+    const { result } = renderHook(() => useMarkdown('u3'));
+
+    expect(result.current.remarkPlugins).toContain(remarkUnreferencedFootnotes);
   });
 });

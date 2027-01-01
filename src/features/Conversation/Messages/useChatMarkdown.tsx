@@ -11,6 +11,7 @@ import { userGeneralSettingsSelectors } from '@/store/user/selectors';
 import { turnTextCommitted } from '@/utils/turnBrowserTiming';
 
 import { type MarkdownElement, markdownElements } from '../Markdown/plugins';
+import { remarkUnreferencedFootnotes } from '../Markdown/plugins/remarkPlugins/remarkUnreferencedFootnotes';
 
 // Honor each plugin's declared `scope`: this hook renders assistant / grouped
 // messages, so user-only constructs (skill, tool, action, mention, …) must not
@@ -22,9 +23,30 @@ const assistantMarkdownElements = markdownElements.filter((s) => s.scope !== 'us
 const rehypePlugins = assistantMarkdownElements
   .map((element: MarkdownElement) => element.rehypePlugin)
   .filter(Boolean);
-const remarkPlugins = assistantMarkdownElements
+const assistantRemarkPlugins = assistantMarkdownElements
   .map((element: MarkdownElement) => element.remarkPlugin)
   .filter(Boolean);
+const remarkPlugins = [...assistantRemarkPlugins, remarkUnreferencedFootnotes];
+// Streaming parses chunks independently, so a footnote reference and its
+// definition in different chunks cannot be paired. Defer converting
+// unreferenced definitions to lists until the settled full render.
+const streamingRemarkPlugins = [...assistantRemarkPlugins];
+
+// Mirrors @lobehub/ui's internal useDelayedAnimated so plugin wiring switches
+// at the same moment Markdown leaves its Streamdown branch for the full renderer.
+const useDelayedAnimated = (animated?: boolean) => {
+  const [delayedAnimated, setDelayedAnimated] = useState(animated);
+  useEffect(() => {
+    if (animated === undefined) return;
+    if (animated === false && delayedAnimated === true) {
+      const timer = setTimeout(() => {
+        setDelayedAnimated(false);
+      }, 1000);
+      return () => clearTimeout(timer);
+    } else setDelayedAnimated(animated);
+  }, [animated, delayedAnimated]);
+  return delayedAnimated;
+};
 
 /**
  * Length of the text each message id has already shown. The stream renderer
@@ -71,6 +93,7 @@ export const useChatMarkdown = ({
   const settled = settledLength !== undefined && textLength <= settledLength;
   const enableStream = enableStreamOption && !settled;
   const animated = enableStream && transitionMode === 'fadeIn' && isGenerating;
+  const delayedAnimated = useDelayedAnimated(animated);
 
   const [drawerContent, setDrawerContent] = useState<string | null>(null);
 
@@ -113,10 +136,10 @@ export const useChatMarkdown = ({
         enableHtmlPreview: true,
         enableStream,
         rehypePlugins,
-        remarkPlugins,
+        remarkPlugins: !(enableStream && delayedAnimated) ? remarkPlugins : streamingRemarkPlugins,
         showFootnotes: !citations?.length || citations.every((item) => item.title !== item.url),
       }) satisfies Partial<MarkdownProps>,
-    [animated, citations, componentProps, components, enableStream],
+    [animated, citations, componentProps, components, delayedAnimated, enableStream],
   );
 
   const drawer = useMemo(

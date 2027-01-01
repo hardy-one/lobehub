@@ -23,12 +23,14 @@ const assistantMarkdownElements = markdownElements.filter((s) => s.scope !== 'us
 const rehypePlugins = assistantMarkdownElements
   .map((element: MarkdownElement) => element.rehypePlugin)
   .filter(Boolean);
-const remarkPlugins = [
-  ...assistantMarkdownElements
-    .map((element: MarkdownElement) => element.remarkPlugin)
-    .filter(Boolean),
-  remarkUnreferencedFootnotes,
-];
+const assistantRemarkPlugins = assistantMarkdownElements
+  .map((element: MarkdownElement) => element.remarkPlugin)
+  .filter(Boolean);
+const remarkPlugins = [...assistantRemarkPlugins, remarkUnreferencedFootnotes];
+// Streaming parses chunks independently, so a footnote reference and its
+// definition in different chunks cannot be paired. Defer converting
+// unreferenced definitions to lists until the settled full render.
+const streamingRemarkPlugins = [...assistantRemarkPlugins];
 
 /**
  * Length of the text each message id has already shown. The stream renderer
@@ -117,7 +119,7 @@ export const useChatMarkdown = ({
         enableHtmlPreview: true,
         enableStream,
         rehypePlugins,
-        remarkPlugins,
+        remarkPlugins: enableStream ? streamingRemarkPlugins : remarkPlugins,
         showFootnotes: !citations?.length || citations.every((item) => item.title !== item.url),
       }) satisfies Partial<MarkdownProps>,
     [animated, citations, componentProps, components, enableStream],

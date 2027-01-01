@@ -60,10 +60,37 @@ describe('useChatMarkdown (assistant / grouped message pipeline)', () => {
     expect(result.current.markdownProps.showFootnotes).toBe(true);
   });
 
-  it('includes the unreferenced footnotes plugin', () => {
-    const { result } = renderHook(() => useChatMarkdown({ id: 'a3b', isGenerating: false }));
+  it('includes the unreferenced footnotes plugin for non-streaming full rendering', () => {
+    const { result } = renderHook(() =>
+      useChatMarkdown({ enableStream: false, id: 'a3b', isGenerating: false }),
+    );
 
     expect(result.current.markdownProps.remarkPlugins).toContain(remarkUnreferencedFootnotes);
+  });
+
+  it('omits the unreferenced footnotes plugin while streaming', () => {
+    const defaultStream = renderHook(() => useChatMarkdown({ id: 'a3c', isGenerating: true }));
+    const explicitStream = renderHook(() =>
+      useChatMarkdown({ enableStream: true, id: 'a3d', isGenerating: true }),
+    );
+
+    expect(defaultStream.result.current.markdownProps.remarkPlugins).not.toContain(
+      remarkUnreferencedFootnotes,
+    );
+    expect(explicitStream.result.current.markdownProps.remarkPlugins).not.toContain(
+      remarkUnreferencedFootnotes,
+    );
+  });
+
+  it('reuses a stable remark plugins array while streaming', () => {
+    const first = renderHook(() => useChatMarkdown({ id: 'a3e', isGenerating: true }));
+    const second = renderHook(() => useChatMarkdown({ id: 'a3f', isGenerating: true }));
+
+    const streamingPlugins = first.result.current.markdownProps.remarkPlugins;
+    expect(second.result.current.markdownProps.remarkPlugins).toBe(streamingPlugins);
+
+    first.rerender();
+    expect(first.result.current.markdownProps.remarkPlugins).toBe(streamingPlugins);
   });
 
   it('keeps animated disabled when streaming is disabled even during generation', () => {

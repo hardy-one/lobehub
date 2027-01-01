@@ -8,12 +8,74 @@ const removeFootnoteLink = (file: any, identifier: string) => {
   }
 };
 
-export const remarkUnreferencedFootnotes = () => (tree: any, file: any) => {
-  const referencedIdentifiers = new Set<string>();
+const collectBodyReferences = (node: any, identifiers: Set<string>) => {
+  if (node.type === 'footnoteDefinition') return;
 
-  visit(tree, 'footnoteReference', (node: any) => {
-    referencedIdentifiers.add(node.identifier);
+  if (node.type === 'footnoteReference') {
+    identifiers.add(node.identifier);
+  }
+
+  for (const child of node.children ?? []) {
+    collectBodyReferences(child, identifiers);
+  }
+};
+
+const collectDefinitionReferences = (node: any, identifiers: Set<string>) => {
+  for (const child of node.children ?? []) {
+    if (child.type === 'footnoteReference') {
+      identifiers.add(child.identifier);
+    }
+
+    collectDefinitionReferences(child, identifiers);
+  }
+};
+
+const replaceFootnoteReferences = (node: any): any => {
+  if (node.type === 'footnoteReference') {
+    return {
+      position: node.position,
+      type: 'text',
+      value: `[^${node.label ?? node.identifier}]`,
+    };
+  }
+
+  if (!node.children) return node;
+
+  return {
+    ...node,
+    children: node.children.map(replaceFootnoteReferences),
+  };
+};
+
+export const remarkUnreferencedFootnotes = () => (tree: any, file: any) => {
+  const definitionsByIdentifier = new Map<string, any[]>();
+
+  visit(tree, 'footnoteDefinition', (node: any) => {
+    const definitions = definitionsByIdentifier.get(node.identifier) ?? [];
+    definitions.push(node);
+    definitionsByIdentifier.set(node.identifier, definitions);
   });
+
+  const referencedIdentifiers = new Set<string>();
+  collectBodyReferences(tree, referencedIdentifiers);
+
+  const pendingIdentifiers = [...referencedIdentifiers];
+
+  while (pendingIdentifiers.length > 0) {
+    const identifier = pendingIdentifiers.pop()!;
+
+    for (const definition of definitionsByIdentifier.get(identifier) ?? []) {
+      const nestedIdentifiers = new Set<string>();
+      collectDefinitionReferences(definition, nestedIdentifiers);
+
+      for (const nestedIdentifier of nestedIdentifiers) {
+        if (!referencedIdentifiers.has(nestedIdentifier)) {
+          referencedIdentifiers.add(nestedIdentifier);
+          pendingIdentifiers.push(nestedIdentifier);
+        }
+      }
+    }
+  }
 
   const parents = new Set<any>();
 
@@ -35,7 +97,7 @@ export const remarkUnreferencedFootnotes = () => (tree: any, file: any) => {
       }
 
       const listItem = {
-        children: child.children,
+        children: child.children.map(replaceFootnoteReferences),
         position: child.position,
         spread: false,
         type: 'listItem',

@@ -8,13 +8,14 @@ import { remarkUnreferencedFootnotes } from './remarkUnreferencedFootnotes';
 
 interface ProcessedMarkdown {
   file: any;
+  html: string;
   tree: any;
 }
 
 const processMarkdown = (markdown: string, footnoteLinks?: Record<string, unknown>) => {
   let result: ProcessedMarkdown | undefined;
 
-  unified()
+  const file = unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(() => (_tree, file) => {
@@ -22,14 +23,26 @@ const processMarkdown = (markdown: string, footnoteLinks?: Record<string, unknow
     })
     .use(remarkUnreferencedFootnotes)
     .use(() => (tree, file) => {
-      result = { file, tree };
+      result = { file, html: '', tree };
     })
     .use(remarkHtml)
     .processSync(markdown);
 
   if (!result) throw new Error('The capture plugin did not run');
-  return result;
+  return { ...result, html: String(file) };
 };
+
+const collectNodeTypes = (node: any): string[] => [
+  node.type,
+  ...(node.children ?? []).flatMap((child: any) => collectNodeTypes(child)),
+];
+
+const collectText = (node: any): string =>
+  `${node.value ?? ''}${(node.children ?? []).map(collectText).join('')}`;
+
+const getFootnoteIds = (html: string) => html.match(/<li id="[^"]*fn-\d+"/g) ?? [];
+
+const getFootnoteRefs = (html: string) => html.match(/data-footnote-ref/g) ?? [];
 
 const linkedFootnotes = {
   '1': { alt: 'One', title: 'One', url: 'https://one.example' },
@@ -148,5 +161,83 @@ describe('remarkUnreferencedFootnotes', () => {
 
   it('does not require file.data.footnoteLinks', () => {
     expect(() => processMarkdown('[^1]: [One](https://one.example)')).not.toThrow();
+  });
+
+  it('turns a self-referencing definition into a list without leaving a dead footnote link', () => {
+    const { html, tree } = processMarkdown('[^1]: see [^1] and [One](https://one.example)');
+
+    expect(tree.children).toHaveLength(1);
+    expect(tree.children[0]).toMatchObject({ ordered: true, type: 'list' });
+    expect(tree.children[0].children).toHaveLength(1);
+    expect(collectNodeTypes(tree.children[0])).not.toContain('footnoteReference');
+    expect(collectText(tree.children[0])).toContain('see [^1] and');
+    expect(JSON.stringify(tree.children[0])).toContain('https://one.example');
+    expect(html).toContain('<a href="https://one.example">One</a>');
+    expect(html).not.toContain('user-content-fn-');
+    expect(html).not.toContain('class="footnotes"');
+  });
+
+  it('turns a mutually referencing cycle into list items without dead footnote links', () => {
+    const { html, tree } = processMarkdown(['[^1]: see [^2]', '[^2]: see [^1]'].join('\n'));
+
+    expect(tree.children).toHaveLength(1);
+    expect(tree.children[0]).toMatchObject({ ordered: true, type: 'list' });
+    expect(tree.children[0].children).toHaveLength(2);
+    expect(collectNodeTypes(tree.children[0])).not.toContain('footnoteReference');
+    expect(collectText(tree.children[0])).toContain('see [^2]');
+    expect(collectText(tree.children[0])).toContain('see [^1]');
+    expect(html).not.toContain('user-content-fn-');
+    expect(html).not.toContain('class="footnotes"');
+  });
+
+  it('keeps transitively referenced definitions and converts only unreachable ones', () => {
+    const { html, tree } = processMarkdown(
+      [
+        '正文引用[^1]。',
+        '',
+        '[^1]: 见 [^2]',
+        '[^2]: [Two](https://two.example)',
+        '[^3]: [Three](https://three.example)',
+      ].join('\n'),
+    );
+
+    expect(tree.children.map((node: any) => node.type)).toEqual([
+      'paragraph',
+      'footnoteDefinition',
+      'footnoteDefinition',
+      'list',
+    ]);
+    expect(tree.children[1].identifier).toBe('1');
+    expect(tree.children[2].identifier).toBe('2');
+    expect(tree.children[3].children).toHaveLength(1);
+    expect(JSON.stringify(tree.children[3])).toContain('https://three.example');
+    expect(JSON.stringify(tree.children[3])).not.toContain('https://two.example');
+    expect(collectNodeTypes(tree.children[3])).not.toContain('footnoteReference');
+    expect(getFootnoteIds(html)).toHaveLength(2);
+    expect(getFootnoteRefs(html)).toHaveLength(2);
+    expect(html).toContain('class="footnotes"');
+    expect(html).toContain('href="https://two.example"');
+    expect(html).toContain('href="https://three.example"');
+  });
+
+  it('turns references inside a converted unreferenced definition into plain text', () => {
+    const { html, tree } = processMarkdown(
+      ['正文引用[^1]。', '', '[^1]: 已引用', '[^3]: 未引用，引用了 [^1]'].join('\n'),
+    );
+
+    expect(tree.children.map((node: any) => node.type)).toEqual([
+      'paragraph',
+      'footnoteDefinition',
+      'list',
+    ]);
+    const list = tree.children[2];
+    expect(list.children).toHaveLength(1);
+    expect(collectNodeTypes(list)).not.toContain('footnoteReference');
+    expect(collectText(list)).toContain('未引用，引用了 [^1]');
+    expect(getFootnoteIds(html)).toHaveLength(1);
+    expect(getFootnoteRefs(html)).toHaveLength(1);
+    expect(html).not.toContain('fn-3');
+    expect(html).not.toContain('fnref-3');
+    expect(html).not.toContain('fnref-1-2');
   });
 });

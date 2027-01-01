@@ -45,6 +45,11 @@ describe('UserPersonaExtractor', () => {
     expect(prompt).toContain('## Existing Persona');
     expect(prompt).toContain('# Existing');
     expect(prompt).toContain('Recent Events');
+    expect(prompt).toContain('- Event 1');
+    expect(prompt).toContain('## Retrieved Memories / Signals');
+    expect(prompt).toContain('- mem');
+    expect(prompt).toContain('## User Provided Notes or Requests');
+    expect(prompt).toContain('- note');
   });
 
   it('calls runtime with structured payload', async () => {

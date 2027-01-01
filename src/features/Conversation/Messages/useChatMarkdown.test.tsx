@@ -1,5 +1,5 @@
 import { LOADING_FLAT } from '@lobechat/const';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { markdownElements } from '../Markdown/plugins';
@@ -23,6 +23,7 @@ const remarkPluginFor = (tag: string) =>
 describe('useChatMarkdown (assistant / grouped message pipeline)', () => {
   afterEach(() => {
     mockTransitionMode = 'none';
+    vi.useRealTimers();
   });
 
   it('excludes user-scoped plugins so echoed <skill>/<tool> tags never become chips', () => {
@@ -68,25 +69,69 @@ describe('useChatMarkdown (assistant / grouped message pipeline)', () => {
     expect(result.current.markdownProps.remarkPlugins).toContain(remarkUnreferencedFootnotes);
   });
 
-  it('omits the unreferenced footnotes plugin while streaming', () => {
-    const defaultStream = renderHook(() => useChatMarkdown({ id: 'a3c', isGenerating: true }));
-    const explicitStream = renderHook(() =>
+  it('includes the plugin when fade-in is off even if streaming is enabled', () => {
+    mockTransitionMode = 'none';
+
+    const { result } = renderHook(() =>
+      useChatMarkdown({ enableStream: true, id: 'a3c', isGenerating: true }),
+    );
+
+    expect(result.current.markdownProps.animated).toBe(false);
+    expect(result.current.markdownProps.enableStream).toBe(true);
+    expect(result.current.markdownProps.remarkPlugins).toContain(remarkUnreferencedFootnotes);
+  });
+
+  it('omits the unreferenced footnotes plugin while streaming with fade-in', () => {
+    mockTransitionMode = 'fadeIn';
+
+    const { result } = renderHook(() =>
       useChatMarkdown({ enableStream: true, id: 'a3d', isGenerating: true }),
     );
 
-    expect(defaultStream.result.current.markdownProps.remarkPlugins).not.toContain(
-      remarkUnreferencedFootnotes,
+    expect(result.current.markdownProps.animated).toBe(true);
+    expect(result.current.markdownProps.remarkPlugins).not.toContain(remarkUnreferencedFootnotes);
+  });
+
+  it('mounts the plugin only when the delayed fade-in ends after generation', () => {
+    vi.useFakeTimers();
+    mockTransitionMode = 'fadeIn';
+
+    const { rerender, result } = renderHook(
+      ({ isGenerating }) =>
+        useChatMarkdown({
+          content: 'Shown reply',
+          enableStream: true,
+          id: 'a3-delayed',
+          isGenerating,
+        }),
+      { initialProps: { isGenerating: true } },
     );
-    expect(explicitStream.result.current.markdownProps.remarkPlugins).not.toContain(
-      remarkUnreferencedFootnotes,
-    );
+
+    expect(result.current.markdownProps.remarkPlugins).not.toContain(remarkUnreferencedFootnotes);
+
+    rerender({ isGenerating: false });
+    expect(result.current.markdownProps.enableStream).toBe(true);
+    expect(result.current.markdownProps.remarkPlugins).not.toContain(remarkUnreferencedFootnotes);
+
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+
+    expect(result.current.markdownProps.remarkPlugins).toContain(remarkUnreferencedFootnotes);
   });
 
   it('reuses a stable remark plugins array while streaming', () => {
-    const first = renderHook(() => useChatMarkdown({ id: 'a3e', isGenerating: true }));
-    const second = renderHook(() => useChatMarkdown({ id: 'a3f', isGenerating: true }));
+    mockTransitionMode = 'fadeIn';
+
+    const first = renderHook(() =>
+      useChatMarkdown({ content: 'stream one', id: 'a3e', isGenerating: true }),
+    );
+    const second = renderHook(() =>
+      useChatMarkdown({ content: 'stream two', id: 'a3f', isGenerating: true }),
+    );
 
     const streamingPlugins = first.result.current.markdownProps.remarkPlugins;
+    expect(streamingPlugins).not.toContain(remarkUnreferencedFootnotes);
     expect(second.result.current.markdownProps.remarkPlugins).toBe(streamingPlugins);
 
     first.rerender();

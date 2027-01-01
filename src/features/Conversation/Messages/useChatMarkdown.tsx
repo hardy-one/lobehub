@@ -32,6 +32,22 @@ const remarkPlugins = [...assistantRemarkPlugins, remarkUnreferencedFootnotes];
 // unreferenced definitions to lists until the settled full render.
 const streamingRemarkPlugins = [...assistantRemarkPlugins];
 
+// Mirrors @lobehub/ui's internal useDelayedAnimated so plugin wiring switches
+// at the same moment Markdown leaves its Streamdown branch for the full renderer.
+const useDelayedAnimated = (animated?: boolean) => {
+  const [delayedAnimated, setDelayedAnimated] = useState(animated);
+  useEffect(() => {
+    if (animated === undefined) return;
+    if (animated === false && delayedAnimated === true) {
+      const timer = setTimeout(() => {
+        setDelayedAnimated(false);
+      }, 1000);
+      return () => clearTimeout(timer);
+    } else setDelayedAnimated(animated);
+  }, [animated, delayedAnimated]);
+  return delayedAnimated;
+};
+
 /**
  * Length of the text each message id has already shown. The stream renderer
  * fades every character in from zero on mount, so a remount — the group
@@ -77,6 +93,7 @@ export const useChatMarkdown = ({
   const settled = settledLength !== undefined && textLength <= settledLength;
   const enableStream = enableStreamOption && !settled;
   const animated = enableStream && transitionMode === 'fadeIn' && isGenerating;
+  const delayedAnimated = useDelayedAnimated(animated);
 
   const [drawerContent, setDrawerContent] = useState<string | null>(null);
 
@@ -119,10 +136,10 @@ export const useChatMarkdown = ({
         enableHtmlPreview: true,
         enableStream,
         rehypePlugins,
-        remarkPlugins: enableStream ? streamingRemarkPlugins : remarkPlugins,
+        remarkPlugins: !(enableStream && delayedAnimated) ? remarkPlugins : streamingRemarkPlugins,
         showFootnotes: !citations?.length || citations.every((item) => item.title !== item.url),
       }) satisfies Partial<MarkdownProps>,
-    [animated, citations, componentProps, components, enableStream],
+    [animated, citations, componentProps, components, delayedAnimated, enableStream],
   );
 
   const drawer = useMemo(

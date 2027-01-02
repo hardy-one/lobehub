@@ -86,6 +86,44 @@ describe('tool display names', () => {
     expect(getToolDisplayName('web_search')).toBe('Searched the web');
   });
 
+  it('labels Antigravity shell calls instead of title-casing the api name', () => {
+    expect(getToolDisplayName('run_command')).toBe('Ran a command');
+    expect(getToolDisplayName('run_command', { isRunning: true })).toBe('Running a command');
+  });
+
+  it('reads an Antigravity shell step by its toolSummary in the workflow headline', () => {
+    const headline = (args: Record<string, unknown>, result?: { content: string }) =>
+      getWorkflowStreamingHeadlineState([
+        blk({
+          id: '0',
+          tools: [
+            {
+              apiName: 'run_command',
+              arguments: JSON.stringify(args),
+              id: 'tool-1',
+              identifier: 'antigravity',
+              ...(result ? { result } : {}),
+            } as any,
+          ],
+        }),
+      ]);
+
+    expect(
+      headline({
+        CommandLine: 'which ssh && ssh -V',
+        WaitMsBeforeAsync: 10000,
+        toolSummary: 'Check SSH tools and connectivity',
+      }),
+    ).toMatchObject({ fallbackTool: 'Running a command Check SSH tools and connectivity' });
+
+    const settled = headline(
+      { CommandLine: 'which ssh', WaitMsBeforeAsync: 10000 },
+      { content: 'ok' },
+    ) as { fallbackTool: string };
+    expect(settled.fallbackTool).toContain('which ssh');
+    expect(settled.fallbackTool).not.toMatch(/Run_command|run_command/);
+  });
+
   it('summarises a workflow as the total call count only', () => {
     const summary = getWorkflowSummaryText([
       blk({

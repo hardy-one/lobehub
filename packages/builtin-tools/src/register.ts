@@ -210,6 +210,7 @@ import type {
   BuiltinStreaming,
 } from '@lobechat/types';
 
+import { AntigravityInspectors, AntigravityRenders } from './antigravity';
 import { CodexInspectors, CodexRenders } from './codex';
 import { GithubIdentifier, GithubInspectors, GithubRenders } from './github';
 import { registerBuiltinInspectors } from './inspectors';
@@ -296,6 +297,7 @@ export const registerBuiltinToolSurfaces = (): void => {
     [AgentManagementManifest.identifier]: AgentManagementRenders as Record<string, BuiltinRender>,
     [ClaudeCodeIdentifier]: ClaudeCodeRenders as Record<string, BuiltinRender>,
     [ANTIGRAVITY_IDENTIFIER]: {
+      ...AntigravityRenders,
       [ClaudeCodeApiName.AskUserQuestion]: ClaudeCodeRenders[ClaudeCodeApiName.AskUserQuestion],
     },
     [COPILOT_IDENTIFIER]: {
@@ -375,6 +377,7 @@ export const registerBuiltinToolSurfaces = (): void => {
     >,
     [ClaudeCodeIdentifier]: ClaudeCodeInspectors as Record<string, BuiltinInspector>,
     [ANTIGRAVITY_IDENTIFIER]: {
+      ...AntigravityInspectors,
       [ClaudeCodeApiName.AskUserQuestion]: ClaudeCodeInspectors[ClaudeCodeApiName.AskUserQuestion],
     },
     [COPILOT_IDENTIFIER]: {

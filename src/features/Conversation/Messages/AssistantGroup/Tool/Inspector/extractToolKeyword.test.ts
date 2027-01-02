@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractToolKeyword } from './extractToolKeyword';
+import { extractToolKeyword, isCommandKeyword } from './extractToolKeyword';
 
 describe('extractToolKeyword', () => {
   it('returns undefined for missing or empty args', () => {
@@ -103,6 +103,32 @@ describe('extractToolKeyword', () => {
 
     it('keeps a sharper keyword when the tool also carries one', () => {
       expect(extractToolKeyword({ file_path: '/repo/a.ts', summary: 'Fix the bug' })).toBe('a.ts');
+    });
+  });
+
+  describe('Antigravity run_command args', () => {
+    it('prefers toolSummary over the PascalCase command line', () => {
+      expect(
+        extractToolKeyword({
+          CommandLine: 'which ssh && ssh -V && which gh && gh --version',
+          WaitMsBeforeAsync: 10000,
+          toolSummary: 'Check SSH tools and connectivity',
+        }),
+      ).toBe('Check SSH tools and connectivity');
+    });
+
+    it('falls back to the readable CommandLine when toolSummary is missing or blank', () => {
+      expect(extractToolKeyword({ CommandLine: 'ls -la', WaitMsBeforeAsync: 10000 })).toBe(
+        'ls -la',
+      );
+      expect(extractToolKeyword({ CommandLine: 'ls -la', toolSummary: '  ' })).toBe('ls -la');
+    });
+
+    it('reads a CommandLine-only call as a command keyword, not as a step description', () => {
+      expect(isCommandKeyword({ CommandLine: 'ls -la' })).toBe(true);
+      expect(
+        isCommandKeyword({ CommandLine: 'ls -la', toolSummary: 'List files in current directory' }),
+      ).toBe(false);
     });
   });
 });

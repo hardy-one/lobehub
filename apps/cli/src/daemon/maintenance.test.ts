@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as UpdateModule from '../commands/update';
 import { resolveCliDirName } from '../constants/identity';
 import type * as ServiceStatusModule from '../service/status';
 import type { ConnectServiceStatus } from '../service/status';
@@ -25,9 +26,16 @@ const { spawn, child, readConnectServices } = vi.hoisted(() => {
     spawn: vi.fn(),
   };
 });
+const update = vi.hoisted(() => ({ fetchForkRelease: vi.fn(), fetchLatestVersion: vi.fn() }));
 vi.mock('node:child_process', async (original) => ({
   ...(await original<typeof ChildProcessModule>()),
   spawn,
+}));
+vi.mock('../commands/update', async (original) => ({
+  ...(await original<typeof UpdateModule>()),
+  detectPackageManager: () => 'npm',
+  fetchForkRelease: update.fetchForkRelease,
+  fetchLatestVersion: update.fetchLatestVersion,
 }));
 vi.mock('../service/status', async (original) => ({
   ...(await original<typeof ServiceStatusModule>()),
@@ -56,15 +64,18 @@ beforeEach(async () => {
 afterEach(async () => {
   process.argv = originalArgv;
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
+  update.fetchForkRelease.mockReset();
+  update.fetchLatestVersion.mockReset();
   await rm(home, { force: true, recursive: true });
 });
 const createWork = (running: { shell?: number; terminal?: number } = {}) =>
   new WorkQueue({
     'agent run': () => 0,
-    shell: () => running.shell ?? 0,
-    terminal: () => running.terminal ?? 0,
-    tunnel: () => 0,
+    'shell': () => running.shell ?? 0,
+    'terminal': () => running.terminal ?? 0,
+    'tunnel': () => 0,
   });
 const create = (work = createWork(), daemon = true, shutdown = vi.fn()) =>
   new CliMaintenance({
@@ -310,5 +321,76 @@ describe('CLI maintenance under systemd', () => {
       version: '0.0.1',
     });
     expect(written.operation.targetVersion).toBe('0.0.1');
+  });
+});
+
+describe('CLI maintenance update sources', () => {
+  const release = {
+    sourceSha: '86f4c3b',
+    tag: 'v2.3.13-hardy.43',
+    tarball:
+      'https://github.com/hardy-one/lobe-release/releases/download/v2.3.13-hardy.43/lobehub-cli-0.1.175.tgz',
+    version: '0.1.175',
+  };
+
+  it('uses the fork manifest version and tarball for self-managed devices', async () => {
+    update.fetchForkRelease.mockResolvedValue(release);
+    const maintenance = create();
+
+    const checked = await maintenance.check();
+    expect(checked.latestVersion).toBe('0.1.175');
+    expect(update.fetchLatestVersion).not.toHaveBeenCalled();
+
+    await maintenance.restart({ requestId: id, update: true });
+    const written = await readConfig();
+    expect(written.operation.targetVersion).toBe('0.1.175');
+    expect(written.install).toEqual({
+      args: ['install', '-g', release.tarball],
+      command: 'npm',
+    });
+    // The CLI version (0.1.175) differs from the Release tag; the URL must come from the manifest.
+    expect(written.install.args.at(-1)).not.toContain('v0.1.175');
+    expect(written.install.args.at(-1)).not.toContain('@lobehub/cli@');
+    expect(update.fetchForkRelease).toHaveBeenCalledTimes(2);
+    expect(update.fetchLatestVersion).not.toHaveBeenCalled();
+  });
+
+  it('rejects a self-managed update when the fork manifest cannot be fetched', async () => {
+    update.fetchForkRelease.mockResolvedValueOnce(release);
+    const work = createWork();
+    const maintenance = create(work);
+    await maintenance.check();
+    update.fetchForkRelease.mockRejectedValueOnce(new Error('manifest unreachable'));
+
+    await expect(maintenance.restart({ requestId: id, update: true })).rejects.toThrow(
+      'CLI_MAINTENANCE_REJECTED: manifest unreachable',
+    );
+    expect(spawn).not.toHaveBeenCalled();
+    expect(await work.run('request', async () => 'available')).toBe('available');
+    expect((await maintenance.getState()).operation).toBeUndefined();
+  });
+
+  it('keeps managed cloud devices on the npm registry and package spec', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+    vi.stubEnv('LOBEHUB_MANAGED_CLI_DIST_TAG', 'latest');
+    update.fetchLatestVersion.mockResolvedValue('9.9.9');
+    const maintenance = new CliMaintenance({
+      daemon: false,
+      managed: true,
+      restartArgs: ['connect', '--managed'],
+      shutdown: vi.fn().mockResolvedValue(undefined),
+      work: createWork(),
+    });
+
+    const checked = await maintenance.check();
+    expect(checked.latestVersion).toBe('9.9.9');
+    expect(update.fetchLatestVersion).toHaveBeenCalledWith('@lobehub/cli', 'latest');
+    expect(update.fetchForkRelease).not.toHaveBeenCalled();
+
+    await maintenance.restart({ requestId: id, update: true });
+    const written = await readConfig();
+    expect(written.install.args.at(-1)).toBe('@lobehub/cli@9.9.9');
+    expect(update.fetchLatestVersion).toHaveBeenCalledTimes(1);
+    expect(update.fetchForkRelease).not.toHaveBeenCalled();
   });
 });

@@ -402,7 +402,7 @@ describe('prepareHeteroRun — overlapping reads', () => {
     expect(prepared.heteroParams.jwt).toBe('jwt');
   });
 
-  it("opens the CLI's turn with when the user sent it, ahead of the device it came from", async () => {
+  it('does not inject sent_at into the CLI system context while keeping the source device', async () => {
     const { deps, messageModel, topicModel } = createDeps();
     deps.getMarketService.mockRejectedValue(new Error('market down'));
     messageModel.query.mockResolvedValue([]);
@@ -425,12 +425,8 @@ describe('prepareHeteroRun — overlapping reads', () => {
     );
 
     const systemContext = prepared.heteroParams.systemContext as string;
-    expect(systemContext).toContain(
-      '<sent_at time="2026-12-11T23:52:07+08:00" weekday="Friday" timezone="Asia/Shanghai" />',
-    );
-    expect(systemContext.indexOf('<sent_at')).toBeLessThan(
-      systemContext.indexOf('<sent_from_device'),
-    );
+    expect(systemContext).not.toContain('<sent_at');
+    expect(systemContext).toContain('<sent_from_device id="dev-1" />');
   });
 
   describe('learned expertise', () => {

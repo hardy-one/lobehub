@@ -382,9 +382,9 @@ describe('AiAgentService.execAgent - hetero runs keep the composer-authored user
     await service.execAgent({ agentId: 'agent-1', prompt: 'Explain this' });
 
     expect(userMessageCreate()?.metadata).not.toHaveProperty('contextSelections');
-    // The provider rules plus only the turn's send time.
-    expect(mockBuildRemoteDeviceHeteroContext.mock.calls[0][0].agentSystemContext).toMatch(
-      /^Agent rules\n\n<sent_at [^>]+ \/>$/,
+    // Only the provider rules: no send time is appended to the heterogeneous context.
+    expect(mockBuildRemoteDeviceHeteroContext.mock.calls[0][0].agentSystemContext).toBe(
+      'Agent rules',
     );
   });
 });

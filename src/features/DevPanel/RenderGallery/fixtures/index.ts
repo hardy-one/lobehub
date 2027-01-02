@@ -6,6 +6,7 @@ import type { BuiltinToolManifest, LobeChatPluginApi } from '@lobechat/types';
 
 import type { ToolRenderFixture } from '../lifecycleMode';
 import { buildSchemaSample, humanize, single, type ToolsetFixtureModule } from './_helpers';
+import antigravity from './antigravity';
 import claudeCode from './claude-code';
 import codex from './codex';
 import devin from './devin';
@@ -89,6 +90,7 @@ export const DEVTOOLS_GROUP_DETAIL = {
 };
 
 const toolsetModules: ToolsetFixtureModule[] = [
+  antigravity,
   claudeCode,
   codex,
   devin,

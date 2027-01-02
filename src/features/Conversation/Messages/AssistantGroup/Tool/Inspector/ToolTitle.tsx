@@ -57,7 +57,7 @@ const ToolTitle = memo<ToolTitleProps>(
     // Only command step descriptions can replace the action. Resource titles,
     // queries, and paths can also contain CJK text but do not say what the tool
     // is doing (for example, creating versus updating a Linear issue).
-    const hasCommand = ['command', 'cmd', 'script'].some(
+    const hasCommand = ['command', 'cmd', 'script', 'CommandLine'].some(
       (key) => typeof effectiveArgs?.[key] === 'string' && effectiveArgs[key].trim(),
     );
     const isStandaloneDescription =

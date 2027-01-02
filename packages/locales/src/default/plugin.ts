@@ -87,6 +87,7 @@ export default {
   'builtins.lobe-channel.sendError':
     "The message wasn't sent. Check the channel and its agents, then try again.",
   'builtins.lobe-channel.sentTo': 'Sent to {{agents}} in #{{channel}}',
+  'builtins.antigravity.apiName.run_command': 'Run command',
   'builtins.builtin-mcp-events.title': 'Event subscriptions',
   'builtins.builtin-mcp-events.intervention.unsubscribeTitle': 'End this subscription?',
   'builtins.builtin-mcp-events.intervention.unsubscribeDesc':

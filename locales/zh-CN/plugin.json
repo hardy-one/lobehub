@@ -3,6 +3,7 @@
   "a2ui.message.sourceUntitled": "来自卡片",
   "arguments.moreParams": "等 {{count}} 个参数",
   "arguments.title": "参数列表",
+  "builtins.antigravity.apiName.run_command": "执行命令",
   "builtins.builtin-agent-builder.apiName.getAvailableModels": "获取可用模型",
   "builtins.builtin-agent-builder.apiName.getAvailableTools": "获取可用工具",
   "builtins.builtin-agent-builder.apiName.getConfig": "获取配置",

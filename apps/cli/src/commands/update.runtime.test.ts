@@ -46,7 +46,12 @@ describe('update with a running connector', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
-        json: async () => ({ version: state.latest }),
+        json: async () => ({
+          sourceSha: '86f4c3b',
+          tag: 'v2.3.13-hardy.43',
+          tarball: `https://github.com/hardy-one/lobe-release/releases/download/v2.3.13-hardy.43/lobehub-cli-${state.latest}.tgz`,
+          version: state.latest,
+        }),
         ok: true,
       }),
     );
@@ -130,7 +135,12 @@ describe('update with a running connector', () => {
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls[0].slice(0, 2)).toEqual([
       'npm',
-      ['install', '-g', '@lobehub/cli@0.0.72'],
+      [
+        'install',
+        '-g',
+        'https://github.com/hardy-one/lobe-release/releases/download/v2.3.13-hardy.43/lobehub-cli-0.0.72.tgz',
+        '--allow-remote=all',
+      ],
     ]);
   });
 });

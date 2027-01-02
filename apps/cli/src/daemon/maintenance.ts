@@ -14,6 +14,7 @@ import semver from 'semver';
 import {
   buildInstallCommand,
   detectPackageManager,
+  fetchForkRelease,
   fetchLatestVersion,
   isNewerVersion,
 } from '../commands/update';
@@ -157,9 +158,9 @@ export class CliMaintenance {
       await rm(this.statePath, { force: true });
       return this.getState();
     }
-    const latest = await fetchLatestVersion(cliPackageName, 'latest');
+    const { version: latest } = await fetchForkRelease();
     if (!semver.valid(latest))
-      throw new Error('The package registry returned an invalid CLI version.');
+      throw new Error('The fork release manifest returned an invalid CLI version.');
     if (this.options.work.closed) return this.getState();
     this.latestVersion = isNewerVersion(latest, cliVersion) ? latest : undefined;
     await rm(this.statePath, { force: true });
@@ -193,12 +194,18 @@ export class CliMaintenance {
       if (update && !this.latestVersion)
         throw new Error('Check for updates before updating this CLI.');
       const mode = await this.resolveMode();
+      const forkRelease = update && mode !== 'managed' ? await fetchForkRelease() : undefined;
+      const targetVersion = update
+        ? mode === 'managed'
+          ? this.latestVersion!
+          : forkRelease!.version
+        : cliVersion;
       const operation: DeviceCliUpdateOperation = {
         fromInstanceId: this.instanceId,
         id: requestId,
         kind: update ? 'update' : 'restart',
         stage: update ? 'updating' : 'restarting',
-        targetVersion: update ? this.latestVersion! : cliVersion,
+        targetVersion,
       };
       await mkdir(this.directory, { mode: 0o700, recursive: true });
       const worker = path.join(this.directory, `${requestId}.mjs`);
@@ -232,10 +239,7 @@ export class CliMaintenance {
                 managedOverlay.prefixDir,
                 cliPackageName,
               )
-            : buildInstallCommand(
-                detectPackageManager(),
-                `${cliPackageName}@${operation.targetVersion}`,
-              ),
+            : buildInstallCommand(detectPackageManager(), forkRelease!.tarball),
         ...(managedOverlay ? { managedOverlay } : {}),
         operation,
         parentPid: process.pid,

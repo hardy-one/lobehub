@@ -9,7 +9,7 @@ import { CLI_DISPLAY_NAME } from '../constants/identity';
 // Pull package metadata from the shared `src/pkg.ts` module (resolved at the
 // bundled entry's depth) rather than a local `require('../../package.json')`,
 // which would point outside the package once bundled into dist/index.js.
-import { cliPackageName, cliVersion } from '../pkg';
+import { cliVersion } from '../pkg';
 import {
   desktopCliOtaRoot,
   readDesktopCliCheck,
@@ -72,7 +72,13 @@ export function buildInstallCommand(
       return { args: ['add', '-g', spec], command: 'bun' };
     }
     default: {
-      return { args: ['install', '-g', spec], command: 'npm' };
+      // npm 12 blocks remote tarball URLs unless allow-remote=all is set; pass it per
+      // invocation rather than changing the user's npm config. Package specs like
+      // `@lobehub/cli@1.2.3` are registry packages and do not need it.
+      const args = /^https?:\/\//i.test(spec)
+        ? ['install', '-g', spec, '--allow-remote=all']
+        : ['install', '-g', spec];
+      return { args, command: 'npm' };
     }
   }
 }
@@ -91,7 +97,7 @@ export function isNewerVersion(latest: string, current: string): boolean {
   return semver.gt(latestParsed, currentParsed);
 }
 
-/** Published version behind an npm dist-tag. Also used by `lh doctor`. */
+/** Published version behind an npm dist-tag. Used by cloud-managed devices only. */
 export async function fetchLatestVersion(name: string, tag: string): Promise<string> {
   const url = `https://registry.npmjs.org/${name}/${encodeURIComponent(tag)}`;
   const res = await fetch(url, { headers: { accept: 'application/json' } });
@@ -106,6 +112,63 @@ export async function fetchLatestVersion(name: string, tag: string): Promise<str
   }
 
   return data.version;
+}
+
+const FORK_RELEASE_BASE_URL = 'https://github.com/hardy-one/lobe-release/releases';
+
+export interface ForkRelease {
+  sourceSha?: string;
+  tag: string;
+  tarball: string;
+  version: string;
+}
+
+/** Manifest URL for the latest fork release, or for a specific release tag. */
+export function forkReleaseManifestUrl(tag?: string): string {
+  return tag && tag !== 'latest'
+    ? `${FORK_RELEASE_BASE_URL}/download/${encodeURIComponent(tag)}/cli-latest.json`
+    : `${FORK_RELEASE_BASE_URL}/latest/download/cli-latest.json`;
+}
+
+/**
+ * Fetch the CLI release manifest published by the fork's release workflow.
+ * Self-managed devices use this instead of npm; cloud-managed devices keep
+ * using `fetchLatestVersion`.
+ */
+export async function fetchForkRelease(tag?: string): Promise<ForkRelease> {
+  const url = forkReleaseManifestUrl(tag);
+  const res = await fetch(url, {
+    cache: 'no-store',
+    headers: { 'accept': 'application/json', 'Cache-Control': 'no-cache' },
+  });
+
+  if (!res.ok) {
+    throw new Error(`fork release manifest returned status ${res.status} for ${url}`);
+  }
+
+  const data = (await res.json()) as Partial<ForkRelease>;
+  if (!data.version || !semver.valid(data.version)) {
+    throw new Error('fork release manifest has an invalid or missing "version" field');
+  }
+  if (!data.tarball) {
+    throw new Error('fork release manifest is missing the "tarball" field');
+  }
+  let tarball: URL;
+  try {
+    tarball = new URL(data.tarball);
+  } catch {
+    throw new Error('fork release manifest "tarball" is not a valid URL');
+  }
+  if (tarball.protocol !== 'https:') {
+    throw new Error('fork release manifest "tarball" must be an https: URL');
+  }
+
+  return {
+    sourceSha: data.sourceSha,
+    tag: data.tag ?? tag ?? data.version,
+    tarball: data.tarball,
+    version: data.version,
+  };
 }
 
 function runInstall(command: string, args: string[]): Promise<void> {
@@ -214,7 +277,7 @@ export function registerUpdateCommand(program: Command) {
     .description(`Update the ${CLI_DISPLAY_NAME} to the latest published version`)
     .option('--check', 'Only check for a newer version without installing')
     .option('-v, --verbose', 'Include connector details and installation paths')
-    .option('--tag <tag>', 'npm dist-tag to update to', 'latest')
+    .option('--tag <tag>', 'Fork GitHub Release tag to update to (defaults to the latest release)')
     .option(
       '--package-manager <pm>',
       `Force a package manager (${PACKAGE_MANAGERS.join(', ')}) instead of auto-detecting`,
@@ -235,20 +298,21 @@ export function registerUpdateCommand(program: Command) {
       }
 
       const current = cliVersion;
-      const tag = options.tag || 'latest';
+      const tag = options.tag?.trim() || undefined;
 
       log.info(`Current version: ${pc.bold(current)}`);
 
-      let latest: string;
+      let release: ForkRelease;
       try {
-        latest = await fetchLatestVersion(cliPackageName, tag);
+        release = await fetchForkRelease(tag);
       } catch (error) {
         log.error(`Unable to check for updates: ${(error as Error).message}`);
         process.exit(1);
         return;
       }
 
-      log.info(`Latest version:  ${pc.bold(latest)} ${pc.dim(`(${tag})`)}`);
+      const latest = release.version;
+      log.info(`Latest version:  ${pc.bold(latest)} ${pc.dim(`(${release.tag})`)}`);
 
       if (!isNewerVersion(latest, current)) {
         log.info(pc.green('Installed CLI is already on the latest version.'));
@@ -265,7 +329,7 @@ export function registerUpdateCommand(program: Command) {
       }
 
       const pm = options.packageManager || detectPackageManager();
-      const spec = `${cliPackageName}@${latest}`;
+      const spec = release.tarball;
       const { args, command } = buildInstallCommand(pm, spec);
 
       log.info(`Upgrading via ${pc.bold(pm)}: ${pc.dim([command, ...args].join(' '))}`);

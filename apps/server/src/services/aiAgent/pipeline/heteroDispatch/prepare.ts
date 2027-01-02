@@ -17,7 +17,6 @@ import {
   CHANNEL_CLI_INSTRUCTIONS,
   formatContextSelections,
   formatPageSelections,
-  formatSentAtTag,
   speakingStylePrompt,
 } from '@lobechat/prompts';
 import {
@@ -421,9 +420,6 @@ export const prepareHeteroRun = async (
         viewedTaskContext,
         viewedGoalContext,
         selectionContext,
-        // When the user sent this turn, in their timezone: the CLI's own clock is
-        // the machine's, which need not be where the user is.
-        formatSentAtTag(userMessageMetadata?.sentAt),
         formatSourceDeviceContext(userMessageMetadata?.sourceDevice),
         isChannelOperation ? CHANNEL_CLI_INSTRUCTIONS : undefined,
         capabilities.includes('channel:browse') ? buildTaskChannelReadGuide('cli') : undefined,

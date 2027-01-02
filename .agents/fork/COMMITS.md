@@ -389,6 +389,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `antigravity` registers only the `askUserQuestion` inspector, render and intervention; `extractToolKeyword` reads `command` / `cmd` / `script` and `name` / `title` / `skill` / `description` / `prompt`; `TOOL_API_DISPLAY_NAMES` has `runCommand` but no `run_command`; the plugin locale has no `builtins.antigravity.apiName.run_command` label.
 - **Fork**: Registers an Antigravity `run_command` inspector and render that map `CommandLine` → `command` and `toolSummary` → `description` (keeping the lowercase keys as fallbacks, and falling back to the readable command when `toolSummary` is missing or blank) before delegating to the shared `RunCommandInspector` / `RunCommandRender`, so the expanded card shows the shell command and its output; teaches `extractToolKeyword` and `getShellCommandTitle` the Antigravity keys so collapsed rows, streaming partial arguments and workflow headlines read `toolSummary` first; maps `run_command` to `workflow.toolDisplayName.runCommand`, adds the `builtins.antigravity.apiName.run_command` label used by both the row and the inspector, and mirrors it in en-US / zh-CN; adds a RenderGallery fixture for the devtools preview.
 
+### 🐛 fix(hetero): stop injecting sent time into CLI system context
+
+- **Purpose**: Let heterogeneous CLI agents rely on their own machine clock instead of embedding the user's message send time in their system context.
+- **Upstream**: `heteroDispatch/prepare.ts` appends `formatSentAtTag(userMessageMetadata?.sentAt)` to `baseSystemContext`, injecting `<sent_at>` ahead of `<sent_from_device>`, and `prepare.parallelReads.test.ts` asserts that order.
+- **Fork**: Removes the `formatSentAtTag` call, its explanatory comment, and the now-unused `@lobechat/prompts` import from the heterogeneous CLI system context while keeping `sentAt` on message metadata for the regular API-model `SentAtInjector` path; updates the regression test to assert `<sent_at` is absent and `<sent_from_device` remains present, and syncs three other heterogeneous `execAgent` tests that still expected `<sent_at>`.
+
 ---
 
 ## 9. Global System Role

@@ -3,6 +3,7 @@
   "a2ui.message.sourceUntitled": "Sent from a card",
   "arguments.moreParams": "{{count}} params in total",
   "arguments.title": "Arguments",
+  "builtins.antigravity.apiName.run_command": "Run command",
   "builtins.builtin-agent-builder.apiName.getAvailableModels": "Get available models",
   "builtins.builtin-agent-builder.apiName.getAvailableTools": "Get available tools",
   "builtins.builtin-agent-builder.apiName.getConfig": "Get config",

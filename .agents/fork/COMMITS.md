@@ -383,6 +383,12 @@ This ledger tracks every commit carried on `next` ahead of `upstream/canary`.
 - **Upstream**: `getAgentSnapshotForTaskCreate` and `TaskRunnerService.runTask` backfill `task.config` from `agents.model` / `agents.provider`; heterogeneous Agents keep their executable selection in `agencyConfig.heterogeneousProvider`, so a legacy wrapper model is copied into the Task and dispatched to Codex/Pi.
 - **Fork**: Adds `resolveAgentTaskModelSnapshot` in `@lobechat/types` and uses it from both Task creation and execution backfill: subscription/local heterogeneous Agents snapshot the resolved `heterogeneousProvider` model (defaulting to `default`) with the runtime provider, personal API Agents snapshot `apiConfig.model` with its bound provider, unavailable API bindings stay unset, and regular Agents keep their wrapper snapshot unchanged.
 
+### 🐛 fix(chat): show Antigravity run\_command toolSummary instead of Run\_command
+
+- **Purpose**: Antigravity's ACP `run_command` tool calls rendered as `Run_command` in the chat tool row and expanded to the raw argument table, because their `CommandLine` / `toolSummary` input keys matched neither the shared run-command inspector and render nor the keyword extraction the row and workflow headline use.
+- **Upstream**: `antigravity` registers only the `askUserQuestion` inspector, render and intervention; `extractToolKeyword` reads `command` / `cmd` / `script` and `name` / `title` / `skill` / `description` / `prompt`; `TOOL_API_DISPLAY_NAMES` has `runCommand` but no `run_command`; the plugin locale has no `builtins.antigravity.apiName.run_command` label.
+- **Fork**: Registers an Antigravity `run_command` inspector and render that map `CommandLine` → `command` and `toolSummary` → `description` (keeping the lowercase keys as fallbacks, and falling back to the readable command when `toolSummary` is missing or blank) before delegating to the shared `RunCommandInspector` / `RunCommandRender`, so the expanded card shows the shell command and its output; teaches `extractToolKeyword` and `getShellCommandTitle` the Antigravity keys so collapsed rows, streaming partial arguments and workflow headlines read `toolSummary` first; maps `run_command` to `workflow.toolDisplayName.runCommand`, adds the `builtins.antigravity.apiName.run_command` label used by both the row and the inspector, and mirrors it in en-US / zh-CN; adds a RenderGallery fixture for the devtools preview.
+
 ---
 
 ## 9. Global System Role

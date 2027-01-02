@@ -116,6 +116,8 @@ export const TOOL_API_DISPLAY_NAMES: Record<string, string> = {
   moveFiles: 'workflow.toolDisplayName.moveLocalFiles',
   readFile: 'workflow.toolDisplayName.readLocalFile',
   runCommand: 'workflow.toolDisplayName.runCommand',
+  // Antigravity (ACP) names its shell tool `run_command`.
+  run_command: 'workflow.toolDisplayName.runCommand',
   searchFiles: 'workflow.toolDisplayName.searchLocalFiles',
   writeFile: 'workflow.toolDisplayName.writeLocalFile',
   getCommandOutput: 'workflow.toolDisplayName.getCommandOutput',

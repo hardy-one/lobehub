@@ -7,9 +7,9 @@ import semver from 'semver';
 import { xSync } from 'tinyexec';
 
 import { credentialsPath } from '../../auth/source';
-import { detectPackageManager, fetchLatestVersion, isNewerVersion } from '../../commands/update';
+import { detectPackageManager, fetchForkRelease, isNewerVersion } from '../../commands/update';
 import { resolveCliDirName } from '../../constants/identity';
-import { cliNodeEngine, cliPackageName, cliVersion } from '../../pkg';
+import { cliNodeEngine, cliVersion } from '../../pkg';
 import type { CheckOutcome, DoctorCheck } from '../types';
 
 const configDir = (): string => path.join(os.homedir(), resolveCliDirName());
@@ -323,7 +323,7 @@ const diskSpace: DoctorCheck = {
 /** A newer published CLI is a warning, never a failure. */
 const cliUpToDate: DoctorCheck = {
   // The runner's budget must outlast the internal deadline for every
-  // `--timeout`, or a stalled registry surfaces as a runner failure instead
+  // `--timeout`, or a stalled manifest surfaces as a runner failure instead
   // of the warning this check reports.
   budgetMs: (options) => options.timeoutMs + 1000,
   group: 'runtime',
@@ -339,12 +339,14 @@ const cliUpToDate: DoctorCheck = {
       let timer: NodeJS.Timeout | undefined;
       try {
         latest = await Promise.race([
-          fetchLatestVersion(cliPackageName, 'latest'),
+          fetchForkRelease().then((release) => release.version),
           new Promise<never>((_, reject) => {
             timer = setTimeout(
               () =>
                 reject(
-                  new Error(`the npm registry did not answer within ${ctx.options.timeoutMs}ms`),
+                  new Error(
+                    `the fork release manifest did not answer within ${ctx.options.timeoutMs}ms`,
+                  ),
                 ),
               ctx.options.timeoutMs,
             );
@@ -355,7 +357,7 @@ const cliUpToDate: DoctorCheck = {
       }
     } catch (error) {
       return {
-        detail: `Could not reach the npm registry: ${error instanceof Error ? error.message : String(error)}.`,
+        detail: `Could not reach the fork release manifest: ${error instanceof Error ? error.message : String(error)}.`,
         fix: 'Only affects the update check; ignore it on an air-gapped machine.',
         status: 'warn',
       };

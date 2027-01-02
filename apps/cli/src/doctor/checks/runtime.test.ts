@@ -11,6 +11,7 @@ const home = vi.hoisted(() => ({ dir: '' }));
 const pkg = vi.hoisted(() => ({ engine: '>=22.15' as string | undefined }));
 const zlib = vi.hoisted(() => ({ hasZstd: true }));
 const latest = vi.hoisted(() => ({ value: '0.0.55' as string | Error }));
+const fork = vi.hoisted(() => ({ fetchForkRelease: vi.fn() }));
 
 vi.mock('node:os', async (importOriginal) => {
   const actual = await importOriginal<typeof os>();
@@ -36,10 +37,7 @@ vi.mock('../../pkg', () => ({
 
 vi.mock('../../commands/update', () => ({
   detectPackageManager: () => 'npm',
-  fetchLatestVersion: async () => {
-    if (latest.value instanceof Error) throw latest.value;
-    return latest.value;
-  },
+  fetchForkRelease: fork.fetchForkRelease,
   isNewerVersion: (a: string, b: string) => a !== b,
 }));
 
@@ -156,6 +154,17 @@ describe('runtime.latest budget', () => {
 describe('runtime.latest', () => {
   beforeEach(() => {
     home.dir = os.tmpdir();
+    fork.fetchForkRelease.mockReset();
+    fork.fetchForkRelease.mockImplementation(async () => {
+      if (latest.value instanceof Error) throw latest.value;
+      return {
+        sourceSha: '86f4c3b',
+        tag: 'v2.3.13-hardy.43',
+        tarball:
+          'https://github.com/hardy-one/lobe-release/releases/download/v2.3.13-hardy.43/lobehub-cli-0.0.99.tgz',
+        version: latest.value,
+      };
+    });
   });
 
   it('warns about a newer published version without failing', async () => {
@@ -165,14 +174,26 @@ describe('runtime.latest', () => {
 
     expect(outcome.status).toBe('warn');
     expect(outcome.fix).toBe('lh update');
+    expect(outcome.evidence).toMatchObject({ installed: '0.0.55', latest: '0.0.99' });
+    expect(fork.fetchForkRelease).toHaveBeenCalledWith();
   });
 
-  it('degrades to a warning when the registry is unreachable', async () => {
-    latest.value = new Error('ENOTFOUND registry.npmjs.org');
+  it('degrades to a warning when the release manifest is unreachable', async () => {
+    latest.value = new Error('ENOTFOUND github.com');
 
     const outcome = await runCheck(runtimeChecks, 'runtime.latest');
 
     expect(outcome.status).toBe('warn');
-    expect(outcome.detail).toContain('Could not reach the npm registry');
+    expect(outcome.detail).toContain('Could not reach the fork release manifest');
+    expect(outcome.detail).not.toContain('npm registry');
+  });
+
+  it('degrades to a warning when the release manifest times out', async () => {
+    fork.fetchForkRelease.mockImplementation(() => new Promise(() => {}));
+
+    const outcome = await runCheck(runtimeChecks, 'runtime.latest', makeContext({ timeoutMs: 25 }));
+
+    expect(outcome.status).toBe('warn');
+    expect(outcome.detail).toContain('fork release manifest did not answer within 25ms');
   });
 });
